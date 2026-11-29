@@ -300,7 +300,9 @@ category.
 
 ### arccos
 
-`(complex | quantity) -> number`
+`(broadcastable<complex | quantity>) -> number`
+
+- argument 1 — The cosine of the angle; outside [-1, 1] the result is complex. Sample: `1 / 2`.
 
 Arccosine, the inverse cosine function.
 
@@ -318,7 +320,9 @@ N(arccos(1/3))
 
 ### arccot
 
-`(complex | quantity | signed_infinity) -> number`
+`(broadcastable<complex | quantity | signed_infinity>) -> number`
+
+- argument 1 — The cotangent of the angle; the result is in (0, π) in radians (in the angular unit of the engine), with 0 at +∞ and π at −∞. Sample: `1`.
 
 Arccotangent, the inverse cotangent function.
 
@@ -339,8 +343,8 @@ complex argument, $\operatorname{arccot}(z) = \frac{\pi}{2} -
 ```epsil
 [arccot(-1), arccot(0)]
 // ➔ [3/4 * pi,1/2 * pi]
-N(arccot(1 + i)) == N(pi/2 - arctan(1 + i))
-// ➔ true
+chop(N(arccot(1 + i) - (pi/2 - arctan(1 + i))))
+// ➔ 0
 ```
 
 `arccot` is continuous across the real line: next to `-3`, its value is
@@ -373,7 +377,9 @@ differs from this one by $\pi$ when $\operatorname{Re} z < 0$.
 
 ### arccsc
 
-`(complex | infinity | quantity) -> number`
+`(broadcastable<complex | infinity | quantity>) -> number`
+
+- argument 1 — The cosecant of the angle; inside (-1, 1) the result is complex, and 0 has no value (an exact 0 stays unevaluated, a numeric 0 gives NaN). Sample: `2`.
 
 Arccosecant, the inverse cosecant function.
 
@@ -391,7 +397,9 @@ N(arccsc(3))
 
 ### arcosh
 
-`(complex | quantity | signed_infinity) -> number`
+`(broadcastable<complex | quantity | signed_infinity>) -> number`
+
+- argument 1 — The hyperbolic cosine of the result; below 1 the result is complex. Sample: `2`.
 
 Inverse hyperbolic cosine (area hyperbolic cosine).
 
@@ -409,7 +417,9 @@ N(arcosh(2))
 
 ### arcoth
 
-`(complex | infinity | quantity) -> number`
+`(broadcastable<complex | infinity | quantity>) -> number`
+
+- argument 1 — The hyperbolic cotangent of the result; ±1 gives ±∞, and inside (-1, 1) the result is complex. Sample: `2`.
 
 Inverse hyperbolic cotangent (area hyperbolic cotangent).
 
@@ -422,7 +432,9 @@ N(arcoth(2))
 
 ### arcsch
 
-`(complex | infinity | quantity) -> number`
+`(broadcastable<complex | infinity | quantity>) -> number`
+
+- argument 1 — The hyperbolic cosecant of the result; 0 gives complex infinity. Sample: `1`.
 
 Inverse hyperbolic cosecant (area hyperbolic cosecant).
 
@@ -435,7 +447,9 @@ N(arcsch(1))
 
 ### arcsec
 
-`(complex | infinity | quantity) -> number`
+`(broadcastable<complex | infinity | quantity>) -> number`
+
+- argument 1 — The secant of the angle; inside (-1, 1) the result is complex, and 0 has no value (an exact 0 stays unevaluated, a numeric 0 gives NaN). Sample: `2`.
 
 Arcsecant, the inverse secant function.
 
@@ -453,7 +467,9 @@ N(arcsec(3))
 
 ### arcsin
 
-`(complex | quantity) -> number`
+`(broadcastable<complex | quantity>) -> number`
+
+- argument 1 — The sine of the angle; outside [-1, 1] the result is complex. Sample: `1 / 2`.
 
 Arcsine, the inverse sine function.
 
@@ -471,7 +487,9 @@ N(arcsin(2))
 
 ### arctan
 
-`(complex | quantity | signed_infinity) -> number`
+`(broadcastable<complex | quantity | signed_infinity>) -> number`
+
+- argument 1 — The tangent of the angle; ±∞ gives ±π/2 (in radians; the result is in the angular unit of the engine). Sample: `1`.
 
 Inverse tangent.
 
@@ -489,7 +507,10 @@ N(arctan(2))
 
 ### arctan2
 
-MathJSON `Arctan2` · `(y: real | signed_infinity, x: real | signed_infinity) -> real`
+MathJSON `Arctan2` · `(y: broadcastable<real | signed_infinity>, x: broadcastable<real | signed_infinity>) -> real`
+
+- `y` — The y coordinate of the point. Sample: `1`.
+- `x` — The x coordinate of the point; the result is the angle from the positive x axis, in (−π, π] in radians (in the angular unit of the engine), and 0 at the origin. Sample: `-1`.
 
 Two-argument arctangent giving the angle of a vector.
 
@@ -505,7 +526,9 @@ arctan2(-1, -1)
 
 ### arsech
 
-`(complex | quantity | signed_infinity) -> number`
+`(broadcastable<complex | quantity | signed_infinity>) -> number`
+
+- argument 1 — The hyperbolic secant of the result; 0 gives +∞, and outside [0, 1] the result is complex. Sample: `1 / 2`.
 
 Inverse hyperbolic secant (area hyperbolic secant).
 
@@ -523,7 +546,9 @@ N(arsech(1/2))
 
 ### arsinh
 
-`(complex | quantity | signed_infinity) -> number`
+`(broadcastable<complex | quantity | signed_infinity>) -> number`
+
+- argument 1 — The hyperbolic sine of the result; ±∞ gives ±∞. Sample: `1`.
 
 Inverse hyperbolic sine (area hyperbolic sine).
 
@@ -541,7 +566,9 @@ N(arsinh(1))
 
 ### artanh
 
-`(complex | quantity | signed_infinity) -> number`
+`(broadcastable<complex | quantity | signed_infinity>) -> number`
+
+- argument 1 — The hyperbolic tangent of the result; ±1 gives ±∞, and outside [-1, 1] the result is complex. Sample: `1 / 2`.
 
 Inverse hyperbolic tangent (area hyperbolic tangent).
 
@@ -559,7 +586,9 @@ N(artanh(1/2))
 
 ### cos
 
-`(complex | quantity) -> number`
+`(broadcastable<complex | quantity>) -> number`
+
+- argument 1 — The angle, in radians (or in the angular unit of the engine). Sample: `pi / 3`.
 
 Cosine of an angle.
 
@@ -577,18 +606,22 @@ N(cos(1))
 
 ### cosIntegral
 
-MathJSON `CosIntegral` · `(complex | infinity) -> number`
+MathJSON `CosIntegral` · `(broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The number; 0 gives −∞, +∞ gives 0, and a negative real number gives a complex value. Sample: `1`.
 
 Cosine integral: γ + ln(x) + ∫₀ˣ (cos(t)−1)/t dt.
 
 ```epsil
 N(cosIntegral(1))
-// ➔ 0.33740392290096816
+// ➔ 0.337403922900968134663
 ```
 
 ### cosh
 
-`(complex | quantity | signed_infinity) -> number`
+`(broadcastable<complex | quantity | signed_infinity>) -> number`
+
+- argument 1 — The number; a real number gives a result of at least 1, and ±∞ gives +∞. Sample: `1`.
 
 Hyperbolic cosine.
 
@@ -606,18 +639,22 @@ N(cosh(1))
 
 ### coshIntegral
 
-MathJSON `CoshIntegral` · `(complex | infinity) -> number`
+MathJSON `CoshIntegral` · `(broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The number; 0 gives −∞, ±∞ gives +∞, and a negative real number gives a complex value. Sample: `1`.
 
 Hyperbolic cosine integral: γ + ln|x| + ∫₀ˣ (cosh(t)−1)/t dt.
 
 ```epsil
 N(coshIntegral(1))
-// ➔ 0.8378669409802082
+// ➔ 0.837866940980208240895
 ```
 
 ### cot
 
-`(complex | quantity) -> number`
+`(broadcastable<complex | quantity>) -> number`
+
+- argument 1 — The angle, in radians (or in the angular unit of the engine); a multiple of π gives complex infinity. Sample: `pi / 6`.
 
 Cotangent, the reciprocal of tangent.
 
@@ -635,7 +672,9 @@ N(cot(1))
 
 ### coth
 
-`(complex | quantity | signed_infinity) -> number`
+`(broadcastable<complex | quantity | signed_infinity>) -> number`
+
+- argument 1 — The number; 0 gives complex infinity, and ±∞ gives ±1. Sample: `1`.
 
 Hyperbolic cotangent, the reciprocal of hyperbolic tangent.
 
@@ -648,7 +687,9 @@ N(coth(1))
 
 ### csc
 
-`(complex | quantity) -> number`
+`(broadcastable<complex | quantity>) -> number`
+
+- argument 1 — The angle, in radians (or in the angular unit of the engine); a multiple of π gives complex infinity. Sample: `pi / 6`.
 
 Cosecant, the reciprocal of sine.
 
@@ -666,7 +707,9 @@ N(csc(1))
 
 ### csch
 
-`(complex | quantity | signed_infinity) -> number`
+`(broadcastable<complex | quantity | signed_infinity>) -> number`
+
+- argument 1 — The number; 0 gives complex infinity, and ±∞ gives 0. Sample: `1`.
 
 Hyperbolic cosecant, the reciprocal of hyperbolic sine.
 
@@ -679,7 +722,11 @@ N(csch(1))
 
 ### dms
 
-MathJSON `DMS` · `(number, number?, number?) -> number`
+MathJSON `DMS` · `(degrees: broadcastable<number>, minutes: broadcastable<number>?, seconds: broadcastable<number>?) -> number`
+
+- `degrees` — The whole degrees of the angle; the minutes and seconds are added to it, also when it is negative. Sample: `30`.
+- `minutes` — The minutes of arc, 1/60 of a degree each; 0 by default. Sample: `15`.
+- `seconds` — The seconds of arc, 1/3600 of a degree each; 0 by default. Sample: `30`.
 
 Construct an angle from degrees, minutes, and seconds.
 
@@ -695,7 +742,9 @@ N(dms(30, 15))
 
 ### degrees
 
-`(real) -> real`
+`(broadcastable<real>) -> real`
+
+- argument 1 — The angle in degrees; it is not reduced modulo 360. Sample: `30`.
 
 Convert an angle in degrees.
 
@@ -713,7 +762,9 @@ sin(degrees(30))
 
 ### fresnelC
 
-`(complex | signed_infinity) -> complex`
+`(broadcastable<complex | signed_infinity>) -> complex`
+
+- argument 1 — The upper limit of the integral from 0; ±∞ gives ±1/2. Sample: `1`.
 
 Fresnel cosine integral.
 
@@ -757,7 +808,9 @@ See also: [Fresnel integral](https://en.wikipedia.org/wiki/Fresnel_integral),
 
 ### fresnelS
 
-`(complex | signed_infinity) -> complex`
+`(broadcastable<complex | signed_infinity>) -> complex`
+
+- argument 1 — The upper limit of the integral from 0; ±∞ gives ±1/2. Sample: `1`.
 
 Fresnel sine integral.
 
@@ -808,7 +861,9 @@ See also: [DLMF 7.2](http://dlmf.nist.gov/7.2).
 
 ### haversine
 
-`(real) -> number`
+`(broadcastable<real>) -> number`
+
+- argument 1 — The angle, in radians (or in the angular unit of the engine); the result is (1 − cos(x))/2, in [0, 1]. Sample: `pi / 3`.
 
 Haversine function.
 
@@ -850,7 +905,10 @@ $2 \arcsin \sqrt{z}$.
 
 ### hypot
 
-MathJSON `Hypot` · `(infinity | real, infinity | real) -> +oo | nan | real`
+MathJSON `Hypot` · `(broadcastable<infinity | real>, broadcastable<infinity | real>) -> +oo | nan | real`
+
+- argument 1 — One leg; an infinite leg makes the result +∞. Sample: `3`.
+- argument 2 — The other leg. Sample: `4`.
 
 Hypotenuse length: sqrt(x^2 + y^2).
 
@@ -867,6 +925,8 @@ hypot(1, 1)
 ### inverseFunction
 
 `(function) -> function`
+
+- argument 1 — The function to invert; a function with no known inverse leaves the call unevaluated. Sample: `sin`.
 
 Inverse of a function.
 
@@ -900,7 +960,9 @@ inverseFunction(sin)(x)
 
 ### inverseHaversine
 
-MathJSON `InverseHaversine` · `(real) -> number`
+MathJSON `InverseHaversine` · `(broadcastable<real>) -> number`
+
+- argument 1 — The haversine of the angle; inside [0, 1] the result is in [0, π] in radians (in the angular unit of the engine), and outside it the result is complex. Sample: `1 / 2`.
 
 Inverse haversine function.
 
@@ -934,7 +996,9 @@ cos(pi)
 
 ### sec
 
-`(complex | quantity) -> number`
+`(broadcastable<complex | quantity>) -> number`
+
+- argument 1 — The angle, in radians (or in the angular unit of the engine); an odd multiple of π/2 gives complex infinity. Sample: `pi / 3`.
 
 Secant, the reciprocal of cosine.
 
@@ -952,7 +1016,9 @@ N(sec(1))
 
 ### sech
 
-`(complex | quantity | signed_infinity) -> number`
+`(broadcastable<complex | quantity | signed_infinity>) -> number`
+
+- argument 1 — The number; a real number gives a result in (0, 1], and ±∞ gives 0. Sample: `1`.
 
 Hyperbolic secant, the reciprocal of hyperbolic cosine.
 
@@ -970,7 +1036,9 @@ N(sech(1))
 
 ### sin
 
-`(complex | quantity) -> number`
+`(broadcastable<complex | quantity>) -> number`
+
+- argument 1 — The angle, in radians (or in the angular unit of the engine). Sample: `pi / 6`.
 
 Sine of an angle.
 
@@ -993,7 +1061,9 @@ N(sin(1))
 
 ### sinIntegral
 
-MathJSON `SinIntegral` · `(complex | infinity) -> number`
+MathJSON `SinIntegral` · `(broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The upper limit of the integral from 0; ±∞ gives ±π/2. Sample: `1`.
 
 Sine integral: ∫₀ˣ sin(t)/t dt.
 
@@ -1004,12 +1074,14 @@ sinIntegral(+oo)
 
 ```epsil
 N(sinIntegral(1))
-// ➔ 0.946083070367183
+// ➔ 0.946083070367183014941
 ```
 
 ### sinc
 
-`(complex | signed_infinity) -> complex`
+`(broadcastable<complex | signed_infinity>) -> complex`
+
+- argument 1 — The number; 0 gives 1, and ±∞ gives 0. Sample: `pi / 2`.
 
 Unnormalized sinc function: sin(x)/x with sinc(0)=1.
 
@@ -1027,7 +1099,9 @@ N(sinc(1))
 
 ### sinh
 
-`(complex | quantity | signed_infinity) -> number`
+`(broadcastable<complex | quantity | signed_infinity>) -> number`
+
+- argument 1 — The number; ±∞ gives ±∞. Sample: `1`.
 
 Hyperbolic sine.
 
@@ -1045,7 +1119,9 @@ N(sinh(1))
 
 ### sinhIntegral
 
-MathJSON `SinhIntegral` · `(complex | infinity) -> number`
+MathJSON `SinhIntegral` · `(broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The upper limit of the integral from 0; ±∞ gives ±∞. Sample: `1`.
 
 Hyperbolic sine integral: ∫₀ˣ sinh(t)/t dt.
 
@@ -1056,12 +1132,14 @@ sinhIntegral(0)
 
 ```epsil
 N(sinhIntegral(1))
-// ➔ 1.0572508753757286
+// ➔ 1.05725087537572851457
 ```
 
 ### tan
 
-`(complex | quantity) -> number`
+`(broadcastable<complex | quantity>) -> number`
+
+- argument 1 — The angle, in radians (or in the angular unit of the engine); an odd multiple of π/2 gives complex infinity. Sample: `pi / 4`.
 
 Tangent of an angle.
 
@@ -1079,7 +1157,9 @@ N(tan(1))
 
 ### tanh
 
-`(complex | quantity | signed_infinity) -> number`
+`(broadcastable<complex | quantity | signed_infinity>) -> number`
+
+- argument 1 — The number; a real number gives a result in (-1, 1), and ±∞ gives ±1. Sample: `1`.
 
 Hyperbolic tangent.
 
@@ -1099,11 +1179,18 @@ N(tanh(1))
 
 `(value) -> value`
 
-Expand trigonometric and hyperbolic functions of sums and integer multiples of angles. Example: TrigExpand(sin(a+b)) → sin(a)cos(b) + cos(a)sin(b), TrigExpand(sin(2x)) → 2 sin(x) cos(x)
+- argument 1 — The expression whose trigonometric and hyperbolic functions are expanded. Sample: `sin(2x)`.
+
+Expand trigonometric and hyperbolic functions of sums and integer multiples of angles.
 
 ```epsil
 trigExpand(sin(a + b))
 // ➔ sin(b) * cos(a) + sin(a) * cos(b)
+```
+
+```epsil
+trigExpand(sin(2x))
+// ➔ 2sin(x) * cos(x)
 ```
 
 ```epsil
@@ -1152,7 +1239,9 @@ trigExpand(sin(pi/6 + x))
 
 `(value) -> value`
 
-Rewrite products and integer powers of trigonometric and hyperbolic functions as a linear combination of functions of multiple angles (the inverse of TrigExpand). Example: TrigReduce(sin(x)^2) → (1 - cos(2x))/2
+- argument 1 — The expression whose products and powers are reduced. Sample: `sin(x)^2`.
+
+Rewrite products and integer powers of trigonometric and hyperbolic functions as a linear combination of functions of multiple angles (the inverse of TrigExpand).
 
 ```epsil
 trigReduce(sin(x)^2)
@@ -1206,7 +1295,14 @@ let g = trigExpand(f)
 
 `(value) -> value`
 
-Rewrite trigonometric and hyperbolic functions in terms of the complex exponential, exactly. Example: TrigToExp(sin(x)) → -(i/2) e^&#123;ix&#125; + (i/2) e^&#123;-ix&#125;
+- argument 1 — The expression to rewrite. Sample: `cos(x)`.
+
+Rewrite trigonometric and hyperbolic functions in terms of the complex exponential, exactly.
+
+```epsil
+trigToExp(sin(x))
+// ➔ -1/2 * i * e^(i * x) + 1/2 * i * e^(-i * x)
+```
 
 ```epsil
 trigToExp(cos(x))

@@ -112,22 +112,22 @@ write the range `a..b`. A quantifier over an interval stays unevaluated.
 ```epsil
 [exists(x in interval(1, 2), x == 1), exists(n in 1..2, n == 1)]
 // ➔ [Exists(Element(x, Interval(1, 2)), x == 1),true]
-[forAll(x in {1, 2, 3}, x > 0), exists(x in [1, 2, 3], x > 2)]
+[forAll(x in set(1, 2, 3), x > 0), exists(x in [1, 2, 3], x > 2)]
 // ➔ [true,true]
 forAll(n in 1..10, n < 10)
 // ➔ false
 exists(n in 1..1000, n == 1000)
 // ➔ true
 exists(n in 1..2000, n == 1500)
-// ➔ Exists(Element(n, Range(1, 2000)), n == 1500)
+// ➔ Exists(Element(n, 1..2000), n == 1500)
 [forAll(n in 1..2000, n > 0), forAll(n in 1..2000, n < 1500)]
-// ➔ [true,ForAll(Element(n, Range(1, 2000)), n < 1500)]
+// ➔ [true,ForAll(Element(n, 1..2000), n < 1500)]
 ```
 
 Over an empty domain, `forAll` is true and `exists` is false.
 
 ```epsil
-[forAll(x in {}, x > 0), exists(x in {}, x > 0)]
+[forAll(x in set(), x > 0), exists(x in set(), x > 0)]
 // ➔ [true,false]
 ```
 
@@ -135,9 +135,9 @@ Nested quantifiers of the same kind are evaluated over the Cartesian
 product of their domains.
 
 ```epsil
-forAll(x in {1, 2}, forAll(y in {1, 2}, x + y > 0))
+forAll(x in set(1, 2), forAll(y in set(1, 2), x + y > 0))
 // ➔ true
-exists(x in {1, 2}, exists(y in {1, 2}, x + y == 4))
+exists(x in set(1, 2), exists(y in set(1, 2), x + y == 4))
 // ➔ true
 ```
 
@@ -163,7 +163,7 @@ exists(x, x^2 == 1)
 `forAll` and `exists`. `!` applied to a quantifier is kept as a negation.
 
 ```epsil
-[notForAll(x in {1, 2, 3}, x > 1), notExists(x in {1, 2, 3}, x > 5)]
+[notForAll(x in set(1, 2, 3), x > 1), notExists(x in set(1, 2, 3), x > 5)]
 // ➔ [true,true]
 !forAll(x, x > 1)
 // ➔ !ForAll(x, 1 < x)
@@ -275,7 +275,7 @@ category.
 
 ### And
 
-`(boolean+) -> boolean`
+`(broadcastable<boolean>+) -> boolean`
 
 Logical conjunction (AND): true when all operands are true. Short-circuits: operands are evaluated left to right and evaluation stops at the first `False`.
 
@@ -283,17 +283,42 @@ Logical conjunction (AND): true when all operands are true. Short-circuits: oper
 
 ### boole
 
-`(boolean) -> integer`
+`(broadcastable<boolean>) -> integer`
+
+- argument 1 — The proposition; one that is neither `True` nor `False` leaves the result unevaluated. Sample: `x > 0`.
 
 Return 1 if the argument is true, 0 otherwise. Also known as the Iverson bracket
+
+```epsil
+boole(3 > 2)
+// ➔ 1
+```
+
+```epsil
+boole([True, False, True])
+// ➔ [1,0,1]
+```
 
 <MathJson name="Boole" latex={["[","]"]} />
 
 ### equivalent
 
-`(boolean, boolean) -> boolean`
+`(broadcastable<boolean>, broadcastable<boolean>) -> boolean`
+
+- argument 1 — The first proposition. Sample: `x > 0`.
+- argument 2 — The second proposition. Sample: `x >= 1`.
 
 Logical equivalence (if and only if): true when both operands have the same truth value.
+
+```epsil
+equivalent(True, False)
+// ➔ false
+```
+
+```epsil
+equivalent(p, p)
+// ➔ true
+```
 
 <MathJson name="Equivalent" latex={["\\iff"]} />
 
@@ -301,7 +326,15 @@ Logical equivalence (if and only if): true when both operands have the same trut
 
 `(value, boolean) -> boolean`
 
+- argument 1 — The bound variable, or an `Element` clause that gives it a domain; over a finite domain the quantifier tests each value, otherwise it stays unevaluated unless the predicate decides it. Sample: `x in [1, 2, 3]`.
+- argument 2 — The predicate on the bound variable. Sample: `x > 0`.
+
 Existential quantifier (there exists): true when the predicate holds for at least one value.
+
+```epsil
+exists(Element(x, [1, 2, 3]), x > 2)
+// ➔ true
+```
 
 `exists` is a logical quantifier, not a collection function: it takes a
 condition and a proposition, not a collection and a predicate, and it binds a
@@ -312,9 +345,9 @@ The first argument introduces the variable: a symbol, or `x in S`. With a
 finite `S`, the proposition is decided by trying each element.
 
 ```epsil
-exists(x in {5, 2, 10, 18}, x > 15)
+exists(x in set(5, 2, 10, 18), x > 15)
 // ➔ true
-exists(x in {5, 2, 10}, x > 15)
+exists(x in set(5, 2, 10), x > 15)
 // ➔ false
 exists(x, x > 15)
 // ➔ Exists(x, 15 < x)
@@ -326,7 +359,7 @@ proposition.
 
 ```epsil
 let x = 100
-exists(x in {5, 2, 10}, x > 15)
+exists(x in set(5, 2, 10), x > 15)
 // ➔ false
 ```
 
@@ -365,16 +398,29 @@ colon or `\mid`, or the proposition is in parentheses after the condition:
 
 `(value, boolean) -> boolean`
 
+- argument 1 — The bound variable, or an `Element` clause that gives it a domain; over a finite domain the quantifier tests each value, otherwise it stays unevaluated unless the predicate decides it. Sample: `x in [1, 2, 3]`.
+- argument 2 — The predicate on the bound variable. Sample: `x > 0`.
+
 Unique existential quantifier (there exists exactly one value satisfying the predicate).
+
+```epsil
+existsUnique(Element(x, [1, 2, 3]), x > 2)
+// ➔ true
+```
+
+```epsil
+existsUnique(Element(x, [1, 2, 3]), x > 1)
+// ➔ false
+```
 
 `existsUnique(x in S, p)` is true when exactly one element of `S`
 satisfies `p`. It is evaluated over a finite domain like
 [`exists`](/reference/logic/#exists).
 
 ```epsil
-existsUnique(x in {1, 2, 3}, x == 2)
+existsUnique(x in set(1, 2, 3), x == 2)
 // ➔ true
-existsUnique(x in {1, 2, 3}, x > 1)
+existsUnique(x in set(1, 2, 3), x > 1)
 // ➔ false
 existsUnique(x, x > 1)
 // ➔ ExistsUnique(x, 1 < x)
@@ -405,7 +451,20 @@ The boolean truth value false.
 
 `(value, boolean) -> boolean`
 
+- argument 1 — The bound variable, or an `Element` clause that gives it a domain; over a finite domain the quantifier tests each value, otherwise it stays unevaluated unless the predicate decides it. Sample: `x in [1, 2, 3]`.
+- argument 2 — The predicate on the bound variable. Sample: `x > 0`.
+
 Universal quantifier (for all): true when the predicate holds for every value.
+
+```epsil
+forAll(Element(x, [1, 2, 3]), x > 0)
+// ➔ true
+```
+
+```epsil
+forAll(Element(n, Range(1, 10)), n^2 >= n)
+// ➔ true
+```
 
 `forAll` is a logical quantifier, not a collection function. Like
 [`exists`](/reference/logic/#exists), it binds the variable that its first
@@ -414,9 +473,9 @@ trying each element. To ask whether every element of a collection satisfies
 a predicate, use [`all`](/reference/collections/#all).
 
 ```epsil
-forAll(x in {5, 2, 10, 18}, x > 0)
+forAll(x in set(5, 2, 10, 18), x > 0)
 // ➔ true
-forAll(x in {5, 2, 10, 18}, x > 5)
+forAll(x in set(5, 2, 10, 18), x > 5)
 // ➔ false
 ```
 
@@ -459,9 +518,22 @@ the domain: `\forall x \in \R, x + 1 > x`.
 
 ### implies
 
-`(boolean, boolean) -> boolean`
+`(antecedent: broadcastable<boolean>, consequent: broadcastable<boolean>) -> boolean`
+
+- `antecedent` — The condition; when it is `False`, the result is `True` and the consequent is not evaluated. Sample: `x > 1`.
+- `consequent` — The proposition that must hold when the antecedent does. Sample: `x > 0`.
 
 Logical implication: false only when the antecedent is true and the consequent is false. Short-circuits: a `False` antecedent decides (`True`) without evaluating the consequent.
+
+```epsil
+implies(True, False)
+// ➔ false
+```
+
+```epsil
+implies(False, x)
+// ➔ true
+```
 
 <MathJson name="Implies" latex={["\\implies"]} />
 
@@ -469,7 +541,21 @@ Logical implication: false only when the antecedent is true and the consequent i
 
 `(boolean) -> boolean`
 
-Check satisfiability using brute-force enumeration. O(2^n) complexity, max 20 variables.
+- argument 1 — The boolean expression; with more than 20 variables, or with an operand that is not a symbol or a connective (a comparison such as `x > 0`), the result stays unevaluated. Sample: `p && !q`.
+
+Return `True` when some assignment of truth values to the variables of a boolean expression makes it true, `False` otherwise.
+
+The search tries every assignment: O(2^n) for n variables, at most 20 variables.
+
+```epsil
+isSatisfiable(And(p, Not(p)))
+// ➔ false
+```
+
+```epsil
+isSatisfiable(And(p, Or(q, Not(p))))
+// ➔ true
+```
 
 #### Satisfiability and tautology
 
@@ -504,7 +590,21 @@ A contradiction is not satisfiable; a tautology is.
 
 `(boolean) -> boolean`
 
-Check if expression is a tautology using brute-force enumeration. O(2^n) complexity, max 20 variables.
+- argument 1 — The boolean expression; with more than 20 variables, or with an operand that is not a symbol or a connective (a comparison such as `x > 0`), the result stays unevaluated. Sample: `p || !p`.
+
+Return `True` when a boolean expression is true for every assignment of truth values to its variables, `False` otherwise.
+
+The search tries every assignment: O(2^n) for n variables, at most 20 variables.
+
+```epsil
+isTautology(Or(p, Not(p)))
+// ➔ true
+```
+
+```epsil
+isTautology(Or(p, q))
+// ➔ false
+```
 
 Like [`isSatisfiable`](/reference/logic/#issatisfiable), `isTautology`
 tries every assignment, and stays unevaluated with more than 20 variables.
@@ -537,7 +637,19 @@ isTautology(A)
 
 `(value+) -> integer`
 
+- arguments 1, … — A value compared with the others; the result stays unevaluated when the difference of two values is not a constant. Sample: `2`.
+
 Return 1 if the arguments are equal, 0 otherwise. With a single argument n, this is δ_&#123;n,0&#125;: 1 if n = 0, 0 otherwise.
+
+```epsil
+kroneckerDelta(2, 2)
+// ➔ 1
+```
+
+```epsil
+kroneckerDelta(2, 3)
+// ➔ 0
+```
 
 <MathJson name="KroneckerDelta" latex={["\\delta_"]} />
 
@@ -545,7 +657,16 @@ Return 1 if the arguments are equal, 0 otherwise. With a single argument n, this
 
 `(boolean) -> boolean`
 
-Convert to minimal CNF using Quine-McCluskey. Max 12 variables.
+- argument 1 — The boolean expression to minimize; with more than 12 variables, or with an operand that is not a symbol or a connective (a comparison such as `x > 0`), the result stays unevaluated. Sample: `(a || b) && (a || !b)`.
+
+Return a minimal conjunctive normal form (CNF) of a boolean expression: an AND of ORs of its prime implicates with the fewest clauses (for a large expression, the search for the fewest can stop at a budget and give a few more).
+
+Uses the Quine-McCluskey algorithm, at most 12 variables.
+
+```epsil
+minimalCNF(And(Or(a, b), Or(a, Not(b))))
+// ➔ a
+```
 
 `minimalCNF` finds the prime implicates of the expression and selects a
 minimal cover of them: the result is a CNF with the fewest disjunctions.
@@ -574,7 +695,16 @@ minimalCNF(xor(A, B))
 
 `(boolean) -> boolean`
 
-Convert to minimal DNF using Quine-McCluskey. Max 12 variables.
+- argument 1 — The boolean expression to minimize; with more than 12 variables, or with an operand that is not a symbol or a connective (a comparison such as `x > 0`), the result stays unevaluated. Sample: `(a && b) || (a && !b) || (!a && b)`.
+
+Return a minimal disjunctive normal form (DNF) of a boolean expression: an OR of ANDs of its prime implicants with the fewest terms (for a large expression, the search for the fewest can stop at a budget and give a few more).
+
+Uses the Quine-McCluskey algorithm, at most 12 variables.
+
+```epsil
+minimalDNF(Or(And(a, b), And(a, Not(b)), And(Not(a), b)))
+// ➔ b || a
+```
 
 `minimalDNF` finds the prime implicants of the expression and selects a
 minimal cover of them: the result is a DNF with the fewest conjunctions.
@@ -605,23 +735,47 @@ minimalDNF(A || !A)
 
 ### nand
 
-`(boolean+) -> boolean`
+`(broadcastable<boolean>+) -> boolean`
+
+- arguments 1, … — A proposition; the operands after the first one that is `False` are not evaluated. Sample: `x > 0`.
 
 Logical NAND: the negation of AND (n-ary). Short-circuits: operands are evaluated left to right and evaluation stops at the first `False`.
+
+```epsil
+nand(True, True)
+// ➔ false
+```
+
+```epsil
+nand(True, False)
+// ➔ true
+```
 
 <MathJson name="Nand" latex={["\\barwedge"]} />
 
 ### nor
 
-`(boolean+) -> boolean`
+`(broadcastable<boolean>+) -> boolean`
+
+- arguments 1, … — A proposition; the operands after the first one that is `True` are not evaluated. Sample: `x > 0`.
 
 Logical NOR: the negation of OR (n-ary). Short-circuits: operands are evaluated left to right and evaluation stops at the first `True`.
+
+```epsil
+nor(False, False)
+// ➔ true
+```
+
+```epsil
+nor(False, True)
+// ➔ false
+```
 
 <MathJson name="Nor" latex={["⊽"]} />
 
 ### Not
 
-`(boolean) -> boolean`
+`(broadcastable<boolean>) -> boolean`
 
 Logical negation (NOT).
 
@@ -631,7 +785,15 @@ Logical negation (NOT).
 
 `(value, boolean) -> boolean`
 
+- argument 1 — The bound variable, or an `Element` clause that gives it a domain; over a finite domain the quantifier tests each value, otherwise it stays unevaluated unless the predicate decides it. Sample: `x in [1, 2, 3]`.
+- argument 2 — The predicate on the bound variable. Sample: `x > 0`.
+
 Negated existential quantifier (there does not exist): true when the predicate holds for no value.
+
+```epsil
+notExists(Element(x, [1, 2, 3]), x > 5)
+// ➔ true
+```
 
 <MathJson name="NotExists" latex={["\\lnot\\exists"]} />
 
@@ -639,13 +801,21 @@ Negated existential quantifier (there does not exist): true when the predicate h
 
 `(value, boolean) -> boolean`
 
+- argument 1 — The bound variable, or an `Element` clause that gives it a domain; over a finite domain the quantifier tests each value, otherwise it stays unevaluated unless the predicate decides it. Sample: `x in [1, 2, 3]`.
+- argument 2 — The predicate on the bound variable. Sample: `x > 0`.
+
 Negated universal quantifier (not for all): true when the predicate fails for at least one value.
+
+```epsil
+notForAll(Element(x, [1, 2, 3]), x > 1)
+// ➔ true
+```
 
 <MathJson name="NotForAll" latex={["\\lnot\\forall"]} />
 
 ### Or
 
-`(boolean+) -> boolean`
+`(broadcastable<boolean>+) -> boolean`
 
 Logical disjunction (OR): true when at least one operand is true. Short-circuits: operands are evaluated left to right and evaluation stops at the first `True`.
 
@@ -664,10 +834,10 @@ predicate can be any function of the program:
 
 ```epsil
 function P(x) { x > 0 }
-forAll(x in {1, 2}, P(x))
+forAll(x in set(1, 2), P(x))
 // ➔ true
 function P(x) { x > 0 }
-exists(x in {-1, -2}, P(x))
+exists(x in set(-1, -2), P(x))
 // ➔ false
 ```
 
@@ -709,7 +879,16 @@ declares.
 
 `(boolean) -> list`
 
-Find all prime implicants using Quine-McCluskey. Max 12 variables.
+- argument 1 — The boolean expression; with more than 12 variables, or with an operand that is not a symbol or a connective (a comparison such as `x > 0`), the result stays unevaluated. Sample: `(a && b) || (a && !b)`.
+
+Return the list of the prime implicants of a boolean expression: the minimal conjunctions of literals that imply it.
+
+Uses the Quine-McCluskey algorithm, at most 12 variables.
+
+```epsil
+primeImplicants(Or(And(a, b), And(Not(a), c), And(b, c)))
+// ➔ [!a && c,b && c,a && b]
+```
 
 #### Prime implicants and minimal normal forms
 
@@ -754,7 +933,16 @@ primeImplicants(A && !A)
 
 `(boolean) -> list`
 
-Find all prime implicates using Quine-McCluskey. Max 12 variables.
+- argument 1 — The boolean expression; with more than 12 variables, or with an operand that is not a symbol or a connective (a comparison such as `x > 0`), the result stays unevaluated. Sample: `a && b`.
+
+Return the list of the prime implicates of a boolean expression: the minimal disjunctions of literals that it implies.
+
+Uses the Quine-McCluskey algorithm, at most 12 variables.
+
+```epsil
+primeImplicates(And(Or(a, b), Or(Not(a), c)))
+// ➔ [a || b,b || c,!a || c]
+```
 
 A **prime implicate** of an expression is a disjunction of literals that
 the expression implies and that is no longer an implicate when any literal
@@ -786,7 +974,19 @@ primeImplicates(xor(A, B))
 
 `(boolean) -> boolean`
 
+- argument 1 — The boolean expression to convert. Sample: `(a && b) || c`.
+
 Convert a boolean expression to conjunctive normal form (CNF), an AND of ORs.
+
+```epsil
+toCNF(Or(And(a, b), c))
+// ➔ (a || c) && (b || c)
+```
+
+```epsil
+toCNF(implies(p, q))
+// ➔ !p || q
+```
 
 #### Normal forms
 
@@ -835,7 +1035,14 @@ The result is not always the shortest CNF: see
 
 `(boolean) -> boolean`
 
+- argument 1 — The boolean expression to convert. Sample: `(a || b) && c`.
+
 Convert a boolean expression to disjunctive normal form (DNF), an OR of ANDs.
+
+```epsil
+toDNF(And(Or(a, b), c))
+// ➔ a && c || b && c
+```
 
 `toDNF` applies:
 
@@ -879,7 +1086,18 @@ The boolean truth value true.
 
 `(boolean) -> list`
 
-Generate truth table for expression. O(2^n) complexity, max 10 variables.
+- argument 1 — The boolean expression; with more than 10 variables, or with an operand that is not a symbol or a connective (a comparison such as `x > 0`), the result stays unevaluated. Sample: `p && q`.
+
+Return the truth table of a boolean expression, as a list of rows.
+
+The first row holds the names of the variables and `"Result"`; each other row holds one assignment of truth values and the value of the expression.
+
+O(2^n) rows for n variables, at most 10 variables.
+
+```epsil
+truthTable(And(p, q))
+// ➔ [["p","q","Result"],[false,false,false],[false,true,false],[true,false,false],[true,true,true]]
+```
 
 The result is a list of rows. The first row holds the names of the
 variables, in alphabetical order, followed by `"Result"`. Each other row
@@ -909,8 +1127,20 @@ truthTable(!A)
 
 ### xor
 
-`(boolean+) -> boolean`
+`(broadcastable<boolean>+) -> boolean`
+
+- arguments 1, … — A proposition; an absent operand reads as `False`. Sample: `x > 0`.
 
 Exclusive or: true when an odd number of operands are true
+
+```epsil
+xor(True, False)
+// ➔ true
+```
+
+```epsil
+xor(True, False, True)
+// ➔ false
+```
 
 <MathJson name="Xor" latex={["\\veebar"]} />

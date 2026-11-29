@@ -12,7 +12,7 @@ date: Last Modified
 ---
 # Special functions
 
-The 19 definitions of the special functions library, each with its Epsil spelling, its MathJSON name, its signature and its full description.
+The 24 definitions of the special functions library, each with its Epsil spelling, its MathJSON name, its signature and its full description.
 
 ## Infinite and NaN arguments
 
@@ -68,9 +68,22 @@ category.
 
 ### agm
 
-`(complex | infinity, (complex | infinity)?) -> number`
+`(broadcastable<complex | infinity>, broadcastable<complex | infinity>?) -> number`
+
+- argument 1 — The first number, or z in AGM(1, z) when it is the only argument; the value is 0 when either number is 0. Sample: `1`.
+- argument 2 — The second number; a negative number gives the complex AGM. Sample: `2`.
 
 Arithmetic-geometric mean. AGM(z) is shorthand for AGM(1, z) (Fungrim convention).
+
+```epsil
+N(agm(1, 2))
+// ➔ 1.45679103104690686918
+```
+
+```epsil
+agm(3, 3)
+// ➔ 3
+```
 
 The arithmetic-geometric mean of `a` and `b` is the common limit of the
 sequences $a_{n+1} = \frac{a_n + b_n}{2}$ and $b_{n+1} = \sqrt{a_n b_n}$.
@@ -103,13 +116,27 @@ See also: [Arithmetic–geometric mean](https://en.wikipedia.org/wiki/Arithmetic
 
 ### appellF1
 
-MathJSON `AppellF1` · `(complex | infinity, complex | infinity, complex | infinity, complex | infinity, complex | infinity, complex | infinity) -> number`
+MathJSON `AppellF1` · `(a: broadcastable<complex | infinity>, b1: broadcastable<complex | infinity>, b2: broadcastable<complex | infinity>, c: broadcastable<complex | infinity>, x: broadcastable<complex | infinity>, y: broadcastable<complex | infinity>) -> number`
+
+- `a` — The parameter a. Sample: `1`.
+- `b1` — The parameter b₁, paired with x. Sample: `1`.
+- `b2` — The parameter b₂, paired with y. Sample: `1`.
+- `c` — The denominator parameter c. Sample: `2`.
+- `x` — The first argument, |x| &lt; 1; outside the disk the call stays unevaluated. Sample: `1/2`.
+- `y` — The second argument, |y| &lt; 1; outside the disk the call stays unevaluated. Sample: `1/4`.
 
 Appell hypergeometric function F₁(a; b₁, b₂; c; x, y), double series for |x|, |y| &lt; 1.
 
+```epsil
+N(appellF1(1, 1, 1, 2, 1/2, 1/4))
+// ➔ 1.6218604324326553
+```
+
 ### barnesG
 
-`(complex | infinity) -> number`
+`(broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The argument; the value is 0 at the non-positive integers. Sample: `5`.
 
 The Barnes G-function, the double gamma function G(z+1) = Γ(z)·G(z), G(1) = 1. G(n) is the superfactorial 1!·2!⋯(n−2)! at a positive integer n; G is entire, with zeros at the non-positive integers.
 
@@ -148,9 +175,101 @@ N(barnesG(1 + i))
 
 </MathJson>
 
+### chebyshevT
+
+`(degree: broadcastable<real>, x: broadcastable<complex>) -> number`
+
+- `degree` — The degree n; a negative degree gives T₋ₙ = Tₙ. A non-integer degree stays unevaluated. Sample: `3`.
+- `x` — The point; a number gives the value, a symbol or an expression the expanded polynomial in it. Sample: `1/2`.
+
+Chebyshev polynomial of the first kind Tₙ(x), with Tₙ(cos θ) = cos(nθ). T₋ₙ = Tₙ.
+
+```epsil
+chebyshevT(3, x)
+// ➔ 4x^3 - 3x
+```
+
+```epsil
+chebyshevT(3, 1/2)
+// ➔ -1
+```
+
+The degree `n` is an integer. With a literal degree, a symbolic `x` gives
+the polynomial, an exact rational `x` gives an exact value, and a float `x`
+or `N` gives the value of the recurrence $T_{n+1} = 2x T_n - T_{n-1}$. A
+negative degree gives $T_{-n} = T_n$. A degree that is not a literal stays
+unevaluated.
+
+```epsil
+chebyshevT(3, x)
+// ➔ 4x^3 - 3x
+chebyshevT(3, 1/2)
+// ➔ -1
+N(chebyshevT(50, 0.3))
+// ➔ 0.890054977850745358766
+chebyshevT(n, x)
+// ➔ ChebyshevT(n, x)
+```
+
+`chebyshevT` compiles to JavaScript and GLSL for an integer degree and a
+real `x`.
+
+See also: [Chebyshev polynomials](https://en.wikipedia.org/wiki/Chebyshev_polynomials),
+[DLMF 18.3](http://dlmf.nist.gov/18.3).
+
+<MathJson name="ChebyshevT">
+
+`["ChebyshevT", n, x]`. In LaTeX: `\operatorname{ChebyshevT}(n, x)`.
+
+```json example
+["N", ["ChebyshevT", 3, ["Rational", 1, 2]]]
+// ➔ -1
+```
+
+</MathJson>
+
+### chebyshevU
+
+`(degree: broadcastable<real>, x: broadcastable<complex>) -> number`
+
+- `degree` — The degree n; a negative degree gives U₋₁ = 0 and U₋ₙ = −Uₙ₋₂. A non-integer degree stays unevaluated. Sample: `3`.
+- `x` — The point; a number gives the value, a symbol or an expression the expanded polynomial in it. Sample: `1/2`.
+
+Chebyshev polynomial of the second kind Uₙ(x), with Uₙ(cos θ) = sin((n+1)θ)/sin θ. U₋₁ = 0 and U₋ₙ = −Uₙ₋₂.
+
+```epsil
+chebyshevU(2, x)
+// ➔ 4x^2 - 1
+```
+
+The Chebyshev polynomial of the second kind, with the same rules as
+`chebyshevT`. A negative degree gives $U_{-1} = 0$ and
+$U_{-n} = -U_{n-2}$.
+
+```epsil
+chebyshevU(3, x)
+// ➔ 8x^3 - 4x
+chebyshevU(-1, x)
+// ➔ 0
+```
+
+<MathJson name="ChebyshevU">
+
+`["ChebyshevU", n, x]`. In LaTeX: `\operatorname{ChebyshevU}(n, x)`.
+
+```json example
+["ChebyshevU", 3, "x"]
+// ➔ ["Add", ["Multiply", 8, ["Power", "x", 3]], ["Multiply", -4, "x"]]
+```
+
+</MathJson>
+
 ### clausenCl
 
-`(integer, real) -> number`
+`(n: broadcastable<integer>, theta: broadcastable<real>) -> number`
+
+- `n` — The order n, at least 1; a smaller order stays unevaluated. Sample: `2`.
+- `theta` — The angle θ, in radians; Cl₁ is `+oo` at θ = 0. Sample: `pi / 2`.
 
 Clausen function Clₙ(θ) of integer order n ≥ 1 and real θ: Im Liₙ(e^&#123;iθ&#125;) = Σ sin(kθ)/kⁿ for even n, Re Liₙ(e^&#123;iθ&#125;) = Σ cos(kθ)/kⁿ for odd n. A real θ follows the engine precision.
 
@@ -220,9 +339,16 @@ given:
 
 ### dedekindEta
 
-`(complex | infinity) -> number`
+`(broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The point τ of the upper half-plane; a τ with Im(τ) ≤ 0 stays unevaluated. Sample: `i`.
 
 Dedekind eta function η(τ), Im(τ) &gt; 0.
+
+```epsil
+N(dedekindEta(i))
+// ➔ 0.768225422326056659003
+```
 
 On the upper half-plane, $\operatorname{Im}(\tau) > 0$:
 
@@ -268,15 +394,36 @@ See also: [Dedekind eta function](https://en.wikipedia.org/wiki/Dedekind_eta_fun
 
 ### eisensteinE
 
-MathJSON `EisensteinE` · `(number, complex | infinity) -> number`
+MathJSON `EisensteinE` · `(s: broadcastable<number>, tau: broadcastable<complex | infinity>) -> number`
+
+- `s` — The weight s, an even integer at least 2; another value stays unevaluated. Sample: `4`.
+- `tau` — The point τ of the upper half-plane; a τ with Im(τ) ≤ 0 stays unevaluated. Sample: `i`.
 
 Normalized Eisenstein series Eₛ(τ) of even weight s ≥ 2, Im(τ) &gt; 0.
 
+```epsil
+N(eisensteinE(4, i))
+// ➔ 1.4557628922687094
+```
+
 ### ellipticE
 
-`(complex | infinity, (complex | infinity)?) -> number`
+`(broadcastable<complex | infinity>, broadcastable<complex | infinity>?) -> number`
+
+- argument 1 — Alone, the parameter m = k² of the complete integral; with a second argument, the amplitude φ, in radians. Sample: `1/2`.
+- argument 2 — The parameter m = k² of the incomplete integral. Sample: `1/2`.
 
 Elliptic integral of the second kind: complete E(m) with one argument, incomplete E(φ|m) with two (amplitude first, parameter convention m = k², as in Mathematica).
+
+```epsil
+N(ellipticE(1/2))
+// ➔ 1.35064388104767550252
+```
+
+```epsil
+N(ellipticE(pi/4, 1/2))
+// ➔ 0.748186504177661377454
+```
 
 The complete integral is
 
@@ -317,15 +464,35 @@ See also: [Complete elliptic integral of the second kind](https://en.wikipedia.o
 
 ### ellipticF
 
-MathJSON `EllipticF` · `(complex | infinity, complex | infinity) -> number`
+MathJSON `EllipticF` · `(phi: broadcastable<complex | infinity>, m: broadcastable<complex | infinity>) -> number`
+
+- `phi` — The amplitude φ, in radians; the value is 0 at φ = 0, and N gives K(m) at φ = π/2. Sample: `pi / 4`.
+- `m` — The parameter m = k². Sample: `1/2`.
 
 Incomplete elliptic integral of the first kind F(φ|m) (amplitude first, parameter convention m = k², as in Mathematica). F(π/2|m) = K(m).
 
+```epsil
+N(ellipticF(pi/4, 1/2))
+// ➔ 0.826017876249245185456
+```
+
 ### ellipticK
 
-`(complex | infinity) -> number`
+`(broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The parameter m = k²; the value is real for m &lt; 1, `+oo` at m = 1 and complex for m &gt; 1. Sample: `1/2`.
 
 Complete elliptic integral of the first kind K(m), parameter convention m = k².
+
+```epsil
+ellipticK(0)
+// ➔ 1/2 * pi
+```
+
+```epsil
+N(ellipticK(1/2))
+// ➔ 1.85407467730137191843
+```
 
 $$
 K(m) = \int_0^{\pi/2} \frac{d\theta}{\sqrt{1 - m \sin^2\theta}}
@@ -364,21 +531,99 @@ See also: [Complete elliptic integral of the first kind](https://en.wikipedia.or
 
 ### ellipticPi
 
-MathJSON `EllipticPi` · `(complex | infinity, complex | infinity, (complex | infinity)?) -> number`
+MathJSON `EllipticPi` · `(broadcastable<complex | infinity>, broadcastable<complex | infinity>, broadcastable<complex | infinity>?) -> number`
+
+- argument 1 — The characteristic n; N of the complete integral is `+oo` at n = 1. Sample: `1/2`.
+- argument 2 — With two arguments, the parameter m = k² of the complete integral; with three, the amplitude φ, in radians. Sample: `1/2`.
+- argument 3 — The parameter m = k² of the incomplete integral. Sample: `1/2`.
 
 Elliptic integral of the third kind: complete Π(n|m) with two arguments, incomplete Π(n; φ|m) with three (characteristic first, amplitude second, parameter convention m = k², as in Mathematica).
 
+```epsil
+N(ellipticPi(1/2, 1/2))
+// ➔ 2.70128776209535100504
+```
+
+```epsil
+N(ellipticPi(1/2, pi/4, 1/2))
+// ➔ 0.919022739165696990399
+```
+
 ### expIntegralEi
 
-MathJSON `ExpIntegralEi` · `(complex | infinity) -> number`
+MathJSON `ExpIntegralEi` · `(broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The argument; the value is `-oo` at 0, `+oo` at `+oo` and 0 at `-oo`. Sample: `1`.
 
 Exponential integral Ei(x) = PV ∫_&#123;−∞&#125;^x eᵗ/t dt.
 
+```epsil
+N(expIntegralEi(1))
+// ➔ 1.89511781635593675547
+```
+
+```epsil
+expIntegralEi(0)
+// ➔ -oo
+```
+
+### hermiteH
+
+`(degree: broadcastable<real>, x: broadcastable<complex>) -> number`
+
+- `degree` — The degree n, at least 0; a negative or non-integer degree stays unevaluated. Sample: `3`.
+- `x` — The point; a number gives the value, a symbol or an expression the expanded polynomial in it. Sample: `1/2`.
+
+Hermite polynomial Hₙ(x) of the physicists' convention, with H₀ = 1, H₁ = 2x and Hₙ₊₁ = 2x Hₙ − 2n Hₙ₋₁. A negative or non-integer degree stays unevaluated.
+
+```epsil
+hermiteH(2, x)
+// ➔ 4x^2 - 2
+```
+
+The Hermite polynomial of the physicists' convention, $H_1 = 2x$, with the
+same rules as `chebyshevT`. A negative degree stays unevaluated.
+
+```epsil
+hermiteH(4, x)
+// ➔ 16x^4 - 48x^2 + 12
+hermiteH(-1, x)
+// ➔ HermiteH(-1, x)
+```
+
+See also: [Hermite polynomials](https://en.wikipedia.org/wiki/Hermite_polynomials),
+[DLMF 18.3](http://dlmf.nist.gov/18.3).
+
+<MathJson name="HermiteH">
+
+`["HermiteH", n, x]`. In LaTeX: `\operatorname{HermiteH}(n, x)`.
+
+```json example
+["HermiteH", 4, "x"]
+// ➔ ["Add", ["Multiply", 16, ["Power", "x", 4]], ["Multiply", -48, ["Power", "x", 2]], 12]
+```
+
+</MathJson>
+
 ### hypergeometric1F1
 
-`(complex | infinity, complex | infinity, complex | infinity) -> number`
+`(a: broadcastable<complex | infinity>, b: broadcastable<complex | infinity>, z: broadcastable<complex | infinity>) -> number`
+
+- `a` — The numerator parameter. Sample: `1`.
+- `b` — The denominator parameter. Sample: `2`.
+- `z` — The argument; the value is 1 at z = 0. Sample: `1`.
 
 Kummer confluent hypergeometric function ₁F₁(a; b; z) = M(a, b, z).
+
+```epsil
+N(hypergeometric1F1(1, 2, 1))
+// ➔ 1.71828182845904523536
+```
+
+```epsil
+hypergeometric1F1(2, 2, x)
+// ➔ e^x
+```
 
 $M(a, b, z)$ is another notation for this function:
 
@@ -415,9 +660,24 @@ See also: [Confluent hypergeometric function](https://en.wikipedia.org/wiki/Conf
 
 ### hypergeometric2F1
 
-`(complex | infinity, complex | infinity, complex | infinity, complex | infinity) -> number`
+`(a: broadcastable<complex | infinity>, b: broadcastable<complex | infinity>, c: broadcastable<complex | infinity>, z: broadcastable<complex | infinity>) -> number`
+
+- `a` — The first numerator parameter. Sample: `1`.
+- `b` — The second numerator parameter. Sample: `1`.
+- `c` — The denominator parameter. Sample: `2`.
+- `z` — The argument; the value is 1 at z = 0, and complex on the cut z &gt; 1. Sample: `1/2`.
 
 Gauss hypergeometric function ₂F₁(a, b; c; z).
+
+```epsil
+N(hypergeometric2F1(1, 1, 2, 1/2))
+// ➔ 1.38629436111989061883
+```
+
+```epsil
+hypergeometric2F1(1, 2, 2, x)
+// ➔ 1 / (1 - x)
+```
 
 For $|z| < 1$ the function is the series
 
@@ -476,9 +736,19 @@ See also: [Hypergeometric function](https://en.wikipedia.org/wiki/Hypergeometric
 
 ### jacobiTheta
 
-`(number, complex | infinity, complex | infinity, number?) -> number`
+`(j: broadcastable<number>, z: broadcastable<complex | infinity>, tau: broadcastable<complex | infinity>, r: broadcastable<number>?) -> number`
+
+- `j` — The index j of the function, 1, 2, 3 or 4; another value stays unevaluated. Sample: `3`.
+- `z` — The argument z; θ₃ and θ₄ have period 1 in z. Sample: `0`.
+- `tau` — The lattice parameter τ, with Im(τ) &gt; 0; the nome is q = e^&#123;iπτ&#125;. Sample: `i`.
+- `r` — The order of the derivative in z; only 0 is implemented, another order stays unevaluated. Sample: `0`.
 
 Jacobi theta function θⱼ(z, τ), j ∈ &#123;1,2,3,4&#125;, nome q = e^&#123;iπτ&#125; (Fungrim convention).
+
+```epsil
+N(jacobiTheta(3, 0, i))
+// ➔ 1.08643481121330801458
+```
 
 For $\operatorname{Im}(\tau) > 0$,
 
@@ -492,12 +762,12 @@ The trigonometric argument is a multiple of $\pi z$, so the functions have
 period 1 in `z`. This is the convention of [Fungrim](https://fungrim.org)
 and mpmath, not the classical convention with period $\pi$.
 
-`N` computes the value in double precision. At `τ = i`, $\theta_3(0, i)$
+`N` computes the value to the engine precision. At `τ = i`, $\theta_3(0, i)$
 is $\pi^{1/4}/\Gamma(3/4)$:
 
 ```epsil
 [N(jacobiTheta(3, 0, i)), N(pi^(1/4) / gamma(3/4))]
-// ➔ [1.086434811213308,1.08643481121330801458]
+// ➔ [1.08643481121330801458,1.08643481121330801458]
 ```
 
 The optional fourth argument is the order of differentiation with respect
@@ -525,11 +795,102 @@ LaTeX: `\theta_j(z, \tau)`.
 
 </MathJson>
 
+### laguerreL
+
+`(degree: broadcastable<real>, broadcastable<complex>, broadcastable<complex>?) -> number`
+
+- `degree` — The degree n, at least 0; a negative or non-integer degree stays unevaluated. Sample: `3`.
+- argument 2 — With two arguments, the point x; with three, the parameter a of the generalized polynomial Lₙ⁽ᵃ⁾. Sample: `1/2`.
+- argument 3 — The point; a number gives the value, a symbol or an expression the expanded polynomial in it. Sample: `1/2`.
+
+Laguerre polynomial Lₙ(x) = Σₖ (−1)ᵏ C(n, k) xᵏ/k!; with three arguments, the generalized Laguerre polynomial Lₙ⁽ᵃ⁾(x) = Σₖ (−1)ᵏ C(n+a, n−k) xᵏ/k!, with LaguerreL(n, 0, x) = LaguerreL(n, x). A negative or non-integer degree stays unevaluated.
+
+```epsil
+laguerreL(2, x)
+// ➔ 1/2 * x^2 - 2x + 1
+```
+
+```epsil
+laguerreL(2, a, x)
+// ➔ 1/2 * a^2 + 1/2 * x^2 - a * x + 3/2 * a - 2x + 1
+```
+
+```epsil
+laguerreL(3, 1/2, 2)
+// ➔ -43/48
+```
+
+The Laguerre polynomial $L_n(x) = \sum_{k=0}^{n} (-1)^k \binom{n}{k} x^k/k!$,
+with the same rules as `chebyshevT`. A negative degree stays unevaluated.
+
+```epsil
+laguerreL(3, x)
+// ➔ -1/6 * x^3 + 3/2 * x^2 - 3x + 1
+laguerreL(3, 2)
+// ➔ -1/3
+```
+
+See also: [Laguerre polynomials](https://en.wikipedia.org/wiki/Laguerre_polynomials),
+[DLMF 18.3](http://dlmf.nist.gov/18.3).
+
+<MathJson name="LaguerreL">
+
+`["LaguerreL", n, x]`. In LaTeX: `\operatorname{LaguerreL}(n, x)`.
+
+```json example
+["LaguerreL", 3, "x"]
+// ➔ ["Add", ["Multiply", ["Rational", -1, 6], ["Power", "x", 3]], ["Multiply", ["Rational", 3, 2], ["Power", "x", 2]], ["Multiply", -3, "x"], 1]
+```
+
+</MathJson>
+
+### legendreP
+
+`(degree: broadcastable<real>, x: broadcastable<complex>) -> number`
+
+- `degree` — The degree n; a negative degree gives P₋ₙ = Pₙ₋₁. A non-integer degree stays unevaluated. Sample: `3`.
+- `x` — The point; a number gives the value, a symbol or an expression the expanded polynomial in it. Sample: `1/2`.
+
+Legendre polynomial Pₙ(x), with P₀ = 1, P₁ = x and (n+1)Pₙ₊₁ = (2n+1)x Pₙ − n Pₙ₋₁. P₋ₙ = Pₙ₋₁.
+
+```epsil
+legendreP(2, x)
+// ➔ 3/2 * x^2 - 1/2
+```
+
+The Legendre polynomial, with the same rules as `chebyshevT`. A negative
+degree gives $P_{-n} = P_{n-1}$.
+
+```epsil
+legendreP(3, x)
+// ➔ 5/2 * x^3 - 3/2 * x
+legendreP(3, 1/3)
+// ➔ -11/27
+N(legendreP(2, x))
+// ➔ 1.5 * x^2 - 0.5
+```
+
+See also: [Legendre polynomials](https://en.wikipedia.org/wiki/Legendre_polynomials),
+[DLMF 18.3](http://dlmf.nist.gov/18.3).
+
+<MathJson name="LegendreP">
+
+`["LegendreP", n, x]`. In LaTeX: `\operatorname{LegendreP}(n, x)`.
+
+```json example
+["LegendreP", 3, "x"]
+// ➔ ["Add", ["Multiply", ["Rational", 5, 2], ["Power", "x", 3]], ["Multiply", ["Rational", -3, 2], "x"]]
+```
+
+</MathJson>
+
 ### logBarnesG
 
-`(complex | infinity) -> number`
+`(broadcastable<complex | infinity>) -> number`
 
-The logarithm of the Barnes G-function, continued analytically with `LogGamma`: its imaginary part is not principal on the negative axis. −∞ at the zeros of G, the non-positive integers.
+- argument 1 — The argument; the value is `-oo` at the non-positive integers. Sample: `5`.
+
+The logarithm of the Barnes G-function, continued analytically with `logGamma`: its imaginary part is not principal on the negative axis. −∞ at the zeros of G, the non-positive integers.
 
 ```epsil
 logBarnesG(5)
@@ -564,9 +925,11 @@ N(logBarnesG(-2.5))
 
 ### logGamma
 
-`(complex | infinity) -> number`
+`(broadcastable<complex | infinity>) -> number`
 
-The analytic continuation of ln Γ(z), with its branch cut on (−∞, 0]; not `GammaLn`, the principal logarithm of Γ(z), which jumps by 2πi across the zeros of Im Γ.
+- argument 1 — The argument; the value is `+oo` at the poles of Γ, the non-positive integers. Sample: `5`.
+
+The analytic continuation of ln Γ(z), with its branch cut on (−∞, 0]; not `gammaLn`, the principal logarithm of Γ(z), which jumps by 2πi across the zeros of Im Γ.
 
 ```epsil
 logGamma(5)
@@ -598,7 +961,7 @@ a multiple of $2\pi i$:
 N(gammaLn(-1.5))
 // ➔ 0.860047015376481014511
 N(logGamma(-1.5))
-// ➔ (0.8600470153764792 - 6.283185307179586i)
+// ➔ (0.860047015376481014511 - 6.28318530717958647693i)
 ```
 
 `polyGamma(-1, z)` is `logGamma(z)`:
@@ -627,23 +990,51 @@ polyGamma(-1, z)
 
 ### logIntegral
 
-`(complex | infinity) -> number`
+`(broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The argument; the value is 0 at 0 and `-oo` at 1, and a negative or non-real number stays unevaluated. Sample: `10`.
 
 Logarithmic integral li(x) = PV ∫₀ˣ dt/ln t = Ei(ln x).
+
+```epsil
+N(logIntegral(10))
+// ➔ 6.16559950478729793752
+```
+
+```epsil
+logIntegral(1)
+// ➔ -oo
+```
 
 <MathJson name="LogIntegral" latex={["\\operatorname{li}"]} />
 
 ### polyLog
 
-`(complex | infinity, complex | infinity) -> number`
+`(s: broadcastable<complex | infinity>, z: broadcastable<complex | infinity>) -> number`
+
+- `s` — The order s. Sample: `2`.
+- `z` — The argument; the value is 0 at z = 0, ζ(s) at z = 1 when s &gt; 1, and complex on the cut z &gt; 1. Sample: `1/2`.
 
 Polylogarithm Liₛ(z) = Σ_&#123;k≥1&#125; zᵏ/kˢ, at any real or complex order s.
+
+```epsil
+polyLog(2, 1)
+// ➔ 1/6 * pi^2
+```
+
+```epsil
+N(polyLog(2, 1/2))
+// ➔ 0.582240526465012505903
+```
 
 <MathJson name="PolyLog" latex={["\\operatorname{Li}"]} />
 
 ### stieltjesGamma
 
-`(integer, number?) -> number`
+`(n: broadcastable<integer>, a: broadcastable<number>?) -> number`
+
+- `n` — The index n, at least 0; a negative index stays unevaluated. Sample: `1`.
+- `a` — The shift a, 1 by default; the value is `~oo` at a non-positive integer. Sample: `1/2`.
 
 Generalized Stieltjes constants γₙ(a), the Laurent coefficients of ζ(s, a) at s = 1: ζ(s, a) = 1/(s−1) + Σₙ (−1)ⁿ γₙ(a)(s−1)ⁿ/n!. StieltjesGamma(n) is γₙ = γₙ(1), and γ₀ is Euler's constant.
 

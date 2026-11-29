@@ -364,7 +364,20 @@ category.
 
 `(value, value) -> value`
 
+- argument 1 — A unit, a unit name or a string such as `"km/h"`. Sample: `"km"`.
+- argument 2 — A unit, a unit name or a string such as `"km/h"`. Sample: `"mi"`.
+
 Check if two units have the same dimension and convert into each other (`dB` and `Np` do, `dB` and `percent` do not)
+
+```epsil
+isCompatibleUnit(km, mi)
+// ➔ true
+```
+
+```epsil
+isCompatibleUnit("km", "s")
+// ➔ false
+```
 
 Two units are compatible when they have the same dimension vector (see
 [`unitDimension`](#unitdimension)). The units are unit symbols or compound
@@ -392,9 +405,22 @@ isCompatibleUnit(m/s, km/h)
 
 ### quantity
 
-`(value, value) -> quantity`
+`(magnitude: value, unit: value) -> quantity`
+
+- `magnitude` — The numeric value, in the unit that follows. Sample: `3`.
+- `unit` — The unit, a unit name or a string such as `"km/h"`; a compound unit whose factors cancel gives a plain number. Sample: `"m"`.
 
 A value paired with a physical unit
+
+```epsil
+quantity(3, m) + quantity(50, cm)
+// ➔ 3.5 m
+```
+
+```epsil
+quantity(30, "km/h")
+// ➔ 30 km/h
+```
 
 The unit is a unit symbol or a compound unit: a product, quotient or power
 of unit symbols (see [Supported units](#supported-units)). A compound unit
@@ -493,7 +519,14 @@ the `\qty` and `\SI` commands of `siunitx`: `9.8\,\mathrm{m/s^{2}}`. See
 
 `(value) -> value`
 
+- argument 1 — The quantity; a value that is not a quantity leaves the call unevaluated. Sample: `quantity(3, m)`.
+
 Extract the numeric value from a quantity
+
+```epsil
+quantityMagnitude(quantity(3, m))
+// ➔ 3
+```
 
 ```epsil
 [quantityMagnitude(quantity(3.5, m)), quantityMagnitude(speedOfLight)]
@@ -515,7 +548,14 @@ Extract the numeric value from a quantity
 
 `(value) -> value`
 
+- argument 1 — The quantity; a value that is not a quantity leaves the call unevaluated. Sample: `quantity(3, m)`.
+
 Extract the unit from a quantity
+
+```epsil
+quantityUnit(quantity(3, m))
+// ➔ m
+```
 
 The unit is a unit symbol or a compound unit expression.
 
@@ -541,9 +581,22 @@ quantityUnit(quantity(9.8, m/s^2))
 
 ### unitConvert
 
-`(value, value) -> value`
+`(quantity: value, unit: value) -> value`
+
+- `quantity` — The quantity to convert. Sample: `quantity(5, km)`.
+- `unit` — The target unit, a unit name or a string such as `"km/h"`; a unit of another dimension is an error. Sample: `"m"`.
 
 Convert a quantity to a different compatible unit
+
+```epsil
+unitConvert(quantity(5, km), m)
+// ➔ 5000 m
+```
+
+```epsil
+unitConvert(quantity(1, h), "min")
+// ➔ 60 min
+```
 
 The target unit is a unit symbol or a compound unit, written as a name or
 as a string (see [Supported units](#supported-units)). A conversion to a unit of
@@ -594,7 +647,19 @@ unitConvert(quantity(180, deg), rad)
 
 `(value) -> value`
 
+- argument 1 — The unit, a unit name or a string such as `"km/h"`; the result lists its exponents of length, mass, time, current, temperature, amount, luminous intensity and currency. Sample: `"N"`.
+
 Return the dimension vector of a unit
+
+```epsil
+unitDimension(N)
+// ➔ [1,1,-2,0,0,0,0,0]
+```
+
+```epsil
+unitDimension("km/h")
+// ➔ [1,0,-1,0,0,0,0,0]
+```
 
 The dimension vector has eight exponents:
 `[length, mass, time, current, temperature, amount, luminosity, currency]`.
@@ -623,7 +688,14 @@ compound unit, written as a name or as a string.
 
 `(value) -> value`
 
+- argument 1 — The quantity; it is returned unchanged when no named unit has its dimension, or when it is not a quantity. Sample: `quantity(1, kg * m / s^2)`.
+
 Simplify a quantity unit to a named derived unit if possible
+
+```epsil
+unitSimplify(quantity(1, kg * m / s^2))
+// ➔ 1 N
+```
 
 The result is a named derived SI unit when one has the dimension of the
 unit and the scale factor 1. When there is none, the quantity is returned

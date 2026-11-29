@@ -157,15 +157,15 @@ f(a + 1)
 
 ## Comparing expressions
 
-The `==` operator compares **values**. It can use a tolerance, and it
-approximates an exact value when that is necessary. The `===` operator
-compares the expressions as they are **written** (after canonicalization).
-It never uses a tolerance and never reads the value of a declared or assigned
-name.
+The `==` operator compares **values**. It approximates an exact value when
+the other operand is a float, and it uses no tolerance: `1e-12 == 0` is
+`false`. The `===` operator compares the expressions as they are
+**written** (after canonicalization). It never evaluates and never reads the
+value of a declared or assigned name.
 
 ```epsil
-(sqrt(2) == 1.4142135623730951, sqrt(2) === 1.4142135623730951)
-// ➔ (true, false)
+(sin(pi) == 0, sin(pi) === 0, 1e-12 == 0, 1e-12 > 0)
+// ➔ (true, false, false, true)
 ```
 
 ```epsil
@@ -714,7 +714,7 @@ let c: character = "a"
 type(c)
 // ➔ TypeFrom("character")
 let d: character = "ab"
-// ➔ error: Type error: The value ""ab"" of type "string" is not compatible with the declared type "character" in `let d: character = "ab"`
+// ➔ error: Type error: The value "ab" of type "string" is not compatible with the declared type "character" in `let d: character = "ab"`
 function f(c: character) { c }
 let s = "a"
 f(s)
@@ -893,9 +893,9 @@ follows from what the function does:
   `a` and `b`.
 
   ```epsil
-  union({1}, "ab")
+  union(set(1), "ab")
   // ➔ Set(1, "b", "a")
-  setMinus({1, "ab"}, "ab")
+  setMinus(set(1, "ab"), "ab")
   // ➔ Set(1)
   ```
 
@@ -964,14 +964,20 @@ An **annotated expression** carries metadata that does not change what the
 expression means: the color or size of its text, a tooltip, a link. It can
 annotate a string, and also a variable, an operator or a function, for
 instance to highlight part of a formula. In LaTeX, `\textcolor` makes an
-annotated expression. Annotated expressions are like the attributed strings
-of other systems. See [`Annotated`](#annotated).
+annotated expression: `\textcolor{blue}{\pi}` is
+`["Annotated", "Pi", {"dict": {"color": "blue"}}]`. Annotated expressions are
+like the attributed strings of other systems. See [`Annotated`](#annotated).
+
+An annotated expression evaluates to the expression without its metadata, and
+`parse` evaluates what it reads, so `parse(#"\textcolor{blue}{\pi}"#)` is
+`pi`. A held annotated expression keeps its metadata, and its LaTeX applies
+it:
 
 ```epsil
 parse(#"\textcolor{blue}{\pi}"#)
-// ➔ Annotated(pi, {"color" -> "blue"})
-Latex(parse(#"\textcolor{blue}{\pi}"#))
-// ➔ "\textcolor{blue}{\pi}"
+// ➔ pi
+Latex(Hold(Annotated(pi, {"color" -> "blue"})))
+// ➔ "\mathrm{Hold}(\textcolor{blue}{\pi})"
 ```
 
 When `\textcolor` (or `\color`) wraps an operator alone, such as `=` in
@@ -982,22 +988,19 @@ operand, such as `\textcolor{red}{x + 1}`, is still annotated.
 ```epsil
 parse(#"x \textcolor{red}{=} y"#)
 // ➔ x == y
-parse(#"\textcolor{red}{x + 1}"#)
-// ➔ Annotated(x + 1, {"color" -> "red"})
 ```
 
 ### Text expressions
 
 A `Text` expression is a sequence of strings, annotated expressions and other
 `Text` expressions: formatted text, such as the result of parsing
-`\text{Hello \textbf{world}}`. In LaTeX, the elements of a `Text` expression
-are serialized one by one, each with the commands of its formatting.
+`\text{Hello \textbf{world}}`. In LaTeX, the elements of a held `Text`
+expression are serialized one by one, each with the commands of its
+formatting.
 
 ```epsil
-parse(#"\text{Hello \textcolor{blue}{world}}"#)
-// ➔ Text("Hello ", Annotated("world", {"color" -> "blue"}))
-Latex(parse(#"\text{Hello \textcolor{blue}{world}}"#))
-// ➔ "\text{Hello }\textcolor{blue}{\text{world}}"
+Latex(Hold(Text("Hello ", Annotated("world", {"color" -> "blue"}))))
+// ➔ "\mathrm{Hold}(\text{Hello }\textcolor{blue}{\text{world}})"
 ```
 
 A `String` converts each of its arguments to text and joins them, so the
@@ -1028,6 +1031,8 @@ category.
 ### about
 
 `(any) -> dictionary<any>`
+
+- argument 1 — The expression to describe; it is not evaluated, so a name describes its definition. Sample: `pi`.
 
 Return information about an expression as a dictionary: its kind (symbol, constant, function, number, string, expression), its static type and, when applicable, its name, value, signature, clause listing, attributes (the algebraic flags and `lazy`), description, examples, keywords, wikidata and url.
 
@@ -1075,6 +1080,8 @@ about(pi)["type"]
 ### angle
 
 `(any+) -> number`
+
+- arguments 1, … — A point of the angle, in order; the vertex is the middle one of three. Sample: `A`.
 
 Angle mark / measure (`\angle ABC`, `\varangle XYZ`, `∠ABC`) — opaque typed head; not evaluated.
 
@@ -1143,6 +1150,9 @@ In LaTeX, this is `\mathrm{circumference} = 2 \cdot \textcolor{blue}{\pi} \cdot 
 ### apply
 
 `(name: any, arguments: any*) -> unknown`
+
+- `name` — The function: a name or a function literal; another expression is read as a function of its free variables. Sample: `sqrt`.
+- `arguments` — An argument; a function literal with scalar parameters maps over a list argument. Sample: `16`.
 
 Apply a function to a list of arguments
 
@@ -1216,13 +1226,28 @@ a product when `f_1` has a value. With `w_1 = 2` and `w_2 = 3`:
 
 MathJSON `ApplyWhole` · `(name: any, arguments: any*) -> unknown`
 
+- `name` — The function: a name or a function literal. Sample: `x => (x, x)`.
+- `arguments` — An argument, bound whole: a list argument is not mapped over. Sample: `[1, 2]`.
+
 Apply a function to arguments, each bound whole (engine-internal).
+
+```epsil
+applyWhole(x => (x, x), [1, 2])
+// ➔ ([1,2], [1,2])
+```
 
 ### arbitraryConstant
 
 `(integer) -> number`
 
+- argument 1 — The index `k` of the constant, a positive integer; the same index is the same value. Sample: `1`.
+
 ArbitraryConstant(k): an arbitrary number, the k-th of a result: a constant of integration, the free parameter of an identity. Inside one result, two calls with the same index are the same value, and two calls with different indexes are independent. It has no value.
+
+```epsil
+arbitraryConstant(1) - arbitraryConstant(1)
+// ➔ 0
+```
 
 `arbitraryConstant(k)` is any number, such as a constant of integration, and
 `arbitraryInteger(k)` any integer, such as the parameter of a family of
@@ -1259,11 +1284,20 @@ know the command needs `\newcommand{\constant}[1]{#1}`.
 
 MathJSON `ArbitraryInteger` · `(integer) -> integer`
 
+- argument 1 — The index `k` of the integer, a positive integer; the same index is the same value. Sample: `1`.
+
 ArbitraryInteger(k): an arbitrary integer, the k-th of a result: the parameter of a family of roots, of a diophantine or a congruence solution. Inside one result, two calls with the same index are the same value, and two calls with different indexes are independent. It has no value.
+
+```epsil
+solve(sin(x) == 0, x)
+// ➔ [pi * ArbitraryInteger(1)]
+```
 
 ### arc
 
 `(any+) -> number`
+
+- arguments 1, … — A point of the arc, in order. Sample: `A`.
 
 Arc / wide-hat accent measure (`\widehat{ABC}`) — opaque typed head; not evaluated.
 
@@ -1278,7 +1312,7 @@ arc(A, B, C)
 
 `(any) -> unknown`
 
-Assert that a value is present: return it unchanged, or an `expected-present` error when it is ABSENT (`Missing`, `NaN`, or a point whose coordinates are all `NaN`). `Nothing` is the value of an empty block, not an absent datum, and passes through; an error operand propagates. Epsil spells it `x?!`. Only the value itself is checked, never the cells of a collection.
+Assert that a value is present: return it unchanged, or an `expected-present` error when it is ABSENT (`missing`, `NaN`, or a point whose coordinates are all `NaN`). `nothing` is the value of an empty block, not an absent datum, and passes through; an error operand propagates. Epsil spells it `x?!`. Only the value itself is checked, never the cells of a collection.
 
 ```epsil
 [1, 2][1]?!
@@ -1362,6 +1396,8 @@ LaTeX, `\operatorname{double}(x) \coloneq 2x` and
 
 `(any) scope -> string`
 
+- argument 1 — The predicate to assume, such as an inequality or a membership; another expression gives "not-a-predicate". Sample: `x > 0`.
+
 Record an assumption about a symbol. Evaluates to the outcome as a string: "ok", "tautology", "contradiction", "not-a-predicate" or "internal-error".
 
 ```epsil
@@ -1401,9 +1437,17 @@ an argument that is not a predicate is not an error.
 
 ### baseForm
 
-`(T, (number | string)?) -> T where T: number`
+`(x: T, base: (number | string)?) -> T where T: number`
 
-`BaseForm(expr, base=10)`
+- `x` — The number. Sample: `255`.
+- `base` — The base in which the number is written, 10 by default; a symbol for a symbolic base. Sample: `16`.
+
+BaseForm(x, base): the number `x` unchanged, marked to be written in `base` (10 by default). In LaTeX, a numeral with a base subscript, `10111_2` or `161_b`, parses to it.
+
+```epsil
+baseForm(23, 2)
+// ➔ 23
+```
 
 `baseForm` evaluates to the number it represents, so a number written in a
 base takes part in arithmetic. The base is an integer from 2 to 36, 10 by
@@ -1420,11 +1464,12 @@ baseForm(11, 2) * baseForm(5, 2)
 
 In LaTeX, a numeral with an integer subscript, such as `10111_2` or
 `2748_{16}`, is parsed as `BaseForm` when every digit is valid in the base.
-Otherwise it stays a `Subscript`.
+Otherwise it stays a `Subscript`. `parse` evaluates the `BaseForm`, which
+gives its value.
 
 ```epsil
 parse("10111_2")
-// ➔ BaseForm(23, 2)
+// ➔ 23
 parse("19_2")
 // ➔ Subscript(19, 2)
 let q = parse("11_8 - 3_8 = 6_8")
@@ -1438,7 +1483,7 @@ be solved:
 
 ```epsil
 parse("161_b")
-// ➔ BaseForm(b^2 + 6b + 1, b)
+// ➔ b^2 + 6b + 1
 let e = parse("161_b + 134_b = 315_b")
 solve(e, b)
 // ➔ [0,8]
@@ -1699,9 +1744,14 @@ BuiltinFunction("Sqrt")(16)
 
 ### canonicalForm
 
-`(any, symbol*) -> any`
+`(any, (string | symbol)*) -> any`
 
-Return the canonical form of an expression Can be used to sort arguments of an expression.
+- argument 1 — The expression, as written; with no form, its full canonical form is returned. Sample: `1 + x`.
+- arguments 2, … — A canonical form to apply: "InvisibleOperator", "Number", "Multiply", "Add", "Power", "Divide", "Flatten" or "Order". Sample: `"Order"`.
+
+Return the canonical form of an expression.
+
+Can be used to sort arguments of an expression.
 
 Sorting arguments of commutative functions is a weak form of canonicalization that can be useful in some cases, for example to accept "x+1" and "1+x" while rejecting "x+1" and "2x-x+1"
 
@@ -1758,7 +1808,9 @@ The `canonical` option of `ce.parse()` and `ce.expr()` takes the same forms.
 
 `(character | string) -> string`
 
-CaseFold(s): a case-folded form of `s`, for case-insensitive comparison — `CaseFold(a) == CaseFold(b)` tests equality ignoring case. An approximation of Unicode full case folding.
+- argument 1 — The text to fold. Sample: `"Straße"`.
+
+CaseFold(s): a case-folded form of `s`, for case-insensitive comparison — `caseFold(a) == caseFold(b)` tests equality ignoring case. An approximation of Unicode full case folding.
 
 ```epsil
 caseFold("Straße")
@@ -1810,6 +1862,8 @@ some Turkic and Lithuanian sequences.
 ### characterFrom
 
 `(character | string) -> character`
+
+- argument 1 — The text of exactly one character (one grapheme cluster). Sample: `"é"`.
 
 CharacterFrom(s): the character `s` denotes. `s` must be exactly one user-perceived character (one grapheme cluster) after NFC normalization; an empty or multi-character string is an error.
 
@@ -1867,6 +1921,8 @@ written in this form too.
 ### characters
 
 `(character | string) -> list<character>`
+
+- argument 1 — The text to split; an empty string gives `[]`. Sample: `"héllo"`.
 
 Characters(s): split a string into a list of user-perceived characters (grapheme clusters). Synonym: GraphemeClusters. For stable integer decompositions see UnicodeScalars, Utf8 and Utf16. A non-string argument leaves the expression unevaluated.
 
@@ -1930,7 +1986,7 @@ form.
 
 `(any+) -> unknown`
 
-Return the first operand that is not ABSENT (`Missing`, `NaN`, or a point whose coordinates are all `NaN`), evaluated left-to-right. If every operand is absent, the last operand’s value is returned verbatim (still absent). `Nothing` passes through without selecting a fallback.
+Return the first operand that is not ABSENT (`missing`, `NaN`, or a point whose coordinates are all `NaN`), evaluated left-to-right. If every operand is absent, the last operand’s value is returned verbatim (still absent). `nothing` passes through without selecting a fallback.
 
 ```epsil
 Coalesce(missing, NaN, 3, 4)
@@ -1949,7 +2005,9 @@ Type annotation (`a : b`) — opaque typed head.
 
 MathJSON `Composition` · `(function*) -> function`
 
-The composition of functions, applied right to left: `Composition(f, g, h)(x)` is `f(g(h(x)))`
+- arguments 1, … — A step of the composition; the rightmost step is applied first, and no step gives the identity function. Sample: `sin`.
+
+The composition of functions, applied right to left: `composition(f, g, h)(x)` is `f(g(h(x)))`
 
 ```epsil
 composition(sin, exp)(0)
@@ -1965,6 +2023,9 @@ composition(f, g)(x)
 
 MathJSON `Conforms` · `(subject: any, protocols: string+) -> boolean`
 
+- `subject` — The value whose type is tested, or a type value to test that type. Sample: `"abc"`.
+- `protocols` — The name of a protocol; an unknown name is an error. Sample: `"Copyable"`.
+
 True iff the subject conforms to EVERY named protocol. A `type` VALUE subject asks whether that type conforms (the branch is unambiguous because the `type` primitive itself declares no conformances); any other subject is evaluated once and its precise type is asked. This is the lowering of the Epsil `x is Hashable & Comparable` test. A valueless or unresolved subject stays symbolic; an unknown protocol name is an error; an Error-valued subject answers `False` (the `error` type declares no conformances). Conformance is monotone but late-bound: the answer reflects the registry at the moment of evaluation.
 
 ```epsil
@@ -1977,7 +2038,7 @@ conforms("abc", "Copyable")
 
 `(symbol, type: (string | symbol)?, value: any?, attributes: dictionary<any>?) scope -> any`
 
-Declare a symbol in the current scope, optionally assigning a type and an initial value. An optional trailing attributes dictionary (with keys `type`, `value`, `constant` and `holdUntil`) can further describe the definition, e.g. to declare a constant. With a value, evaluates to that value; otherwise evaluates to `Nothing`.
+Declare a symbol in the current scope, optionally assigning a type and an initial value. An optional trailing attributes dictionary (with keys `type`, `value`, `constant` and `holdUntil`) can further describe the definition, e.g. to declare a constant. Another key in that dictionary is the error `invalid-declaration-attribute`: a dictionary given as the initial value is the `value` attribute, or is followed by an attributes dictionary. With a value, evaluates to that value; otherwise evaluates to `nothing`.
 
 ```epsil
 let x: integer = 5
@@ -2053,7 +2114,7 @@ JavaScript, see [`ce.declare()`](/compute-engine/guides/augmenting/).
 
 `(target: string | symbol, protocols: any, whereClauseOrImplementation: any?, implementation: dictionary<any>?) scope -> nothing`
 
-Declare that a type CONFORMS to one or more protocols — the lowering of the Epsil `type string is Hashable & Comparable` statement. The target rides as a type-expression string and must be named and ground (not a union, an anonymous structural type or a `type alias` name); the protocols ride as a `List` of names. An optional trailing dictionary carries the implementation block, member name -&gt; function literal (property handlers under the mangled keys `__get__x` / `__set__x`); it may only accompany a SINGLE protocol. A CONDITIONAL conformance carries, ahead of that block, the source text of its trailing `where` clause as a string: the target is then a head pattern naming the variables the clause binds (`list<T>` with `"where T is Comparable"`). Conformance is monotone — it can be added but never removed — and a re-declaration is a no-op. Evaluates to `Nothing`.
+Declare that a type CONFORMS to one or more protocols — the lowering of the Epsil `type string is Hashable & Comparable` statement. The target rides as a type-expression string and must be named and ground (not a union, an anonymous structural type or a `type alias` name); the protocols ride as a `List` of names. An optional trailing dictionary carries the implementation block, member name -&gt; function literal (property handlers under the mangled keys `__get__x` / `__set__x`); it may only accompany a SINGLE protocol. A CONDITIONAL conformance carries, ahead of that block, the source text of its trailing `where` clause as a string: the target is then a head pattern naming the variables the clause binds (`list<T>` with `"where T is Comparable"`). Conformance is monotone — it can be added but never removed — and a re-declaration is a no-op. Evaluates to `nothing`.
 
 ```epsil
 protocol Copyable {}
@@ -2063,9 +2124,9 @@ type string is Copyable
 
 ### DeclareProtocol
 
-`(string | symbol, members: dictionary<any>?, parents: any?) scope -> nothing`
+`(string | symbol, members: dictionary<any>?, parents: any?, attributes: dictionary<any>?) scope -> nothing`
 
-Declare a PROTOCOL: a set of function and property requirements a type may declare itself to satisfy. Protocols are engine-global (not lexically scoped) and are NOT types, so this is only valid at the top level of a program. The name is a symbol (or a string); the optional members ride as a dictionary of `member -> ["Pair", "function"|"readonly"|"readwrite", signature]`, with the signature as a type-expression string. A `function` member's first parameter must be typed `Self`, the substitution token standing for the conforming type. A protocol with no members is a SEMANTIC protocol (a marker). An optional third operand `["List", parent, …]` names the protocols this one EXTENDS: a type that conforms to it conforms to each of them, and its implementation block may implement their members. The members operand is then required (`["Dictionary"]` when there are none). Evaluates to `Nothing`.
+Declare a PROTOCOL: a set of function and property requirements a type may declare itself to satisfy. Protocols are engine-global (not lexically scoped) and are NOT types, so this is only valid at the top level of a program. The name is a symbol (or a string); the optional members ride as a dictionary of `member -> ["Pair", "function"|"readonly"|"readwrite", signature]`, with the signature as a type-expression string. A `function` member's first parameter must be typed `Self`, the substitution token standing for the conforming type. A protocol with no members is a SEMANTIC protocol (a marker). An optional third operand `["List", parent, …]` names the protocols this one EXTENDS: a type that conforms to it conforms to each of them, and its implementation block may implement their members. The members operand is then required (`["Dictionary"]` when there are none). An optional fourth operand documents the protocol: `["Dictionary", description: string, members: ["Dictionary", member: string]]` (the `///` comments of an Epsil `protocol` statement); the two operands before it are then required. Evaluates to `nothing`.
 
 ```epsil
 protocol Area { function area(self: Self) -> number }
@@ -2079,7 +2140,7 @@ area(square(3))
 
 `(string | symbol, any*) scope -> nothing`
 
-Declare a SUM TYPE: N nominal variants plus the transparent union that names them, in one statement — the lowering of the Epsil sugar `type node = lit(num: number) | plus(op1: node, op2: node)`. The name is a symbol (or a string); each variant is a `["Tuple", name, payload]` pair whose payload is a type string (`"nothing"` for a nullary variant). An optional attributes dictionary at operand 1 — ahead of the variants — carries `typeParams -> "T"` for a generic sum, whose parameters are distributed to each variant by usage. The sum name is forward-registered before the variants are declared, so a payload may name it bare. A variant name that already names a type, is reserved, or is a builtin is rejected and NOTHING is declared. Types are engine-global, so this is only valid at the top level of a program. Evaluates to `Nothing`.
+Declare a SUM TYPE: N nominal variants plus the transparent union that names them, in one statement — the lowering of the Epsil sugar `type node = lit(num: number) | plus(op1: node, op2: node)`. The name is a symbol (or a string); each variant is a `["Tuple", name, payload]` pair whose payload is a type string (`"nothing"` for a nullary variant). An optional attributes dictionary at operand 1 — ahead of the variants — carries `typeParams -> "T"` for a generic sum, whose parameters are distributed to each variant by usage. The sum name is forward-registered before the variants are declared, so a payload may name it bare. A variant name that already names a type, is reserved, or is a builtin is rejected and NOTHING is declared. Types are engine-global, so this is only valid at the top level of a program. Evaluates to `nothing`.
 
 ```epsil
 type shape = circle(r: number) | square(s: number)
@@ -2093,7 +2154,7 @@ match square(3) {
 
 `(string | symbol, type: string | symbol | type, attributes: dictionary<any>?) scope -> nothing`
 
-Declare a type. Types are engine-global (not lexically scoped), so this is only valid at the top level of a program — inside a block or function body it is an error. The name is a symbol (or a string) and the type a string holding a type expression, e.g. `"tuple<x: integer, y: integer>"`. The type is nominal by default; an optional trailing attributes dictionary with `alias -> True` makes it a structural alias instead, and an additional `typeParams -> "T, U: number"` entry makes it a GENERIC alias whose uses must be applied (`Pair<integer>`). The declaration also mints a value constructor of the same name — `["point", 1, 2]`, an inert tagged value for a nominal type, a checked identity for an alias — except for a `record` body, which mints none. Evaluates to `Nothing`.
+Declare a type. Types are engine-global (not lexically scoped), so this is only valid at the top level of a program — inside a block or function body it is an error. The name is a symbol (or a string) and the type a string holding a type expression, e.g. `"tuple<x: integer, y: integer>"`. The type is nominal by default; an optional trailing attributes dictionary with `alias -> True` makes it a structural alias instead, and an additional `typeParams -> "T, U: number"` entry makes it a GENERIC alias whose uses must be applied (`Pair<integer>`). The declaration also mints a value constructor of the same name — `["point", 1, 2]`, an inert tagged value for a nominal type, a checked identity for an alias — except for a `record` body, which mints none. Evaluates to `nothing`.
 
 ```epsil
 type point = tuple<x: number, y: number>
@@ -2205,7 +2266,10 @@ in square brackets is read back as a `List`, not as the sequence.
 
 ### digitsFrom
 
-`(character | string, (character | integer | string)?) -> integer`
+`(s: character | string, base: (character | integer | string)?) -> integer`
+
+- `s` — The digits, with an optional sign; with a base, a digit not valid in it is an error; without one, the longest prefix of decimal digits is read (a 0x or 0b prefix is accepted), and text with none gives `NaN`. Sample: `"ff"`.
+- `base` — The base, from 2 to 36, 10 by default; a numeric string is read as a number. Sample: `16`.
 
 Return an integer representation of the string `s` in base `base`.
 
@@ -2270,6 +2334,9 @@ See also [`integerString`](#integerstring), [`baseForm`](#baseform) and
 
 `(expression<ErrorCode> | string, expression?) -> nothing`
 
+- argument 1 — The nature of the error: a code string, or an `ErrorCode` expression with arguments. Sample: `"oops"`.
+- argument 2 — The context of the error, such as the expression where it occurs. Sample: `x + 1`.
+
 Represent an error expression.
 
 ```epsil
@@ -2321,6 +2388,8 @@ Structured error code with optional arguments.
 
 `(any) -> unknown`
 
+- argument 1 — The expression to evaluate. Sample: `x + x`.
+
 Evaluate an expression.
 
 ```epsil
@@ -2346,7 +2415,11 @@ See [Exact and numeric evaluation](/compute-engine/guides/numeric-evaluation/).
 
 ### evaluateAt
 
-`(function, lower: expression, upper: expression) -> unknown`
+`(f: function, lower: expression, upper: expression?) -> unknown`
+
+- `f` — The function, or an expression of its free variables. Sample: `x => x^2`.
+- `lower` — The lower bound; without `upper`, the point at which `f` is evaluated. Sample: `1`.
+- `upper` — The upper bound: the result is `f(upper) - f(lower)`. Sample: `3`.
 
 Evaluate a function at one point or between two bounds.
 
@@ -2420,15 +2493,20 @@ which evaluates to `6`.
 
 ### findRoot
 
-MathJSON `FindRoot` · `(any, any, dictionary?) -> dictionary`
+MathJSON `FindRoot` · `(equations: any, params: any, options: dictionary?) -> dictionary`
 
-FindRoot(equations, params): numerically find parameter values that zero the residuals. `equations` is an equation (`lhs == rhs`), a bare residual expression (read as `= 0`), or a list of either. `params` is a list of specs (a bare symbol, `(a, a0)`, or `(a, a0, lo, hi)` with box constraints), matching `FindFit`. Returns a record &#123;parameters, converged, stationary, residualNorm, iterations&#125;.
+- `equations` — An equation, a residual expression read as `= 0`, or a list of either. Sample: `x^2 - 2`.
+- `params` — The list of parameter specs: a symbol, `(a, a0)` with a start value, or `(a, a0, lo, hi)` with bounds. Sample: `[(x, 1)]`.
+- `options` — The options of the search; an unknown key is an error. Sample: `{global -> {x -> [0, 2]}}`.
+  - `global` (`dictionary<list<real>>`) — The parameters (at most two) to search over a range `[lo, hi]` or `[lo, hi, step]` for the lowest sum of squared residuals. Sample: `{x -> [0, 2]}`.
+
+FindRoot(equations, params): numerically find parameter values that zero the residuals. `equations` is an equation (`lhs == rhs`), a bare residual expression (read as `= 0`), or a list of either. `params` is a list of specs (a bare symbol, `(a, a0)`, or `(a, a0, lo, hi)` with box constraints), matching `findFit`. Returns a record &#123;parameters, converged, stationary, residualNorm, iterations&#125;.
 
 `converged` is true only at a root: every residual is within the engine's tolerance scaled by its own equation, `|r_i| ≤ tolerance · (1 + Σ_j |J_ij| · max(1, |θ_j|))`, with `J` the Jacobian and `θ` the parameters, so a minimum of the sum of squared residuals that is not a root (`a^2 + 1 = 0`) is `converged: False`.
 
 When the residual is above `tolerance`, the residual itself must confirm the Jacobian term: with each parameter moved by `±2 · tolerance · max(1, |θ_j|)` toward and away from the zero, the change of the residual is the change the Jacobian predicts to within half, and the residual reaches `tolerance`, changes sign, or touches 0 to within the rounding of the parameters. So a steep equation with no root (`2 - sin(10^18 a) = 0`) is not `converged` either.
 
-`stationary` is the solver's own stop test, true at such a minimum too; a stacked system of data rows next to an equation reads it as `FindFit` reads `converged`. An optional third argument is the options dictionary of `FindFit`: `{global: {b: [lo, hi]}}` searches the named parameters (at most two) over the range for the lowest sum of squared residuals of the whole system; the constant phase coefficients of the equations (`3.22` in `cos(3.22 b + c)`) space the grid as the span of a variable does for a fit. With a kernel pool on the engine (`ce.workers`), `evaluateAsync()` scans the grid on the workers.
+`stationary` is the solver's own stop test, true at such a minimum too; a stacked system of data rows next to an equation reads it as `findFit` reads `converged`. An optional third argument is the options dictionary of `findFit`: `{global: {b: [lo, hi]}}` searches the named parameters (at most two) over the range for the lowest sum of squared residuals of the whole system; the constant phase coefficients of the equations (`3.22` in `cos(3.22 b + c)`) space the grid as the span of a variable does for a fit. With a kernel pool on the engine (`ce.workers`), `evaluateAsync()` scans the grid on the workers.
 
 ```epsil
 findRoot(x^2 - 2, [(x, 1)])
@@ -2608,22 +2686,11 @@ are dropped in LaTeX. Wildcards in LaTeX are `\_` and `\operatorname{\_2}`:
 
 </MathJson>
 
-### geometricVector
-
-`(any, any) -> expression`
-
-Geometric vector (directed segment between two points) — opaque typed head. Distinct from the column-vector `Vector` operator.
-
-```epsil
-geometricVector(A, B)
-// ➔ GeometricVector(A, B)
-```
-
-<MathJson name="GeometricVector" latex={["\\operatorname{vector}"]} />
-
 ### graphemeClusters
 
 MathJSON `GraphemeClusters` · `(character | string) -> list<character>`
+
+- argument 1 — The text to split; an empty string gives `[]`. Sample: `"héllo"`.
 
 A collection of grapheme clusters from a string. Synonym of Characters.
 
@@ -2635,6 +2702,8 @@ graphemeClusters("héllo")
 ### head
 
 `(any) -> symbol`
+
+- argument 1 — The expression; a number gives its kind (`Integer`, `Real`, `Rational`, …), a symbol `Symbol`. Sample: `x^2`.
 
 Return the head of an expression, the name of the operator
 
@@ -2682,7 +2751,7 @@ HoldValues(body): evaluate `body` with its assigned free symbols shielded — ea
 
 HoldValues(body, [x, y]): shield only the listed symbols (a List, Set, Tuple, or a single symbol); every other symbol resolves normally.
 
-Constants (`Pi`, `ExponentialE`, …) are never shielded, assumptions survive the shield, and the global values are intact afterwards.
+Constants (`pi`, `exponentialE`, …) are never shielded, assumptions survive the shield, and the global values are intact afterwards.
 
 ```epsil
 let x = 5
@@ -2734,6 +2803,8 @@ Horizontal spacing annotation.
 
 MathJSON `Identity` · `(T) -> T where T`
 
+- argument 1 — The value to return. Sample: `x + 1`.
+
 Return the argument unchanged
 
 ```epsil
@@ -2783,13 +2854,23 @@ still a `Set`, and the parenthesized form `(a_n)_{n\in\mathbb{N}}` is not an
 
 MathJSON `Input` · `(prompt: string?) console -> nothing | string`
 
-Read one line of text from the host: the terminal in a command-line host, the `prompt()` dialog in a browser. The optional operand is a prompt string, displayed before reading. Evaluates to the line read, without the trailing newline; to `Nothing` at end-of-input (or a canceled dialog). On a host with no interactive input, stays unevaluated. When the host denies console access, evaluates to a `capability-denied` error.
+- `prompt` — The text displayed before the line is read. Sample: `"Your name? "`.
+
+Read one line of text from the host: the terminal in a command-line host, the `prompt()` dialog in a browser. The optional operand is a prompt string, displayed before reading. Evaluates to the line read, without the trailing newline; to `nothing` at end-of-input (or a canceled dialog). On a host with no interactive input, stays unevaluated. When the host denies console access, evaluates to a `capability-denied` error.
+
+```epsil
+input("Your name? ")
+```
 
 ### integerString
 
-`(integer, integer?, integer?) -> string`
+`(n: broadcastable<integer>, base: broadcastable<integer>?, length: broadcastable<integer>?) -> string`
 
-`IntegerString(n, base=10, length)`       return a string representation of the integer `n` in base `base`.       With `length`, the digits of |n| are padded on the left with zeros,       or cut to the last `length` digits.
+- `n` — The integer; a negative one keeps its sign. Sample: `255`.
+- `base` — The base, from 2 to 36, 10 by default. Sample: `16`.
+- `length` — The number of digits: fewer digits are padded on the left with zeros, more are cut to the last ones. Sample: `8`.
+
+`integerString(n, base=10, length)`       return a string representation of the integer `n` in base `base`.       With `length`, the digits of |n| are padded on the left with zeros,       or cut to the last `length` digits.
 
 ```epsil
 integerString(255, 16)
@@ -2871,7 +2952,9 @@ InvisibleOperator(2, x)
 
 `(any) -> boolean`
 
-True if the expression is an `Error` value, or a frozen expression embedding one (`"a" + 1`). False otherwise. Total.
+- argument 1 — The expression to test; it is held, so an error in it is inspected, not propagated. Sample: `ln("a")`.
+
+True if the expression is an `error` value, or a frozen expression embedding one (`"a" + 1`). False otherwise. Total.
 
 ```epsil
 isError(ln("a"))
@@ -2911,7 +2994,9 @@ an `Error(…)` case of a `match`.
 
 MathJSON `IsMissing` · `(any) -> boolean`
 
-True for `Missing`, `NaN`, or a point whose coordinates are all `NaN`, regardless of provenance. `Nothing` is not an absent datum.
+- argument 1 — The value to test. Sample: `NaN`.
+
+True for `missing`, `NaN`, or a point whose coordinates are all `NaN`, regardless of provenance. `nothing` is not an absent datum.
 
 ```epsil
 [isMissing(missing), isMissing(NaN), isMissing(0)]
@@ -2948,7 +3033,6 @@ Value preserving type conversion/tag indicating the string is a LaTeX string
 
 ```epsil
 parse(LatexString(#"\frac{1}{2}"#))
-// ➔ 1/2
 ```
 
 ### MatchesType
@@ -3025,7 +3109,11 @@ written `\pi`.
 
 `(any, (integer | list<number>)?) -> unknown`
 
-N(expr): numerically evaluate an expression N(expr, precision): evaluate to `precision` significant digits N(expr, [precision, accuracy]): evaluate with a precision goal and an accuracy goal
+N(expr): numerically evaluate an expression.
+
+N(expr, precision): evaluate to `precision` significant digits.
+
+N(expr, [precision, accuracy]): evaluate with a precision goal and an accuracy goal.
 
 ```epsil
 N(pi)
@@ -3085,11 +3173,12 @@ rational is a float, so `["N", ["Rational", 1, 3]]` has the type
 
 MathJSON `NSolve` · `(any, any*) -> list`
 
+- argument 1 — The equation, an expression read as `= 0`, or a list of equations. Sample: `x^2 == 2`.
+- arguments 2, … — An unknown, a list of unknowns, or a domain spec as for `Solve`; by default, the free variable of the equation. Sample: `x`.
+
 NSolve(equation, unknown): the solutions of an equation as floats.
 
-It is Mathematica `NSolve`: it takes the same operands as `Solve`, including domain specs and systems of equations, and gives the `N` of each solution of `Solve`:
-
-`NSolve(x^2 == 2, x)` → `[1.414…, -1.414…]`. When `Solve` finds no solution set, `NSolve` stays unevaluated: for a polynomial `Solve` already gives numeric roots when there is no closed form, and `FindRoot` gives one local root from a start value.
+It is Mathematica `nSolve`: it takes the same operands as `solve`, including domain specs and systems of equations, and gives the `N` of each solution of `solve`, so `nSolve(x^2 == 2, x)` → `[1.414…, -1.414…]`. When `solve` finds no solution set, `nSolve` stays unevaluated: for a polynomial `solve` already gives numeric roots when there is no closed form, and `findRoot` gives one local root from a start value.
 
 ```epsil
 nSolve(x^2 == 2, x)
@@ -3102,9 +3191,7 @@ nSolve(x^2 == 2, x)
 
 NamedArgument(name, value): one named argument of a call (Epsil surface syntax: `f(rate: 0.05)`).
 
-A parse-level carrier, like `Spread`, but one that never survives:
-
-the enclosing call consumes it at canonicalization, permuting the written arguments into the order its callee declares.
+A parse-level carrier, like `Spread`, but one that never survives: the enclosing call consumes it at canonicalization, permuting the written arguments into the order its callee declares.
 
 Reaching this definition therefore means the carrier was NOT consumed — the callee supplied no parameter names to match — which is the `argument-names-unavailable` error.
 
@@ -3145,7 +3232,10 @@ tags of the MathJSON format, with no value other than themselves.
 
 ### numberFrom
 
-`(character | string, base: (character | integer | string)?) -> number`
+`(s: character | string, base: (character | integer | string)?) -> number`
+
+- `s` — The numeral; text that is not a numeral is an error value. Sample: `"3.25"`.
+- `base` — The base, from 2 to 36; with a base, only an integer numeral is accepted. Sample: `16`.
 
 NumberFrom(s): the number the string `s` denotes — optional surrounding whitespace, an optional sign, then ASCII digits with an optional "." fraction and an optional e/E exponent, or one of "oo", "+oo", "-oo", "NaN", "Indeterminate". The integer part may be omitted before a fraction (".5" is 0.5); a trailing "." with no fraction digits ("5.") is not accepted. Any other text, including "", is an error value (never NaN).
 
@@ -3238,7 +3328,14 @@ See also [`digitsFrom`](#digitsfrom), [`integerString`](#integerstring) and
 
 MathJSON `NumericApproximation` · `(any) -> unknown`
 
+- argument 1 — The expression to approximate. Sample: `sqrt(2)`.
+
 Numerically evaluate an expression, as the `.N()` method does (engine-internal).
+
+```epsil
+numericApproximation(sqrt(2))
+// ➔ 1.4142135623730950488
+```
 
 ### Object
 
@@ -3276,7 +3373,11 @@ OverParen(B, C)
 
 ### padEnd
 
-MathJSON `PadEnd` · `(character | string, n: integer, pad: (character | string)?) -> string`
+MathJSON `PadEnd` · `(s: character | string, n: integer, pad: (character | string)?) -> string`
+
+- `s` — The text to pad. Sample: `"abc"`.
+- `n` — The length of the result, in characters, a non-negative integer; a shorter `s` is padded, a longer one returned unchanged. Sample: `6`.
+- `pad` — The padding, repeated and cut to fit, a space by default; it must not be empty. Sample: `"."`.
 
 PadEnd(s, n, pad=" "): `s` padded at the END to `n` characters by repeating `pad` (its final copy truncated on a character boundary). Returned unchanged when `s` already has `n` or more characters. `n` must be a non-negative integer; an empty `pad` is an error; a non-string `pad` leaves the expression unevaluated.
 
@@ -3287,7 +3388,11 @@ padEnd("abc", 6, ".")
 
 ### padStart
 
-`(character | string, n: integer, pad: (character | string)?) -> string`
+`(s: character | string, n: integer, pad: (character | string)?) -> string`
+
+- `s` — The text to pad. Sample: `"42"`.
+- `n` — The length of the result, in characters, a non-negative integer; a shorter `s` is padded, a longer one returned unchanged. Sample: `5`.
+- `pad` — The padding, repeated and cut to fit, a space by default; it must not be empty. Sample: `"0"`.
 
 PadStart(s, n, pad=" "): `s` padded at the START to `n` characters by repeating `pad` (its final copy truncated on a character boundary). Returned unchanged when `s` already has `n` or more characters. `n` must be a non-negative integer; an empty `pad` is an error; a non-string `pad` leaves the expression unevaluated.
 
@@ -3347,6 +3452,9 @@ terminal or in a proportional font.
 
 `(any, any) -> expression`
 
+- argument 1 — A line or a segment. Sample: `l`.
+- argument 2 — The other line or segment. Sample: `m`.
+
 Parallelism relation (`AB \parallel CD`) — opaque typed head; not evaluated.
 
 ```epsil
@@ -3358,18 +3466,26 @@ parallel(l, m)
 
 ### parse
 
-`(string) -> any`
+`(string) any -> any`
+
+- argument 1 — The LaTeX source; an empty string gives `Nothing`. Sample: `"x^2 + 1"`.
 
 Parse a LaTeX string and evaluate to a corresponding expression
 
 ```epsil
 parse(#"\frac{\pi}{2}"#)
-// ➔ 1/2 * pi
 ```
+
+`parse` evaluates the expression that it reads, so `parse("x + x")` with
+`x = 3` is `6`. An operator that holds its argument, such as `solve`, `D`,
+`integrate`, `limit` and `expand`, reads the parsed expression without
+evaluating it.
 
 ```epsil
 parse("\\frac{\\pi}{2}")
 // ➔ 1/2 * pi
+D(parse("y^2"), y)
+// ➔ 2y
 ```
 
 <MathJson name="Parse">
@@ -3381,6 +3497,9 @@ parse("\\frac{\\pi}{2}")
 ### perpendicular
 
 `(any, any) -> expression`
+
+- argument 1 — A line or a segment. Sample: `l`.
+- argument 2 — The other line or segment. Sample: `m`.
 
 Perpendicularity relation (`AB \perp CD`) — opaque typed head; not evaluated.
 
@@ -3452,22 +3571,12 @@ side, is the function of one argument that applies `f` to it.
 
 </MathJson>
 
-### polygon
-
-`(any+) -> expression`
-
-Polygon primitive — opaque typed head.
-
-```epsil
-polygon(A, B, C, D)
-// ➔ Polygon(A, B, C, D)
-```
-
-<MathJson name="Polygon" latex={["\\operatorname{polygon}"]} />
-
 ### prime
 
 `(T, integer?) -> T where T`
+
+- argument 1 — The primed expression, often a function. Sample: `f`.
+- argument 2 — The order of the derivative; by default, 1. Sample: `2`.
 
 Derivative or prime notation (`f'`, `f^{(n)}`) — opaque typed head until a derivative library handler runs.
 
@@ -3482,7 +3591,9 @@ prime(f)
 
 MathJSON `Print` · `(any*) console -> nothing`
 
-Print the operands to the host console, separated by spaces and followed by a newline. String operands print their content (without quotes); other expressions print their text form. Evaluates to `Nothing`. On a host without a console, prints nothing. When the host denies console access, evaluates to a `capability-denied` error.
+- arguments 1, … — A value to print; a string prints its content, without the quotes. Sample: `"Hello"`.
+
+Print the operands to the host console, separated by spaces and followed by a newline. String operands print their content (without quotes); other expressions print their text form. Evaluates to `nothing`. On a host without a console, prints nothing. When the host denies console access, evaluates to a `capability-denied` error.
 
 ```epsil
 print("Hello", 42)
@@ -3492,7 +3603,14 @@ print("Hello", 42)
 
 `(unknown*) -> unknown`
 
-Evaluate a program in the caller scope, continuing after statement errors.
+- arguments 1, … — A statement; a statement that gives an error does not stop the program. Sample: `x + 1`.
+
+Evaluate a program in the caller scope, continuing after statement errors, and return the value of its last statement.
+
+```epsil
+program(error("boom"), 2 + 3)
+// ➔ 5
+```
 
 The source of an Epsil program, a file or the text of `epsil -e`, is a
 `Program`. It evaluates its statements in the caller's scope, so its
@@ -3576,11 +3694,23 @@ a `Program`, also for an empty source and for a single expression.
 
 </MathJson>
 
+### ProtocolDefault
+
+constant `unknown`
+
+Stands for the default value of a parameter in a call of a protocol member: the call receives the default that the selected requirement declares for that parameter.
+
+```epsil
+protocol Scaled { function scale(self: Self, by: real = 2, shift: real = 0) -> real }
+type number is Scaled { function scale(self, by, shift) -> real { self * by + shift } }
+scale(5, shift: 1)
+```
+
 ### ProtocolMember
 
 `(protocol: string, member: string, arguments: any*) -> unknown`
 
-Invoke a protocol member on a value — the lowering of a QUALIFIED protocol call (`Comparable.compare(x, y)` in Epsil, whose parse, a `MemberCall` on the protocol name, canonicalizes to `Apply(Field(Comparable, "compare"), x, y)`). The first two operands name the protocol and the member; the rest are the call arguments. Dispatch is dynamic and restricted to the named protocol: the most specific conformance implementation for the runtime type of the first argument is invoked. Several equally specific implementations are `protocol-call-ambiguous`; none is `protocol-implementation-missing`; an argument whose type cannot decide the question leaves the call symbolic.
+Invoke a protocol member on a value — the lowering of a QUALIFIED protocol call (`Comparable.compare(x, y)` in Epsil, whose parse, a `MemberCall` on the protocol name, canonicalizes to `apply(field(Comparable, "compare"), x, y)`). The first two operands name the protocol and the member; the rest are the call arguments. Dispatch is dynamic and restricted to the named protocol: the most specific conformance implementation for the runtime type of the first argument is invoked. Several equally specific implementations are `protocol-call-ambiguous`; none is `protocol-implementation-missing`; an argument whose type cannot decide the question leaves the call symbolic.
 
 ```epsil
 protocol Negatable { function negated(self: Self) -> Self }
@@ -3607,6 +3737,8 @@ x.(Signed.sign)
 
 `(any+) -> expression`
 
+- arguments 1, … — A vertex of the quadrilateral. Sample: `A`.
+
 Quadrilateral mark (`\square ABCD`) — opaque typed head; not evaluated.
 
 ```epsil
@@ -3620,11 +3752,15 @@ quadrilateral(A, B, C, D)
 
 `((collection<any> | set<real>)?) random -> any`
 
+- argument 1 — The domain: a real is drawn from an interval, an element from a range or a finite non-empty collection; by default, a real in [0, 1). Sample: `1..6`.
+
 Random(): non-deterministic real in [0, 1)
 
 Random(Interval(a, b)): a real in [a, b) (endpoint markers ignored)
 
-Random(Range(...)): an element of the range Random(xs): an element of the finite collection `xs`
+Random(Range(...)): an element of the range.
+
+Random(xs): an element of the finite collection `xs`.
 
 ```epsil
 random()
@@ -3674,7 +3810,10 @@ random([5, 2, 10, 18])
 
 ### randomChoice
 
-`((T, number) random -> T where T: string) & ((collection<any> | set<real>, number) random -> list<any>)`
+`((T, k: number) random -> T where T: string) & ((collection<any> | set<real>, k: number) random -> list<any>)`
+
+- argument 1 — The domain to draw from, as for `Random`; a string gives a string of its characters. Sample: `["a", "b", "c"]`.
+- `k` — The number of draws, from 0 to 1,000,000; it may exceed the size of the domain. Sample: `5`.
 
 RandomChoice(domain, k): a list of k independent draws from `domain`, with replacement. `k` may exceed the size of the domain — that is what replacement means. Choosing from a string yields a string.
 
@@ -3733,9 +3872,12 @@ ReleaseHold(Hold(1 + 2))
 
 MathJSON `ReplaceAll` · `(any, any+) -> any`
 
+- argument 1 — The expression in which to replace; it is evaluated after the replacement. Sample: `x^2 + x`.
+- arguments 2, … — A rule, or a list of rules; all the rules are applied at once, in a single pass. Sample: `Rule(x, 3)`.
+
 ReplaceAll(expr, rules): apply one or more replacement rules to `expr`, then evaluate the result (Mathematica `expr /. rules`).
 
-A rule is `Rule(lhs, rhs)`, or `lhs -> rhs` in LaTeX (parsed as `To`; in Epsil `->` builds a dictionary entry, which is not a rule). Several rules may be given as extra arguments or as a `List`/`Set` of rules; they are applied simultaneously in a single pass.
+A rule is `Rule(lhs, rhs)`, or `lhs -> rhs` in LaTeX (parsed as `to`; in Epsil `->` builds a dictionary entry, which is not a rule). Several rules may be given as extra arguments or as a `List`/`set` of rules; they are applied simultaneously in a single pass.
 
 ```epsil
 replaceAll(x^2 + x, Rule(x, 3))
@@ -3757,25 +3899,12 @@ replaceAll(x + y, Rule(x, 2))
 
 `(expression<ErrorCode> | string) -> never`
 
-Construct an error value when evaluated: the runtime counterpart of a written `Error(…)`, which is a static diagnostic node. Evaluates to `Error(code)`.
+Construct an error value when evaluated: the runtime counterpart of a written `Error(…)`, which is a static diagnostic node. Evaluates to `error(code)`.
 
 ```epsil
 isError(RuntimeError("oops"))
 // ➔ true
 ```
-
-### segment
-
-`(any+) -> expression`
-
-Segment primitive — opaque typed head.
-
-```epsil
-segment(A, B)
-// ➔ Segment(A, B)
-```
-
-<MathJson name="Segment" latex={["\\operatorname{segment}"]} />
 
 ### Sequence
 
@@ -3839,7 +3968,10 @@ Signature(stringRepeat)
 
 ### simplify
 
-MathJSON `Simplify` · `(any, any?) -> expression`
+MathJSON `Simplify` · `(any, assumptions: any?) -> expression`
+
+- argument 1 — The expression to simplify. Sample: `sin(x)^2 + cos(x)^2`.
+- `assumptions` — A boolean assumption, or a list of them, that holds during the simplification only. Sample: `x > 0`.
 
 Simplify(expr): simplify an expression.
 
@@ -3859,13 +3991,14 @@ simplify(sqrt(x^2), x > 0)
 
 `(any, any*) -> list`
 
-Solve(equation, unknown): the list of solutions of an equation for the unknown. The equation may be an `Equal` expression or a bare expression (read as `= 0`), e.g. `Solve(x^2 - 1 == 0, x)` or `Solve(x^2 - 1, x)`.
+- argument 1 — An equation, a bare expression read as `= 0`, or a list of equations. Sample: `x^2 - 1 == 0`.
+- arguments 2, … — The unknown, or a list of unknowns for a system; by default, the equation's single free variable. Sample: `x`.
+
+Solve(equation, unknown): the list of solutions of an equation for the unknown. The equation may be an `Equal` expression or a bare expression (read as `= 0`), e.g. `solve(x^2 - 1 == 0, x)` or `solve(x^2 - 1, x)`.
 
 The unknown may be omitted: it defaults to the equation's single free variable, or to `x` when there are several and one of them is `x`.
 
-Solve([eq1, eq2, …], [x, y, …]): solve a system of equations; each solution is a tuple of values in the order of the variable list, e.g.
-
-Solve([x + y == 3, x - y == 1], [x, y]) → [(2, 1)].
+Solve([eq1, eq2, …], [x, y, …]): solve a system of equations; each solution is a tuple of values in the order of the variable list, e.g. Solve([x + y == 3, x - y == 1], [x, y]) → [(2, 1)].
 
 ```epsil
 solve(x^2 - 1 == 0, x)
@@ -3941,15 +4074,20 @@ unknown stays unevaluated.
 polynomial equation gives all its roots, the complex ones too. A root is
 exact when the polynomial has a closed form that the engine knows: a rational
 root, a quadratic factor with rational coefficients, a pure power `x^n = c`,
-or a polynomial in `x^g`; the other roots are floats. Any other equation
-gives its real solutions only. A symbol other than the unknown, with no value
-and no type, counts as real.
+or a polynomial in `x^g`; the other roots are floats. An exponential
+equation with an exponent linear in the unknown gives its complex roots, a
+family with the period `2πi` and an integer parameter,
+`ArbitraryInteger(1)`; over the real numbers it gives the real roots only.
+Any other equation gives its real solutions only. A symbol other than the
+unknown, with no value and no type, counts as real.
 
 ```epsil
 [solve(x^2 + 1 == 0, x), solve(x^3 == 8, x)]
 // ➔ [[i,-i],[2,-1 + sqrt(3) * i,-1 - sqrt(3) * i]]
-[solve(e^x == -1, x), solve(abs(x - 1) == 3, x), solve(abs(x - a) == 2, x)]
-// ➔ [[],[-2,4],[a - 2,a + 2]]
+[solve(e^x == -1, x), solve(e^x == -1, x in RealNumbers)]
+// ➔ [[2i * pi * ArbitraryInteger(1) + i * pi],[]]
+[solve(abs(x - 1) == 3, x), solve(abs(x - a) == 2, x)]
+// ➔ [[-2,4],[a - 2,a + 2]]
 ```
 
 **Trigonometric equations** have infinitely many solutions. With no domain,
@@ -3969,17 +4107,16 @@ solve(sin(x) == 0, x in interval(0, 10))
 // ➔ [0,pi,2pi,3pi]
 ```
 
-**A decimal number in the equation.** The engine compares two numbers within
-its tolerance (`1e-10` by default), so `10 == 10.0000000000001` is `True`.
-Over the real or complex numbers, `solve` does not use the tolerance: the
-solutions are the exact roots, with the decimal numbers as they are written.
-Over a discrete domain, each element is checked with the tolerance.
+**A decimal number in the equation.** The engine compares two numbers
+exactly, with no tolerance, so `10 == 10.0000000000001` is `False`. The
+solutions are the exact roots, with the decimal numbers as they are written,
+and over a discrete domain each element is checked exactly.
 
 ```epsil
-solve(x == 10.0000000000001, x in interval(-10, 10))
-// ➔ []
-solve(x == 10.0000000000001, x in -10..10)
-// ➔ [10]
+solve(x == 10.0000000000001, x)
+// ➔ [10.0000000000001]
+[solve(x == 10.0000000000001, x in -10..10), solve(x == 10, x in -10..10)]
+// ➔ [[],[10]]
 ```
 
 **When `solve` stays unevaluated**, the reason is usually one of these: the
@@ -4022,19 +4159,6 @@ API. For a periodic equation, `Solve` gives the families of solutions, and
 `ce.solveRules` is taken as a solution as it is.
 
 </MathJson>
-
-### sphere
-
-`(any+) -> expression`
-
-Sphere primitive — opaque typed head.
-
-```epsil
-sphere(O, r)
-// ➔ Sphere(O, r)
-```
-
-<MathJson name="Sphere" latex={["\\operatorname{sphere}"]} />
 
 ### Spread
 
@@ -4083,7 +4207,7 @@ stays unevaluated.
 String(characterFrom("x"))
 // ➔ "x"
 String(1..oo)
-// ➔ String(Range(1, +oo))
+// ➔ String(1..oo)
 ```
 
 With more than one argument, `String` broadcasts over a collection argument,
@@ -4117,6 +4241,9 @@ String("ab", 1)
 ### stringCompare
 
 `(character | string, character | string) -> integer`
+
+- argument 1 — The first string. Sample: `"apple"`.
+- argument 2 — The second string. Sample: `"banana"`.
 
 StringCompare(a, b): -1 when `a` sorts before `b`, 0 when they are equal, 1 when `a` sorts after `b`. The order compares Unicode scalar sequences code point by code point (NOT UTF-16 code units, which would sort astral characters below U+E000..U+FFFF).
 
@@ -4173,7 +4300,10 @@ stringCompare("\u{E000}", "\u{1F600}")
 
 `(any, format: string?) -> string`
 
-StringFrom(value, format?): create a string from `value`. With no format, a number or a list of numbers is read as Unicode scalar values (`StringFrom(65)` is `"A"`), and any other value is printed (`StringFrom(True)` is `"True"`). The formats are `"default"` (print the value), `"unicode-scalars"`, `"utf-8"` and `"utf-16"`.
+- argument 1 — The value to convert; with no format, an integer or a list of integers is read as Unicode scalar values. Sample: `65`.
+- `format` — The format: `"default"`, `"unicode-scalars"`, `"utf-8"` or `"utf-16"`. Sample: `"utf-8"`.
+
+StringFrom(value, format?): create a string from `value`. With no format, a number or a list of numbers is read as Unicode scalar values (`stringFrom(65)` is `"A"`), and any other value is printed (`stringFrom(True)` is `"True"`). The formats are `"default"` (print the value), `"unicode-scalars"`, `"utf-8"` and `"utf-16"`.
 
 ```epsil
 stringFrom(65)
@@ -4255,6 +4385,9 @@ stringFrom("abc", "utf-8")
 ### stringJoin
 
 `(collection<character | string>, separator: (character | string)?) -> string`
+
+- argument 1 — The finite collection of strings or characters to join; an empty collection gives `""`. Sample: `["a", "b", "c"]`.
+- `separator` — The text placed between consecutive elements; by default, none. Sample: `"-"`.
 
 StringJoin(xs): join the elements of the finite collection `xs` (strings or characters) into a string.
 
@@ -4344,6 +4477,9 @@ let b = "cd"
 
 `(character | string, n: integer) -> string`
 
+- argument 1 — The string to repeat. Sample: `"ab"`.
+- `n` — The number of copies, a non-negative integer; 0 gives `""`. Sample: `3`.
+
 StringRepeat(s, n): `n` copies of the string `s`, concatenated. StringRepeat(s, 0) is "". A negative or non-integer `n` is an error.
 
 ```epsil
@@ -4382,6 +4518,11 @@ The name is `stringRepeat`, not `repeat`, because
 ### stringReplace
 
 `((character | string, character | string, character | string, count: integer?) -> string) & ((character | string, regexp, character | string, count: integer?) -> string) & ((character | string, regexp, function, count: integer?) -> string)`
+
+- argument 1 — The string in which to replace. Sample: `"banana"`.
+- argument 2 — The text to find, which must not be empty, or a regular expression. Sample: `"a"`.
+- argument 3 — The replacement text, empty to delete, or, with a regular expression, a function of the match record that returns it. Sample: `"o"`.
+- `count` — The largest number of occurrences to replace, from the left, a positive integer; by default, all of them. Sample: `1`.
 
 StringReplace(s, target, replacement): replace every non-overlapping occurrence of `target` in `s`, scanning left to right over whole characters.
 
@@ -4461,6 +4602,9 @@ function, see
 ### stringSplit
 
 `((character | string, (character | string)?) -> list<string>) & ((character | string, regexp) -> list<string>)`
+
+- argument 1 — The string to split. Sample: `"a,b,c"`.
+- argument 2 — The separator string, with the empty parts kept, or a regular expression; an empty separator splits into characters, and by default the split is on runs of whitespace. Sample: `","`.
 
 StringSplit(s): split a string on runs of whitespace (the Unicode White_Space code points), dropping empty parts.
 
@@ -4585,6 +4729,8 @@ symbol(x, 2)
 
 `(any) -> collection`
 
+- argument 1 — The expression whose operands are returned; an expression with no operands gives `Nothing`. Sample: `max(a, b, c)`.
+
 Return the tail of an expression, the operands of the expression
 
 ```epsil
@@ -4630,7 +4776,10 @@ Text("Total: ", 42)
 
 MathJSON `Timing` · `(value, repeat: integer?) -> tuple<number, value>`
 
-`Timing(expr)` evaluates `expr` and returns a pair: the time the evaluation took, in microseconds, then the value; read them as `Timing(expr)[1]` and `Timing(expr)[2]`. `Timing(expr, n)` evaluates `expr` n times (at least 3), drops the fastest and the slowest run, and returns the mean time of the others
+- argument 1 — The expression to evaluate and time. Sample: `2 + 2`.
+- `repeat` — The number of evaluations; a count below 3 counts as 3, and the fastest and the slowest are dropped from the mean. Sample: `10`.
+
+`timing(expr)` evaluates `expr` and returns a pair: the time the evaluation took, in microseconds, then the value; read them as `timing(expr)[1]` and `timing(expr)[2]`. `timing(expr, n)` evaluates `expr` n times (at least 3), drops the fastest and the slowest run, and returns the mean time of the others
 
 ```epsil
 timing(2 + 2)[2]
@@ -4640,6 +4789,9 @@ timing(2 + 2)[2]
 ### to
 
 `(any, any) -> nothing`
+
+- argument 1 — The left side of the arrow. Sample: `x`.
+- argument 2 — The right side of the arrow. Sample: `3`.
 
 Action arrow / mapping (`a \to b`) — opaque typed head.
 
@@ -4654,6 +4806,8 @@ replaceAll(x^2 + x, to(x, 3))
 
 MathJSON `ToLowerCase` · `(character | string) -> string`
 
+- argument 1 — The string to convert. Sample: `"Hello World"`.
+
 ToLowerCase(s): the string `s` mapped to lower case using the Unicode default (locale-independent) mappings.
 
 ```epsil
@@ -4664,6 +4818,8 @@ toLowerCase("Hello World")
 ### toUpperCase
 
 `(character | string) -> string`
+
+- argument 1 — The string to convert. Sample: `"straße"`.
 
 ToUpperCase(s): the string `s` mapped to upper case using the Unicode default (locale-independent) mappings. The character count can change ("ß" uppercases to "SS").
 
@@ -4715,6 +4871,8 @@ toLowerCase("I")
 
 `(any+) -> expression`
 
+- arguments 1, … — A vertex of the triangle. Sample: `A`.
+
 Triangle primitive — opaque typed head.
 
 ```epsil
@@ -4727,6 +4885,9 @@ triangle(A, B, C)
 ### trim
 
 `(character | string, chars: (character | collection<character | string> | string)?) -> string`
+
+- argument 1 — The string to trim. Sample: `"  hi  "`.
+- `chars` — The characters to remove at both ends, as a character, a string or a collection of them; by default, whitespace. Sample: `"-"`.
 
 Trim(s): remove leading and trailing whitespace (the Unicode White_Space characters).
 
@@ -4783,6 +4944,9 @@ To remove a literal prefix or suffix, test it with
 
 MathJSON `TrimEnd` · `(character | string, chars: (character | collection<character | string> | string)?) -> string`
 
+- argument 1 — The string to trim. Sample: `"  hi  "`.
+- `chars` — The characters to remove at the end, as a character, a string or a collection of them; by default, whitespace. Sample: `"-"`.
+
 TrimEnd(s): remove trailing whitespace (the Unicode White_Space characters).
 
 TrimEnd(s, chars): remove trailing characters that belong to `chars` — a SET of characters, as for Trim.
@@ -4795,6 +4959,9 @@ trimEnd("hi!!", "!")
 ### trimStart
 
 MathJSON `TrimStart` · `(character | string, chars: (character | collection<character | string> | string)?) -> string`
+
+- argument 1 — The string to trim. Sample: `"  hi  "`.
+- `chars` — The characters to remove at the start, as a character, a string or a collection of them; by default, whitespace. Sample: `"-"`.
 
 TrimStart(s): remove leading whitespace (the Unicode White_Space characters).
 
@@ -4809,7 +4976,9 @@ trimStart("007", "0")
 
 `(any) -> type`
 
-The STATIC type of an expression, as a type value: `Type(3)` is `TypeFrom("integer")`. The observer does not evaluate its operand, except a name with no declared type, which gives the widened type of the value it holds. Recover the text with `StringFrom(Type(x))`; in a string interpolation a type value renders as its text directly. BREAKING (2026-08-19, ruling R3 of `docs/TYPE-SYSTEM.md`): the result used to be a STRING, and `Type(x) == "some text"` is now always `False` — use `x is T`, `Subtype(Type(x), u)`, or compare `StringFrom` text.
+- argument 1 — The expression whose static type is returned; it is not evaluated. Sample: `[1, 2, 3]`.
+
+The STATIC type of an expression, as a type value: `type("hi")` is `TypeFrom("string")`. The observer does not evaluate its operand, except a name with no declared type, which gives the widened type of the value it holds. Recover the text with `stringFrom(type(x))`; in a string interpolation a type value renders as its text directly. BREAKING (2026-08-19, ruling R3 of `docs/TYPE-SYSTEM.md`): the result used to be a STRING, and `type(x) == "some text"` is now always `False` — use `x is T`, `Subtype(type(x), u)`, or compare `stringFrom` text.
 
 ```epsil
 type("hi")
@@ -4851,6 +5020,8 @@ See [Types](/types/).
 ### typeFrom
 
 MathJSON `TypeFrom` · `(text: string) -> type`
+
+- `text` — The text of the type; an unknown type name is an error. Sample: `"list<integer>"`.
 
 A type expression as a first-class value, constructed from its text: `TypeFrom("list<integer>")`. The value SETTLES at construction — the text is parsed, reduced, and stored back as its canonical form — so two values built from equivalent spellings (`"integer|real"`, `"real|integer"`) are the same value. `==` between two type values is mutual subtyping (it also equates an alias with its body); `==` between a type value and anything else, a string included, is `False`. Construction never touches the type registry: a forward reference (`type X`) or an unknown name is an error, not a registration.
 
@@ -4903,6 +5074,8 @@ Prevent an expression from being evaluated
 
 `(character | string) -> list<integer>`
 
+- argument 1 — The string to decompose. Sample: `"A😀"`.
+
 A collection of Unicode scalars from a string, same as UTF-32
 
 ```epsil
@@ -4946,6 +5119,8 @@ See also [`utf8`](#utf8), [`utf16`](#utf16) and
 
 `(character | string) -> list<integer>`
 
+- argument 1 — The string to encode. Sample: `"A😀"`.
+
 A collection of UTF-16 code units from a string.
 
 ```epsil
@@ -4981,6 +5156,8 @@ See also [`utf8`](#utf8), [`unicodeScalars`](#unicodescalars) and
 ### utf8
 
 `(character | string) -> list<integer>`
+
+- argument 1 — The string to encode. Sample: `"A€"`.
 
 A collection of UTF-8 code units from a string.
 
@@ -5048,7 +5225,10 @@ WildcardSequence(x)
 
 ### withRandomSeed
 
-`(real | string, any) -> expression`
+`(seed: real | string, body: any) -> expression`
+
+- `seed` — The seed: a finite real or a string; the same seed gives the same draws. Sample: `42`.
+- `body` — The expression to evaluate, held until the seed frame exists. Sample: `random(1..6)`.
 
 WithRandomSeed(seed, body): evaluate `body` with a random seed frame seeded by `seed` (a finite real or a string). The block replays identically, while repeated draws WITHIN the frame differ (the n-th draw is hash(seed, n)).
 

@@ -159,12 +159,23 @@ slot the piped value fills:
 ```
 
 The `_` may be left out: a call stage that is missing required arguments
-receives the piped value in the first slot its type fits, so
-`xs |> take(10)` means `xs |> take(_, 10)` and `xs |> map(f)` means
-`xs |> map(f, _)` (the mapping function is `map`'s first argument). This
-only fills a hole — a call that is already complete keeps its ordinary
+receives the piped value in the last slot that its type fits, with each
+written argument in a slot that fits it. So `xs |> take(10)` means
+`xs |> take(_, 10)` and `xs |> map(f)` means `xs |> map(f, _)` (the mapping
+function is `map`'s first argument). When the piped value fits two slots,
+it takes the last one, as a missing argument is usually the last one:
+
+```epsil-live
+3 |> fill(2)
+// ➔ [2, 2, 2]
+```
+
+This is `fill(2, 3)`, three copies of `2`. Write `3 |> fill(_, 2)` for
+`fill(3, 2)`. The implicit argument only fills a hole — a call that is already complete keeps its ordinary
 meaning, and an explicit `_` anywhere in the call says exactly where the
-piped value goes.
+piped value goes. A value piped into a call of a
+[protocol function](/protocols/#dot-call) of its type is the
+receiver: `c |> scale(2)` is `c.scale(2)`.
 
 A stage may also be a **lambda**, written inline without parentheses — after
 `|>` the arrow binds tighter than the pipe, and the lambda's body ends at the
@@ -460,18 +471,32 @@ key-value pair where `map` expects a function. That call is not recovered as
 
 ## Ranges: `..` {#ranges}
 
-The range operator is a compact spelling of a two-argument `Range`:
+`a..b` is the range that counts up from `a` to `b` by 1, with both ends
+included. It is the call `Range(a, b, 1)`:
 
 ```epsil
-1..5          // Range(1, 5)
-1..n - 1      // Range(1, n - 1)
-k in 1..5     // k in Range(1, 5)
+1..5          // Range(1, 5, 1): 1, 2, 3, 4, 5
+1..n - 1      // Range(1, n - 1, 1)
+k in 1..5     // k in Range(1, 5, 1)
 ```
 
-It binds tighter than relational operators and more loosely than addition and
-subtraction. The Unicode two-dot leader `‥` is an input alias. Serialization
-uses `Range(a, b)`, and a stepped range continues to use the three-argument
-call `Range(a, b, step)`.
+When `a` is greater than `b`, the range is empty: `for k in 1..n { … }` runs
+zero times when `n` is 0, `sum(1..n)` is then 0, and `xs[1..n]` is `[]`. To
+count down, write a negative step: `Range(5, 1, -1)` is 5, 4, 3, 2, 1. A range
+with two literal bounds that has no element, such as `5..1`, gets the
+`range-empty` warning, with that call as its fix-it.
+
+The call `Range(a, b)` with no step is another range: it counts toward `b` in
+either direction, so `Range(5, 1)` is 5, 4, 3, 2, 1 and `Range(1, 0)` is 1, 0.
+This is the rule of the `Range` operator of MathJSON, and of a range written
+in LaTeX.
+
+`..` binds tighter than relational operators and more loosely than addition
+and subtraction. The Unicode two-dot leader `‥` is an input alias.
+Serialization writes `Range(a, b, 1)` as `a .. b`, and writes `Range(a, b)`
+and a range with another step, `Range(a, b, step)`, as calls. The command
+line prints a range in a list the same way: `[1..2, 1..3]` prints
+`[1..2,1..3]`. A range alone prints its elements: `1..3` prints `[1,2,3]`.
 
 ## Qualified names: `::` {#qualified-names}
 
@@ -521,8 +546,8 @@ splices immediately; a symbolic argument is spliced when the call evaluates,
 and until then the call stays symbolic (the spread never binds positionally
 to a single parameter).
 
-In a **list or set literal**, `...` splices a collection — a list, a set, a
-range:
+In a **list literal** or the arguments of **`set(…)`**, `...` splices a
+collection — a list, a set, a range:
 
 ```epsil-live
 let xs = [1, 2]
@@ -531,8 +556,8 @@ let xs = [1, 2]
 ```
 
 ```epsil-live
-let s = {2, 3}
-{1, ...s, ...[3, 4]}
+let s = set(2, 3)
+set(1, ...s, ...[3, 4])
 // ➔ Set(1, 2, 3, 4)
 ```
 
@@ -544,7 +569,7 @@ materialization of `xs`, and an infinite segment stays lazy
 when it is evaluated, every finite segment is listed, also a lazy one:
 `[...take(xs, 1), 9]` is a plain list, not a `join` recipe. An element
 that is a finite lazy collection is listed too (`[1..3, 4]` is
-`[[1, 2, 3], 4]`). Set literals deduplicate as usual.
+`[[1, 2, 3], 4]`). A set deduplicates as usual.
 
 **Tuples do not spread here** — a tuple is a unit (a point, a pair), and
 splicing it would quietly discard that; spreading one is a `spread-tuple`
@@ -569,13 +594,12 @@ let defaults = {"verbose" -> false, "depth" -> 3}
 so they keep the literal rule — first wins, with a
 `duplicate-dictionary-key` diagnostic.)
 
-A brace of *only* spreads has nothing to mark it as a dictionary, so it is
-read as a **set**-spread. To write a pure merge, lead with the bare `->`
-marker (the same marker as the empty dictionary `{->}`):
+A brace of only spreads is a dictionary merge. The union of two sets is a
+spread in `set(…)`:
 
 ```epsil
-{...a, ...b}        // a SET containing the elements of a and b
-{->, ...d1, ...d2}  // a dictionary merge of d1 and d2
+{...d1, ...d2}      // a dictionary merge of d1 and d2
+set(...a, ...b)     // a SET containing the elements of a and b
 ```
 
 ## Unary prefix: `-` and `!` {#unary-prefix}
@@ -921,9 +945,11 @@ a
 ```
 
 Write `1 => do { a = 2 }` to assign, or `1 => a == 2` if the comparison was
-meant. A body whose value is read (`let r = match k { 1 => a = 2 }`, a lambda
-passed to `map`), and an equation of a free name, of a constant, of a parameter
-or of a pattern variable stay silent. See
+meant. An element or a field of a variable gets the same warning: write
+`1 => do { a[1] = 2 }` to store an element. A body whose value is read
+(`let r = match k { 1 => a = 2 }`, a lambda passed to `map`), and an equation
+of a free name, of a constant, of a parameter or of a pattern variable, or of
+an element or a field of one, stay silent. See
 [`equation-not-assignment`](/errors/#equation-not-assignment).
 
 **An assignment in a condition is a warning.** `:=` is unconditional, so it

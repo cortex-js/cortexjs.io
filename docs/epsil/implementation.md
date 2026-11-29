@@ -137,6 +137,109 @@ leaves a value-dependent choice undecided rather than predicting execution.
 For a host that really boxes a call after the relevant declarations have
 executed, `boxedEarly: false` allows the later-value evidence instead.
 
+### Sites of the names of a program
+
+`epsilProgramSites(ce, source)` gives each name that a program spells, with
+its range in the source, its role and the binding it resolves to. A host
+that runs a program in a scope of its own (a notebook cell over the scope
+of its section) reads from it which names come from outside the program,
+without a copy of the scoping rules. The program is parsed and not run. A
+name that the program does not bind is looked up in the current scope of
+`ce`: call the function in the scope in which the program runs.
+
+```ts
+import { ComputeEngine, epsilProgramSites } from "@cortex-js/compute-engine/epsil";
+
+const ce = new ComputeEngine();
+ce.declare("k", "integer");
+ce.assign("k", 5);
+ce.declare("total", "integer");
+ce.assign("total", 0);
+ce.pushScope();
+const source = "let k = k + 1\ntotal += k\nfor k in 1..3 { total += k }";
+const { bindings, sites, externalWrites } = epsilProgramSites(ce, source);
+for (const s of sites)
+  console.log(source.slice(s.start, s.end), s.start, s.role, bindings[s.binding].kind);
+// ➔ k 4 definition program
+// ➔ k 8 read external
+// ➔ total 14 read-write external
+// ➔ k 23 read program
+// ➔ k 29 definition local
+// ➔ total 41 read-write external
+// ➔ k 50 read local
+externalWrites;
+// ➔ ["total"]
+ce.popScope();
+```
+
+The result has four fields:
+
+- `bindings`: what the sites resolve to. The `kind` of a binding is
+  `program` (a declaration at the top level of the program), `local` (a
+  parameter, a loop or comprehension variable, a `match` binder, a `let` of
+  a block, a variable that a library call binds), `external` (a binding of
+  the engine that the program does not make), `library` (a definition of
+  the standard library; `name` is the library name, `Sum` for a site that
+  spells `sum`) or `unresolved`. A `program` or `local` binding has a
+  `form` (`variable`, `function`, `parameter`, `loop`, `pattern`, `type`).
+  An `external` binding has a `scopeDepth`: 0 for the scope the function
+  is called in, 1 for the scope around it. The indexes are those of one
+  result only.
+- `sites`: the names, in source order. A site has `start` and `end` (UTF-16
+  code units, the end excluded, the backticks of a verbatim name included),
+  the index `binding`, the index `statement` of its top-level statement, a
+  `role` and `deferred`. The role is `definition` (a variable that a
+  library call binds has none: each of its sites is a read), `read` (the
+  head of a call is a read), `write`, `read-write` (the target of `+=`, the
+  collection of `a[1] = 2` or the record of `r.x = 2`) or `reference` (a
+  name that reads no value: the label of a named argument, a type name in
+  an annotation). `deferred` is `true` in the body of a function literal
+  and in the default value of a parameter. Such a site runs when the
+  function is called, which can be in the statement itself (a function
+  given to `map`).
+- `statements`: for each top-level statement, its range and the indexes of
+  the `program` bindings that it `reads`, `defines` and `writes`, each one
+  once. The sites of a function body count.
+- `externalWrites`: the names of the `external` bindings that the program
+  writes, in a function body included.
+
+The resolution follows the rules of the interpreter. A `let` or a `const`
+binds its name in its whole block, or in the whole program at the top
+level: in `function g() { k }` followed by `let k = 7`, the `k` of the body
+is the `k` of the program. The initializer of the statement is the
+exception: `let k = k + 1` reads the outer `k`. An initializer that is a
+function literal names the binding itself, so that
+`let f = (n) => if n == 0 { 1 } else { n * f(n - 1) }` is recursive. An
+assignment declares nothing: its target is a write of the binding that is
+visible, which is an `external` binding when the program has none. The
+collection of a `for` clause is read outside its loop: in
+`for n in 1..n`, the second `n` is the binding around the loop.
+
+An annotation may name a type or a protocol that `ce` declares. A host that
+runs the program on another engine passes the names that engine declares
+in the options `typeNames` and `protocolNames`, which are added to those
+of `ce`, as for `epsilCompletions()`. A statement whose annotation names an
+unknown type is a parse error and has no sites:
+`epsilProgramSites(ce, "let c: Figure = circle(k)", { typeNames: ["Figure"] })`
+gives the sites of `c`, `circle` and `k`, and without the option it gives
+none.
+
+In `match 5 { _k => k }`, the definition site spans `_k` and the arm reads
+the local binding `k`. The same rule applies to rest captures such as
+`..._t` and wildcard call heads such as `_f(x)`. The rest definition
+spans the name token after the ellipsis.
+
+A host uses the result in three ways. The `external` sites with the role
+`read` or `read-write` are what the program depends on. To run the program
+with no write to the scope around it, the host declares a local copy of
+each name of `externalWrites` first. To rename an `external` binding, the
+host replaces the text of each site of that binding, and of no other site:
+a site of a `program` or `local` binding of the same name keeps its text.
+
+The sites are those of the source, not the inputs of the compiled or
+simplified program: `v / v` has two sites. When the source has a parse
+error, the sites are those of the tree that the parser recovered.
+
 ### Execution
 
 `executeEpsil(ce, source, options?)` parses, resolves and boxes one `Program`,
@@ -159,11 +262,14 @@ The returned object contains the last statement's boxed value and all
 diagnostics. Runtime failures are represented as error values rather than
 escaping to the host as ordinary exceptions.
 
-To enable `$…$` LaTeX islands, inject the engine's LaTeX parser:
+`$…$` LaTeX islands are read with the LaTeX syntax of the engine, as
+`ce.parse(latex, { form: "raw" })` reads them. A host with a LaTeX parser of
+its own gives it with the `parseLatex` option:
 
 ```js
-const parseLatex = (latex) => ce.parse(latex).json;
-const result = executeEpsil(ce, "2 * $\\frac{1}{2}$", { parseLatex });
+const result = executeEpsil(ce, "2 * $\\frac{1}{2}$");
+const parseLatex = (latex) => ce.parse(latex, { form: "raw" }).json;
+const same = executeEpsil(ce, "2 * $\\frac{1}{2}$", { parseLatex });
 ```
 
 Host-state pragmas remain disabled unless
@@ -225,6 +331,668 @@ taken as part of it (a declaration counted as a statement of the program, an
 error reported in its diagnostics). Use another engine for work that must
 run at the same time.
 
+### Debugging
+
+The `debug` option of `executeEpsilAsync()` gives a debugger two hooks:
+`beforeStatement(at)` and `afterStatement(at, value)`. They are called for
+each statement of the source that the run evaluates on the asynchronous
+route: a top-level statement, and a statement of a function body, of a loop
+body (`for`, `while` and `parallel for`), of a branch of `if` or of a `do`
+block. The interpreter runs the passes of a `parallel for` in order, on the
+calling thread, debugger or not. When a hook returns a promise,
+the run waits until the promise settles. This is how a debugger pauses, in a
+browser as well as in Node, with no worker and no shared memory.
+
+`at.range` is the `[start, end]` offsets of the statement in the source in
+which it was written, `at.sourceContent` is the text of that source (so
+`at.sourceContent.slice(...at.range)` is the statement), `at.sourceUrl` is the
+`url` option of the run that parsed it,
+`at.callDepth` is the number of function calls in progress (0 at the top
+level: compare call depths to step over or out of a call), `at.depth` is the
+number of its evaluation contexts (a loop body, a block or an `if` branch
+adds one, so it is not the measure for stepping), and `at.inScope(fn)` runs `fn`
+in the context of the statement: there, `ce.context.lexicalScope` holds its
+variables, and an expression that `fn` evaluates reads their values.
+
+```ts
+const source = `function f(n) {
+  let a = n * 2
+  a + 1
+}
+f(20)`;
+
+const result = await executeEpsilAsync(ce, source, {
+  debug: {
+    beforeStatement: async (at) => {
+      const text = source.slice(at.range[0], at.range[1]);
+      if (text !== "a + 1") return;
+      // Read the variables of the paused statement
+      const a = at.inScope(() => ce.box("a").evaluate().toString());
+      console.log(`paused at "${text}", call depth ${at.callDepth}, a = ${a}`);
+      // The run waits until this promise settles
+      await new Promise((resume) => setTimeout(resume, 100));
+    },
+  },
+});
+// ➔ paused at "a + 1", call depth 1, a = 40
+result.value.toString();
+// ➔ "41"
+```
+
+A statement of a function that an earlier run defined calls the hooks too: a
+function of an earlier notebook cell, of a prelude, or a function value that
+the host kept and a later run applies. Its `range` is in the source of the
+earlier run, which `at.sourceContent` and `at.sourceUrl` name. A notebook
+compares `at.sourceContent` with the text of each cell to show the statement
+in its cell, and skips a statement of a source that it does not show. Give
+each run a `url` to tell apart two cells with the same text:
+
+```ts
+executeEpsil(ce, "function f(t) { let k = t * 2; k + 1 }", { url: "cell-1" });
+await executeEpsilAsync(ce, "f(5)", {
+  url: "cell-2",
+  debug: {
+    beforeStatement: (at) =>
+      console.log(at.sourceUrl, at.sourceContent?.slice(...at.range)),
+  },
+});
+// ➔ cell-2 f(5)
+// ➔ cell-1 let k = t * 2
+// ➔ cell-1 k + 1
+```
+
+To apply a function value that the host kept, such as a timer callback that
+a cell returned, use `applyEpsilAsync(ce, fn, args, options?)`. It takes the
+`debug` and `signal` options of `executeEpsilAsync()`, and it calls the hooks
+for the statements of the function only, with no statement for the call:
+
+```ts
+executeEpsil(ce, "let a = 0\nlet cb = t => do {\n  a = a + t\n  a\n}", {
+  url: "cell",
+});
+const callback = ce.box("cb").evaluate();
+const result = await applyEpsilAsync(ce, callback, [ce.number(5)], {
+  debug: {
+    beforeStatement: (at) =>
+      console.log(at.sourceUrl, at.sourceContent?.slice(...at.range)),
+  },
+});
+// ➔ cell a = a + t
+// ➔ cell a
+console.log(result.value.json);
+// ➔ 5
+```
+
+Its result has the form of the result of `executeEpsilAsync()`: a runtime
+problem is an `["Error", …]` value, and a finite lazy collection is listed.
+The `diagnostics` are empty, because the statements of the function are in
+the source of an earlier run.
+
+When a hook throws, or its promise rejects, the run stops and the promise of
+`executeEpsilAsync()` rejects with that error: this is how a debugger ends a
+run. An abort of `signal` while a hook's promise is pending takes effect only
+when the promise settles.
+
+A Pause button sets a flag that `beforeStatement` reads. The click, or the
+message to a worker, is handled only when the run yields to the event loop,
+and the run yields only inside a loop (every 16 ms of loop work): awaiting a
+hook that returns at once does not yield. For a run of plain statements or of
+recursive calls to see the flag, the hook yields itself: when 16 ms have
+passed since its last yield, it awaits
+`new Promise((resume) => setTimeout(resume, 0))` before it reads the flag.
+
+A time limit counts running time only: the time while a promise that a hook
+returned is pending does not count against a `withTimeLimit()` span around
+the call or against `statementTimeLimitMs`. The synchronous part of a hook is
+running time, as is a hook that returns no promise, and a watch that runs in
+`at.inScope()` during a pause. A watch also keeps the time limit of a span
+around the call of `at.inScope()`. Pauses that overlap count once. So a program
+that a debugger follows keeps the time limit of a normal run: a pause of any
+length does not end the run, and an endless loop still ends with a timeout.
+The paused time belongs to the run, so a pause does not extend the time limit
+of other work, on the same engine or on another.
+
+A statement that the engine evaluates on the synchronous route calls no hook.
+This is the case of a statement of a function that a lazy collection applies
+when it produces an element: a function given to `map`, `filter`,
+`takeWhile` or `count`, for example (the predicate of `any` and `all` is
+awaited, and calls the hooks), and of a function called in the domain of a
+`for` (`for x in g(3)`), and of a statement in an operand of
+`withRandomSeed`, which evaluates its operands on the synchronous route as
+long as the engine has no operator with only an asynchronous handler (with
+one, an `if` in it is evaluated on the asynchronous route, and its branch
+calls the hooks). A breakpoint in such a body or function does not stop the run. It is also the
+case of a statement that runs after the run ends, when the host reads the
+elements of a lazy collection that the program returned.
+
+`epsilDebugStatements(ce, source)` lists the statements of a source with
+`canPause`: `false` for a statement at which no debug run can call
+`beforeStatement`, so that a debugger can grey out its breakpoint. It reads
+the source without running it. `canPause` is `false` for a statement of a
+function literal written as the function of `map` or the predicate of
+`filter`, `takeWhile` or `count`, except a statement of a function or a
+`hold` written there, which a later statement can call. This holds for the
+library operators only: a `function Map(f, xs)` of the source hides the
+library `Map`, and the statements of its callback can pause. Every other
+statement is listed with `canPause: true`, also some that never pause: a
+named function that only `map` applies (`map(sq, 1..3)`), a function called
+only in the domain of a `for`, a `do` block in a comprehension, a statement
+of `withRandomSeed`. The body of a shorthand function (`any(L, _1 > 1)`) is
+listed as a statement that can pause.
+
+```ts
+const source = `let ys = map(k => do { let t = k + 1; t * 2 }, 1..3)
+withRandomSeed(7, do { let d = random(1..6); d * 10 })
+sum(ys)`;
+for (const s of epsilDebugStatements(ce, source))
+  console.log(s.canPause, source.slice(...s.range));
+// ➔ true let ys = map(k => do { let t = k + 1; t * 2 }, 1..3)
+// ➔ false let t = k + 1
+// ➔ false t * 2
+// ➔ true withRandomSeed(7, do { let d = random(1..6); d * 10 })
+// ➔ true let d = random(1..6)
+// ➔ true d * 10
+// ➔ true sum(ys)
+```
+
+The list describes the hooks of `executeEpsilAsync()`. The statement hook of
+the VS Code debugger, which runs the program with `executeEpsil()` on a
+worker, is called on both routes, so there every statement can pause.
+
+The hooks are installed on the engine for the duration of the run, and a loop
+body is then evaluated on the asynchronous route, which is slower: 200,000
+passes of `for i in 1..200000 { s += i * i }` took 1.4 to 1.5 times as long
+as with `executeEpsil`, with a hook that does little work. Give a run that a
+debugger follows an engine of its own.
+
+### Completion
+
+`epsilCompletions(ce, source, offset)` gives the completion items at an
+offset of a source, for an editor. It replaces the word being typed with a
+placeholder name, parses the result, and reads the context from the node
+around the placeholder. The items are:
+
+- the likely values of the expected type: `0` for a numeric type that holds
+  0, `true` and `false`, `""`, `[]`, a tuple, a record or the variants of a
+  sum type (`green()`) built from their fields;
+- the names of the source visible at the offset, with their declared type
+  or signature: a `let` is visible after its statement, a parameter in the
+  body of its function;
+- the names that the engine defines above the standard library (a prelude
+  that the host ran with `executeEpsil()`, a name the host declared), with
+  their signature or type and the first line of their `///` comment or
+  description, unless a name of the source shadows them; a host name
+  declared with a signature (`ce.declare("draw", "(real) -> nothing")`) is a
+  function;
+- the standard-library names, by their Epsil spelling, with their signature
+  and the first line of their description, unless the source or the engine
+  defines the spelling (a prelude's `segment` replaces the library's
+  `segment`);
+- the keywords valid at the position.
+
+The type expected at the offset comes from the value of a typed `let`, the
+parameter of a called function (of the source or of the library), the
+element type of a list, or the type of an assigned variable. The condition
+of `if`, of `a if c else b` and of `while` expects `boolean`, the collection
+of `for x in` (also in a comprehension) expects `collection`, and an operand
+of `+` whose other operands are numbers or tensors of numbers expects
+`number | quantity`, a list of them included: `+` also adds two tuples, so
+with another operand there is no expected type. The other arithmetic
+operators (`-`, `*`, `/`, `^`, a unary minus) expect the parameter type of
+their signature or a quantity (`number | quantity` at `A * ▮`, which admits
+the matrix `A` too), and a comparison expects none. After `:` in a
+declaration or a parameter, after `->` of a function header, after
+`type name =` and after `is` of a type test, the items are the type names
+instead.
+
+```ts
+const source = "let b = true\nlet n = 5\nif  {}";
+const result = epsilCompletions(ce, source, source.length - 3);
+result.expectedType; // ➔ "boolean"
+result.items.filter((i) => i.kind === "variable").map((i) => [i.label, i.fit]);
+// ➔ [["b", "match"], ["n", "never"]]
+```
+
+Every item is valid where it is offered. Where the grammar takes a new name
+(`let ▮`, `for ▮`) or no word (`let a ▮`, `let a: integer ▮`), there are no
+items; a parameter of a function header (`function f(▮`) offers `true` and
+`false`, the literals of a multi-clause function, and the place after
+the parameters offers the specifier words (`random`, `pure`,
+`commutative`, ...). Where it takes one keyword, that keyword is the only item:
+`in` after `for i`, `else` after the block of an `if`, `if` after `else`.
+After a complete expression on its line (`f(1) ▮`) the items are `if`, `in`
+and `is`, and `else` after a postfix `if`. After `type T is` and
+`protocol P extends` the items are the protocols. A case pattern of a
+`match` offers the names and `true` and `false`, but no other keyword.
+
+```ts
+const source = "let count: integer = 10\nlet a: integer = co";
+const result = epsilCompletions(ce, source, source.length);
+result.range;        // ➔ [41, 43]: the word "co"
+result.replaceEnd;   // ➔ 43: the end of the word under the offset
+result.expectedType; // ➔ "integer"
+result.items[0];     // ➔ { label: "count", kind: "variable", rank: 2, detail: "integer", fit: "match" }
+result.items[1].label; // ➔ "countIf": a library function returning an integer
+```
+
+The items match the word typed, ignoring case. The labels that start with
+the word come first. For a name and a word of two characters or more, the
+labels whose humps the word matches follow (each character continues a hump
+or starts a later one: `idM` gives `identityMatrix`, `invH` gives
+`inverseHaversine`, `mc` gives `max_count`), then the labels that hold the
+characters of the word in order from their first character (`ivs` gives
+`inverse`). A fix-it, a keyword and a likely value match by prefix only.
+
+```ts
+const source = "let b = isM";
+const result = epsilCompletions(ce, source, source.length);
+result.items.map((i) => i.label);
+// ➔ ["isMatch", "isMissing", "isSquareMatrix", "isCompatibleUnit", ...]
+result.items[0].matchRanges; // ➔ undefined: a prefix match
+result.items[2].matchRanges; // ➔ [[0, 2], [8, 9]]: "is" and "M"
+result.items[3].matchRanges; // ➔ [[0, 2], [4, 5]]: "is" and "m"
+```
+
+`isMatch` and `isMissing` start with `isM`, `isSquareMatrix` matches its
+humps, `isCompatibleUnit` is a subsequence. A hump or subsequence item has
+`matchRanges`, the characters of its label that the word matched (offsets
+into the label, end excluded, adjacent characters in one range), so that an
+editor can show them in bold; a prefix item has none, as its first
+`range[1] - range[0]` characters matched. Of the ways a word matches the
+humps, the one with the fewest ranges is chosen (`imat` on
+`identityMatrixAt` gives `i` and `Mat`); in a subsequence, each character
+is at its first place after the one before. Within each of the three, the
+items come sorted by `rank`:
+1 for the likely values, 2 and 3 for the names of the source and of the
+library whose type matches the expected type, 4 and 5 for the other names,
+6 for the keywords. A condition of `if` or `while`, or the collection of a
+`for … in`, that ends its line before its block is typed (`if ▮`,
+`} else if ▮`, `for i in ▮`) is parsed with an empty block after it, and has
+its expected type. Another statement that does not parse yet
+(`let y = 1 if ▮`) has no expected type: its items are the names and the
+keywords.
+
+When there is an expected type, each name item and each value item (a
+likely value, `true`, `false`) has a `fit`: `"match"` when its value is
+always of the type (ranks 2 and 3), `"never"` when it can never be,
+`"maybe"` otherwise: a broader type (`transpose` returns a `value`), a union
+with an arm that fits, a generic result, or a name whose type is not known.
+Where a number is expected, the non-finite values (NaN, the infinities) do
+not count against `"match"`: a `number` matches `complex`. A value is judged
+by the type of its literal (`true` is a `boolean`); the other keywords
+(`if`, `let`) have no `fit`. In ranks 4 and 5 the `"maybe"` items come
+first, and a host may hide the `"never"` items. A function name is judged
+by the result of a call; where
+a function is expected (a callback, the right side of `|>`, a union with a
+function arm such as `function | nothing`) it is judged by its signature: it
+must take the arguments and return a value of the result type. A function
+whose result may be a function may fit too, since the result of a call is
+passed (`xs |> f(y)`). At the right side of `|>` a function that takes more
+arguments may fit (`xs |> take(2)` is `take(xs, 2)`), and so may a callback
+of `map`, which takes one argument per source (`map(f, xs, ys)`). In a
+call at the right side of `|>` with no `_`, an argument expects the type of
+the parameter it binds once the piped value fills its slot: in
+`1..10 |> filter(▮)` the predicate, in `[1, 2] |> map(▮)` the mapping
+function. An argument of a function that maps over a list (`abs`, `*`, a function of the
+source) admits a list of the expected type too, and a tuple may fit there,
+since the call maps over its elements (`sin((1, 2))`). A `let` or a `const` with a
+literal value has the type of the value: `const n = 5` is an `integer`,
+`let x = 5` a `number`.
+
+```ts
+const source = "let x = 2\nlet y = sin(";
+const result = epsilCompletions(ce, source, source.length);
+result.expectedType; // ➔ "complex | quantity"
+result.items
+  .filter((i) => ["x", "abs", "true", "if"].includes(i.label))
+  .map((i) => [i.label, i.fit]);
+// ➔ [["x", "match"], ["abs", "match"], ["if", undefined], ["true", "never"]]
+```
+
+```ts
+const source = "const A: matrix = identityMatrix(2)\nA |> inv";
+const result = epsilCompletions(ce, source, source.length);
+result.expectedType; // ➔ "(matrix) -> any"
+result.items.map((i) => [i.label, i.fit]);
+// ➔ [["inverse", "match"], ["inverseFunction", "maybe"],
+//    ["inverseHaversine", "maybe"], ["interval", "never"]]
+```
+
+After `.`, the items are the members of the value before the dot, and no
+other name: the fields of a record or of an `object` type and the named
+elements of a tuple, with their types; the properties of the protocols that
+its type conforms to, with their types; and the function members of those
+protocols, with their signature without the receiver. A function member
+with no other parameter is inserted as a call (`area()`). The type of the
+value comes from the declared or literal type of a name, also a type of the
+source, or from the field before it (`a.b.`). When that type is not known,
+there are no items. In an argument (`sqrt(c.▮`) the expected type is the
+type of the parameter, and each member has a `fit`; a function member is
+judged by the result of a call.
+
+```ts
+const source = `protocol Shape { function area(self: Self) -> number }
+type Circle = tuple<r: number> is Shape {
+  function area(self: Circle) -> number { Pi * self.r^2 }
+}
+const c: Circle = Circle(1)
+c.`;
+const result = epsilCompletions(ce, source, source.length);
+result.items.map((i) => [i.label, i.detail, i.insertText]);
+// ➔ [["area", "() -> number", "area()"], ["r", "number", undefined]]
+```
+
+A function item with a required parameter (a library function, a function
+of the source, a variant constructor with a payload, a function member after
+`.`) also has a `snippet`: the call, with one numbered field per required
+parameter in the syntax of LSP and of CodeMirror's `snippet()`. The default
+text of a field is the name of the parameter, or its type when it has none;
+a name or a type with a `{`, `}`, `$`, `#`, `\` or a line break is skipped,
+for the type or for `arg1`, `arg2`, .... Optional and rest parameters have
+no field. After `|>` the field of the slot that the piped value fills is
+left out (`xs |> fold` gives `fold(${1:reducer}, ${2:initial})${0}`, as
+`xs |> fold(f, 0)` is `fold(f, 0, xs)`); there is no snippet when that slot
+is not known, as when the left side has no static type. A function member
+leaves out its receiver. There is no snippet before a `(` (also after spaces
+or tabs), where a function value is expected (`filter(xs, isPrime)`, also an
+optional one, `((real) -> real) | nothing`; not after `|>`), for a function with no required parameter left, and for an
+overload set, or a function of the source defined several times, whose
+definitions differ in the number of required parameters. `insertText` stays
+the plain text, for an editor that does not take snippets.
+
+```ts
+const source = "let xs = [1, 2, 3]\nxs |> tak";
+const result = epsilCompletions(ce, source, source.length);
+result.items.find((i) => i.label === "take")?.snippet;
+// ➔ "take(${1:count})${0}"   (at `tak` alone: "take(${1:xs}, ${2:count})${0}")
+```
+
+At a key of a record literal whose expected type is a record type, also
+through an alias (the value of a typed `let` or `const`, an argument, the
+value of a field of a record literal), the items are the fields that the
+literal does not write yet, in the order of the type with the optional fields
+last, and no other name. Each is inserted as `name -> ` (as `name` before an
+`->`), with its type as `detail`, and a `?` for an optional field. After
+`x -> ` the expected type is the type of the field `x`. A nominal type does
+not admit a literal, so its fields are not offered.
+
+```ts
+const source = "const p: record{x: real, y: real, label: string?} = {x -> 1, ";
+const result = epsilCompletions(ce, source, source.length);
+result.items.map((i) => [i.label, i.insertText, i.detail]);
+// ➔ [["y", "y -> ", "real"], ["label", "label -> ", "string?"]]
+```
+
+At a case pattern of a `match` whose subject is of a sum type of the source
+(also through an alias, an application of a generic sum type, or a union of
+variants), the items are the variants that no other case of the `match`
+matches unconditionally, in the order of the declaration, each inserted as a
+pattern with one binding per field of its payload, and no other name or
+keyword. A catch-all case (`_`, `otherwise`, a bare binding) leaves no item. A
+fix-it item, `add the missing cases`, replaces the word at the offset with one
+case `<pattern> => nothing` per missing variant, on a line each at the
+indentation of the offset.
+
+```ts
+const source =
+  "type Color = red | green | circle(r: real)\n" +
+  "function f(c: Color) {\n  match c {\n    green() => 1\n    ";
+const result = epsilCompletions(ce, source, source.length);
+result.items.map((i) => [i.label, i.insertText ?? i.edits]);
+// ➔ [["add the missing cases", [[99, 99, "red() => nothing\n    circle(r) => nothing"]]],
+//    ["red", "red()"], ["circle", "circle(r)"]]
+```
+
+At the start of an argument of a call (after `(` or `,`), when the call
+resolves through a declaration with parameter names (a function of the
+source, a library function whose signature names its parameters, a variable
+whose declared type is a signature that names them), the first items are
+the names of the parameters that no argument fills yet, by position or by
+name, inserted as `name: `, with the parameter type as `detail`, and of rank
+0; the other items follow. A rest parameter is not offered. After a named
+argument only the names are offered, since a positional argument cannot
+follow one. In an overload set, or a function of the source defined several
+times, a name is offered when every signature that can still match the call
+has it, and it has a `detail` when they agree on its type. No name is offered
+when no named call could be valid: a positional argument after the offset, a
+required parameter with no name that is not filled, after `|>` a slot of the
+piped value that is not known or that comes after the hole (`xs |> fold(`
+puts it last). After `name: ` the expected type is the type of that
+parameter.
+
+```ts
+const source =
+  "function interest(principal: number, rate: number, years: integer = 1) -> number {\n" +
+  "  principal * rate * years\n}\n" +
+  "interest(rate: 0.05, ";
+const result = epsilCompletions(ce, source, source.length);
+result.items.map((i) => [i.label, i.insertText, i.detail]);
+// ➔ [["principal", "principal: ", "number"], ["years", "years: ", "integer"]]
+```
+
+The VS Code extension serves the same items as its completions, and sends a
+`snippet` as a snippet to a client that supports snippets.
+
+Each library item also has a `description`: the paragraphs of the library
+description, which the hover of the name shows. A library item, and an item
+of a name that the engine defines, has `examples`: one line of Epsil each, in
+the Epsil spelling (`join([1, 2], [3, 4])`, where the definition writes
+`Join([1, 2], [3, 4])`), from the `examples` of the definition and the
+`@example` tags of its `///` comment.
+
+A named-argument item (`count: `) has the `documentation` of its parameter
+and its `sample`, from the `parameters` of a library definition or the
+`@param` and `@sample` tags of a `///` comment. In a dictionary literal
+written as an argument whose parameter documents its keys (`@key`), the items
+at a key are the keys that the literal does not write yet, and no other name:
+each inserts `key -> `, with a snippet whose field holds the sample of the
+key (an empty field when it has none). A documented dictionary type alias
+also supplies keys. The expected type follows tuple slots, list elements,
+and record fields to the literal. In the value of a key whose type is a
+union of string literals, those strings come first:
+
+```ts
+const source =
+  "/// @param options the options\n" +
+  "/// @key options.grid: boolean -- whether to draw a grid\n" +
+  '/// @key options.theme: "light" | "dark" -- the colors\n' +
+  "function plot(series, options = {}) { series }\n" +
+  "plot(sin, {";
+epsilCompletions(ce, source, source.length).items.map((i) => i.snippet);
+// ➔ ["grid -> ${1}${0}", "theme -> ${1}${0}"]
+const value = source + "theme -> ";
+epsilCompletions(ce, value, value.length).items.slice(0, 2).map((i) => i.label);
+// ➔ ['"light"', '"dark"']
+```
+
+A member call and a call after `|>` give no key items.
+
+### Signature help
+
+`epsilSignatureHelp(ce, source, offset)` gives the signatures of the call
+whose arguments contain the offset, for an editor, or `null` outside a call.
+It finds the call with the placeholder of `epsilCompletions`: the innermost
+call `name(…)` around the offset, also when it is not closed. The callee is
+the function of the source visible at the offset, or a standard-library
+function; a callee that is not a name (`(f)(▮`) or that is unknown gives
+`null`, as does an offset in a string or a comment.
+
+```ts
+const source = "function f(x: real, n: integer = 2) -> real { x }\nf(1, ";
+const result = epsilSignatureHelp(ce, source, source.length);
+result.callee;                        // ➔ "f"
+result.signatures[0].label;           // ➔ "f(x: real, n: integer?) -> real"
+result.signatures[0].parameters[1];   // ➔ { name: "n", type: "integer", range: [11, 22], optional: true }
+result.activeParameter;               // ➔ 1
+epsilSignatureHelp(ce, "join(", 5).signatures.length; // ➔ 2: an overload set
+```
+
+A parameter's `range` is its text in the `label`. The active parameter is
+the parameter of the argument at the offset; a named argument (`f(n: ▮)`)
+selects the parameter of that name, and a rest or variadic parameter stays
+active for every later argument. An argument past the last parameter gives
+`-1`. A library function whose signature is an overload set has one
+signature per arm; the active signature is the first that has the active
+parameter. Each signature also has its own `activeParameter`, since the arms
+can differ: `epsilSignatureHelp(ce, "slice(s, 1, ", 12)` gives `-1, 2, -1, 2`
+for the four signatures, because the two that take a `span` have no third
+parameter. The VS Code extension serves the same signatures as its
+signature help.
+
+A parameter has `optional: true` when a call can leave it out (`axis1:
+integer?` in `transpose`, a parameter of the source with a default value),
+and `rest: true` when it takes the remaining arguments (`tuple*` in `sum`,
+`...rest` in the source). These come from the signature, not from the
+label. A parameter that the call fills with a value not written between
+its parentheses has `implicit`: `'pipe'` for the left side of `|>`, in the
+slot that the `Pipe` handler gives it (the slot of the completion
+snippets; no mark when that slot is not known), and `'receiver'` for the
+value before the `.` of a member call. A field is absent rather than
+`false`. The active parameter skips the implicit parameter.
+
+```ts
+const piped = "let xs = [1, 2]\nxs |> map(";
+const p = epsilSignatureHelp(ce, piped, piped.length);
+p.signatures[0].parameters[1]; // ➔ { type: "collection<T>", range: [27, 41], rest: true, implicit: "pipe" }
+p.activeParameter;             // ➔ 0: the mapping
+```
+
+A member call has the signature of the member as member completion
+resolves it: a protocol function, its first parameter marked
+`implicit: 'receiver'`, or a field that holds a function. With
+`const c: Circle` and a protocol function `scale(self: Self, k: number)`,
+`c.scale(` gives `scale(self: Circle, k: number) -> Circle` with the active
+parameter 1 (`k`). A member that is not one function gives `null`, and so
+does a library function, which is not a member (`xs.take(` is the error
+`dot-call-not-a-protocol-function`).
+
+A call of a protocol function by its bare name (`scale(c, ▮`) has the
+signature of the member too, with `Self` read as the type of the first
+argument when it is known. When several protocols declare a function of
+that name, the type of the first argument chooses one, and the call has one
+signature per protocol when it does not. A member can have the name of a
+library function (`fill`, `map`). The program then calls the member for a
+first argument of a conforming type, and the library function otherwise,
+and signature help says the same. With a member
+`fill(self: Self, c: any) -> integer` of a protocol that `Grid` conforms to:
+
+| Source | Signatures |
+| :--- | :--- |
+| `fill(g, ▮`, with `g` a `Grid` | `fill(self: Grid, c: any) -> integer` |
+| `fill(7, ▮` | `fill(value: any, integer+) -> list` |
+| `fill(▮` | `fill(value: any, integer+) -> list`, then `fill(self: any, c: any) -> integer` |
+
+After `|>`, the program gives the piped value to the member as its first
+argument when the type of the piped value conforms, and signature help marks
+that parameter: `g |> fill(▮` gives `fill(self: Grid, c: any) -> integer`
+with `self` marked `implicit: 'pipe'` and the active parameter 1 (`c`). A
+piped value of another type, or of a type that is not known, is placed by
+the library function: `[1, 2] |> fill(▮` gives the two signatures of
+`fill(▮`, with `value` marked in the first. For a member with no library
+function of its name, the program also gives the member a piped value whose
+type is not decided as its first argument. Signature help marks `self`
+there for a piped parameter, loop variable or pattern variable with no known
+type (`function h(x) { x |> tint(▮ }`). It marks no receiver for another
+piped expression whose type it does not compute (`(1 + 1) |> tint(▮`), nor
+in a call that already has every required argument of a member of that name
+in some protocol.
+
+`epsilHover` gives one answer: the name is the member where it is called
+with a first argument whose type is known to conform, and the library
+function elsewhere, also where the type of the first argument is not known
+(a loop variable, a parameter with no type). `epsilCompletions` keeps the
+item of the library function for such a name, and lists the member after
+`.` on a conforming value.
+
+A signature has the first line of the description of the callee as its
+`documentation` and its paragraphs as its `description`: of a library
+function, or the `///` comment of a function of the source or of the engine,
+its tag lines left out. A parameter has its `documentation`, its `sample`,
+and for a parameter that takes a dictionary of options, its `keys`, each with
+a `name`, a `type`, a `documentation`, a `sample` and a `default`: from the
+`parameters` of a library definition, keyed by parameter name or, as a list,
+by position, or the tags of a `///` comment
+(see [Comments](/comments/)). The documentation belongs to the
+parameter: the argument at the offset finds it by position or by name, so
+`take(xs, ▮` and `take(xs, count: ▮` show the same text, and a list entry
+also reaches the named-argument item of completion (`count: `). A positional argument and a named
+argument resolve to the same parameter. The `examples` of the result are
+those of the callee. When the offset is in a dictionary literal in the
+active argument, `activeKey` is the documented key whose name or value
+contains the offset (`plot(s, {grid -> ▮` gives `"grid"`). For a documented
+type alias inside the argument, the active parameter's `keys` describe
+that dictionary. A name that matches no documented key gives no
+`activeKey`.
+
+### Hover and definition
+
+`epsilHover(ce, source, offset)` says what the name at an offset is, and
+`epsilDefinition(ce, source, offset)` says where the source declares it, for
+the "Show Info" and "Go to Definition" commands of an editor. Both give
+`null` when the offset is not on a name: in the text of a string, a comment
+or a LaTeX island, on a number, between two statements. A name in an
+interpolation hole of a string (`"\(x + 1)"`) is code. The name is the name
+that contains the offset or ends at it. Go to Definition and Rename resolve
+an early read of a shadowing local to its declaration in the block. The
+diagnostic for reading it before initialization still applies.
+
+```ts
+const source =
+  "/// Twice the sine.\nfunction f(x: real) -> real { 2 * sin(x) }\nlet y = f(1)";
+
+epsilHover(ce, source, source.indexOf("f(1)"));
+// ➔ { range: [71, 72], name: "f", kind: "function",
+//     detail: "(real) -> real", description: ["Twice the sine."] }
+
+epsilHover(ce, source, source.indexOf("sin(x)"));
+// ➔ { range: [54, 57], name: "sin", kind: "library-function",
+//     detail: "(complex | quantity) -> number",
+//     description: ["Sine of an angle."],
+//     examples: ["sin(pi / 6)", "sin(1)", "N(sin(1))"],
+//     reference: "https://epsil.dev/reference/trigonometry/#sin" }
+
+epsilDefinition(ce, source, source.indexOf("f(1)"));
+// ➔ { name: [29, 30], header: [20, 48] }: "f" and "function f(x: real) -> real "
+
+epsilDefinition(ce, source, source.indexOf("x) }"));
+// ➔ { name: [31, 32], header: [31, 32] }: the parameter "x"
+
+epsilDefinition(ce, source, source.indexOf("sin(x)")); // ➔ null: a library name
+```
+
+The name is resolved in its scope, as when the program runs. A name that the
+source binds at that place is described from its declaration, also when it
+shadows a library name: the `kind` is `function`, `variable` or `type`, the
+`detail` is the detail of its completion item (a signature, a declared type,
+the body of a `type`), and the `description` is the doc comment of a
+`function`, one element per paragraph, its tag lines left out, with its
+`@example` tags as `examples`. The variable of a library call (the `k` of `sum(k^2, k, 1, 3)`)
+is a `variable` of that call. Any other name is the definition of the engine
+under the written name (a name that an earlier program declared), a function
+member of a `protocol` of the source, a variant of a sum type, or the
+standard-library name that the spelling stands for, with the paragraphs of
+its description and the address of its entry in the library reference
+(`library-function`, `library-constant`). A name that follows `std::` is the
+standard library's, whatever the source or the engine binds. A reserved word, and `let`, `type`
+or `parallel` at the head of its statement, is a `keyword`. A name that
+nothing defines gives `null`, as does a name that is not a use of a binding:
+a type name of the engine (`real` in `x: real`), a field name after `.`.
+
+`epsilDefinition` gives the offsets of the name in its declaration (`name`)
+and of the text that shows the declaration (`header`): the header of a
+`function` up to its body, the statement of a `let`, a `const`, a first
+assignment or a `type`, the `x in xs` clause of a loop variable, and the name
+alone for a parameter or a variable of a `match` pattern. A `function` with
+several clauses gives its first clause. A library name, a name that only the
+engine defines, a keyword and the variable of a library call have no
+declaration in the source: the result is `null`.
+
+In a function body, a reference to a `let` or `const` in an enclosing scope
+can resolve to that declaration even when it appears later in the source.
+
+Both functions parse the source and do not evaluate it, and take the options
+of `epsilCompletions`.
+
 ### Serialization
 
 `serializeEpsil(expression, options?)` converts MathJSON back to Epsil:
@@ -259,6 +1027,82 @@ serializeEpsil(["Sin", "x"], { libraryNames: "mathjson" });
 // ➔ "Sin(x)"
 ```
 
+A number is written with its digits in groups of three, separated by `_`.
+The `numberFormat` option changes the grouping: `digitGroup: 0` or
+`digitGroupSeparator: ""` writes the digits with no separator. Epsil reads
+only `_` between digits, so another separator throws a `RangeError`.
+
+```js
+serializeEpsil(3811);
+// ➔ "3_811"
+serializeEpsil(3811, { numberFormat: { digitGroup: 0 } });
+// ➔ "3811"
+```
+
+### Syntax highlighting
+
+The entry `@cortex-js/compute-engine/epsil-highlight` colors Epsil source. It
+contains no engine and no parser, and imports nothing, so an editor bundle can
+load it alone. Its token boundaries are those of the Epsil lexer.
+
+`epsilStreamParser` is a CodeMirror 6 stream parser:
+
+```js
+import { StreamLanguage } from '@codemirror/language';
+import { tags } from '@lezer/highlight';
+import { epsilStreamParser } from '@cortex-js/compute-engine/epsil-highlight';
+
+const epsil = StreamLanguage.define({
+  ...epsilStreamParser,
+  tokenTable: {
+    latex: tags.special(tags.string),
+    rawString: tags.special(tags.string),
+    functionName: tags.function(tags.variableName),
+  },
+});
+```
+
+`epsilHighlightTokens(source)` returns the styled ranges of a source, for
+rendering outside an editor. White space has no range:
+
+```js
+epsilHighlightTokens('let x = f(2)');
+// ➔ [
+//   { start: 0, end: 3, style: 'definitionKeyword' },
+//   { start: 4, end: 5, style: 'variableName' },
+//   { start: 6, end: 7, style: 'operator' },
+//   { start: 8, end: 9, style: 'functionName' },
+//   { start: 9, end: 10, style: 'paren' },
+//   { start: 10, end: 11, style: 'number' },
+//   { start: 11, end: 12, style: 'paren' },
+// ]
+```
+
+The styles are `@lezer/highlight` tag names, plus three names of its own:
+
+| Style | Source |
+| :--- | :--- |
+| `controlKeyword` | `if`, `else`, `for`, `while`, `do`, `match`, `break`, `continue`, `parallel` |
+| `definitionKeyword` | `let`, `const`, `function`, `type`, `alias`, `protocol`, `where`, `readonly`, `readwrite` |
+| `operatorKeyword` | `in`, `is` |
+| `bool` | `true`, `false`, `True`, `False` |
+| `atom` | `NaN`, `Infinity`, `oo`, `Nothing`, `Missing`, … and the glyph constants `π`, `ℝ`, `∞`, … |
+| `number`, `operator`, `paren`, `squareBracket`, `brace`, `separator` | numbers, operators (with superscripts, subscripts and the glyphs `∫ ∑ ∏`), brackets, `,` and `;` |
+| `string`, `escape` | a string; its escape sequences and the `\(` and `)` of an interpolation, whose inner code has the styles of code |
+| `comment`, `docComment` | `//` and nested `/* */` comments; `///` and `/** */` doc comments |
+| `meta` | a `#pragma` and the `#!` line |
+| `namespace` | `std` in `std::name` |
+| `variableName` | a name |
+| `invalid` | an escape sequence or a character that the lexer refuses |
+| `functionName` | a name directly followed by `(`, which is always a call |
+| `latex` | a `$…$` island |
+| `rawString` | a `#"…"#` string |
+
+A word such as `let`, `type` or `is` is a keyword only when a name follows it
+on the same line: in `let type = 5`, `type` is a `variableName`. A block
+comment, a `"""` string and a `$…$` island can span lines; the stream parser
+carries them from one line to the next.
+
 ## How Epsil lowers to MathJSON
 
 The examples in this section omit the `sourceOffsets` metadata that every
@@ -285,11 +1129,11 @@ they show individual statements or nested expressions inside the outer
 | A whole program, including empty or single-statement source | `Program` |
 | `{ … }` after a keyword, `do { … }` | `Block` |
 | `[a, b]` | `List` |
-| `{a, b}` | `Set` |
+| `set(a, b)` | `["set", …]`, a call; library name resolution gives `Set` |
 | `(a, b)` | `Tuple` |
 | `{k -> v}` | `Dictionary` + `KeyValuePair` |
 | `a -> b` | `KeyValuePair` |
-| `a..b` | `Range` |
+| `a..b` | `Range`, with the step 1 |
 | `f(x)` (bare symbol callee) | `["f", "x"]` |
 | `(expr)(x)` (computed callee) | `Apply` |
 | `xs[i]` | `At` |
@@ -983,14 +1827,14 @@ a; 2
 ```
 
 A `{ … }` that follows a keyword is a `Block`, while a bare `{ … }` is the
-collection grammar:
+dictionary grammar:
 
 ```epsil
-{ 1, 2 }
+{ }
 ```
 
 ```json
-["Program", ["Set", 1, 2]]
+["Program", ["Dictionary"]]
 ```
 
 ```epsil
@@ -1026,13 +1870,13 @@ let y = do { let t = 3; t + 1 }
 
 ```epsil
 [a, b]          // ["List", "a", "b"]      — [] → ["List"]
-{a, b}          // ["Set", "a", "b"]       — {} → ["Set"]
+set(a, b)       // ["set", "a", "b"]       — set() → ["set"], a call
 (a, b)          // ["Tuple", "a", "b"]
-a..b            // ["Range", "a", "b"]
+a..b            // ["Range", "a", "b", 1]
 ```
 
 A dictionary is a `Dictionary` of `KeyValuePair`s, and an unquoted key becomes
-a string key. The empty dictionary, `{->}`, lowers to `["Dictionary"]`:
+a string key. The empty dictionary, `{}`, lowers to `["Dictionary"]`:
 
 ```epsil
 { one -> 1, two -> 2 }
@@ -1092,8 +1936,19 @@ point, composing with its surroundings like any other primary:
 
 Epsil's parser has no static dependency on the LaTeX parser: it is passed in by
 the caller, the same way the engine itself injects `LatexSyntax` rather than
-importing it directly. Without an injected parser, an island produces a
-`latex-parsing-unavailable` diagnostic instead of a spliced expression.
+importing it directly. The functions that take an engine (`executeEpsil`,
+`executeEpsilAsync`, `checkEpsil`, `epsilCompletions`, `epsilSignatureHelp`,
+`epsilHover`, `epsilDefinition`, `epsilDebugStatements`, `epsilProgramSites`)
+use the `parseLatex`
+option, or else `ce.parse(latex, { form: "raw" })`: the LaTeX syntax of the
+engine, with the engine-wide `ce.latexOptions` and the functions that the
+engine knows when the program is parsed. The program is parsed before its
+first statement runs, so its own bindings do not count: with a function `g`
+declared by the host, `let g = 5` then `$g(3)$` reads the island as a call of
+`g`.
+Without a parser (`parseEpsil` with no `parseLatex`, or an engine of the
+core-only entry), an island produces a `latex-parsing-unavailable` diagnostic
+instead of a spliced expression.
 
 ### Symbol names and normalization
 

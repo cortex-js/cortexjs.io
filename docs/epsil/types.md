@@ -53,7 +53,7 @@ the `radius` example below infers `real`.
 Collections carry the type of what is in them, and how many:
 
 ```epsil-live
-(type([1, 2, 3]), type({1, 2}), type((1, "a")), type({x -> 1}))
+(type([1, 2, 3]), type(set(1, 2)), type((1, "a")), type({x -> 1}))
 // ➔ (TypeFrom("vector<integer^3>"), TypeFrom("set<integer>"), TypeFrom("tuple<integer, string>"), TypeFrom("record{x: integer}"))
 ```
 
@@ -548,6 +548,17 @@ p.x + p.y
 // ➔ 7
 ```
 
+A type defined as another declared type has the fields of that type, and
+the accessor reads them through both layers:
+
+```epsil-live
+type circle = tuple<r: number>
+type wrapped = circle
+let w = wrapped(circle(2))
+w.r + 1
+// ➔ 3
+```
+
 On a dictionary, `d.x` is exactly `d["x"]`, absent-key behavior included.
 On a record, a field that the type does not list is refused (see
 [records and dictionaries](#records-and-dictionaries)).
@@ -556,6 +567,22 @@ not make the value a collection — `first(p)`, `p["x"]` and destructuring
 keep rejecting. (The dot must touch the value it reads: `p.x` is a field
 access, `p .x` is not; and a number never takes a field — `2.x` is a
 multiplication.)
+
+The **spread** copies the fields of a value of a declared record type into
+a new record: `{...f, kind -> "x"}`. The copy is a plain record, not a
+value of the declared type, because only the constructor makes a value of
+the type. (`dictionaryFrom`, which the spread is a short form of, also
+reads the fields of such a value in its list.) To get a value of the type,
+give the copy to the constructor, which checks it:
+
+```epsil-live
+type fig = record{kind: string, size: integer}
+function fig(kind: string, size: integer) { {kind -> kind, size -> size} }
+let f = fig("dot", 2)
+let g = fig({...f, kind -> "box"})
+(g.kind, type(g))
+// ➔ ("box", TypeFrom("fig"))
+```
 
 An **alias** has none of this reserve — it *is* its definition, so an
 alias-typed value works anywhere the underlying shape works:
@@ -571,13 +598,23 @@ height(2)
 
 Two values built by the same constructor are equal when their arguments are.
 Values built by different constructors are never equal, and neither is a
-constructed value and a plain one of the same shape:
+constructed value and a plain one of the same shape.
 
 ```epsil-live
 type point = tuple<x: number, y: number>
 type polar = tuple<r: number, t: number>
-(point(1, 2) == point(1, 2), point(1, 2) == (1, 2), polar(1, 2) == point(1, 2))
-// ➔ (true, false, false)
+(point(1, 2) == point(1, 2), polar(1, 2) == point(1, 2))
+// ➔ (true, false)
+```
+
+Epsil warns when a nominal tuple value is compared with a plain tuple.
+The comparison still runs. Use a value of the same nominal type on each
+side to compare their fields.
+
+```epsil
+type point = tuple<x: number, y: number>
+point(1, 2) == (1, 2)
+// ➔ false with a nominal-tuple-comparison warning
 ```
 
 ### Types are global, and re-running a cell
@@ -873,7 +910,7 @@ type(f(true))
 ```
 
 A record is a value: it does not change. A new field, or a new value for a
-field, is a copy made with the spread (`{->, ...p, z -> 3}`), and
+field, is a copy made with the spread (`{...p, z -> 3}`), and
 `deleteAt(p, key)` is a copy without the key. The type of the copy follows:
 
 ```epsil-live

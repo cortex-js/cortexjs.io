@@ -12,7 +12,7 @@ date: Last Modified
 ---
 # Polynomials
 
-The 18 definitions of the polynomials library, each with its Epsil spelling, its MathJSON name, its signature and its full description.
+The 19 definitions of the polynomials library, each with its Epsil spelling, its MathJSON name, its signature and its full description.
 
 ## The variable of a polynomial
 
@@ -59,13 +59,23 @@ category.
 
 `(list<number>) -> number`
 
-An abstract generator of Q[t]/(m), specified by ascending rational coefficients of an irreducible polynomial m. No complex embedding is selected.
+- argument 1 — The rational coefficients of an irreducible polynomial, from the constant term to the leading coefficient; a reducible polynomial is an error. Sample: `[-2, 0, 1]`.
 
-`algebraicGenerator(coefficients)` is a root `α` of the polynomial
-`c0 + c1 t + … + cn t^n`, where `coefficients` is the list `[c0, c1, …, cn]`
-in **ascending** order of degree. Use it as the third argument of `factor`
-to factor over a field that a single radical does not describe, such as the
-rationals extended by `sqrt(2) + sqrt(3)`, a root of `t^4 - 10t^2 + 1`.
+Deprecated: `AlgebraicGenerator(List(c₀, …, cₙ))` is `PolynomialRoot(c₀ + c₁t + … + cₙtⁿ, t)`, the abstract root of an irreducible polynomial with no complex embedding selected.
+
+```epsil
+algebraicGenerator([-2, 0, 1])
+// ➔ PolynomialRoot(t^2 - 2, t)
+```
+
+`algebraicGenerator(coefficients)` is deprecated: it is
+`polynomialRoot(c0 + c1 t + … + cn t^n, t)`, the abstract root of the
+polynomial whose coefficients `coefficients` lists in **ascending** order of
+degree, and it is replaced by that root at once (see
+[`polynomialRoot`](/reference/number-theory/#polynomialroot)). Use the root
+as the third argument of `factor` to factor over a field that a single
+radical does not describe, such as the rationals extended by
+`sqrt(2) + sqrt(3)`, a root of `t^4 - 10t^2 + 1`.
 
 The coefficients must be exact rational numbers, and the polynomial must be
 irreducible over the rationals, of degree 1 to 128. Otherwise the result is
@@ -74,18 +84,20 @@ an `invalid-algebraic-generator` error.
 ```epsil
 algebraicGenerator([-1, 0, 1])
 // ➔ error: Runtime error: invalid algebraic generator
+algebraicGenerator([-2, 0, 1])
+// ➔ PolynomialRoot(t^2 - 2, t)
 factor(x^2 - 2, x, algebraicGenerator([-2, 0, 1]))
-// ➔ (x - AlgebraicGenerator([-2,0,1])) * (x + AlgebraicGenerator([-2,0,1]))
+// ➔ (x - PolynomialRoot(t^2 - 2, t)) * (x + PolynomialRoot(t^2 - 2, t))
 ```
 
-The generator does not select **which** root of the polynomial it is:
+The abstract root does not select **which** root of the polynomial it is:
 `t^2 - 2` has two roots, `sqrt(2)` and `-sqrt(2)`, and
-`algebraicGenerator([-2, 0, 1])` is one of them. Every root gives the same
+`polynomialRoot(t^2 - 2, t)` is one of them. Every root gives the same
 field, so the factors that `factor` finds have the same degrees and
-multiplicities for each choice. For the same reason, an algebraic generator
-has no numeric value: `N` leaves it unchanged, and it cannot be compiled. To
-work with a specific value, such as the positive square root of 2, use
-`sqrt(2)`.
+multiplicities for each choice. For the same reason, an abstract root has no
+numeric value: `N` leaves it unchanged, and it cannot be compiled. To work
+with a specific value, such as the positive square root of 2, use `sqrt(2)`
+or the numbered root `polynomialRoot(t^2 - 2, t, 2)`.
 
 A power `α^k`, with `n ≤ k ≤ 128` where `n` is the degree of the polynomial,
 is reduced modulo the polynomial, as `sqrt(2)^2` is `2`. This holds for every
@@ -95,21 +107,22 @@ root, so it does not choose one. A negative power is not reduced.
 algebraicGenerator([-2, 0, 1])^2
 // ➔ 2
 algebraicGenerator([-1, -1, 0, 1])^3
-// ➔ 1 + AlgebraicGenerator([-1,-1,0,1])
+// ➔ PolynomialRoot(t^3 - t - 1, t) + 1
 N(algebraicGenerator([-2, 0, 1]))
-// ➔ AlgebraicGenerator([-2,0,1])
+// ➔ PolynomialRoot(t^2 - 2, t)
 ```
 
 <MathJson name="AlgebraicGenerator">
 
-`["AlgebraicGenerator", ["List", c0, c1, ...]]`.
+`["AlgebraicGenerator", ["List", c0, c1, ...]]`, which canonicalizes to
+`["PolynomialRoot", p, "t"]`.
 
 ```json example
 ["Factor",
   ["Add", ["Power", "x", 4], ["Multiply", -10, ["Power", "x", 2]], 1],
   "x",
   ["AlgebraicGenerator", ["List", 1, 0, -10, 0, 1]]]
-// ➔ four linear factors in α = AlgebraicGenerator([1, 0, -10, 0, 1])
+// ➔ four linear factors in α = PolynomialRoot(t^4 - 10t^2 + 1, t)
 ["Power", ["AlgebraicGenerator", ["List", -2, 0, 1]], 2]
 // ➔ 2
 ```
@@ -118,15 +131,31 @@ N(algebraicGenerator([-2, 0, 1]))
 
 ### apart
 
-MathJSON `Apart` · `(value, symbol?) -> value`
+MathJSON `Apart` · `(expr: value, variable: symbol?) -> value`
+
+- `expr` — The rational expression. Sample: `1 / ((x + 1) * (x + 2))`.
+- `variable` — The variable of the polynomials; without it, the variable is the only unknown, or `x` among several. Sample: `x`.
 
 Alias for PartialFraction. Decompose a rational expression into partial fractions.
 
+```epsil
+apart((x + 3) / ((x + 1) * (x + 2)), x)
+// ➔ -1 / (x + 2) + 2 / (x + 1)
+```
+
 ### cancel
 
-`(value, symbol?) -> value`
+`(expr: value, variable: symbol?) -> value`
 
-Cancel common polynomial factors in the numerator and denominator of a rational expression. Example: Cancel((x² - 1)/(x - 1), x) → x + 1
+- `expr` — The rational expression. Sample: `(x^2 - 1) / (x - 1)`.
+- `variable` — The variable of the polynomials; without it, the variable is the only unknown, or `x` among several. Sample: `x`.
+
+Cancel common polynomial factors in the numerator and denominator of a rational expression.
+
+```epsil
+cancel((x^2 - 1) / (x - 1), x)
+// ➔ x + 1
+```
 
 The like terms of the result are collected. With no variable and no single
 free variable, nothing is canceled, but the like terms are still collected.
@@ -149,9 +178,22 @@ free variable, nothing is canceled, but the like terms are still collected.
 
 ### coefficientList
 
-`(value, symbol?) -> list<value>`
+`(polynomial: value, variable: symbol?) -> list<value>`
 
-Return the list of coefficients of a polynomial, from highest to lowest degree. Example: CoefficientList(x³ + 2x + 1, x) → [1, 0, 2, 1]
+- `polynomial` — The polynomial. Sample: `x^3 + 2x + 1`.
+- `variable` — The variable of the polynomial; without it, the variable is the only unknown, or `x` among several. Sample: `x`.
+
+Return the list of coefficients of a polynomial, from highest to lowest degree. A missing power has the coefficient 0, and the other unknowns go into the coefficients.
+
+```epsil
+coefficientList(x^3 + 2x + 1, x)
+// ➔ [1,0,2,1]
+```
+
+```epsil
+coefficientList(x^2 * y + y, y)
+// ➔ [x^2 + 1,0]
+```
 
 The first element is the leading coefficient, and the last is the constant
 term. `polynomial` is the inverse: `polynomial(coefficientList(p, x), x)` is
@@ -180,9 +222,22 @@ give the coefficients and the roots.
 
 ### discriminant
 
-`(value, symbol?) -> value`
+`(polynomial: value, variable: symbol?) -> value`
 
-Return the discriminant of a polynomial. Example: Discriminant(x² - 5x + 6, x) → 1
+- `polynomial` — The polynomial. Sample: `x^2 - 5x + 6`.
+- `variable` — The variable of the polynomial; without it, the variable is the only unknown, or `x` among several. Sample: `x`.
+
+Return the discriminant of a polynomial of degree 2, 3 or 4; another degree stays unevaluated.
+
+```epsil
+discriminant(x^2 - 5x + 6, x)
+// ➔ 1
+```
+
+```epsil
+discriminant(a * x^2 + b * x + c, x)
+// ➔ b^2 - 4a * c
+```
 
 `discriminant` handles polynomials of degree 2, 3 and 4, also with symbolic
 coefficients. For `a x^2 + b x + c` it is `b^2 - 4ac`. A discriminant of `0`
@@ -213,7 +268,16 @@ discriminant(a * x^3 + b * x^2 + c * x + d, x)
 
 `(value) -> value`
 
-Distribute multiplication over addition
+- argument 1 — The product to distribute. Sample: `x * (y + z)`.
+
+Distribute multiplication over addition.
+
+Powers of sums are not expanded: `expand` does that.
+
+```epsil
+distribute((a + b) * (c + d))
+// ➔ a * c + b * c + a * d + b * d
+```
 
 ```epsil
 distribute(a * (b + c))
@@ -235,7 +299,21 @@ distribute(a * (b + c))
 
 `(value) -> value`
 
-Expand out products and positive integer powers
+- argument 1 — The expression to expand. Sample: `(x + 1)^2`.
+
+Expand out products and positive integer powers.
+
+The arguments of other functions are left as they are: `expandAll` expands them too.
+
+```epsil
+expand((x + 1) * (x - 2))
+// ➔ x^2 - x - 2
+```
+
+```epsil
+expand((a + b)^3)
+// ➔ a^3 + b^3 + 3b * a^2 + 3a * b^2
+```
 
 `expand` multiplies out the products and positive integer powers at the top
 level of an expression; `expandAll` does it in every subexpression too.
@@ -267,7 +345,14 @@ A fraction is expanded into a sum of fractions:
 
 `(value) -> value`
 
-Recursively expand out products and positive integer powers
+- argument 1 — The expression to expand. Sample: `sin((x + 1)^2)`.
+
+Recursively expand out products and positive integer powers, including those in the arguments of other functions.
+
+```epsil
+expandAll(sin((x + 1)^2))
+// ➔ sin(x^2 + 2x + 1)
+```
 
 <MathJson name="ExpandAll">
 
@@ -277,9 +362,28 @@ Recursively expand out products and positive integer powers
 
 ### factor
 
-`(value, symbol?, value?) -> value`
+`(expr: value, variable: symbol?, generator: value?) -> value`
 
-Factor a polynomial expression into a product of irreducible factors. Uses exact modular factorization for univariate rational polynomials within its work limits, with structural methods for other expressions. Without a variable, a factor common to every term of a sum is taken out, a term that is not a polynomial (such as sin(t)) is treated as a variable, and like terms are collected. An optional third argument selects the generator of an exact number field. Example: Factor(x² + 5x + 6) → (x+2)(x+3), Factor(x² + 2x + 1) → (x+1)²
+- `expr` — The expression to factor. Sample: `x^2 + 5x + 6`.
+- `variable` — The variable of the polynomial; without it, the expression is factored in all its unknowns. Sample: `x`.
+- `generator` — An algebraic number whose field the factors may use, such as `sqrt(2)` or `i`; it requires a variable, and without it the factors are over the rationals. Sample: `sqrt(2)`.
+
+Factor a polynomial expression into a product of irreducible factors. Uses exact modular factorization for univariate rational polynomials within its work limits, with structural methods for other expressions. Without a variable, a factor common to every term of a sum is taken out, a term that is not a polynomial (such as sin(t)) is treated as a variable, and like terms are collected. An optional third argument selects the generator of an exact number field.
+
+```epsil
+factor(x^2 + 5x + 6)
+// ➔ (x + 2) * (x + 3)
+```
+
+```epsil
+factor(x^4 - 1, x)
+// ➔ (x - 1) * (x + 1) * (x^2 + 1)
+```
+
+```epsil
+factor(x^2 - 2, x, sqrt(2))
+// ➔ (x - sqrt(2)) * (x + sqrt(2))
+```
 
 `factor(expr)`, `factor(expr, var)` or `factor(expr, var, generator)`
 writes a polynomial as a product of irreducible factors.
@@ -389,9 +493,22 @@ In LaTeX: `\operatorname{Factor}(x^2-2, x, \sqrt{2})`.
 
 ### partialFraction
 
-`(value, symbol?) -> value`
+`(expr: value, variable: symbol?) -> value`
 
-Decompose a rational expression into partial fractions. Example: PartialFraction(1/((x+1)(x+2)), x) → 1/(x+1) - 1/(x+2)
+- `expr` — The rational expression. Sample: `1 / ((x + 1) * (x + 2))`.
+- `variable` — The variable of the polynomials; without it, the variable is the only unknown, or `x` among several. Sample: `x`.
+
+Decompose a rational expression into partial fractions. A denominator that does not factor over the rationals stays as it is.
+
+```epsil
+partialFraction(1 / ((x + 1) * (x + 2)), x)
+// ➔ -1 / (x + 2) + 1 / (x + 1)
+```
+
+```epsil
+partialFraction((x^3 + 1) / (x^2 - 1), x)
+// ➔ x + 1 / (x - 1)
+```
 
 `partialFraction` handles distinct linear factors, repeated linear factors
 and irreducible quadratic factors of the denominator. A fraction whose
@@ -420,11 +537,42 @@ the same function.
 
 </MathJson>
 
+### piecewiseExpand
+
+MathJSON `PiecewiseExpand` · `(value) -> value`
+
+- argument 1 — The expression whose absolute values, signs, minimums, maximums and Heaviside steps are rewritten. Sample: `max(x, 0)`.
+
+`piecewiseExpand(expr)` rewrites `abs`, `sign`, `min`, `max` and `heaviside`, wherever they occur in `expr`, into a conditional value `Which(c1, v1, …, True, vd)`. `abs` and `sign` split only for an argument known to be real. Nested occurrences combine their conditions, and the assumptions set by `ce.assume()` decide what they can: with `x > 0` assumed, `abs(x)` is `x`. An expression with none of these functions is returned unchanged.
+
+```epsil
+piecewiseExpand(max(x, y))
+// ➔ Which(0 <= x - y, x, true, y)
+```
+
+```epsil
+piecewiseExpand(heaviside(x) + max(x, 1))
+// ➔ Which(0 <= x - 1 && x < 0, x, 0 <= x - 1 && 0 < x, x + 1, 0 <= x - 1, x + 1/2, x < 0, 1, 0 < x, 2, true, 3/2)
+```
+
 ### polynomial
 
-`(list<value>, symbol) -> value`
+`(coefficients: list<value>, variable: symbol) -> value`
 
-Construct a polynomial from a list of coefficients (highest to lowest degree) and a variable. Example: Polynomial([1, 0, 2, 1], x) → x³ + 2x + 1
+- `coefficients` — The coefficients, from the highest degree to the constant term; an empty list leaves the call unevaluated. Sample: `[1, 0, 2, 1]`.
+- `variable` — The variable of the polynomial. Sample: `x`.
+
+Construct a polynomial from a list of coefficients (highest to lowest degree) and a variable.
+
+```epsil
+polynomial([1, 0, 2, 1], x)
+// ➔ x^3 + 2x + 1
+```
+
+```epsil
+polynomial([a, b, c], t)
+// ➔ a * t^2 + b * t + c
+```
 
 <MathJson name="Polynomial">
 
@@ -440,9 +588,22 @@ degree to the lowest.
 
 ### polynomialDegree
 
-`(value, symbol?) -> integer`
+`(polynomial: value, variable: symbol?) -> integer`
 
-Return the degree of a polynomial with respect to a variable. Example: PolynomialDegree(x³ + 2x + 1, x) → 3
+- `polynomial` — The polynomial. Sample: `x^3 + 2x + 1`.
+- `variable` — The variable of the polynomial; without it, the variable is the only unknown, or `x` among several. Sample: `x`.
+
+Return the degree of a polynomial with respect to a variable. A constant, `0` included, has degree 0; an expression that is not a polynomial in the variable stays unevaluated.
+
+```epsil
+polynomialDegree(x^3 + 2x + 1, x)
+// ➔ 3
+```
+
+```epsil
+polynomialDegree(x^2 * y^3, y)
+// ➔ 3
+```
 
 <MathJson name="PolynomialDegree">
 
@@ -459,7 +620,16 @@ Return the degree of a polynomial with respect to a variable. Example: Polynomia
 
 `(a: value, b: value, variable: symbol?) -> value`
 
-Return the greatest common divisor of two polynomials. Example: PolynomialGCD(x² - 1, x - 1, x) → x - 1
+- `a` — The first polynomial. Sample: `x^2 - 1`.
+- `b` — The second polynomial. Sample: `x^2 + 2x + 1`.
+- `variable` — The variable of the polynomials; without it, the variable is the only unknown, or `x` among several. Sample: `x`.
+
+Return the greatest common divisor of two polynomials, with leading coefficient 1.
+
+```epsil
+polynomialGCD(x^2 - 1, x^2 + 2x + 1, x)
+// ➔ x + 1
+```
 
 Unlike `gcd`, `polynomialGCD` gives `1` for coprime polynomials.
 
@@ -483,7 +653,16 @@ polynomialGCD(x^2 - 1, x - 1)
 
 `(dividend: value, divisor: value, variable: symbol?) -> value`
 
-Return the quotient of polynomial division of dividend by divisor. Example: PolynomialQuotient(x³ - 1, x - 1, x) → x² + x + 1
+- `dividend` — The polynomial to divide. Sample: `x^3 - 1`.
+- `divisor` — The polynomial to divide by; a zero divisor leaves the call unevaluated. Sample: `x - 1`.
+- `variable` — The variable of the polynomials; without it, the variable is the only unknown, or `x` among several. Sample: `x`.
+
+Return the quotient of polynomial division of dividend by divisor.
+
+```epsil
+polynomialQuotient(x^3 - 1, x - 1, x)
+// ➔ x^2 + x + 1
+```
 
 <MathJson name="PolynomialQuotient">
 
@@ -501,7 +680,16 @@ Return the quotient of polynomial division of dividend by divisor. Example: Poly
 
 `(dividend: value, divisor: value, variable: symbol?) -> value`
 
-Return the remainder of polynomial division of dividend by divisor. Example: PolynomialRemainder(x³ + 2x + 1, x + 1, x) → -2
+- `dividend` — The polynomial to divide. Sample: `x^3 + 2x + 1`.
+- `divisor` — The polynomial to divide by; a zero divisor leaves the call unevaluated. Sample: `x + 1`.
+- `variable` — The variable of the polynomials; without it, the variable is the only unknown, or `x` among several. Sample: `x`.
+
+Return the remainder of polynomial division of dividend by divisor.
+
+```epsil
+polynomialRemainder(x^3 + 2x + 1, x + 1, x)
+// ➔ -2
+```
 
 <MathJson name="PolynomialRemainder">
 
@@ -517,9 +705,22 @@ Return the remainder of polynomial division of dividend by divisor. Example: Pol
 
 ### polynomialRoots
 
-`(value, symbol?) -> set<value>`
+`(polynomial: value, variable: symbol?) -> set<value>`
 
-Return the roots of a polynomial expression. Example: PolynomialRoots(x² - 5x + 6, x) → &#123;2, 3&#125;
+- `polynomial` — The polynomial. Sample: `x^2 - 5x + 6`.
+- `variable` — The variable of the polynomial; without it, the variable is the only unknown, or `x` among several. Sample: `x`.
+
+Return the set of the roots of a polynomial expression. A repeated root appears once, a root with no exact form found is a numeric approximation, and a polynomial with no root stays unevaluated.
+
+```epsil
+polynomialRoots(x^2 - 5x + 6, x)
+// ➔ Set(2, 3)
+```
+
+```epsil
+polynomialRoots(x^2 + 1, x)
+// ➔ Set(-i, i)
+```
 
 The result is a set. Roots are found exactly for polynomials of degree up to
 4 with rational roots, and of degree 2 with irrational or complex roots. An
@@ -549,13 +750,34 @@ polynomialRoots(sin(x))
 
 MathJSON `Resultant` · `(a: value, b: value, variable: symbol?) -> value`
 
-Return the resultant of two polynomials with respect to a variable. It is zero iff the polynomials share a common factor. Example: Resultant(x² - 1, x - 1, x) → 0
+- `a` — The first polynomial. Sample: `x^2 - 1`.
+- `b` — The second polynomial. Sample: `x - 2`.
+- `variable` — The variable of the polynomials; without it, the variable is the only unknown, or `x` among several. Sample: `x`.
+
+Return the resultant of two polynomials with respect to a variable. It is zero iff the polynomials share a common factor.
+
+```epsil
+resultant(x^2 - 1, x - 1, x)
+// ➔ 0
+```
+
+```epsil
+resultant(x^2 + y, x - y, x)
+// ➔ y^2 + y
+```
 
 ### together
 
 `(value) -> value`
 
-Combine rational expressions into a single fraction
+- argument 1 — The sum of fractions to combine. Sample: `1 / x + 1 / y`.
+
+Combine rational expressions into a single fraction over a common denominator.
+
+```epsil
+together(1 / x + 1 / (x + 1))
+// ➔ (2x + 1) / (x * (x + 1))
+```
 
 The like terms of the result are collected, also when there is nothing to
 combine:

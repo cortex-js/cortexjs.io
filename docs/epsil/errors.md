@@ -19,7 +19,7 @@ diagnostic's code opens its section on this page.
 
 ## `spread-tuple`
 
-A spread (`...x`) in a list or set literal was given a tuple. Tuples are units — a point, a pair — so they do not splice into a surrounding collection; the spread would silently do nothing, which is why it is rejected instead.
+A spread (`...x`) in a list literal or in `set(…)` was given a tuple. Tuples are units — a point, a pair — so they do not splice into a surrounding collection; the spread would silently do nothing, which is why it is rejected instead.
 
 To use a tuple's elements as list elements, convert explicitly: `ListFrom(t)` is the list of t's elements, so `[...ListFrom(t), 3]` splices them. (In a CALL argument list the rule is reversed: argument lists are tuple-shaped, so there `f(...t)` spreads exactly tuples.)
 
@@ -29,7 +29,15 @@ A value's type does not match what its context requires — a typed declaration 
 
 The message reads "expected `T`, got `U`": T is what the context requires, U is what the value actually has. A site may follow — "at `x`" quotes the offending subexpression. A type like `list<string^5>` is a list of exactly 5 strings; `integer` is a whole number, finite like every bare numeric type name.
 
+When two arguments of a call are in each other's place, a note says so ("arguments 1 and 2 look exchanged") and the fixit exchanges them: `map([1, 2, 3], x => x^2)` becomes `map(x => x^2, [1, 2, 3])`. `map` takes its function first, because it takes any number of collections after it; `filter`, `reduce` and most other operations take the collection first.
+
 The check runs twice by design: once statically, when the program is canonicalized (reported before anything runs), and again during evaluation, where the mismatch becomes an error value that propagates outward (see `epsil doc runtime-error`).
+
+## `unevaluated-tuple`
+
+A destructuring `let (a, b) = v` takes a tuple apart. Here the value has a tuple type, but its evaluation did not give a tuple, so its elements are not known and no name is bound.
+
+A function that needs numeric input stays unevaluated when its input is exact: `svd([[1, 2], [3, 4]])` has the type of a tuple of three matrices, and gives the tuple only with numeric input. Write `N(…)` around the value: `let (U, S, V) = N(svd([[1, 2], [3, 4]]))`. A symbol that has a tuple type and no value, such as a name that the host declared, gives this error too: give it a value before the destructuring.
 
 ## `expected-present`
 
@@ -113,7 +121,7 @@ In `f(1000, principal: 2000)` the first positional argument already occupies `pr
 
 A call passed arguments by name, but the called function has no declaration the engine can read parameter names from — it is undefined, a local function not yet declared, or held in a variable whose declared type gives no parameter names (`function`, or a signature such as `(number, number) -> number`).
 
-Named arguments are checked against the declaration the call resolves through; with no declaration visible there is nothing to check the names against. For a variable, only its declared type counts, never the function it holds now: that function can change after the call is written. Call it positionally, move the definition before the call, or declare the variable with a signature that names its parameters (`let g: (x: number, y: number) -> number = …`).
+Named arguments are checked against the declaration the call resolves through; with no declaration visible there is nothing to check the names against. For a variable, only its declared type counts, never the function it holds now: that function can change after the call is written. A local of a function body declared with `let` and a lambda, with no type (`let h = (x, y) => x - y`), takes the names of that lambda only when no assignment of the body writes the local. Call it positionally, move the definition before the call, or declare the variable with a signature that names its parameters (`let g: (x: number, y: number) -> number = …`).
 
 The same error covers an OVERLOADED function whose overloads accept the call but disagree about which argument fills which parameter — the names then pick an argument order rather than just an implementation, and the engine will not guess. Call it positionally, or give the overloads distinct parameter types.
 
@@ -164,6 +172,22 @@ In a call, `name -> value` is a rule argument — a key-value pair whose key is 
 
 Write `x => x + 1`; the fixit in the diagnostic replaces the arrow for you. The expression was parsed as the function it was meant to be, so any other diagnostic reported here is a separate problem. (Function TYPES and dictionary entries are unaffected: they keep `->`, as in `(number) -> number` and `{k -> v}`.)
 
+## `dictionary-entry-expected`
+
+Write a dictionary entry such as `color -> "red"` or a spread such as `...options`. A closing brace can finish the dictionary.
+
+## `dictionary-arrow-expected`
+
+A dictionary entry pairs a key with a value with `->`: `{x -> 1, y -> 2}`. The `:` of JSON and Python (`{"x": 1}`) is not an Epsil operator; in Epsil, `name: value` is a named argument of a call (`f(x: 1)`) or a type annotation (`let x: real`).
+
+Write `{x -> 1}`; the fixit in the diagnostic replaces the `:` by `->`. The entry was read as the pair it meant, so any other diagnostic reported here is a separate problem. A key written as a bare name is a string (`{x -> 1}` has the key "x"), the same as `{"x" -> 1}`.
+
+## `brace-set-literal`
+
+Braces make a dictionary: `{x -> 1, y -> 2}`, the empty dictionary `{}`, a merge `{...d1, ...d2}` and a comprehension `{k -> v for k in ks}`. A set is written with its constructor, `set(1, 2, 3)`, so a brace literal never has to wait for its first element to tell a set from a dictionary.
+
+Write `set(1, 2)` for `{1, 2}`, `set(...a, ...b)` for the union of the elements of `a` and `b`, and `setFrom([x^2 for x in xs])` for a set comprehension. In a `match` pattern, a set is `set(a, b)` too. A brace that holds one `name = value`, as the block of another language does (`x => { a = 2 }`), is a block written without `do`: write `do { a = 2 }`. The fixit in the diagnostic makes that rewrite. The literal was read as the set it meant, so any other diagnostic reported here is a separate problem.
+
 ## `chained-assignment`
 
 An assignment is a statement, not a value, so assignments do not chain. In `a = b = 5` the OUTER `=` assigns and the inner one compares: `a` would receive the boolean of `b = 5`. In `a := b := 5` the inner assignment is an operand, which is not allowed.
@@ -184,7 +208,9 @@ Use `Floor(a / b)` for the integer quotient.
 
 ## `control-outside-loop`
 
-`break` and `continue` are only valid directly inside a `while` or `for` body — and the loop context resets at every function and lambda boundary, so a `break` inside a lambda DEFINED in a loop is still outside the loop.
+`break` and `continue`, and their call forms `Break()` and `Continue()`, are only valid directly inside a `while` or `for` body — and the loop context resets at every function and lambda boundary, so a `break` inside a lambda DEFINED in a loop is still outside the loop.
+
+When the program runs anyway, a `Break` or `Continue` that reaches the end of a function body or the top level of the program is the error `control-outside-loop`, and the next statements of the program run.
 
 To stop a pipeline early, restructure with a condition or a Take/Filter stage instead of breaking out of a callback.
 
@@ -204,7 +230,13 @@ In expression position `=` is an equation, and only a statement assigns. So in `
 
 Write `1 => do { a = 2 }` to assign, or `1 => a == 2` if the comparison was meant. The same applies to `{ a = 2 }` as a body, which is a set that holds an equation. A named `function` statement that writes an outer variable must declare the `scope` effect. An explicit function-type annotation on a variable must admit that effect too: `let f: (number) scope -> nothing = x => do { a = 2 }`. An unannotated function-valued variable keeps type `function`; its value carries its effects.
 
-The warning applies to the whole body of a `match` case, of a branch of a conditional expression and of a function, when the left side is a variable that the program declares, other than a constant, and nothing reads the value of the body. The body of a function counts as unread when each read of the function's name is a call whose value is discarded. A body whose value is read (`let r = match k { 1 => a = 2 }`, a lambda passed to `map` or `solve`, the last statement of the program) and an equation of a free name, of a constant, of a parameter or of a pattern variable get no warning. It is a warning: the program still runs.
+The warning applies to the whole body of a `match` case, of a branch of a conditional expression and of a function, when the left side is a variable that the program declares, other than a constant, or an element or a field of a declared variable (`a[1] = 2`, `p.x = 2`), and nothing reads the value of the body. The body of a function counts as unread when each read of the function's name is a call whose value is discarded. A body whose value is read (`let r = match k { 1 => a = 2 }`, a lambda passed to `map` or `solve`, the last statement of the program) and an equation of a free name, of a constant, of a parameter or of a pattern variable, or of an element or a field of one, get no warning. It is a warning: the program still runs.
+
+## `nominal-tuple-comparison`
+
+A tuple and a value of a nominal tuple type are unequal even when all their fields agree. After `type point = tuple<x: number, y: number>`, the comparison `point(1, 2) == (1, 2)` gives `false` and `point(1, 2) != (1, 2)` gives `true`.
+
+To compare points, use a point on both sides, as in `point(1, 2) == point(1, 2)`. The warning also applies to a point read from an array. The program still runs.
 
 ## `symbol-expected`
 
@@ -225,6 +257,12 @@ The verbatim form always works: the name wrapped in backquote characters, "let `
 An operator was written with whitespace on one side only — `a+ b`. An operator with whitespace on both sides or neither is infix (`a + b`, `a+b`); one with whitespace only BEFORE it starts a new statement instead (`a +b` is the value `a`, then the prefix expression `+b`). The asymmetric middle case matches neither reading, so it is flagged — and recovered as infix, which is almost always what was meant. The quick fix restores the symmetry.
 
 The spacing rule is what lets line breaks alone separate statements: the parser decides where an expression ends from the spacing, so a program without semicolons still parses exactly one way. The same abutment idea splits postfix from prefix `!`: `x!` (abutting) is Factorial, while `x !y` ends the expression `x` and starts the prefix Not `!y`.
+
+## `range-empty`
+
+A range written with `..` has two literal bounds, and the first is greater than the second: `5..1`. The range `a..b` counts up from `a` by 1, so this one has no element: a `for` loop over it does not run, and a slice with it is the empty list.
+
+To count down, write the step: `Range(5, 1, -1)` is 5, 4, 3, 2, 1. The quick fix writes this call. The call `Range(5, 1)` with no step counts down too: a `Range` with no step counts toward its end in either direction.
 
 ## `duplicate-dictionary-key`
 
@@ -260,7 +298,11 @@ A `let` in a NESTED block is not a re-declaration: `for k in xs { if c { let k =
 
 ## `read-before-initialization`
 
-A variable declared without a value was read before its initializer assignment ran. Give it a value before reading it. For example, write `let x; x = 1; x`. An assignment in a branch or loop initializes the variable only when that assignment executes.
+A variable that a `let` declares without a value was read before an assignment gave it a value. A `let` with no value is valid: `let x: integer` declares `x`, and `x` gets its value when the first assignment to it runs, as in `let x; x = 1; x`. The error comes when the read runs, not before.
+
+An assignment in a branch or in a loop body gives the value only when it runs: `let a: integer; if c { a = 1 }; a` gives `1` when `c` is true, and this error when `c` is false. A function declared by its type has no value either until a `function` statement of the same name defines it, or an assignment gives it a function: `let f: (integer) -> integer; f(2)` is this error, and `let f: (integer) -> integer; f = (x) => x + 1; f(2)` gives `3`.
+
+Give the variable its value in the declaration, `let x: integer = 0`, or by an assignment that runs on every path before the read: `let t = 0; if c { t = 1 }; t`.
 
 ## `read-before-declaration`
 
@@ -270,7 +312,15 @@ The error is found before the program runs. Move the declaration before the firs
 
 ## `declaration-without-value`
 
-A `let` or a `const` declares a name without a value: `let x: integer`. A declaration gives the name its value, so that a read of the name never finds a local with no value. Write the value in the declaration: `let x: integer = 0`. To give the value later in a branch, declare the name with a first value before the branch: `let t = 0; if c { t = 1 }`. One declaration needs no value: at the top level of a program, the signature of a function that a `function` statement of the same name defines, `let f: (integer) -> integer; function f(x) { x + 1 }`. In a function body or a block, a function statement declares a local, so give the type with the value: `let f: (integer) -> integer = (x) => x + 1`.
+A `Declare` expression with no value is not a statement of a program or of a block: `["Declare", "x", "'integer'"]` evaluated alone. Nothing after it can give the name a value, so the declaration is refused. Give the value in the declaration, `["Declare", "x", "'integer'", 0]`, or make the declaration a statement of a block that assigns the name: `["Block", ["Declare", "x", "'integer'"], ["Assign", "x", 0], "x"]`.
+
+In Epsil every `let` is a statement of a program or of a block, so a `let` with no value is valid: `let x: integer`. A read of the variable before an assignment gives it a value is the error `read-before-initialization` (see `epsil doc read-before-initialization`).
+
+## `invalid-declaration-attribute`
+
+The last operand of a `Declare` expression is a dictionary with a key that is not an attribute of a declaration. A dictionary in that position is the attributes of the declaration, with the keys `type`, `value`, `constant` and `holdUntil`, and not the initial value: `["Declare", "d", "'unknown'", {"dict": {"a": 3}}]` is this error for the key `a`. To give a dictionary as the initial value, make it the `value` attribute, `["Declare", "d", {"dict": {"value": {"dict": {"a": 3}}}}]`, or add an attributes dictionary after it: `["Declare", "d", "'unknown'", {"dict": {"a": 3}}, {"dict": {}}]`.
+
+In Epsil, `let d = {"a" -> 3}` gives the value as the `value` attribute, so a `let` or a `const` does not give this error.
 
 ## `declaration-below-statement`
 
@@ -298,9 +348,23 @@ A string and a tuple are written as `replaceAt` writes them, and give a list: wi
 
 ## `add-to-target`
 
-The target of `+=` is not a variable or a list element. `s += e` is `s = s + e`, and `L[i] += e` is `L[i] = L[i] + e`, with the positions that `L[i] = v` accepts: `m[j, i] += e` and `m[j][i] += e` are the same element.
+The target of `+=` is not a variable or an element. `s += e` is `s = s + e`, and `L[i] += e` is `L[i] = L[i] + e`, with the positions that `L[i] = v` accepts: `m[j, i] += e` and `m[j][i] += e` are the same element. The base of an element can be any expression: `p.pixels[i] += e` and `f(x)[i] += e` add to a cell of the array that the field or the call gives.
 
 A field (`p.x += 1`), a call (`f(x) += 1`) and a string position (`d["a"] += 1`) are not accepted. Write the assignment in full, `p.x = p.x + 1`, where that form is valid.
+
+## `immutable-value-assignment`
+
+A store was made into a value that cannot change: a field of a record or a tuple (`r.x = 1`), or an element of a list that is not held by a variable (`s.px[2] = 9` with `px` a list field of an object, `m[1][1] = 5` with `m` an array whose cells are lists). Records, tuples and lists are values. Only an object has fields that can be stored, and only an array has cells that can be stored.
+
+For a field of a record, build an updated copy, or declare the type as `object{…}`.
+
+For an element, store a new value in the field or the cell: `s.px = replaceAt(s.px, 2, 9)`. Or declare it an array, whose cells are stored in place: with `type S = object{px: array<integer>}` and `s = S(px: arrayFrom([1, 2, 3], "integer"))`, `s.px[2] = 9` stores 9 in the second cell. An element of a list that a variable holds is not this error: `xs[2] = 9` gives `xs` a new list.
+
+## `array-allocation-refused`
+
+The storage of a new array could not be allocated: the host refused it, or JavaScript could not allocate it. `arrayFrom` asks the host once, with the number of cells and the size of one cell in bytes, before it allocates the storage (`ce.arrayAllocation`). A host that permits at most 1,000 cells makes `arrayFrom(repeat(0, 100000), "integer<0..255>")` this error, and no array is made.
+
+With no such function, the engine refuses a storage of more than 2 GiB for one array. Make a smaller array, or ask the host for a larger limit.
 
 ## `parallel-clause-not-first`
 
@@ -356,7 +420,7 @@ A value was assigned to a constant: a name bound by `const`, or a constant of th
 
 `epsil check` reports an assignment to a `const` of the same program (at any depth, and each name of a destructuring `const`) before anything runs, wherever the assignment is: at the top level, in a block, a loop body or a function body. The run does not report it a second time. A function defined before a `const` of the same block is included, because the `const` of a block is declared when the block starts: an assignment in the function writes the constant when the call comes after the `const`. The declarations of a program are prepared together, so a function defined before a top-level `const` resolves that binding too. Moving the function above the declaration does not make the constant writable. A constant write that is not reported statically is reported when the assignment runs, as a `runtime-error` with this code.
 
-To change the value, declare the name with `let` instead of `const`. To hold a second value, choose another name, or declare a local that shadows the constant: `let c = 2` in a function body or a block makes a new binding, and an assignment to it is valid. An indexed assignment such as `c[1] = 2` is the rebinding `c = replaceAt(c, 1, 2)`, so it is an assignment to `c` too, and gives this error.
+To change the value, declare the name with `let` instead of `const`. To hold a second value, choose another name, or declare a local that shadows the constant: `let c = 2` in a function body or a block makes a new binding, and an assignment to it is valid. An indexed assignment such as `c[1] = 2` of a constant that holds a list is the rebinding `c = replaceAt(c, 1, 2)`, so it is an assignment to `c` too, and gives this error. A constant that holds an array accepts `c[1] = 2`: the store writes a cell of the array, and the binding does not change.
 
 A host that calls `ce.assign()` on a constant gets a thrown error with the same message, whose `code` property is `constant-assignment`.
 
@@ -411,6 +475,8 @@ An object, or a value of a declared type, also has a fixed list of fields; the m
 A function that is not a protocol member was called with a dot, as in `xs.Sort()`.
 
 The dot reaches the MEMBERS of a value: its fields, its protocol properties, and — with parentheses — its protocol functions. `c.area()` calls the protocol function `area` with `c` as its first argument, and is the same call as `area(c)`. A library function or a plain user function is not a member of anything, so it is not reached this way: write the call directly, `Sort(xs)`, or pipe the value into it, `xs |> Sort`. Pipelines are the spelling for chaining such functions: `xs |> Sort |> Reverse`.
+
+The diagnostic has a fixit that rewrites the call. A call with no arguments becomes a pipe: `xs.sort()` becomes `xs |> sort`. A call with arguments becomes the direct call, with the receiver first: `xs.take(2)` becomes `take(xs, 2)`; when the receiver cannot be the first argument, it is piped, so `xs.map(x => x + 1)` becomes `xs |> map(x => x + 1)`. In a chain, the fixit of an inner call is the direct call: `xs.sort().reverse()` becomes `sort(xs).reverse()`, then `sort(xs) |> reverse`.
 
 To make a function callable with the dot, declare it in a `protocol` and conform the type to that protocol.
 

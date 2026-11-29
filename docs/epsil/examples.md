@@ -487,7 +487,7 @@ h
 π²/6 — the difference is the tail of the series, ≈ 1/100:
 
 ```epsil
-let s = sum(1/k^2, (k, 1, 100))
+let s = sum(1/k^2, k in 1..100)
 N(pi^2 / 6 - s)
 // ➔ 0.00995016666333…
 ```
@@ -554,7 +554,7 @@ count
 pentagon on the unit circle; their vector sum is exactly zero:
 
 ```epsil
-sum(exp(2*pi*i*k/5), (k, 0, 4))
+sum(exp(2*pi*i*k/5), k in 0..4)
 // ➔ 0
 ```
 
@@ -584,11 +584,13 @@ symbolic values, never floats:
 ```
 
 **Solving equations exactly.** `solve` returns the exact solution set — for a
-cubic, an absolute-value equation and an exponential equation:
+cubic, an absolute-value equation and an exponential equation. With no
+domain, the unknown is a complex number, and the exponential equation has a
+family of roots: `ArbitraryInteger(1)` is any integer.
 
 ```epsil
 (Solve($x^3 - 6x^2 + 11x - 6 = 0$, x), Solve($|x-3| = 5$, x), Solve($2^x = 8$, x))
-// ➔ ([1, 2, 3], [-2, 8], [3])
+// ➔ ([1, 2, 3], [-2, 8], [3 + (2i * pi) / ln(2) * ArbitraryInteger(1)])
 ```
 
 ## Strings
@@ -877,7 +879,7 @@ with the same elements.
 ```epsil
 let d48 = [1, 2, 3, 4, 6, 8, 12, 16, 24, 48]
 let d36 = [1, 2, 3, 4, 6, 9, 12, 18, 36]
-intersection(d48, d36) == {1, 2, 3, 4, 6, 12}
+intersection(d48, d36) == set(1, 2, 3, 4, 6, 12)
 // ➔ true
 ```
 

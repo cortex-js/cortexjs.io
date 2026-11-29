@@ -53,6 +53,52 @@ protocol Copyable {}
 type string is Copyable
 ```
 
+### Default values
+
+A parameter of a protocol function after the required ones can have a
+[default value](/control-flow/#default-values). The protocol owns the default: a call
+that leaves the argument out receives it, and every implementation takes
+the full parameter list.
+
+```epsil-live
+protocol Figure {
+  function stroke(self: Self, color: string, width: real = 1) -> Self
+}
+type Pen = tuple<color: string, width: real>
+type Pen is Figure {
+  function stroke(self: Pen, color: string, width: real) -> Pen { Pen(color, width) }
+}
+let p = Pen("black", 3)
+(p.stroke("red").width, p.stroke("red", 4).width, Figure.stroke(p, "blue").width)
+// ➔ (1, 4, 1)
+```
+
+An implementation that leaves out `width`, or gives it another default, is
+the `protocol-signature-mismatch` error; it may repeat the default
+`width: real = 1`. A default is a constant, as for any function: a number, a
+string, a boolean, `[]`, `{}`, or a constant symbol: a library constant
+(`pi`), a constant of the host, or a `const` declared above the `protocol`
+statement, in the same program or an earlier one. A parameter
+without a default cannot be optional, and a parameter whose type mentions
+`Self` cannot have a default: the default is checked when the protocol is
+declared, before `Self` is known. Both are `invalid-protocol-declaration`.
+
+A named argument can skip a parameter with a default, and the parameter
+receives its default:
+
+```epsil-live
+protocol Figure {
+  function stroke(self: Self, color: string, width: real = 1, dash: real = 0) -> Self
+}
+type Pen = tuple<color: string, width: real, dash: real>
+type Pen is Figure {
+  function stroke(self: Pen, color: string, width: real, dash: real) -> Pen { Pen(color, width, dash) }
+}
+let p = Pen("black", 3, 0)
+(p.stroke("red", dash: 2).width, stroke(p, "red", dash: 2).dash)
+// ➔ (1, 2)
+```
+
 ## Conforming a type
 
 The `is` keyword declares that a type conforms, and a braced block after it
@@ -252,6 +298,26 @@ implementation produces the `protocol-implementation-missing` error value;
 a call whose receiver's type cannot be decided yet simply stays symbolic
 until it can.
 
+The other arguments are checked against the types that the protocol
+declares for them. An argument whose type is known is checked where the call
+is written. An argument with no type, such as a parameter with no type of
+the function that makes the call, is checked when the call is evaluated:
+
+```epsil-live
+protocol Movable { function shift(self: Self, offset: tuple<real, real>) -> Self }
+type Marker = tuple<x: real, y: real> is Movable {
+  function shift(self: Marker, offset: tuple<real, real>) -> Marker {
+    Marker(self.x + offset[1], self.y + offset[2])
+  }
+}
+function place(m: Marker, p) { m.shift(p) }
+
+place(Marker(1, 1), (2, 3))
+// ➔ Marker(3, 4)
+```
+
+`place(Marker(1, 1), "up")` is an `incompatible-type` error value.
+
 In full, a call of a protocol member resolves as follows (the shadowing and
 ambiguity cases are described in the next two sections):
 
@@ -270,20 +336,29 @@ flowchart TD
 
 ### When the bare name is taken, qualify
 
-A library function does not take the bare name. A protocol function member
-shadows the lowercase spelling of a library function of the same name, as a
-user `function` does: after the `protocol` statement, a bare `floor(m)`
-calls the protocol member. The library function stays reachable by its
-capitalized name, `Floor(x)`.
+A protocol function member can have the name of the lowercase spelling of
+a library function. After the `protocol` statement, a bare `floor(m)` calls
+the protocol member when an implementation applies to `m`, and the library
+function otherwise. When the type of the first argument does not settle it
+(an untyped parameter), the call is decided when it runs. The capitalized
+name `Floor(x)` always calls the library function.
 
 ```epsil-live
 protocol Rounded { function floor(self: Self) -> integer }
 type Money = tuple<cents: integer>
 type Money is Rounded { function floor(self: Money) -> integer { self.cents } }
 
-(floor(Money(3)), Floor(2.5))
-// ➔ (3, 2)
+(floor(Money(3)), floor(2.5), Floor(2.5))
+// ➔ (3, 2, 2)
 ```
+
+The same rule places a value piped into such a call. With a member
+`take(self: Self, n: integer)`, a value of a conforming type is the
+receiver of the member (`s |> take(2)` is `s.take(2)`), and a value of
+another type goes where the library function takes it:
+`[1, 2, 3] |> take(2)` is `[1, 2]`, as without the protocol. A piped value
+with no declared type (an untyped parameter) is placed as the library
+function places it.
 
 Two situations take the bare name away. A definition of your own of the
 same name (a `function`, a `let`, a parameter) that is lexically visible
@@ -359,12 +434,29 @@ not a member of anything, so `xs.Sort()` is the error
 `dot-call-not-a-protocol-function`; write `sort(xs)`, or chain such calls
 with the [pipe](/operators/#pipe), `xs |> sort |> reverse`.
 
+The pipe reaches a protocol function too. A value piped into a call of a
+member of its type is the receiver, as it is before the dot: with the
+definitions above, `c |> scale(2)` is `c.scale(2)`, and
+`c |> scale(2) |> area` is `4pi`.
+
 Two details follow from the rest of the language. A field the receiver's
 type declares wins over a protocol function of the same name, so on a
 record or object whose field `f` holds a function, `v.f(2)` still calls the
 stored function. And a number literal never takes a dot (`5.name()` reads as
 `5.` followed by `name()`, the same rule that makes `2.x` a multiplication):
 bind the number to a name first.
+
+A `color` has built-in members: the fields `r`, `g`, `b`, `l`, `c`, `h`,
+`alpha` and `hex`, and the functions `matches` and `update`
+([the fields of a color](/reference/colors/#the-fields-of-a-color)).
+A built-in member wins over a protocol member of the same name that a
+program declares on `color`, as a field does. So a program can declare a
+protocol function `update` for its own types, and `c.update({l -> 0.8})` on a
+color is still the built-in one. When the value before the dot has no
+declared type (`v => v.update({alpha -> 0.5})`), the call is decided when the
+function is called: the built-in member for a color, the protocol function
+for a value of another type. The type of such a call is `unknown`, and the
+count of its arguments is checked when it is called.
 
 When two protocols the type conforms to declare the same member, the bare
 call and the dot form are both `protocol-call-ambiguous`; the qualified

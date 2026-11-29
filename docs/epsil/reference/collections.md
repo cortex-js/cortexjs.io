@@ -23,18 +23,18 @@ element types.
 | Kind         | Epsil literal          | Description                                                 |
 | :----------- | :--------------------- | :---------------------------------------------------------- |
 | list         | `[1, 2, 3]`            | Elements in order, read by index. Duplicates are allowed.  |
-| set          | `{1, 2, 3}`            | Unique elements, not in order.                              |
+| set          | `set(1, 2, 3)`         | Unique elements, not in order.                              |
 | tuple        | `(1, "a")`             | A fixed number of elements, each with its own type.         |
 | dictionary   | `{"a" -> 1, "b" -> 2}` | Key-value pairs. The keys are strings.                      |
 | range        | `1..10`                | Numbers from a start to an end, with an optional step.      |
 | string       | `"hello"`              | The characters of the text, in order.                       |
 
-A set literal removes duplicates and stores its elements in the canonical
+A set removes duplicates and stores its elements in the canonical
 order, so two sets with the same elements are written, printed and walked
-alike. The empty set is `{}`, and the empty dictionary is `{->}`:
+alike. The empty set is `set()`, and the empty dictionary is `{}`:
 
 ```epsil
-{3, 1, 3, 2}
+set(3, 1, 3, 2)
 // ➔ Set(1, 2, 3)
 ```
 
@@ -98,7 +98,7 @@ marker: `NaN` when the elements are numbers, `Missing` otherwise. See
 Membership works on every collection:
 
 ```epsil
-3 in {1, 2, 3}
+3 in set(1, 2, 3)
 // ➔ true
 ```
 
@@ -228,7 +228,7 @@ with a fixed set of known keys has a record type, such as
 such as `vector<integer^3>`.
 
 ```epsil
-(type([1, 2, 3]), type({1, 2}), type((1, "a")), type({x -> 1}))
+(type([1, 2, 3]), type(set(1, 2)), type((1, "a")), type({x -> 1}))
 // ➔ (TypeFrom("vector<integer^3>"), TypeFrom("set<integer>"), TypeFrom("tuple<integer, string>"), TypeFrom("record{x: integer}"))
 ```
 
@@ -255,11 +255,35 @@ countIf([5, 2, 10, 18], _ > 5)
 // ➔ 2
 ```
 
+### Where the function goes
+
+An operation that takes one collection and a function takes the collection
+first and the function second: `filter(xs, p)`, `flatMap(xs, f)`,
+`sort(xs, key)`, `reduce(xs, f, initial)`.
+
+`map` is the exception: the function is its first argument, `map(f, xs)`.
+`map` takes any number of collections and calls the function with one element
+of each, so the function has the one fixed position and the collections
+follow it:
+
+```epsil
+map((x, y) => x + y, [1, 2, 3], [10, 20, 30])
+// ➔ [11, 22, 33]
+```
+
+`fold(f, initial, xs)` also takes its function first. It is `reduce` with the
+arguments in another order.
+
+An argument in the wrong position is an `incompatible-type` error:
+`map([1, 2, 3], x => x^2)` reports that the list is not a function. When the
+two arguments are in each other's place, the diagnostic says that they look
+exchanged, and its fixit exchanges them.
+
 The pipe `|>` passes a collection to the next operation, so a sequence of
 operations reads from left to right. The collection fills the argument slot
-the operation is missing: `xs |> filter(isPrime)` is `filter(xs, isPrime)`,
-and `xs |> map(f)` is `map(f, xs)`, because the function is `map`'s first
-argument. A
+the operation is missing, so the pipe is the same for both orders:
+`xs |> filter(isPrime)` is `filter(xs, isPrime)`, and `xs |> map(f)` is
+`map(f, xs)`. A
 [comprehension](/syntax/#comprehensions) is another way to make a
 filtered and transformed list:
 
@@ -286,9 +310,12 @@ category.
 
 MathJSON `Adjoin` · `(set<any>, any+) -> set`
 
+- argument 1 — The base ring. Sample: `integers`.
+- arguments 2, … — An element adjoined to the ring: an algebraic number, or a symbol for an indeterminate. Sample: `sqrt(2)`.
+
 The ring obtained by adjoining one or more elements to a base ring.
 
-`Adjoin(Integers, Sqrt(2))` is ℤ[√2]; `Adjoin(Integers, ["Complex", 0, 1])` is the Gaussian integers ℤ[i]; `Adjoin(Integers, "x")` is the polynomial ring ℤ[x].
+`adjoin(integers, sqrt(2))` is ℤ[√2]; `adjoin(integers, ["Complex", 0, 1])` is the Gaussian integers ℤ[i]; `adjoin(integers, "x")` is the polynomial ring ℤ[x].
 
 Inert: the adjunction is not expanded, and membership in it is not decided.
 
@@ -299,7 +326,10 @@ adjoin(integers, sqrt(2))
 
 ### all
 
-`(collection<T>, predicate: ((T) any -> boolean)?) -> boolean where T`
+`(xs: collection<T>, predicate: ((T) any -> boolean)?) -> boolean where T`
+
+- `xs` — The collection to test; for an empty collection the result is True. Sample: `[2, 4, 6]`.
+- `predicate` — The test of each element; without it, each element must be True. Sample: `x => x > 1`.
 
 Return True if the predicate holds for every element of the collection (or if every element is True when no predicate is given).
 
@@ -345,11 +375,14 @@ all([a, b], x => x > 0)
 
 ### any
 
-`(collection<T>, predicate: ((T) any -> boolean)?) -> boolean where T`
+`(xs: collection<T>, predicate: ((T) any -> boolean)?) -> boolean where T`
+
+- `xs` — The collection to test; for an empty collection the result is False. Sample: `[1, 3, 4]`.
+- `predicate` — The test of each element; without it, an element must be True. Sample: `x => x > 1`.
 
 Return True if the predicate holds for at least one element of the collection (or if any element is True when no predicate is given).
 
-To test membership of a specific value, use `Contains(xs, v)` — the structural-identity specialization `Any(xs, (e) => e === v)`.
+To test membership of a specific value, use `contains(xs, v)` — the structural-identity specialization `any(xs, (e) => e === v)`.
 
 ```epsil
 any([1, 3, 4], x => x % 2 == 0)
@@ -399,7 +432,10 @@ tolerant `==`.
 
 `(collection<any>, any+) -> collection`
 
-Add one or more elements to the end of a collection.
+- argument 1 — The collection to extend. Sample: `[1, 2]`.
+- arguments 2, … — An element to add, after the elements before it. Sample: `3`.
+
+Return the collection with one or more elements added at its end.
 
 ```epsil
 append([1, 2], 3, 4)
@@ -422,9 +458,12 @@ change its argument.
 
 ### argMax
 
-`(indexed_collection<T>, key: ((T) any -> unknown)?) -> integer where T`
+`(xs: indexed_collection<T>, key: ((T) any -> unknown)?) -> integer where T`
 
-Return the 1-based index of the element that maximizes the given key function (or the element itself when no key is given).
+- `xs` — The collection to search; an empty collection leaves the call unevaluated. Sample: `[3, 9, 2]`.
+- `key` — The function whose values are compared; without it, the elements themselves are compared. Sample: `x => x^2`.
+
+Return the 1-based index of the element that maximizes the given key function (or of the largest element when no key is given); of several such elements, the first.
 
 ```epsil
 argMax([3, 9, 2])
@@ -439,7 +478,7 @@ infinite collection, or when a comparison cannot be decided.
 [argMax([5, 2, 10, 18]), argMax([-3, 1, -2], abs)]
 // ➔ [4,1]
 argMax(1..oo)
-// ➔ ArgMax(Range(1, +oo))
+// ➔ ArgMax(1..oo)
 ```
 
 <MathJson name="ArgMax">
@@ -455,9 +494,12 @@ argMax(1..oo)
 
 ### argMin
 
-`(indexed_collection<T>, key: ((T) any -> unknown)?) -> integer where T`
+`(xs: indexed_collection<T>, key: ((T) any -> unknown)?) -> integer where T`
 
-Return the 1-based index of the element that minimizes the given key function (or the element itself when no key is given).
+- `xs` — The collection to search; an empty collection leaves the call unevaluated. Sample: `[3, 9, 2]`.
+- `key` — The function whose values are compared; without it, the elements themselves are compared. Sample: `x => x^2`.
+
+Return the 1-based index of the element that minimizes the given key function (or of the smallest element when no key is given); of several such elements, the first.
 
 ```epsil
 argMin([3, 9, 2])
@@ -484,6 +526,27 @@ infinite collection, or when a comparison cannot be decided.
 
 </MathJson>
 
+### arrayFrom
+
+MathJSON `ArrayFrom` · `(value, string?) state -> array`
+
+- argument 1 — A finite collection whose elements are the cells, or an array whose cells are copied. Sample: `[1, 2, 3]`.
+- argument 2 — The type of the cells, as a string. Sample: `"integer<0..255>"`.
+
+Make a new mutable array from the elements of a finite collection, or from the cells of an array, in order.
+
+The second operand is a string that names the type of the cells, such as `"integer<0..255>"`. Without it, the cell type is the element type that a variable initialized with the collection takes (`number` for a list of numbers, `any` for an empty list), or the cell type of an array.
+
+Each evaluation makes a new array. A source whose length is not finite or not known leaves the expression unevaluated.
+
+```epsil
+arrayFrom([1, 2, 3])
+```
+
+```epsil
+arrayFrom(repeat(0, 4), "integer<0..255>")
+```
+
 ### At
 
 `(value: any, index: (boolean | character | indexed_collection<any> | number | string)+) -> unknown`
@@ -494,11 +557,11 @@ If the index is negative, it is counted from the end.
 
 Multiple indices can be provided to access nested collections (e.g., matrices).
 
-If the index is a finite collection of booleans, returns the elements where the mask is True (a mask is a filter over the positions up to the shorter of the mask and the collection; a `Missing` or `NaN` member keeps nothing).
+If the index is a finite collection of booleans, returns the elements where the mask is True (a mask is a filter over the positions up to the shorter of the mask and the collection; a `missing` or `NaN` member keeps nothing).
 
 If the index is a finite collection of integers, returns the elements at those indices, preserving position: an out-of-range index yields the absence marker, it is not dropped.
 
-Out-of-band access (an out-of-range index, or a dictionary key that is not present) yields a POSITION-PRESERVING marker: `NaN` when the collection’s elements are numeric, `Missing` otherwise. It never yields `Nothing`, which would erase the position.
+Out-of-band access (an out-of-range index, or a dictionary key that is not present) yields a POSITION-PRESERVING marker: `NaN` when the collection’s elements are numeric, `missing` otherwise. It never yields `nothing`, which would erase the position.
 
 An index that is provably not an integer (`2.5`, `3/2`, `5 + √17`), as a scalar or as an entry of an index list, selects no element and yields the same marker. An index that cannot be decided (an unknown, an exact constant within rounding of an integer) leaves `At` unevaluated.
 
@@ -711,9 +774,12 @@ In LaTeX, `\mathbf{A}\lbrack 2, 3\rbrack` is `["At", "A_bold", 2, 3]`.
 
 ### chunk
 
-`((S, integer) -> list<string> where S: string) & ((indexed_collection, integer) -> list<list>)`
+`((xs: S, count: integer) -> list<string> where S: string) & ((xs: indexed_collection, count: integer) -> list<list>)`
 
-Split the collection into `k` nearly equal-sized groups. See `Partition` for splitting into fixed-size chunks.
+- `xs` — The list or string to split. Sample: `[1, 2, 3, 4, 5, 6]`.
+- `count` — The number of groups, at least 1; each group has ⌈length / count⌉ elements except the last ones, which can be shorter or empty. Sample: `3`.
+
+Return the collection split into `count` groups of consecutive elements. See `partition` for splitting into fixed-size chunks.
 
 ```epsil
 chunk([1, 2, 3, 4, 5, 6], 3)
@@ -743,11 +809,14 @@ chunk("abcdef", 2)
 
 ### chunkBy
 
-`((S, key: (character) any -> unknown) -> list<string> where S: string) & ((indexed_collection<T>, key: (T) any -> unknown) -> list<list<T>> where T: any)`
+`((xs: S, key: (character) any -> unknown) -> list<string> where S: string) & ((xs: indexed_collection<T>, key: (T) any -> unknown) -> list<list<T>> where T: any)`
+
+- `xs` — The list or string to split. Sample: `[1, 3, 2, 4, 5]`.
+- `key` — The function of each element; a new run starts where its value changes. Sample: `x => x % 2`.
 
 Split the collection into maximal runs of consecutive elements over which the key function yields the same value.
 
-Returns a list of lists. Unlike `GroupBy`, only adjacent elements are grouped, so a key value that recurs after a different run starts a new chunk.
+Returns a list of lists. Unlike `groupBy`, only adjacent elements are grouped, so a key value that recurs after a different run starts a new chunk.
 
 ```epsil
 chunkBy([1, 3, 2, 4, 5], x => x % 2)
@@ -779,6 +848,8 @@ chunkBy("aabbc", x => x)
 
 MathJSON `Closed` · `(number) -> number`
 
+- argument 1 — The endpoint to include in the interval. Sample: `1`.
+
 Closed(x): the endpoint x of an Interval, marked as included. A marker with no value of its own; Interval normalizes it away.
 
 ```epsil
@@ -790,10 +861,12 @@ Closed(x): the endpoint x of an Interval, marked as included. A marker with no v
 
 `(set<any>+) -> set`
 
+- arguments 1, … — The sets: the first one, then the sets whose elements are removed from it. Sample: `Set(1, 2, 3, 4)`.
+
 Return the elements of the first set that are not in any of the subsequent sets.
 
 ```epsil
-listFrom(complement({1, 2, 3, 4}, {2, 4}))
+listFrom(complement(set(1, 2, 3, 4), set(2, 4)))
 // ➔ [1,3]
 ```
 
@@ -814,11 +887,14 @@ The set of all finite complex numbers.
 
 ### contains
 
-`(collection<any>, element: any) -> boolean`
+`(xs: collection<any>, element: any) -> boolean`
 
-Return True if the collection contains the given element (structural identity, like `===`), False otherwise. An absent element is found where the same marker sits: `Contains([1, NaN], NaN)` is True.
+- `xs` — The collection to search; the elements of a string are its characters. Sample: `[1, 2, 3]`.
+- `element` — The value to find, compared structurally. Sample: `2`.
 
-Equivalent to `Any(xs, (e) => e === v)`; use `Any` to test an arbitrary predicate instead of a specific value.
+Return True if the collection contains the given element (structural identity, like `===`), False otherwise. An absent element is found where the same marker sits: `contains([1, NaN], NaN)` is True.
+
+Equivalent to `any(xs, (e) => e === v)`; use `any` to test an arbitrary predicate instead of a specific value.
 
 ```epsil
 contains([1, 2, 3], 2)
@@ -842,13 +918,12 @@ contains([a, b], 3)
 ```
 
 Over a set, `contains` is a membership test, as `in` is: two numbers with no
-unknowns are compared by value (with the engine's tolerance when one of them
-is inexact), and a value with an unknown leaves the answer open.
+unknowns are compared by exact value, with no tolerance, and a value with an unknown leaves the answer open.
 
 ```epsil
-[contains({1, 2, 3}, e), contains({1, 2, 3}, 2.0)]
+[contains(set(1, 2, 3), e), contains(set(1, 2, 3), 2.0)]
 // ➔ [false,true]
-contains({1, 2, 3}, x)
+contains(set(1, 2, 3), x)
 // ➔ Contains(Set(1, 2, 3), x)
 ```
 
@@ -877,11 +952,14 @@ elements, a sublist or a substring, use
 
 ### containsSequence
 
-`(indexed_collection<T>, indexed_collection<T>) -> boolean where T`
+`(xs: indexed_collection<T>, needle: indexed_collection<T>) -> boolean where T`
+
+- `xs` — The list or string to search. Sample: `[1, 2, 3, 4]`.
+- `needle` — The run of consecutive elements to find; an empty needle is always found. Sample: `[2, 3]`.
 
 Return `True` when `needle` occurs as a contiguous subsequence of the indexed collection.
 
-Unlike `Contains`, which tests membership of a single element, the needle is read as a sequence: `ContainsSequence("abc", "ab")` is `True` while `Contains("abc", "ab")` is `False`.
+Unlike `contains`, which tests membership of a single element, the needle is read as a sequence: `containsSequence("abc", "ab")` is `True` while `contains("abc", "ab")` is `False`.
 
 ```epsil
 containsSequence([1, 2, 3, 4], [2, 3])
@@ -930,13 +1008,17 @@ containsSequence("abc", "")
 
 ### count
 
-`(collection<any>, any?, any?) -> infinity | integer`
+`(xs: collection<any>, element: any?, levels: any?) -> infinity | integer`
 
-`Count(xs)`: the number of elements in the collection.
+- `xs` — The collection; with no other argument, the result is its number of elements, `+oo` for an unbounded one. Sample: `[1, 2, 1, 3, 1]`.
+- `element` — The value to count, compared structurally, or a predicate that each counted element satisfies. Sample: `1`.
+- `levels` — The levels of a nested list to count in, with a value to count: `n` for the levels 1 to `n`, `[n]` for the level `n` only, `[from, to]` for a range. Sample: `2`.
 
-`Count(xs, v)`: how many elements are structurally the same as `v`.
+`count(xs)`: the number of elements in the collection.
 
-`Count(xs, p)`: how many elements satisfy the predicate `p`.
+`count(xs, v)`: how many elements are structurally the same as `v`.
+
+`count(xs, p)`: how many elements satisfy the predicate `p`.
 
 ```epsil
 count([1, 2, 1, 3, 1], 1)
@@ -948,7 +1030,7 @@ With one argument, `count` is the number of elements, as
 rows.
 
 ```epsil
-[count([[1, 2], [3, 4]]), count({1, 2}), count("abc")]
+[count([[1, 2], [3, 4]]), count(set(1, 2)), count("abc")]
 // ➔ [2,2,3]
 ```
 
@@ -997,7 +1079,7 @@ unbounded one, `count` stays unevaluated.
 
 ```epsil
 count(1..oo, 2)
-// ➔ Count(Range(1, +oo), 2)
+// ➔ Count(1..oo, 2)
 ```
 
 <MathJson name="Count">
@@ -1026,7 +1108,10 @@ value, and `\#` alone is the symbol `hash`.
 
 ### countIf
 
-`(collection<T>, predicate: (T) any -> boolean) -> integer where T`
+`(xs: collection<T>, predicate: (T) any -> boolean) -> integer where T`
+
+- `xs` — The collection whose elements are counted. Sample: `[1, 4, 9, 16]`.
+- `predicate` — The test that each counted element passes. Sample: `x => x > 5`.
 
 Return the number of elements in the collection satisfying the predicate.
 
@@ -1049,6 +1134,8 @@ countIf([1, 4, 9, 16], x => x > 5)
 ### cycle
 
 `(list<any>) -> list`
+
+- argument 1 — The list to repeat; an empty list gives an empty list. Sample: `[1, 2]`.
 
 Produce an infinite sequence by cycling through the elements of a finite collection.
 
@@ -1082,9 +1169,11 @@ take(cycle(1..3), 7)
 
 `(collection<any>) -> collection`
 
+- argument 1 — The collection or string to collapse. Sample: `[1, 1, 2, 2, 1]`.
+
 Return the collection with consecutive duplicate elements collapsed to a single element.
 
-Only immediately-adjacent equal elements are removed; unlike `Unique`, a value that recurs after a different element is kept.
+Only immediately-adjacent equal elements are removed; unlike `unique`, a value that recurs after a different element is kept.
 
 ```epsil
 dedup([1, 1, 2, 2, 1])
@@ -1112,7 +1201,11 @@ dedup("aabba")
 
 ### deleteAt
 
-`((T, integer) -> T where T: string) & ((indexed_collection<T>, integer) -> list<T> where T: any) & ((dictionary<V>, string) -> dictionary<V> where V: any)`
+`((xs: T, index: integer) -> T where T: string) & ((xs: indexed_collection<T>, index: integer) -> list<T> where T: any) & ((xs: dictionary<V>, key: string) -> dictionary<V> where V: any)`
+
+- `xs` — The list, string, dictionary or record to copy without one element. Sample: `[1, 2, 3, 4]`.
+- `index` — The 1-based position of the element to remove; a negative index counts from the end, and 0 or an index out of range leaves the call unevaluated. Sample: `2`.
+- `key` — The key of the entry to remove; a key that is not there gives the value unchanged. Sample: `"b"`.
 
 Return a copy of the indexed collection with the element at the 1-based `index` removed.
 
@@ -1120,9 +1213,9 @@ A negative index counts from the end. An out-of-range, zero, or non-integer inde
 
 Deleting from a string yields a string.
 
-On a dictionary or a record, `DeleteAt(d, key)` returns a copy without the entry of the string `key`; `d` does not change. A key that is not there gives the value unchanged. The type of a record loses the field (`record{a: integer, b: string?}` gives `record{a: integer}`); with a key known only at evaluation, every field of the record becomes optional.
+On a dictionary or a record, `deleteAt(d, key)` returns a copy without the entry of the string `key`; `d` does not change. A key that is not there gives the value unchanged. The type of a record loses the field (`record{a: integer, b: string?}` gives `record{a: integer}`); with a key known only at evaluation, every field of the record becomes optional.
 
-A value of a declared (nominal) record type is not a collection, so `DeleteAt` refuses it, as `At` does.
+A value of a declared (nominal) record type is not a collection, so `deleteAt` refuses it, as `At` does.
 
 ```epsil
 deleteAt([1, 2, 3, 4], 2)
@@ -1184,6 +1277,8 @@ A collection of key -&gt; value entries with string keys (`{x -> 1, y -> 2}` in 
 
 `(collection<any>) -> dictionary`
 
+- argument 1 — The (key, value) pairs; a later pair with the same key replaces an earlier one. Sample: `[("a", 1), ("b", 2)]`.
+
 Create a dictionary from the elements of a collection of (key, value) pairs.
 
 ```epsil
@@ -1239,6 +1334,8 @@ entries is evaluated as a `DictionaryFrom` of the joined entries.
 
 `(indexed_collection<any>) -> indexed_collection`
 
+- argument 1 — The list of numbers; a list of one element gives an empty list. Sample: `[1, 4, 9, 16]`.
+
 Return the successive differences of a collection: a collection whose k-th element is `x(k+1) − xk`, of length one less than the input.
 
 ```epsil
@@ -1271,9 +1368,12 @@ take(differences(1..oo), 3)
 
 `((xs: T, count: number) -> T where T: string) & ((xs: indexed_collection<T>, count: number) -> list<T> where T: any)`
 
-Return the indexed collection without its first `n` elements.
+- `xs` — The list or string. Sample: `[1, 2, 3, 4, 5]`.
+- `count` — The number of elements to drop; a negative count drops the last elements, and a count past the length gives an empty result. Sample: `2`.
 
-A negative `n` counts from the end: `Drop(xs, -n)` is the collection without its last `n` elements.
+Return the indexed collection without its first `count` elements.
+
+A negative `count` counts from the end: `drop(xs, -n)` is the collection without its last `n` elements.
 
 A count past the length is clamped: the result is empty.
 
@@ -1304,7 +1404,7 @@ applies to an infinite collection too.
 
 ```epsil
 drop(1..oo, -2)
-// ➔ Drop(Range(1, +oo), -2)
+// ➔ Drop(1..oo, -2)
 drop(1..oo, 2)
 // ➔ [3,4,5,6,7,...]
 ```
@@ -1327,7 +1427,10 @@ See [`take`](#take) for the first `n` elements.
 
 ### dropWhile
 
-`(indexed_collection<T>, predicate: (T) any -> boolean) -> indexed_collection where T`
+`(xs: indexed_collection<T>, predicate: (T) any -> boolean) -> indexed_collection where T`
+
+- `xs` — The collection whose leading elements are dropped. Sample: `[1, 2, 3, 10, 4]`.
+- `predicate` — The test of the leading elements; dropping stops at the first element that fails it. Sample: `x => x < 5`.
 
 Return the collection with its leading elements for which the predicate returns True removed; the remaining elements are returned unfiltered.
 
@@ -1375,7 +1478,7 @@ Type-style membership works with:
 - Invalid type names remain unevaluated (e.g., Element(2, "Booleans"))
 
 ```epsil
-3 in {1, 2, 3}
+3 in set(1, 2, 3)
 // ➔ true
 ```
 
@@ -1396,7 +1499,10 @@ isEmpty(emptySet)
 
 ### endsWith
 
-`(indexed_collection<T>, suffix: indexed_collection<T>) -> boolean where T`
+`(xs: indexed_collection<T>, suffix: indexed_collection<T>) -> boolean where T`
+
+- `xs` — The list or string to test. Sample: `[1, 2, 3]`.
+- `suffix` — The run of elements that must end the collection. Sample: `[2, 3]`.
 
 Return `True` when the indexed collection ends with `suffix` as a contiguous subsequence.
 
@@ -1412,7 +1518,7 @@ needs a collection of known length; otherwise it stays unevaluated.
 
 ```epsil
 endsWith(1..oo, [2, 3])
-// ➔ EndsWith(Range(1, +oo), [2,3])
+// ➔ EndsWith(1..oo, [2,3])
 ```
 
 A suffix that would begin inside a grapheme cluster does not match: the only
@@ -1497,15 +1603,18 @@ The set of all real numbers, including infinities.
 
 `(value: any, field: string) -> unknown`
 
-Access a named field of a value: `p.x` in Epsil.
+- `value` — The record, the dictionary, or the value of a nominal type with named fields. Sample: `{x -> 1, y -> 2}`.
+- `field` — The name of the field. Sample: `"y"`.
 
-On a record or dictionary value, `Field(d, "x")` behaves exactly as `d["x"]` (`At` semantics, including the absence marker for a key a dictionary may not have).
+Return the named field of a value: `p.x` in Epsil.
 
-On a value of a NOMINAL type whose definition body has named fields (a record body, or a named-tuple body), the field is resolved through the type definition — the sanctioned accessor window of the nominal-types design (D6/§4.5b D16). This does not make the value a collection: `First(p)` and `p["x"]` keep rejecting.
+On a record or dictionary value, `field(d, "x")` behaves exactly as `d["x"]` (`At` semantics, including the absence marker for a key a dictionary may not have).
+
+On a value of a NOMINAL type whose definition body has named fields (a record body, or a named-tuple body), the field is resolved through the type definition — the sanctioned accessor window of the nominal-types design (D6/§4.5b D16). This does not make the value a collection: `first(p)` and `p["x"]` keep rejecting.
 
 A field name that is not in a record/named-tuple definition is a static defect (the result type is `error`); on an unknown-typed operand the expression stays symbolic.
 
-Record types are closed: on an operand of a record type, a field name that the type does not list is refused when the expression is boxed (`unknown-field`). An optional field (`b: string?`) that the value leaves out reads as the absent value of its type: `Missing`, or `NaN` for a numeric field.
+Record types are closed: on an operand of a record type, a field name that the type does not list is refused when the expression is boxed (`unknown-field`). An optional field (`b: string?`) that the value leaves out reads as the absent value of its type: `missing`, or `NaN` for a numeric field.
 
 ```epsil
 {x -> 1, y -> 2}.y
@@ -1551,11 +1660,16 @@ a key that the dictionary does not have.
 
 ### filter
 
-`(collection<T>, predicate: (T) any -> boolean) -> collection where T`
+`(xs: collection<T>, predicate: (T) any -> boolean) -> collection where T`
+
+- `xs` — The collection to filter. Sample: `[1, 2, 3, 4, 5, 6]`.
+- `predicate` — The test that each kept element passes. Sample: `x => x > 2`.
 
 Return the elements of the collection for which the predicate function returns True.
 
 Equivalent to `[x for x in xs if p(x)]`.
+
+The collection is the first argument and the predicate the second. `map` has the opposite order, `map(f, xs)`, because it takes any number of collections after its function.
 
 ```epsil
 filter([1, 2, 3, 4, 5, 6], x => x % 2 == 0)
@@ -1569,7 +1683,7 @@ filtering changes the length. A set gives a set.
 ```epsil
 [filter((5, 2, 10), _ < 10), filter(1..6, isPrime)]
 // ➔ [[5,2],[2,3,5]]
-filter({5, 2, 10, 18}, _ < 10)
+filter(set(5, 2, 10, 18), _ < 10)
 // ➔ Set(2, 5)
 ```
 
@@ -1593,9 +1707,12 @@ filter([1, 2, 3], x => x)
 
 ### find
 
-`(indexed_collection<T>, predicate: (T) any -> boolean) -> any where T: any`
+`(xs: indexed_collection<T>, predicate: (T) any -> boolean) -> any where T: any`
 
-Return the first element of the collection satisfying the predicate. When no element satisfies it, return the absent value of the domain of the elements: `NaN` for numbers, a point whose coordinates are all `NaN` for points, and `Missing` otherwise.
+- `xs` — The collection to search, from its first element. Sample: `[1, 4, 9, 16]`.
+- `predicate` — The test that the element found passes. Sample: `x => x > 5`.
+
+Return the first element of the collection satisfying the predicate. When no element satisfies it, return the absent value of the domain of the elements: `NaN` for numbers, a point whose coordinates are all `NaN` for points, and `missing` otherwise.
 
 ```epsil
 find([1, 4, 9, 16], x => x > 5)
@@ -1635,6 +1752,9 @@ Coalesce(find([5, 2, 10, 18], _ > 100), 0)
 
 `(xs: indexed_collection<any>, default: any?) -> any`
 
+- `xs` — The list or string. Sample: `[7, 8, 9]`.
+- `default` — The result for an empty collection; without it, an empty collection gives the absent value of its elements, `NaN` for numbers and `Missing` otherwise. Sample: `0`.
+
 The first element of a collection.
 
 ```epsil
@@ -1669,9 +1789,14 @@ first([], 0)
 
 ### flatMap
 
-`(collection<T>, mapping: (T) any -> U) -> list where T, U`
+`(xs: collection<T>, mapping: (T) any -> U) -> list where T, U`
+
+- `xs` — The collection to map over. Sample: `[1, 2, 3]`.
+- `mapping` — The function applied to each element; a collection result other than a string is spliced into the result, and a string or any other value is kept as one element. Sample: `x => [x, x]`.
 
 Map a function over a collection and concatenate the results into a single list, splicing collection-valued results and keeping scalar results as single elements.
+
+The collection is the first argument, as for `filter`. `map` has the opposite order, `map(f, xs)`, because it takes any number of collections after its function.
 
 ```epsil
 flatMap([1, 2, 3], x => [x, x])
@@ -1703,9 +1828,15 @@ flatMap([1, 2, 3], x => 2 * x)
 
 ### fold
 
-`(reducer: (unknown, T) any -> unknown, initial: value, collection<T>) -> value where T`
+`(reducer: (unknown, T) any -> unknown, initial: value, xs: collection<T>) -> value where T`
+
+- `reducer` — The function of the accumulator and the next element, which returns the new accumulator. Sample: `(acc, x) => acc + x`.
+- `initial` — The accumulator before the first element, and the result for an empty collection. Sample: `0`.
+- `xs` — The collection, read from its first element to its last. Sample: `[1, 2, 3, 4]`.
 
 Fold a collection to a single value, applying a binary function f(accumulator, element) left to right from an initial value.
+
+The function is the first argument and the collection the last. `reduce` does the same with the collection first: `reduce(xs, f, initial)`.
 
 ```epsil
 fold((a, b) => a + b, 0, [1, 2, 3, 4])
@@ -1738,7 +1869,10 @@ fold(max, [3, 9, 2])
 
 ### groupBy
 
-`(collection<T>, key: (T) any -> unknown) -> dictionary<list> where T`
+`(xs: collection<T>, key: (T) any -> unknown) -> dictionary<list> where T`
+
+- `xs` — The collection to group. Sample: `[1, 2, 3, 4, 5]`.
+- `key` — The function whose value names the group of an element; the keys of the dictionary are its values as strings. Sample: `x => x % 2`.
 
 Partition the collection into a dictionary of lists based on the key returned by the function.
 
@@ -1781,9 +1915,12 @@ The set of all imaginary numbers.
 
 ### indexOf
 
-`(indexed_collection<any>, any) -> integer`
+`(xs: indexed_collection<any>, element: any) -> integer`
 
-Return the 1-based index of the first occurrence of value in collection, or 0 if not found. The comparison is structural, so an absent value is found where the same marker sits: `IndexOf([1, NaN], NaN)` is 2. Stays unevaluated when the collection cannot be searched (a symbol with no value, an unbounded source with no match).
+- `xs` — The list or string to search; the elements of a string are its characters. Sample: `[10, 20, 30]`.
+- `element` — The value to find, compared structurally. Sample: `20`.
+
+Return the 1-based index of the first occurrence of value in collection, or 0 if not found. The comparison is structural, so an absent value is found where the same marker sits: `indexOf([1, NaN], NaN)` is 2. Stays unevaluated when the collection cannot be searched (a symbol with no value, an unbounded source with no match).
 
 ```epsil
 indexOf([10, 20, 30], 20)
@@ -1814,7 +1951,10 @@ indexOf([[1, 2], [3, 4]], [3, 4])
 
 ### indexWhere
 
-`(indexed_collection<T>, predicate: (T) any -> boolean) -> integer where T`
+`(xs: indexed_collection<T>, predicate: (T) any -> boolean) -> integer where T`
+
+- `xs` — The collection to search. Sample: `[1, 4, 9, 16]`.
+- `predicate` — The test applied to each element, in order. Sample: `x => x > 5`.
 
 Return the 1-based index of the first element satisfying the predicate, or 0 if not found. Stays unevaluated when the collection cannot be searched (a symbol with no value, an unbounded source with no match).
 
@@ -1841,9 +1981,13 @@ indexWhere([1, 4, 9, 16], x => x > 5)
 
 ### insert
 
-`(indexed_collection<T>, integer, T) -> list<T> where T: any`
+`(xs: indexed_collection<T>, index: integer, element: T) -> list<T> where T: any`
 
-Return a copy of the indexed collection with `value` inserted before the 1-based `index`.
+- `xs` — The collection; a string gives a list of its characters. Sample: `[1, 2, 4]`.
+- `index` — The 1-based position of the inserted element, from 1 to n + 1; a negative index counts from the end, -1 appending. Sample: `3`.
+- `element` — The value to insert. Sample: `3`.
+
+Return a copy of the indexed collection with `element` inserted before the 1-based `index`.
 
 `index` may range from 1 to n+1 (n+1 appends). A negative index counts from the end, with -1 appending at the end (Elixir semantics).
 
@@ -1901,10 +2045,12 @@ The set of all finite integers.
 
 `(any+) -> set`
 
+- arguments 1, … — A set or another finite collection, whose duplicate elements count once. Sample: `Set(1, 2, 3)`.
+
 Return the intersection of one or more collections as a set.
 
 ```epsil
-intersection({1, 2, 3}, {2, 3, 4})
+intersection(set(1, 2, 3), set(2, 3, 4))
 // ➔ Set(2, 3)
 ```
 
@@ -1912,7 +2058,10 @@ intersection({1, 2, 3}, {2, 3, 4})
 
 ### interval
 
-`(number, number) -> set<real>`
+`(start: number, end: number) -> set<real>`
+
+- `start` — The lower endpoint, included unless it is wrapped in `Open`; it may be `-oo`. Sample: `0`.
+- `end` — The upper endpoint, included unless it is wrapped in `Open`; it may be `+oo`. Sample: `1`.
 
 A set of real numbers between two endpoints. The endpoints may or may not be included.
 
@@ -1955,6 +2104,8 @@ LaTeX, `[a, b]` is closed, `(a, b)` and `]a, b[` are open, and `[a, b)` and
 
 `(collection<any>) -> boolean`
 
+- argument 1 — The collection or string to test. Sample: `[1, 2, 3]`.
+
 Return True if the collection is empty, False otherwise.
 
 ```epsil
@@ -1985,13 +2136,16 @@ isEmpty(x)
 
 ### iterate
 
-`(function, initial: any?) -> list`
+`(f: function, initial: any?) -> list`
+
+- `f` — The function that computes each element from its 1-based index and the previous element, or from the previous element alone when it takes one argument. Sample: `x => 2x`.
+- `initial` — The value before the first element, `Nothing` by default. Sample: `1`.
 
 Produce an infinite sequence by repeatedly applying a function to the previous value, starting with an initial value.
 
 The function is invoked as `f(index, acc)`: `index` is the 1-based position of the element being produced, and `acc` is the previous element — the `initial` value when producing element 1. Element `k` is therefore `f(k, element(k-1))`.
 
-A function whose type says it is UNARY is applied to the accumulator alone (`Iterate(2 * _, 1)` produces `[2, 4, 8, 16, …]`); a statically-unknown arity keeps the two-argument form.
+A function whose type says it is UNARY is applied to the accumulator alone (`iterate(2 * _, 1)` produces `[2, 4, 8, 16, …]`); a statically-unknown arity keeps the two-argument form.
 
 ```epsil
 take(iterate(x => 2x, 1), 5)
@@ -2033,13 +2187,15 @@ take(iterate(x => [x]), 2)
 
 `((T+) -> T where T: string) & ((collection<any>*) -> collection)`
 
+- arguments 1, … — A collection or string whose elements are spliced into the result (strings alone give their concatenation), or another value, such as a tuple, added as one element. Sample: `"ab"`.
+
 Join the elements of some collections into a flat collection.
 
 A tuple operand is appended as a single element, not spliced.
 
-A scalar operand is appended as a single element too: `Join([1, 2], 3)` is `[1, 2, 3]`.
+A scalar operand is appended as a single element too: `join([1, 2], 3)` is `[1, 2, 3]`.
 
-When every operand is a string, the result is their concatenation as a string: `Join` is the variadic string concatenation.
+When every operand is a string, the result is their concatenation as a string: `join` is the variadic string concatenation.
 
 ```epsil
 join([1, 2], [3, 4])
@@ -2062,7 +2218,7 @@ than once is kept once.
 ```epsil
 join([5, 2, 10, 18], [1, 2, 3])
 // ➔ [5,2,10,18,1,2,3]
-[join({1, 2}, {2, 3}), join({1, 2}, [2, 3])]
+[join(set(1, 2), set(2, 3)), join(set(1, 2), [2, 3])]
 // ➔ [Set(1, 2, 3),Set(1, 2, 3)]
 ```
 
@@ -2138,6 +2294,8 @@ Dictionary(KeyValuePair("a", 1), KeyValuePair("b", 2))
 
 `(dictionary<any>) -> list<string>`
 
+- argument 1 — The dictionary whose keys are listed. Sample: `{"a" -> 1, "b" -> 2}`.
+
 Return a list of the keys of a dictionary.
 
 ```epsil
@@ -2167,6 +2325,9 @@ keys({"b" -> 1, "a" -> 2})
 ### last
 
 `(xs: indexed_collection<any>, default: any?) -> any`
+
+- `xs` — The collection or string. Sample: `[7, 8, 9]`.
+- `default` — The value returned when the collection is empty; without it, an empty collection gives the absent value of its elements, `NaN` for numbers and `Missing` otherwise. Sample: `0`.
 
 The last element of a collection.
 
@@ -2198,7 +2359,9 @@ last([], 0)
 
 `(any) -> infinity | integer`
 
-Number of elements in a collection. Returns +oo for an infinite collection (an unbounded Range, `Integers`, `Repeat(5)`, an interval), as `Count` does, an `incompatible-type` error for an operand that is decidably not a collection, `Missing` for an absent operand, and stays unevaluated for a collection whose size is not known (a `Filter` over an infinite source).
+- argument 1 — The collection or string to measure. Sample: `[5, 6, 7]`.
+
+Number of elements in a collection. Returns +oo for an infinite collection (an unbounded Range, `integers`, `repeat(5)`, an interval), as `count` does, an `incompatible-type` error for an operand that is decidably not a collection, `missing` for an absent operand, and stays unevaluated for a collection whose size is not known (a `filter` over an infinite source).
 
 ```epsil
 length([5, 6, 7])
@@ -2249,6 +2412,10 @@ For a collection, `length` and [`count`](#count) give the same result.
 ### linspace
 
 `(start: number, end: number?, count: number?) -> list<number>`
+
+- `start` — The first value; when it is the only argument, it is the last value and the sequence starts at 1. Sample: `0`.
+- `end` — The last value. Sample: `1`.
+- `count` — The number of values, 50 by default; 1 gives the start alone, and 0 or less an empty list. Sample: `5`.
 
 A sequence of evenly spaced numbers between a start and end value, both endpoints included.
 
@@ -2335,7 +2502,7 @@ collection.
 let xs = [1, 2]; [...take(xs, 1), 9, ...drop(xs, 1)]
 // ➔ [1,9,2]
 let xs = [1, 2]; [...xs, 1..3]
-// ➔ [1,2,Range(1, 3)]
+// ➔ [1,2,1..3]
 ```
 
 A string is an indexed collection of characters, so it spreads into its
@@ -2368,7 +2535,7 @@ dictionary literal merges spread dictionaries; on a key that occurs twice, the
 later entry wins.
 
 ```epsil
-{1, ...[2, 2, 3]}
+set(1, ...[2, 2, 3])
 // ➔ Set(1, 2, 3)
 let d = {"a" -> 1, "b" -> 2}; {...d, "a" -> 5}
 // ➔ {"a" -> 5, "b" -> 2}
@@ -2408,10 +2575,12 @@ list: `["Delimiter", xs, "<;>"]` serializes `["List", 5, 2, 10, 18]` as
 
 `(value*) -> list`
 
+- arguments 1, … — A collection whose elements are added to the list in order, or another value that is added as one element. Sample: `[1, 2]`.
+
 Create a list from the elements of a collection.
 
 ```epsil
-listFrom({1, 2}, 3..4)
+listFrom(set(1, 2), 3..4)
 // ➔ [1,2,3,4]
 ```
 
@@ -2425,7 +2594,7 @@ listFrom(1..3)
 listFrom("abc")
 // ➔ ["a","b","c"]
 listFrom(1..oo)
-// ➔ ListFrom(Range(1, +oo))
+// ➔ ListFrom(1..oo)
 ```
 
 <MathJson name="ListFrom">
@@ -2452,7 +2621,7 @@ The result is a list whatever the kind of the operands: the elements of a set op
 A tuple operand is included as a single element, and so is a scalar operand.
 
 ```epsil
-ListJoin(Set(3, 1), [0])
+ListJoin(set(3, 1), [0])
 // ➔ [1,3,0]
 ```
 
@@ -2460,11 +2629,14 @@ ListJoin(Set(3, 1), [0])
 
 `(mapping: (T) any -> U, collection<T>+) -> indexed_collection where T, U`
 
+- `mapping` — The function applied to each element, with one argument per collection. Sample: `x => x^2`.
+- arguments 2, … — A collection; with several, the result has the length of the shortest. Sample: `[1, 2, 3]`.
+
 Return the collection where each element has been transformed by the mapping function.
 
-With a single collection, equivalent to `[f(x) for x in xs]`. With multiple collections, combines them element-wise (like `zipWith`): 
+With a single collection, equivalent to `[f(x) for x in xs]`. With multiple collections, combines them element-wise (like `zipWith`): `Map(f, xs, ys) = [f(x1, y1), f(x2, y2), …]`, with the length of the shortest input.
 
-`Map(f, xs, ys) = [f(x1, y1), f(x2, y2), …]`, with the length of the shortest input. The mapping function is always the FIRST argument.
+The mapping function is the first argument, because `map` takes any number of collections after it. Most other operations that take a function, such as `filter`, `flatMap` and `reduce`, take one collection and put it first: `filter(xs, p)`. `map(xs, f)` is an `incompatible-type` error.
 
 ```epsil
 map(x => x^2, [1, 2, 3])
@@ -2516,11 +2688,14 @@ map(((p, q)) => p + q, [(1, 2), (3, 4)])
 #### Elements the function cannot accept
 
 An element that the function cannot accept is kept as an error cell, and the
-other elements are mapped.
+other elements are mapped. The `epsil` command line reports a result that
+holds an error cell as a runtime error, so the example reads the cells one by
+one.
 
 ```epsil
-map(sqrt, [16, "banana"])
-// ➔ [4,Error(ErrorCode("incompatible-type", "number", "string"), "banana")]
+let L = map(sqrt, [16, "banana"])
+[L[1], isError(L[2])]
+// ➔ [4,true]
 ```
 
 An absent element (`Missing`) gives `Missing` under a numeric function, and
@@ -2561,7 +2736,10 @@ map((x: integer) => x > 0, [1, Missing])
 
 ### maxBy
 
-`(collection<T>, key: (T) any -> unknown) -> value where T`
+`(xs: collection<T>, key: (T) any -> unknown) -> value where T`
+
+- `xs` — The collection to search; the call stays unevaluated when it is empty or infinite. Sample: `["pear", "fig", "apple"]`.
+- `key` — The function of one element whose largest value selects the element; the first such element wins a tie. Sample: `x => length(x)`.
 
 Return the element of the collection that maximizes the given key function.
 
@@ -2598,11 +2776,14 @@ maxBy([a, b], abs)
 
 Call the member `name` of a value with the value as its first argument: `c.area(2)` in Epsil.
 
-A parse-level node. Canonicalization rewrites it to `Apply(Field(c, "area"), 2)` when the receiver's type declares a field `area` (a stored function is called), or to the bare protocol call `area(c, 2)` when `area` is a protocol function member; a canonical expression never contains it.
+A parse-level node. Canonicalization rewrites it to `apply(field(c, "area"), 2)` when the receiver's type declares a field `area` (a stored function is called), or to the bare protocol call `area(c, 2)` when `area` is a protocol function member; a canonical expression never contains it.
 
 ### minBy
 
-`(collection<T>, key: (T) any -> unknown) -> value where T`
+`(xs: collection<T>, key: (T) any -> unknown) -> value where T`
+
+- `xs` — The collection to search; the call stays unevaluated when it is empty or infinite. Sample: `["pear", "fig", "apple"]`.
+- `key` — The function of one element whose smallest value selects the element; the first such element wins a tie. Sample: `x => length(x)`.
 
 Return the element of the collection that minimizes the given key function.
 
@@ -2634,6 +2815,8 @@ minBy([-3, 1, -2], abs)
 ### most
 
 `((T) -> T where T: string) & ((indexed_collection<T>) -> list<T> where T: any)`
+
+- argument 1 — The collection; an empty collection gives an empty result, and a string gives a string. Sample: `[7, 8, 9]`.
 
 Return the collection without the last element.
 
@@ -2747,7 +2930,7 @@ The set of all non-positive real numbers.
 Test whether a value is not an element of a collection.
 
 ```epsil
-4 !in {1, 2, 3}
+4 !in set(1, 2, 3)
 // ➔ true
 ```
 
@@ -2760,7 +2943,7 @@ Test whether a value is not an element of a collection.
 Test whether the first collection is not a strict subset of the second.
 
 ```epsil
-NotSubset({1, 4}, {1, 2, 3})
+NotSubset(set(1, 4), set(1, 2, 3))
 // ➔ true
 ```
 
@@ -2773,7 +2956,7 @@ NotSubset({1, 4}, {1, 2, 3})
 Test whether the first collection is not a strict superset of the second.
 
 ```epsil
-NotSuperset({1, 2}, {1, 2, 3})
+NotSuperset(set(1, 2), set(1, 2, 3))
 // ➔ true
 ```
 
@@ -2786,7 +2969,7 @@ NotSuperset({1, 2}, {1, 2, 3})
 Test whether the first collection is not a superset (possibly equal) of the second.
 
 ```epsil
-NotSupersetEqual({1, 2}, {1, 2, 3})
+NotSupersetEqual(set(1, 2), set(1, 2, 3))
 // ➔ true
 ```
 
@@ -2805,6 +2988,8 @@ The set of all numbers.
 
 MathJSON `Open` · `(number) -> number`
 
+- argument 1 — The endpoint to exclude. Sample: `0`.
+
 Open(x): the endpoint x of an Interval, marked as excluded. A marker with no value of its own.
 
 ```epsil
@@ -2814,7 +2999,10 @@ Open(x): the endpoint x of an Interval, marked as excluded. A marker with no val
 
 ### ordering
 
-`(indexed_collection<T>, order: (((T) any -> unknown) | ((any, any) any -> boolean | number))?) -> list<integer> where T: any`
+`(xs: indexed_collection<T>, order: (((T) any -> unknown) | ((any, any) any -> boolean | number))?) -> list<integer> where T: any`
+
+- `xs` — The collection to sort. Sample: `[30, 10, 20]`.
+- `order` — A key function of one element, or a comparison of two elements (true or a negative number when the first comes first); by default the elements in ascending order. Sample: `x => -x`.
 
 Return the indexes that would sort the collection.
 
@@ -2861,17 +3049,21 @@ Pair(1, 2)
 
 ### partition
 
-`(indexed_collection<T>, ((T) any -> boolean) | integer, integer?) -> list<list<T>> where T: any`
+`(xs: indexed_collection<T>, count: ((T) any -> boolean) | integer, step: integer?) -> list<list<T>> where T: any`
 
-Partition a collection into consecutive chunks each of size `n`; the trailing chunk may be shorter when `n` does not divide the length.
+- `xs` — The collection or string to split. Sample: `[1, 2, 3, 4, 5]`.
+- `count` — The number of elements of each chunk, at least 1; or a predicate that splits the elements into those that pass it and those that do not. Sample: `2`.
+- `step` — The distance between the starts of two windows of `count` elements, at least 1; only complete windows are kept. Sample: `1`.
 
-With a third argument `step`, produce sliding windows of length `n` whose starts are `step` apart, keeping only complete windows.
+Partition a collection into consecutive chunks each of size `count`; the trailing chunk may be shorter when `count` does not divide the length.
+
+With a third argument `step`, produce sliding windows of length `count` whose starts are `step` apart, keeping only complete windows.
 
 With a predicate function instead of an integer, split into two groups: elements for which the predicate is true, and those for which it is false.
 
 Asymmetry: with no `step`, the trailing partial chunk is included; with an explicit `step`, only complete windows are returned.
 
-See `Chunk` for splitting into a given number of nearly-equal groups.
+See `chunk` for splitting into a given number of nearly-equal groups.
 
 ```epsil
 partition([1, 2, 3, 4, 5], 2)
@@ -2917,6 +3109,8 @@ result is a `list<string>`.
 
 `(any+) -> any`
 
+- arguments 1, … — A component of the points: a collection gives one coordinate per point, a single value the same coordinate for every point. Sample: `[1, 2, 3]`.
+
 A list of points: zips collection components into a List of point-tuples (Desmos point-list idiom); a plain point when no component is a collection.
 
 ```epsil
@@ -2929,6 +3123,8 @@ pointList([1, 2, 3], [4, 5, 6])
 ### pointX
 
 MathJSON `PointX` · `(xs: collection<any> | tuple) -> any`
+
+- `xs` — A point, or a collection of points whose x-coordinates are listed. Sample: `(3, 4)`.
 
 The x-coordinate of a point, broadcasting over a list of points.
 
@@ -2946,6 +3142,8 @@ pointX([(1, 2), (3, 4)])
 
 MathJSON `PointY` · `(xs: collection<any> | tuple) -> any`
 
+- `xs` — A point, or a collection of points whose y-coordinates are listed. Sample: `(3, 4)`.
+
 The y-coordinate of a point, broadcasting over a list of points.
 
 ```epsil
@@ -2957,6 +3155,8 @@ pointY((3, 4))
 
 MathJSON `PointZ` · `(xs: collection<any> | tuple) -> any`
 
+- `xs` — A point of at least three coordinates, or a collection of such points whose z-coordinates are listed. Sample: `(3, 4, 5)`.
+
 The z-coordinate of a point, broadcasting over a list of points.
 
 ```epsil
@@ -2966,7 +3166,10 @@ pointZ((3, 4, 5))
 
 ### position
 
-`(indexed_collection<T>, predicate: (T) any -> boolean) -> list<integer> where T: any`
+`(xs: indexed_collection<T>, predicate: (T) any -> boolean) -> list<integer> where T: any`
+
+- `xs` — The collection to search. Sample: `[1, 4, 9, 16]`.
+- `predicate` — The test applied to each element; the 1-based index of each element that passes it is in the result. Sample: `x => x > 5`.
 
 Return a list of indexes of elements in the collection satisfying the predicate.
 
@@ -3029,13 +3232,16 @@ filter(1..30, x => x in primes)
 
 MathJSON `QuotientRing` · `(set<any>, any) -> set`
 
+- argument 1 — The ring; only `Integers` gives a finite collection, another ring stays inert. Sample: `integers`.
+- argument 2 — The generator of the ideal, the modulus `n` for `Integers`. Sample: `5`.
+
 The quotient of a ring by the ideal generated by the second argument.
 
-`QuotientRing(Integers, n)` is ℤ/nℤ, the integers modulo `n`.
+`quotientRing(integers, n)` is ℤ/nℤ, the integers modulo `n`.
 
-For an integer literal `n` ≥ 1 it is a finite collection with `n` elements, and `Count` answers. A symbolic modulus, or a base other than `Integers`, stays inert.
+For an integer literal `n` ≥ 1 it is a finite collection with `n` elements, and `count` answers. A symbolic modulus, or a base other than `integers`, stays inert.
 
-The elements of ℤ/nℤ are `ResidueClass(0, n)` … `ResidueClass(n - 1, n)`, which it lists, and the element type is `value`. `Element(ResidueClass(k, n), ℤ/nℤ)` is `True`. An integer is not an element: `Element(7, ℤ/5ℤ)` is `False`, because 7 is a representative of a class, not the class.
+The elements of ℤ/nℤ are `residueClass(0, n)` … `residueClass(n - 1, n)`, which it lists, and the element type is `value`. `Element(residueClass(k, n), ℤ/nℤ)` is `True`. An integer is not an element: `Element(7, ℤ/5ℤ)` is `False`, because 7 is a representative of a class, not the class.
 
 ```epsil
 quotientRing(integers, 5)
@@ -3045,6 +3251,8 @@ quotientRing(integers, 5)
 ### randomShuffle
 
 `((T) random -> T where T: string) & ((indexed_collection<T>) random -> list<T> where T: any)`
+
+- argument 1 — The collection or string to shuffle. Sample: `"abcd"`.
 
 Randomize the order of the elements in the collection. Shuffling a string yields a string. Wrap the call in `WithRandomSeed(seed, ...)` to make it deterministic.
 
@@ -3105,8 +3313,10 @@ Range(1, 10, 3)
 // ➔ [1,4,7,10]
 ```
 
-`a..b` is `Range(a, b)`. With one argument, the argument is the upper bound
-and the lower bound is 1. With no step, the step is 1, or -1 when the lower
+`a..b` is `Range(a, b, 1)`: it counts up, and it is empty when `a` is
+greater than `b`, so a loop over `1..n` runs zero times when `n` is 0. With
+one argument, `Range` takes the argument as the upper bound and 1 as the
+lower bound. With no step, the step of `Range` is 1, or -1 when the lower
 bound is greater than the upper bound. A step of the wrong sign gives an
 empty range.
 
@@ -3114,6 +3324,8 @@ empty range.
 Range(7)
 // ➔ [1,2,3,4,5,6,7]
 5..2
+// ➔ []
+Range(5, 2)
 // ➔ [5,4,3,2]
 Range(10, 1, -3)
 // ➔ [10,7,4,1]
@@ -3219,11 +3431,15 @@ error. Outside a list literal, an ellipsis parses as the
 
 ### rangeOf
 
-`(indexed_collection<T>, indexed_collection<T>, from: integer?) -> missing | range where T`
+`(xs: indexed_collection<T>, needle: indexed_collection<T>, from: integer?) -> missing | range where T`
 
-Return the 1-based inclusive index span of the first occurrence of `needle` as a contiguous subsequence of the indexed collection, or `Missing` when it does not occur.
+- `xs` — The collection to search. Sample: `[10, 20, 30, 40]`.
+- `needle` — The run of consecutive elements to find. Sample: `[30, 40]`.
+- `from` — The 1-based index where the search starts, 1 by default. Sample: `2`.
 
-The search starts at index `from` (1 by default) and the span is always expressed in the original collection's indices, so `RangeOf(xs, needle, Last(r) + 1)` finds the next non-overlapping occurrence and the loop ends at `Missing`.
+Return the 1-based inclusive index span of the first occurrence of `needle` as a contiguous subsequence of the indexed collection, or `missing` when it does not occur.
+
+The search starts at index `from` (1 by default) and the span is always expressed in the original collection's indices, so `rangeOf(xs, needle, last(r) + 1)` finds the next non-overlapping occurrence and the loop ends at `missing`.
 
 On a string the needle is matched character by character, so a match never begins or ends inside a grapheme cluster.
 
@@ -3290,7 +3506,7 @@ rangeOf([9, 7, 5, 3], [7], 0)
 rangeOf([9, 7, 5, 3], [])
 // ➔ error: Runtime error: out of range: a non-empty needle, []
 rangeOf(1..oo, [7, 5])
-// ➔ RangeOf(Range(1, +oo), [7,5])
+// ➔ RangeOf(1..oo, [7,5])
 ```
 
 #### With slice
@@ -3402,7 +3618,11 @@ i in realNumbers
 
 ### reduce
 
-`(collection<T>, reducer: (unknown, T) any -> unknown, initial: value?) -> value where T`
+`(xs: collection<T>, reducer: (unknown, T) any -> unknown, initial: value?) -> value where T`
+
+- `xs` — The collection to fold; an empty one gives `initial`, or `Nothing` without it. Sample: `[1, 2, 3, 4]`.
+- `reducer` — The function of the accumulated value and the next element that gives the new accumulated value. Sample: `(a, b) => a * b`.
+- `initial` — The accumulated value before the first element; without it, the first element. Sample: `1`.
 
 Reduce (fold) a collection to a single value by repeatedly applying a binary function, with an optional initial value.
 
@@ -3461,7 +3681,10 @@ such as `"Add"`, stands for the function of two arguments.
 
 `(value: any, count: integer?) -> list`
 
-Produce a sequence by repeating a single value. With 1 argument, returns an infinite sequence; with 2 arguments (value, count), returns a finite list of `count` copies. A value that is not pure (`Random()`) is evaluated once per element, in order, and each read of an element of a lazy `Repeat` evaluates it again.
+- `value` — The value to repeat; a value that is not pure is evaluated again for each element. Sample: `0`.
+- `count` — The number of copies, 0 or less for an empty list; without it the sequence is infinite. Sample: `3`.
+
+Produce a sequence by repeating a single value. With 1 argument, returns an infinite sequence; with 2 arguments (value, count), returns a finite list of `count` copies. A value that is not pure (`random()`) is evaluated once per element, in order, and each read of an element of a lazy `repeat` evaluates it again.
 
 ```epsil
 repeat(0, 3)
@@ -3496,9 +3719,13 @@ take(repeat(7), 3) == take(cycle([7]), 3)
 
 ### replaceAt
 
-`((indexed_collection<T>, integer, T) -> list<T> where T: any) & ((indexed_collection<any>, integer, integer, any+) -> list<any>)`
+`((xs: indexed_collection<T>, index: integer, element: T) -> list<T> where T: any) & ((xs: indexed_collection<any>, index: integer, integer, any+) -> list<any>)`
 
-Return a copy of the indexed collection with the element at the 1-based `index` replaced by `value`.
+- `xs` — The collection; a string gives a list of its characters. Sample: `[1, 2, 3]`.
+- `index` — The 1-based position of the element to replace; a negative index counts from the end. With more positions, the position in the outermost level. Sample: `2`.
+- `element` — The new element. Sample: `20`.
+
+Return a copy of the indexed collection with the element at the 1-based `index` replaced by `element`.
 
 A negative index counts from the end. An out-of-range, zero, or non-integer index leaves the expression unevaluated.
 
@@ -3561,15 +3788,18 @@ that can hold a string or `Missing` as a row, does not. See
 
 ### residueClass
 
-`(any, any) -> residue`
+`(k: any, n: any) -> residue`
+
+- `k` — The representative of the class, an exact integer or a rational whose denominator is a unit mod `n`. Sample: `7`.
+- `n` — The modulus, an exact integer literal ≥ 1. Sample: `5`.
 
 An element of ℤ/nℤ: the class of the integer `k` modulo `n`.
 
-The canonical form reduces `k` into 0…n−1, so `ResidueClass(7, 5)` is `ResidueClass(2, 5)`, and two classes are equal when their canonical forms are. `n` must be an exact integer literal ≥ 1, and `k` an exact integer (or a rational with a denominator that is a unit mod `n`); any other call stays inert, a float `k` or `n` included.
+The canonical form reduces `k` into 0…n−1, so `residueClass(7, 5)` is `residueClass(2, 5)`, and two classes are equal when their canonical forms are. `n` must be an exact integer literal ≥ 1, and `k` an exact integer (or a rational with a denominator that is a unit mod `n`); any other call stays inert, a float `k` or `n` included.
 
-Sums, differences, products and integer powers of classes of one modulus are classes. An exact integer or rational next to a class is read in its ring: `ResidueClass(5, 7) + 3` is `ResidueClass(1, 7)`. A float is not. Arithmetic on classes of different moduli stays unevaluated. The inverse, a division and a negative power need a unit: when `gcd(k, n) ≠ 1` they stay unevaluated.
+Sums, differences, products and integer powers of classes of one modulus are classes. An exact integer or rational next to a class is read in its ring: `residueClass(5, 7) + 3` is `residueClass(1, 7)`. A float is not. Arithmetic on classes of different moduli stays unevaluated. The inverse, a division and a negative power need a unit: when `gcd(k, n) ≠ 1` they stay unevaluated.
 
-Classes are not ordered, and `Mod` is not this: `Mod(7, 5)` is the integer remainder 2. The elements of `QuotientRing(Integers, n)` are the classes `ResidueClass(0, n)` … `ResidueClass(n - 1, n)`.
+Classes are not ordered, and `Mod` is not this: `Mod(7, 5)` is the integer remainder 2. The elements of `quotientRing(integers, n)` are the classes `residueClass(0, n)` … `residueClass(n - 1, n)`.
 
 LaTeX: `\overline{k}_{n}`, for integer literals `k` and `n ≥ 1`.
 
@@ -3700,6 +3930,8 @@ bare `\overline{7}` is `["Conjugate", 7]`, and `\overline{z}_1` is
 
 `((T) -> T where T: string) & ((indexed_collection<T>) -> list<T> where T: any)`
 
+- argument 1 — The collection or string; an empty one gives an empty result. Sample: `"abc"`.
+
 Return the collection without the first element.
 
 If the collection has only one element, return an empty collection.
@@ -3732,6 +3964,8 @@ take(rest(1..oo), 3)
 ### reverse
 
 `((T) -> T where T: string) & ((T) -> T where T: list) & ((indexed_collection<T>) -> list<T> where T: any)`
+
+- argument 1 — The collection to reverse; a string gives the string of its characters in reverse order. Sample: `[1, 2, 3]`.
 
 Reverse the order of the elements of an indexed collection.
 
@@ -3769,7 +4003,10 @@ are read.
 
 ### rotateLeft
 
-`((T, integer?) -> T where T: string) & ((T, integer?) -> T where T: list) & ((indexed_collection<T>, integer?) -> list<T> where T: any)`
+`((xs: T, n: integer?) -> T where T: string) & ((xs: T, n: integer?) -> T where T: list) & ((xs: indexed_collection<T>, n: integer?) -> list<T> where T: any)`
+
+- `xs` — The collection to rotate; a string gives a string. Sample: `[1, 2, 3, 4]`.
+- `n` — The number of positions, 1 by default; a negative `n` rotates to the right, and `n` is taken modulo the length. Sample: `2`.
 
 Rotate the elements of the collection to the left by n positions.
 
@@ -3799,7 +4036,10 @@ a string.
 
 ### rotateRight
 
-`((T, integer?) -> T where T: string) & ((T, integer?) -> T where T: list) & ((indexed_collection<T>, integer?) -> list<T> where T: any)`
+`((xs: T, n: integer?) -> T where T: string) & ((xs: T, n: integer?) -> T where T: list) & ((xs: indexed_collection<T>, n: integer?) -> list<T> where T: any)`
+
+- `xs` — The collection to rotate; a string gives a string. Sample: `[1, 2, 3, 4]`.
+- `n` — The number of positions, 1 by default; a negative `n` rotates to the left, and `n` is taken modulo the length. Sample: `2`.
 
 Rotate the elements of the collection to the right by n positions.
 
@@ -3829,7 +4069,11 @@ rotateRight([5, 2, 10, 18], 1)
 
 ### scan
 
-`(indexed_collection<T>, reducer: (unknown, T) any -> unknown, initial: value?) -> indexed_collection where T`
+`(xs: indexed_collection<T>, reducer: (unknown, T) any -> unknown, initial: value?) -> indexed_collection where T`
+
+- `xs` — The collection to scan, in its order; an empty collection gives an empty result. Sample: `[1, 2, 3, 4]`.
+- `reducer` — A function of the running result and the next element that returns the new running result. Sample: `(acc, x) => acc + x`.
+- `initial` — The value the running result starts from; without it, the first element of the result is the first element of the collection. Sample: `0`.
 
 Return the cumulative fold of a collection: a same-length collection whose k-th element is the running result of applying a binary function left to right (optionally seeded by an initial value).
 
@@ -3867,6 +4111,8 @@ scan([1, 2, 3, 4], (a, b) => a + b, 100)
 
 `(xs: indexed_collection<any>) -> any`
 
+- `xs` — The collection; one with fewer than two elements gives `Missing`, or `NaN` when its elements are numbers. Sample: `[7, 8, 9]`.
+
 The second element of a collection.
 
 ```epsil
@@ -3892,14 +4138,14 @@ second((x, y))
 
 </MathJson>
 
-### Set
+### set
 
 `(any*) -> set`
 
 An unordered collection of distinct elements (a set).
 
 ```epsil
-{3, 1, 2, 1}
+set(3, 1, 2, 1)
 // ➔ Set(1, 2, 3)
 ```
 
@@ -3908,7 +4154,7 @@ is `set<T>`; `set` is short for `set<any>`. A repeated element is kept once:
 two elements are the same when `IsSame` says they are.
 
 ```epsil
-{12, 15, 17, 12, 15}
+set(12, 15, 17, 12, 15)
 // ➔ Set(12, 15, 17)
 ```
 
@@ -3921,7 +4167,7 @@ in a [list literal](#list): a string spreads into its characters, and a tuple
 does not spread.
 
 ```epsil
-{...{1, 2}, 3}
+set(...set(1, 2), 3)
 // ➔ Set(1, 2, 3)
 ```
 
@@ -3944,6 +4190,8 @@ In LaTeX, `\lbrace 12, 15, 17 \rbrace`.
 ### setFrom
 
 `(value*) -> set`
+
+- arguments 1, … — A collection whose elements go into the set, or a value that is not a collection, which goes into the set as an element. Sample: `[1, 2, 2, 3]`.
 
 Create a set from the elements of a collection.
 
@@ -3975,10 +4223,13 @@ setFrom(1..3)
 
 `(set<any>, value*) -> set`
 
+- argument 1 — The set to remove elements from. Sample: `Set(1, 2, 3, 4)`.
+- arguments 2, … — A value to remove, or a collection whose elements are removed; a string is removed as one value. Sample: `2`.
+
 Return the set difference between the first set and subsequent values.
 
 ```epsil
-setMinus({1, 2, 3, 4}, 2, 4)
+setMinus(set(1, 2, 3, 4), 2, 4)
 // ➔ Set(1, 3)
 ```
 
@@ -3999,11 +4250,16 @@ Single(5)
 
 `((value: T, span: range) -> T where T: string) & ((value: T, start: number, end: number) -> T where T: string) & ((value: indexed_collection<T>, span: range) -> list<T> where T: any) & ((value: indexed_collection<T>, start: number, end: number) -> list<T> where T: any)`
 
+- `value` — The collection to slice; a string gives a string. Sample: `[10, 20, 30, 40, 50]`.
+- `span` — An ascending range of 1-based indices; the indices past the end are left out. Sample: `2..4`.
+- `start` — The 1-based index of the first element; a negative index counts from the end (`-1` is the last element), and 0 or an index before the first element is the first element. Sample: `2`.
+- `end` — The 1-based index of the last element, included; a negative index counts from the end, an index past the end is the end, and an `end` before `start` (0 included) gives an empty result. Sample: `4`.
+
 Return a contiguous run of elements from an indexed collection.
 
-Given `start` and `end` (1-based, inclusive), a negative index is counted from the end and out-of-bounds indices are clamped.
+Given `start` and `end` (1-based, inclusive), a negative index is counted from the end. The result is the part of `start` to `end` that is in the collection: a `start` of 0 or before the first element is the first element, and an `end` of 0 or before the first element gives an empty result.
 
-Given a `range` (an ascending index span such as `2..4`), returns the elements at those indices: `Slice(xs, r)` is `Slice(xs, First(r), Last(r))`.
+Given a `range` (an ascending index span such as `2..4`), returns the elements at those indices: `slice(xs, r)` is `slice(xs, first(r), last(r))`.
 
 ```epsil
 slice([10, 20, 30, 40, 50], 2, 4)
@@ -4068,6 +4324,9 @@ slice([9, 7, 5, 3], rangeOf([9, 7, 5, 3], [1, 2]))
 
 `((T, order: (((character) any -> unknown) | ((character, character) any -> boolean | number))?) -> T where T: string) & ((indexed_collection<T>, order: (((T) any -> unknown) | ((any, any) any -> boolean | number))?) -> list<T> where T: any)`
 
+- argument 1 — The collection to sort; a string gives the string of its characters in order. Sample: `[3, 1, 2]`.
+- `order` — A key function of one element, whose values are sorted in ascending order, or a comparison of two elements that returns `True` or a negative number when the first goes first; by default, ascending order. Sample: `x => -x`.
+
 Return the elements of the collection sorted according to the given comparison function.
 
 ```epsil
@@ -4087,8 +4346,8 @@ and gives a string.
 ```epsil
 sort("dcba")
 // ➔ "abcd"
-sort({3, 1, 2})
-// ➔ error: Type error: expected `indexed_collection`, got `set<integer>` at `{1, 2, 3}` in `sort({3, 1, 2})`
+sort(set(3, 1, 2))
+// ➔ error: Type error: expected `indexed_collection`, got `set<integer>` at `set(1, 2, 3)` in `sort(set(3, 1, 2))`
 ```
 
 #### The order function
@@ -4134,7 +4393,10 @@ sort([-3, 1, -2, 3, 2], abs)
 
 ### startsWith
 
-`(indexed_collection<T>, prefix: indexed_collection<T>) -> boolean where T`
+`(xs: indexed_collection<T>, prefix: indexed_collection<T>) -> boolean where T`
+
+- `xs` — The collection or string whose start is tested. Sample: `[1, 2, 3]`.
+- `prefix` — The elements the collection must begin with, in order; an empty prefix matches every collection. Sample: `[1, 2]`.
 
 Return `True` when the indexed collection begins with `prefix` as a contiguous subsequence.
 
@@ -4152,7 +4414,7 @@ unevaluated.
 startsWith("hello", "he")
 // ➔ true
 startsWith(1..oo, [1, 2])
-// ➔ StartsWith(Range(1, +oo), [1,2])
+// ➔ StartsWith(1..oo, [1,2])
 ```
 
 A prefix that would end inside a grapheme cluster does not match: the first
@@ -4185,10 +4447,13 @@ startsWith("hello", "")
 
 `(any, any*) -> boolean`
 
+- argument 1 — The collection tested as a strict subset. Sample: `Set(1, 2)`.
+- arguments 2, … — A collection that strictly contains the collection before it; with more than two arguments, each argument is tested against the next. Sample: `Set(1, 2, 3)`.
+
 Test whether the first collection is a strict subset of the second.
 
 ```epsil
-subset({1, 2}, {1, 2, 3})
+subset(set(1, 2), set(1, 2, 3))
 // ➔ true
 ```
 
@@ -4198,10 +4463,13 @@ subset({1, 2}, {1, 2, 3})
 
 `(any, any*) -> boolean`
 
+- argument 1 — The collection tested as a subset. Sample: `Set(1, 2)`.
+- arguments 2, … — A collection that contains the collection before it; with more than two arguments, each argument is tested against the next. Sample: `Set(1, 2, 3)`.
+
 Test whether the first collection is a subset (possibly equal) of the second.
 
 ```epsil
-subsetEqual({1, 2, 3}, {1, 2, 3})
+subsetEqual(set(1, 2, 3), set(1, 2, 3))
 // ➔ true
 ```
 
@@ -4211,10 +4479,13 @@ subsetEqual({1, 2, 3}, {1, 2, 3})
 
 `(any, any*) -> boolean`
 
+- argument 1 — The collection tested as a strict superset. Sample: `Set(1, 2, 3)`.
+- arguments 2, … — A collection that the collection before it strictly contains; with more than two arguments, each argument is tested against the next. Sample: `Set(1, 2)`.
+
 Test whether the first collection is a strict superset of the second.
 
 ```epsil
-superset({1, 2, 3}, {1, 2})
+superset(set(1, 2, 3), set(1, 2))
 // ➔ true
 ```
 
@@ -4224,23 +4495,44 @@ superset({1, 2, 3}, {1, 2})
 
 `(any, any*) -> boolean`
 
+- argument 1 — The collection tested as a superset. Sample: `Set(1, 2, 3)`.
+- arguments 2, … — A collection that the collection before it contains; with more than two arguments, each argument is tested against the next. Sample: `Set(1, 2)`.
+
 Test whether the first collection is a superset (possibly equal) of the second.
 
 ```epsil
-supersetEqual({1, 2}, {1, 2})
+supersetEqual(set(1, 2), set(1, 2))
 // ➔ true
 ```
 
 <MathJson name="SupersetEqual" latex={["\\supseteq"]} />
 
+### swap
+
+MathJSON `Swap` · `(array, array) state -> nothing`
+
+- argument 1 — The first array. Sample: `arrayFrom([1, 2])`.
+- argument 2 — The second array, of the same cell type. Sample: `arrayFrom([3, 4, 5])`.
+
+Exchange the cells and the counts of two arrays of one cell type, in constant time, with no cell copied.
+
+Neither array changes identity: every name, field and tuple that holds an array still holds it, with the cells of the other. The value is `nothing`.
+
+```epsil
+swap(arrayFrom([1, 2]), arrayFrom([3, 4, 5]))
+```
+
 ### symmetricDifference
 
 `(set<any>, set<any>) -> set`
 
+- argument 1 — The first set. Sample: `Set(1, 2, 3)`.
+- argument 2 — The second set; the order of the two sets does not change the result. Sample: `Set(2, 3, 4)`.
+
 Return the symmetric difference of two sets (elements in either set but not both).
 
 ```epsil
-symmetricDifference({1, 2, 3}, {2, 3, 4})
+symmetricDifference(set(1, 2, 3), set(2, 3, 4))
 // ➔ Set(1, 4)
 ```
 
@@ -4250,19 +4542,29 @@ symmetricDifference({1, 2, 3}, {2, 3, 4})
 
 `(function, integer+) -> collection`
 
-An alias for `Tabulate` (the preferred name) that additionally accepts Mathematica-style iterator specs, e.g. `Table(i^2, {i, n})` (`i` from 1 to `n`), `Table(i^2, {i, 1, n})` or `Table(i, {i, lo, hi, step})`, and the equivalent tuple spelling `Table(i^2, (i, 1, n))`.
+- argument 1 — The function of the indices, or an expression in the index variables of the iterator specs. Sample: `i => i^2`.
+- arguments 2, … — The size of one dimension, or an iterator: `i in xs`, `(i, n)`, `(i, lo, hi)` or `(i, lo, hi, step)`. Sample: `5`.
+
+Return the list of the values of a function at each index of the given dimensions, as `tabulate` (the preferred name) does.
+
+It also takes iterators: an index over a collection, `table(i^2, i in 1..n)`, or an iterator tuple, `table(i^2, (i, n))` (`i` from 1 to `n`), `table(i^2, (i, 1, n))` or `table(i, (i, lo, hi, step))`. Several iterators give a nested list, the first iterator outermost.
 
 ```epsil
-table(i^2, (i, 1, 5))
+table(i^2, i in 1..5)
 // ➔ [1,4,9,16,25]
 ```
 
+```epsil
+table(i * j, i in 1..2, j in 1..3)
+// ➔ [[1,2,3],[2,4,6]]
+```
+
 Each iterator spec names an index and its bounds, and the body is evaluated
-once for each value of the index. A spec is written with parentheses or with
-braces: `(k, 1, 5)` and `{k, 1, 5}` are the same. A fourth element is a step.
+once for each value of the index. A spec is written with parentheses:
+`(k, 1, 5)`. A fourth element is a step.
 
 ```epsil
-table(k^2, {k, 1, 5})
+table(k^2, (k, 1, 5))
 // ➔ [1,4,9,16,25]
 table(k, (k, 1, 10, 4))
 // ➔ [1,5,9]
@@ -4284,15 +4586,14 @@ table(i => i^2, 5)
 // ➔ [1,4,9,16,25]
 ```
 
-The two spellings of a spec are interchangeable in the other functions that
-take one, step included. `integrate` has no step, so it does not read a spec
-of four elements as a range in either spelling.
+The other functions that take a spec read it the same way, step included.
+`integrate` has no step: a spec of four elements is an error.
 
 ```epsil
-[sum(k, (k, 1, 10, 2)), sum(k, {k, 1, 10, 2})]
-// ➔ [25,25]
+sum(k, (k, 1, 10, 2))
+// ➔ 25
 integrate(x, (x, 0, 1, 2))
-// ➔ int(x)
+// ➔ error: Type error: incompatible type: tuple<symbol, any, any> at `(x, 0, 1, 2)` in `integrate(x, (x, 0, 1, 2))`
 ```
 
 <MathJson name="Table">
@@ -4313,6 +4614,9 @@ integrate(x, (x, 0, 1, 2))
 ### tabulate
 
 `(generator: function, integer+) -> list`
+
+- `generator` — The function, called with one 1-based index for each dimension. Sample: `i => i^2`.
+- arguments 2, … — The size of one dimension, one argument for each dimension; a size less than 1 gives no element in that dimension. Sample: `3`.
 
 Create a collection by applying a function to each index in the specified dimensions.
 
@@ -4357,7 +4661,7 @@ To give every element the same value, use
 
 Return the first `n` elements of an indexed collection.
 
-A negative `n` counts from the end: `Take(xs, -n)` is the last `n` elements.
+A negative `n` counts from the end: `take(xs, -n)` is the last `n` elements.
 
 A count past the length is clamped: the result is the whole collection.
 
@@ -4387,7 +4691,7 @@ known or is infinite, the expression stays unevaluated.
 
 ```epsil
 take(1..oo, -2)
-// ➔ Take(Range(1, +oo), -2)
+// ➔ Take(1..oo, -2)
 ```
 
 See [`drop`](#drop) for the elements after the first `n`.
@@ -4408,7 +4712,10 @@ See [`drop`](#drop) for the elements after the first `n`.
 
 ### takeWhile
 
-`(indexed_collection<T>, predicate: (T) any -> boolean) -> indexed_collection where T`
+`(xs: indexed_collection<T>, predicate: (T) any -> boolean) -> indexed_collection where T`
+
+- `xs` — The collection whose leading elements are taken; a string gives a string. Sample: `[1, 2, 3, 10, 4]`.
+- `predicate` — A function of one element that returns `True` for an element to keep. Sample: `x => x < 5`.
 
 Return the leading elements of the collection for which the predicate returns True, stopping at the first element that does not.
 
@@ -4442,6 +4749,8 @@ See [`dropWhile`](#dropwhile) for the elements that remain.
 
 `(collection<T>) -> tuple<list<T>, list<integer>> where T`
 
+- argument 1 — The collection whose elements are counted; equal elements are counted together. Sample: `["a", "b", "a"]`.
+
 Return a tuple with the unique elements of the collection and their respective counts.
 
 ```epsil
@@ -4471,6 +4780,8 @@ tally([5, 2, 10, 18, 5, 2, 5])
 ### third
 
 `(xs: indexed_collection<any>) -> any`
+
+- `xs` — The collection; one with fewer than three elements gives `Missing`, or `NaN` when its elements are numbers. Sample: `[7, 8, 9]`.
 
 The third element of a collection.
 
@@ -4518,6 +4829,8 @@ A fixed number of heterogeneous elements. Nothing retains its slot, and a tuple 
 
 `(value*) -> tuple`
 
+- arguments 1, … — A collection whose elements go into the tuple in order, or a value that is not a collection, which goes into the tuple as an element. Sample: `[1, 2, 3]`.
+
 Create a tuple from the elements of a collection.
 
 ```epsil
@@ -4547,10 +4860,12 @@ tupleFrom(1..3)
 
 `(any+) -> set`
 
+- arguments 1, … — A collection whose elements go into the union; an element in several collections appears once. Sample: `Set(1, 2)`.
+
 Return the union of two or more collections as a set.
 
 ```epsil
-union({1, 2}, {2, 3})
+union(set(1, 2), set(2, 3))
 // ➔ Set(1, 2, 3)
 ```
 
@@ -4558,7 +4873,10 @@ union({1, 2}, {2, 3})
 
 ### unique
 
-`((T) -> T where T: string) & ((T, test: (character, character) any -> boolean) -> T where T: string) & ((collection<T>) -> list<T> where T: any) & ((collection<T>, test: (T, T) any -> boolean) -> list<T> where T: any)`
+`((xs: T) -> T where T: string) & ((xs: T, test: (character, character) any -> boolean) -> T where T: string) & ((xs: collection<T>) -> list<T> where T: any) & ((xs: collection<T>, test: (T, T) any -> boolean) -> list<T> where T: any)`
+
+- `xs` — The collection; the first occurrence of each element is kept, and a string gives a string. Sample: `[1, 2, 1, 3]`.
+- `test` — A function of two elements that returns `True` when they count as the same; by default, two elements are the same when they are equal. Sample: `(a, b) => abs(a) == abs(b)`.
 
 Return a list of the unique elements of the collection.
 
@@ -4601,6 +4919,8 @@ unique("abcab")
 
 `(dictionary<any>) -> list`
 
+- argument 1 — The dictionary whose values are listed, in the order of its entries. Sample: `{"a" -> 1, "b" -> 2}`.
+
 Return a list of the values of a dictionary.
 
 ```epsil
@@ -4625,6 +4945,8 @@ The values are in the iteration order of the dictionary, the order of the
 ### zip
 
 `(indexed_collection<any>+) -> list`
+
+- arguments 1, … — A collection, one for each coordinate of the tuples; the shortest collection sets the length of the result. Sample: `[1, 2, 3]`.
 
 Combine multiple collections element-wise into a list of tuples. The result has the length of the shortest input. Nothing retains its coordinate and source position; a row whose coordinates are all Missing remains a tuple.
 

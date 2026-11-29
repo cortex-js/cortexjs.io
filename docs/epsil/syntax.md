@@ -136,9 +136,7 @@ _parenthesized_ → **`(`** _expression_ **`)`**
 
 _list_ → **`[`** \[(_expression_)#**`,`**\] **`]`** | **`[`** _expression_ _comprehension-clauses_ **`]`**
 
-_set_ → **`{`** \[(_expression_)#**`,`**\] **`}`** | **`{`** _expression_ _comprehension-clauses_ **`}`**
-
-_dictionary_ → **`{`** \[(_key-value-pair_)#**`,`**\] **`}`** | **`{->}`** | **`{`** _key-value-pair_ _comprehension-clauses_ **`}`**
+_dictionary_ → **`{`** \[(_key-value-pair_)#**`,`**\] **`}`** | **`{`** _key-value-pair_ _comprehension-clauses_ **`}`**
 
 _key-value-pair_ → _expression_ **`->`** _expression_
 
@@ -164,18 +162,18 @@ _expression_) _block_ \[**`else`** (_block_ | _if-expression_)\]
 _match-expression_ → **`match`** _expression_ **`{`** _match-case_+ **`}`**
 
 _primary_ → _signed-number_ | _symbol_ | _string_ | _pragma_ |
-_latex-island_ | _parenthesized_ | _list_ | _set_ | _dictionary_ |
+_latex-island_ | _parenthesized_ | _list_ | _dictionary_ |
 _do-block_ | _if-expression_ | _match-expression_
 
 _call-clause_ → **`(`** \[(_argument_)#**`,`**\] **`)`**
 
-_argument_ → \[**`...`**\] _expression_
+_argument_ → \[**`...`**\] _expression_ | _symbol_ **`in`** _expression_ **`if`** _expression_
 
 _index-clause_ → **`[`** (_expression_)#**`,`** **`]`**
 
 _field-clause_ → **`.`** _symbol_
-&nbsp;&nbsp;&nbsp;&nbsp;— the `.` must abut the base; not after a number
-literal
+&nbsp;&nbsp;&nbsp;&nbsp;— the `.` must abut the base or start a line; not
+after a number literal
 
 _member-call-clause_ → _field-clause_ _call-clause_
 &nbsp;&nbsp;&nbsp;&nbsp;— the `(` must abut the member name; a protocol
@@ -317,7 +315,7 @@ call/index applies to. The primary forms are:
 - a pragma: `#env("HOME")`
 - a parenthesized expression: `(2 + 3)`
 - a list: `[1, 2, 3]`
-- a set: `{1, 2, 3}`
+- a set: `set(1, 2, 3)`
 - a dictionary: `{one -> 1, two -> 2}`
 - a `do { … }` block expression: `do { let t = 3; t + 1 }`
 - a `$…$` LaTeX island: `$\frac{1}{2}$` — see
@@ -337,13 +335,23 @@ f()
 ```
 
 An argument may be prefixed with `...` to spread a tuple's elements into the
-call's arguments (`...` is also valid in list, set, and dictionary
-literals, where it splices non-tuple collections — see
+call's arguments (`...` is also valid in list and dictionary literals and in
+`set(…)`, where it splices non-tuple collections — see
 [Spread](/operators/#spread)):
 
 ```epsil
 f(...p)
 f(1, ...p)
+```
+
+An argument `k in xs if cond` is an indexing set with a condition, as the
+clause of a comprehension is: `sum`, `product` and `table` take the values of
+`xs` for which `cond` is true. Elsewhere, a conditional `a if c` needs its
+`else`.
+
+```epsil
+sum(k, k in 1..10 if isPrime(k))
+// ➔ 17
 ```
 
 The callee does not have to be a bare symbol. A parenthesized expression, or
@@ -374,8 +382,9 @@ interest(rate: 0.05, 1000)              // ✘ positional after named
 The names checked are the ones the callee's **declaration** carries — a
 `function` definition's parameters, a
 [named function-type annotation](/declarations/#function-type-annotations-bind-their-parameter-names),
-an annotated lambda (including one assigned to a name,
-`f := (x: number, y: string) => x + 3` then `f(y: "ok", x: 1)`), or a
+a lambda that a `let` declares, annotated or not
+(`let f = (x: number, y: string) => x + 3` then `f(y: "ok", x: 1)`, or
+`let h = (x, y) => x - y` then `h(y: 2, x: 10)`, which is `8`), or a
 protocol member's requirement (both the bare call
 `compare(other: y, self: x)` and the qualified
 `Comparable.compare(other: y, self: x)`, which dispatch on `self`
@@ -383,6 +392,11 @@ wherever it is written). An inline lambda applied directly reads its
 names from the expression itself — `((x: number) => x + 1)(x: 5)` is
 `6`, and unannotated parameters work there too,
 `((x, y) => x - y)(y: 2, x: 10)` is `8`.
+
+A function definition that shadows a library operator uses the names of
+its own parameters. For example, after
+`function Max(a: number, b: number) { a - b }`, the call
+`Max(b: 1, a: 5)` gives `4`.
 
 A function stored in a field of a record or a dictionary takes names in
 two cases. When the record is a `const`, its field cannot change, so the
@@ -409,10 +423,12 @@ A parameter without a declared name is positional-only, and a callee
 whose parameter names the engine cannot read cannot take named
 arguments at all: a forward reference (a call *before* the statement
 that pins the callee's signature), a value typed only as `function`,
-or an **unannotated** lambda reached through a binding —
-`h := (x, y) => …` then `h(x: 1, y: 2)` declines, because type
-inference drops the parameter names; annotate the parameters to call
-it by name. A misspelled name gets a "did you mean" pointing at the
+or a local of a function body declared with `let` and a lambda, with
+no type, when an assignment of the body writes the local — after
+`let h = (x, y) => x - y` and `h = (y, x) => x - y`, the call
+`h(x: 1, y: 2)` is an error, because the local can hold either
+lambda; declare the type of the local as a signature with parameter
+names to call it by name. A misspelled name gets a "did you mean" pointing at the
 closest declared one.
 
 A call that names any argument is a **complete** call: optional
@@ -477,26 +493,44 @@ callee/indexed expression: whitespace before it means the form is a
 separate primary (or, for `.`, a diagnosed stray token), not a
 call/index/field — the same whitespace-sensitivity that governs operators.
 
+One exception: a line whose first token is the `.` of a field clause
+continues the expression of the line before, after any indentation. No
+statement starts with `.`, so a long chain can be broken before its dots,
+at the top level, inside brackets and in a `match` case body:
+
+```epsil
+let p = {x -> {y -> 3}}
+p
+  .x
+  .y
+// ➔ 3
+```
+
+The field binds to the last operand of the line before, as on one line:
+`a + b` followed by `.x` on the next line is `a + b.x`. A `.` after a space
+on the same line (`p .x`) is still a diagnosed stray token.
+
 ## Collections, tuples, and dictionaries
 
 - **List**: `[a, b]`; `[]` is the empty list.
-- **Set**: `{a, b}`; `{}` is the empty set.
+- **Set**: `set(a, b)`; `set()` is the empty set. Braces never make a set:
+  `{a, b}` is a `brace-set-literal` error with a fixit to `set(a, b)`.
 - **Tuple**: `(a, b)`. A single parenthesized element, `(a)`, is just the
   parenthesized expression `a`, not a one-element tuple; `()` is a diagnostic
   (`expression-expected`) — there is no empty tuple — **except** immediately
   before a mapsto arrow, where `() => expr` is a zero-parameter lambda.
 - **Dictionary**: `{k -> v}`; an unquoted key becomes a string key. The empty
-  dictionary is spelled `{->}`, not `{}` (which is the empty set).
+  dictionary is spelled `{}`. (`{->}` is still accepted.) The `key: value` of
+  JSON and Python (`{"a": 1}`) is a `dictionary-arrow-expected` error, with a
+  fixit to `{"a" -> 1}`.
 
-`{ … }` is disambiguated by looking at the first element once it has been
-parsed: if it is followed by a top-level `->`, the whole `{ … }` is a
-dictionary and every subsequent element must also be a `key -> value` pair;
-otherwise `{ … }` is a set.
+A `{ … }` that is not a block holds `key -> value` pairs, and every element
+must be such a pair (or a `...` spread of a dictionary): `{...d1, ...d2}` is a
+dictionary merge.
 
-A `{` in expression position is therefore **always** a collection literal (set
-or dictionary); to open a statement block in expression position, prefix it
+A `{` in expression position is therefore **always** a dictionary literal; to open a statement block in expression position, prefix it
 with `do`. `do { … }` is a block expression — a statement sequence whose value
-is its last statement — while a bare `{ … }` stays a set/dictionary. See
+is its last statement — while a bare `{ … }` stays a dictionary. See
 [Blocks](/control-flow/#blocks).
 
 ```epsil
@@ -507,11 +541,12 @@ is its last statement — while a bare `{ … }` stays a set/dictionary. See
 
 A `for` clause after the first (and only) element of a list or brace literal
 makes it a **comprehension**. The bracket picks the collection kind, exactly
-as it does for a literal:
+as it does for a literal; a set comprehension is `setFrom` of a list
+comprehension:
 
 ```epsil
 [x^2 for x in 1..10 if x % 2 == 1]        // list: [1, 9, 25, 49, 81]
-{x % 3 for x in 1..10}                     // set: {1, 2, 0}
+setFrom([x % 3 for x in 1..10])            // set: Set(0, 1, 2)
 {s -> length(s) for s in ["ab", "cde"]}    // dictionary: {"ab" -> 2, "cde" -> 3}
 ```
 
@@ -554,7 +589,7 @@ The lowering is the engine's `Comprehension` with one `Element` clause per
 ```epsil
 [x^2 for x in xs if x > 0]
 // ➔ ["Comprehension", ["Power", "x", 2], ["Element", "x", "xs", ["Greater", "x", 0]]]
-{x for x in xs}          // ➔ ["SetFrom", ["Comprehension", "x", ["Element", "x", "xs"]]]
+setFrom([x for x in xs])  // ➔ ["setFrom", ["Comprehension", "x", ["Element", "x", "xs"]]]
 {k -> v for (k, v) in ps} // ➔ ["DictionaryFrom", ["Comprehension", ["Tuple", "k", "v"], ["Element", ["Tuple", "k", "v"], "ps"]]]
 ```
 

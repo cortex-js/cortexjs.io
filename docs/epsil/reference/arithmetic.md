@@ -237,19 +237,28 @@ not numbers, the result is a sum or a product:
 // ➔ [23, x + y + 12, 385]
 ```
 
-With a body and a bound `(k, lower, upper)`, they add or multiply the body
-for each integer `k` from `lower` to `upper`:
+With a body and an index `k in 1..n` (an index over a collection), they add or
+multiply the body for each value of `k`. The tuple `(k, lower, upper)` is also
+accepted:
 
 ```epsil
-[sum(k + 1, (k, 1, 10)), product(k + 1, (k, 1, 10))]
+[sum(k + 1, k in 1..10), product(k + 1, (k, 1, 10))]
 // ➔ [65, 39916800]
+```
+
+An `if` after the index keeps the values for which the condition is true, as in
+the clause of a comprehension:
+
+```epsil
+[sum(k, k in 1..10 if isPrime(k)), product(k, k in 1..10 if k % 3 == 0)]
+// ➔ [17, 162]
 ```
 
 With a body and an indexing set `k in S`, the index takes each value of the
 set:
 
 ```epsil
-sum(n^2, n in {1, 2, 3})
+sum(n^2, n in set(1, 2, 3))
 // ➔ 14
 ```
 
@@ -322,7 +331,9 @@ category.
 
 ### abs
 
-`(complex | infinity | quantity) -> number`
+`(broadcastable<complex | infinity | quantity>) -> number`
+
+- argument 1 — The number; a complex number gives its modulus. Sample: `-3`.
 
 Absolute value (magnitude) of a number.
 
@@ -365,7 +376,9 @@ abs([3, -4])
 
 ### absArg
 
-`(complex | infinity) -> tuple<+oo | real, real>`
+`(broadcastable<complex | infinity>) -> tuple<+oo | real, real>`
+
+- argument 1 — The complex number to write in polar form. Sample: `1 + i`.
 
 Tuple of magnitude and argument of a complex number.
 
@@ -428,7 +441,7 @@ shape. See
 [7, 11] + 3
 // ➔ [10,14]
 [1, 2] + [1, 2, 3]
-// ➔ error: Runtime error: incompatible dimensions at `2 vs 3`
+// ➔ error: Static error: incompatible dimensions at `2 vs 3` in `[1, 2] + [1, 2, 3]`
 ```
 
 The elements can be symbols, and exact elements, such as rationals and
@@ -478,7 +491,9 @@ In LaTeX, a vector can be written `(1, 2, 3)` or `[1, 2, 3]`:
 
 ### airyAi
 
-`(complex | infinity) -> number`
+`(broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The point at which the function is evaluated. Sample: `1`.
 
 Airy function of the first kind
 
@@ -553,13 +568,15 @@ See also: [Airy function](https://en.wikipedia.org/wiki/Airy_function),
 
 ### airyAiPrime
 
-`(complex | infinity) -> number`
+`(broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The point at which the function is evaluated. Sample: `1`.
 
 Derivative of the Airy function of the first kind
 
 ```epsil
 N(airyAiPrime(0))
-// ➔ -0.2588194037928068
+// ➔ -0.258819403792806798405
 ```
 
 $\operatorname{Ai}'$ satisfies $\operatorname{Ai}''(x) = x\operatorname{Ai}(x)$,
@@ -587,7 +604,9 @@ See also: [Airy function](https://en.wikipedia.org/wiki/Airy_function),
 
 ### airyBi
 
-`(complex | infinity) -> number`
+`(broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The point at which the function is evaluated. Sample: `1`.
 
 Airy function of the second kind
 
@@ -626,13 +645,15 @@ See also: [Airy function](https://en.wikipedia.org/wiki/Airy_function),
 
 ### airyBiPrime
 
-`(complex | infinity) -> number`
+`(broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The point at which the function is evaluated. Sample: `1`.
 
 Derivative of the Airy function of the second kind
 
 ```epsil
 N(airyBiPrime(0))
-// ➔ 0.4482883573538264
+// ➔ 0.448288357353826357915
 ```
 
 $\operatorname{Bi}'$ satisfies $\operatorname{Bi}''(x) = x\operatorname{Bi}(x)$.
@@ -659,9 +680,11 @@ See also: [Airy function](https://en.wikipedia.org/wiki/Airy_function),
 
 ### arg
 
-MathJSON `Arg` · `(complex | infinity) -> number`
+MathJSON `Arg` · `(broadcastable<complex | infinity>) -> number`
 
-`Arg` is an alias for `Argument`, which is the preferred name. Returns the complex argument (phase angle) of a number.
+- argument 1 — The complex number; a negative real number gives π, and 0 gives 0. Sample: `1 + i`.
+
+`arg` is an alias for `argument`, which is the preferred name. Returns the complex argument (phase angle) of a number.
 
 ```epsil
 [arg(i), arg(1 + i)]
@@ -670,7 +693,9 @@ MathJSON `Arg` · `(complex | infinity) -> number`
 
 ### argument
 
-`(complex | infinity) -> number`
+`(broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The complex number; a negative real number gives π, and 0 gives 0. Sample: `1 + i`.
 
 Complex argument (phase angle) of a number, in the engine's angular unit.
 
@@ -714,7 +739,10 @@ that hosts the engine sets another one: see
 
 ### besselI
 
-`(order: complex, complex | infinity) -> number`
+`(order: broadcastable<complex>, z: broadcastable<complex | infinity>) -> number`
+
+- `order` — The order ν of the function. Sample: `0`.
+- `z` — The point at which the function is evaluated. Sample: `1`.
 
 Modified Bessel function of the first kind
 
@@ -754,7 +782,10 @@ See also: [Modified Bessel functions](https://en.wikipedia.org/wiki/Bessel_funct
 
 ### besselJ
 
-`(order: complex, complex | infinity) -> number`
+`(order: broadcastable<complex>, z: broadcastable<complex | infinity>) -> number`
+
+- `order` — The order ν of the function. Sample: `0`.
+- `z` — The point at which the function is evaluated. Sample: `1`.
 
 Bessel function of the first kind
 
@@ -853,7 +884,10 @@ See also: [Bessel function](https://en.wikipedia.org/wiki/Bessel_function#Bessel
 
 ### besselK
 
-`(order: complex, complex | infinity) -> number`
+`(order: broadcastable<complex>, z: broadcastable<complex | infinity>) -> number`
+
+- `order` — The order ν of the function. Sample: `0`.
+- `z` — The point at which the function is evaluated; at 0 the function is infinite, or stays unevaluated for some orders. Sample: `1`.
 
 Modified Bessel function of the second kind (Macdonald function)
 
@@ -897,7 +931,10 @@ See also: [Modified Bessel functions](https://en.wikipedia.org/wiki/Bessel_funct
 
 ### besselY
 
-`(order: complex, complex | infinity) -> number`
+`(order: broadcastable<complex>, z: broadcastable<complex | infinity>) -> number`
+
+- `order` — The order ν of the function. Sample: `0`.
+- `z` — The point at which the function is evaluated; at 0 the function is infinite, or stays unevaluated for some orders. Sample: `1`.
 
 Bessel function of the second kind (Neumann function)
 
@@ -939,7 +976,12 @@ See also: [Bessel function of the second kind](https://en.wikipedia.org/wiki/Bes
 
 ### beta
 
-`(complex | infinity, complex | infinity, (complex | infinity)?, (complex | infinity)?) -> number`
+`(broadcastable<complex | infinity>, broadcastable<complex | infinity>, broadcastable<complex | infinity>?, broadcastable<complex | infinity>?) -> number`
+
+- argument 1 — With two arguments, the parameter a; with three, the upper limit z of the incomplete beta function B_z(a, b); with four, the lower limit z0. Sample: `2`.
+- argument 2 — With two arguments, the parameter b; with three, the parameter a; with four, the upper limit z1 of B_z1(a, b) − B_z0(a, b). Sample: `3`.
+- argument 3 — With three arguments, the parameter b; with four, the parameter a. Sample: `2`.
+- argument 4 — With four arguments, the parameter b. Sample: `3`.
 
 Euler beta function
 
@@ -1016,7 +1058,10 @@ N(catalanConstant)
 
 ### ceil
 
-`(x: real | signed_infinity | ~oo, step: real?) -> real | signed_infinity | ~oo`
+`(x: broadcastable<real | signed_infinity | ~oo>, step: broadcastable<real>?) -> real | signed_infinity | ~oo`
+
+- `x` — The number to round up. Sample: `2.3`.
+- `step` — The step whose multiple is the result, 1 by default; a negative step acts as its magnitude, and 0 gives NaN. Sample: `10`.
 
 Rounds a number up to the next largest integer, or with a step to the least multiple of the step that is at least the number.
 
@@ -1029,7 +1074,10 @@ Rounds a number up to the next largest integer, or with a step to the least mult
 
 ### chop
 
-`(T, real<0..>?) -> T where T: number`
+`(x: T, tolerance: real<0..>?) -> T where T: number`
+
+- `x` — The number, or a collection of numbers, whose tiny parts are set to zero; the real and imaginary parts of a complex number are chopped separately. Sample: `3 + 1e-15i`.
+- `tolerance` — The largest magnitude that is set to zero; by default the tolerance of the engine, 1e-10. Sample: `0.01`.
 
 Replace tiny numeric values with zero.
 
@@ -1047,7 +1095,11 @@ chop([0.004, 0.5, 3 + 0.002i], 0.01)
 
 ### clamp
 
-`(real | signed_infinity, real | signed_infinity, real | signed_infinity) -> real | signed_infinity`
+`(x: broadcastable<real | signed_infinity>, lower: broadcastable<real | signed_infinity>, upper: broadcastable<real | signed_infinity>) -> real | signed_infinity`
+
+- `x` — The value to clamp. Sample: `12`.
+- `lower` — The lower bound. Sample: `0`.
+- `upper` — The upper bound; when it is below `lower`, the result is `upper`. Sample: `10`.
 
 Clamp a value to the range [lo, hi] = min(max(x, lo), hi). Broadcasts over collection arguments.
 
@@ -1084,6 +1136,9 @@ clamp(0.42)
 
 MathJSON `Complex` · `(real: number, imaginary: number) -> complex`
 
+- `real` — The real part. Sample: `3`.
+- `imaginary` — The imaginary part. Sample: `4`.
+
 Construct a complex number from real and imaginary parts. Converted directly to a BoxedNumber during boxing; this entry exists so `operatorInfo("Complex")` returns a signature.
 
 ```epsil
@@ -1106,7 +1161,10 @@ Complex infinity, a single unsigned infinity in the complex plane.
 
 ### complexRoots
 
-`(complex, integer) -> list<number>`
+`(broadcastable<complex>, broadcastable<integer>) -> list<number>`
+
+- argument 1 — The number whose roots are returned. Sample: `8`.
+- argument 2 — The number of roots, a positive integer; the list starts at the principal root and goes counterclockwise. Sample: `3`.
 
 All n-th complex roots of a number.
 
@@ -1165,6 +1223,8 @@ See also: [n-th root](https://en.wikipedia.org/wiki/Nth_root),
 
 `(T) -> T where T: number`
 
+- argument 1 — The number, or a collection of numbers. Sample: `3 + 4i`.
+
 Complex conjugate of a number, or the pointwise conjugate of a function.
 
 ```epsil
@@ -1221,7 +1281,9 @@ This symbol indicates that some elements in a collection have been omitted, for 
 
 ### denominator
 
-`(number) -> nothing | number`
+`(broadcastable<number>) -> nothing | number`
+
+- argument 1 — The fraction or expression, read as written: `Denominator(6/8)` is 8. Sample: `3/4`.
 
 Denominator of an expression
 
@@ -1251,7 +1313,9 @@ denominator(4/8)
 
 ### digamma
 
-MathJSON `Digamma` · `(complex | infinity) -> number`
+MathJSON `Digamma` · `(broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The point; 0 and the negative integers are poles. Sample: `1`.
 
 Digamma function, the logarithmic derivative of the gamma function
 
@@ -1262,7 +1326,9 @@ Digamma function, the logarithmic derivative of the gamma function
 
 ### dirichletBeta
 
-`(complex | infinity) -> number`
+`(broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The point s; the function is entire. Sample: `2`.
 
 Dirichlet beta function β(s) = Σ_&#123;n≥0&#125; (−1)^n/(2n+1)^s = 4^(−s) (ζ(s, 1/4) − ζ(s, 3/4)), entire; β(1) = π/4, β(2) = G, β(+∞) = 1.
 
@@ -1299,7 +1365,9 @@ N(dirichletBeta(1 + i))
 
 ### dirichletEta
 
-`(complex | infinity) -> number`
+`(broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The point s; the function is entire. Sample: `2`.
 
 Dirichlet eta function η(s) = Σ_&#123;n≥1&#125; (−1)^(n−1)/n^s = (1 − 2^(1−s)) ζ(s), entire; η(1) = ln 2, η(+∞) = 1.
 
@@ -1337,6 +1405,9 @@ N(dirichletEta(1 + i))
 
 `(list<list<number>> | list<number> | list<tuple> | tuple, list<list<number>> | list<number> | list<tuple> | tuple) -> number`
 
+- argument 1 — A point, or a list of points that gives one distance per point. Sample: `(0, 0)`.
+- argument 2 — The other point, or a list of points paired with the first list in order. Sample: `(3, 4)`.
+
 Euclidean distance between two points, broadcasting over a list of points.
 
 ```epsil
@@ -1348,7 +1419,7 @@ Euclidean distance between two points, broadcasting over a list of points.
 
 ### Divide
 
-`(complex | infinity, (complex | infinity)+) -> number`
+`(broadcastable<complex | infinity>, broadcastable<complex | infinity>+) -> number`
 
 Quotient of a numerator and one or more denominators.
 
@@ -1361,7 +1432,10 @@ Quotient of a numerator and one or more denominators.
 
 ### elementMax
 
-MathJSON `ElementMax` · `(real | signed_infinity, (real | signed_infinity)+) -> real | signed_infinity`
+MathJSON `ElementMax` · `(broadcastable<real | signed_infinity>, broadcastable<real | signed_infinity>+) -> real | signed_infinity`
+
+- argument 1 — A number, or a collection of numbers. Sample: `3`.
+- arguments 2, … — More numbers or collections; two collections are compared element by element and must have the same length. Sample: `5`.
 
 Element-wise maximum: broadcasts scalars over collections (and zips collections), returning a collection; all-scalar arguments give a scalar. Variadic.
 
@@ -1372,7 +1446,10 @@ elementMax([1, 5, 3], [4, 2, 6])
 
 ### elementMin
 
-MathJSON `ElementMin` · `(real | signed_infinity, (real | signed_infinity)+) -> real | signed_infinity`
+MathJSON `ElementMin` · `(broadcastable<real | signed_infinity>, broadcastable<real | signed_infinity>+) -> real | signed_infinity`
+
+- argument 1 — A number, or a collection of numbers. Sample: `3`.
+- arguments 2, … — More numbers or collections; two collections are compared element by element and must have the same length. Sample: `5`.
 
 Element-wise minimum: broadcasts scalars over collections (and zips collections), returning a collection; all-scalar arguments give a scalar. Variadic.
 
@@ -1384,6 +1461,9 @@ elementMin([1, 5, 3], [4, 2, 6])
 ### enclosure
 
 MathJSON `Enclosure` · `(nan | real | set<real> | signed_infinity, (nan | real | signed_infinity)?) -> enclosure | nan`
+
+- argument 1 — The lower endpoint, or an `Interval` to enclose; a number alone gives the enclosure of that point. Sample: `0`.
+- argument 2 — The upper endpoint; two endpoints in the wrong order are swapped. Sample: `1`.
 
 A closed interval [lo, hi] that encloses one real number, with interval arithmetic.
 
@@ -1417,7 +1497,9 @@ N(eulerGamma)
 
 ### exp
 
-MathJSON `Exp` · `(number) -> number`
+MathJSON `Exp` · `(broadcastable<number>) -> number`
+
+- argument 1 — The exponent; a collection is mapped element by element. Sample: `1`.
 
 Natural exponential function: e^x. Applied to a matrix (or any collection), it broadcasts ELEMENTWISE — it is NOT the matrix exponential e^M (which is not currently implemented).
 
@@ -1436,7 +1518,9 @@ exp([[0, 0], [0, ln(2)]])
 
 ### exp2
 
-MathJSON `Exp2` · `(number) -> number`
+MathJSON `Exp2` · `(broadcastable<number>) -> number`
+
+- argument 1 — The exponent. Sample: `10`.
 
 Base-2 exponential: 2^x
 
@@ -1460,7 +1544,7 @@ Euler's number e ≈ 2.71828, the base of the natural logarithm.
 
 ### Factorial
 
-`(complex | infinity) -> number`
+`(broadcastable<complex | infinity>) -> number`
 
 Factorial function: the product of all positive integers less than or equal to n
 
@@ -1512,7 +1596,9 @@ N((10^6)!)
 
 ### factorial2
 
-`(complex | infinity) -> number`
+`(broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The number n; a negative odd integer has a finite value, and a negative even integer is a pole. Sample: `7`.
 
 Double Factorial Function
 
@@ -1561,7 +1647,10 @@ See also: [Double factorial](https://en.wikipedia.org/wiki/Double_factorial).
 
 ### floor
 
-`(x: real | signed_infinity | ~oo, step: real?) -> real | signed_infinity | ~oo`
+`(x: broadcastable<real | signed_infinity | ~oo>, step: broadcastable<real>?) -> real | signed_infinity | ~oo`
+
+- `x` — The number to round down. Sample: `2.7`.
+- `step` — The step whose multiple is the result, 1 by default; a negative step acts as its magnitude, and 0 gives NaN. Sample: `10`.
 
 Rounds a number down to the nearest integer, or with a step to the greatest multiple of the step that is at most the number.
 
@@ -1574,7 +1663,9 @@ Rounds a number down to the nearest integer, or with a step to the greatest mult
 
 ### fract
 
-MathJSON `Fract` · `(real | signed_infinity | ~oo) -> real<0..1>`
+MathJSON `Fract` · `(broadcastable<real | signed_infinity | ~oo>) -> real<0..1>`
+
+- argument 1 — The number; the result is in [0, 1), also for a negative number. Sample: `3.75`.
 
 Fractional part of a number: x - floor(x)
 
@@ -1586,6 +1677,8 @@ Fractional part of a number: x - floor(x)
 ### gcd
 
 `(any*) -> number`
+
+- arguments 1, … — An integer, a polynomial or a list of integers; with no argument the result is 0. Sample: `12`.
 
 Greatest Common Divisor
 
@@ -1623,7 +1716,11 @@ is. Use `polynomialGCD` with a variable to get `1` for coprime polynomials.
 
 ### gamma
 
-`(complex | infinity, (complex | infinity)?, (complex | infinity)?) -> number`
+`(broadcastable<complex | infinity>, broadcastable<complex | infinity>?, broadcastable<complex | infinity>?) -> number`
+
+- argument 1 — The point z; with two or three arguments, the parameter s of the incomplete gamma function. Sample: `5`.
+- argument 2 — The lower limit z of the upper incomplete gamma function Γ(s, z); with three arguments, the lower limit z0. Sample: `1`.
+- argument 3 — The upper limit z1: the result is Γ(s, z0) − Γ(s, z1), the integral from z0 to z1. Sample: `3`.
 
 Gamma function Γ(z); with two arguments, the upper incomplete gamma Γ(s, z) = ∫_z^∞ tˢ⁻¹ e⁻ᵗ dt; with three, Γ(s, z0) − Γ(s, z1).
 
@@ -1719,7 +1816,9 @@ See also: [Gamma function](https://en.wikipedia.org/wiki/Gamma_function),
 
 ### gammaLn
 
-`(complex | infinity) -> number`
+`(broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The point; at a pole of Γ, 0 or a negative integer, the result is +∞. Sample: `10`.
 
 Natural logarithm of the gamma function.
 
@@ -1741,7 +1840,7 @@ elsewhere:
 N(gammaLn(-1.5))
 // ➔ 0.860047015376481014511
 N(logGamma(-1.5))
-// ➔ (0.8600470153764792 - 6.283185307179586i)
+// ➔ (0.860047015376481014511 - 6.28318530717958647693i)
 ```
 
 <MathJson name="GammaLn">
@@ -1781,7 +1880,10 @@ The rational number one half (1/2).
 
 ### harmonicNumber
 
-`(complex | infinity, (complex | infinity)?) -> number`
+`(broadcastable<complex | infinity>, broadcastable<complex | infinity>?) -> number`
+
+- argument 1 — The index n; a negative integer is a pole. Sample: `10`.
+- argument 2 — The order r of the generalized harmonic number, 1 by default. Sample: `2`.
 
 Harmonic number H_n = Σ_&#123;k=1&#125;^n 1/k, exact at a non-negative integer and continued by ψ(n+1) + γ; with a second argument r, the generalized H_n^(r) = Σ_&#123;k=1&#125;^n 1/k^r = ζ(r) − ζ(r, n+1).
 
@@ -1826,7 +1928,9 @@ $\zeta(r) - \zeta(r, n+1)$ for $r \ne 1$. A negative integer `n` is a pole.
 
 ### heaviside
 
-`(real | signed_infinity) -> rational<0..1>`
+`(broadcastable<real | signed_infinity>) -> rational<0..1>`
+
+- argument 1 — The real number; the result is 1/2 at 0. Sample: `3`.
 
 Heaviside step function.
 
@@ -1839,7 +1943,11 @@ Heaviside step function.
 
 ### hurwitzZeta
 
-MathJSON `HurwitzZeta` · `(complex | infinity, complex | infinity, integer?) -> number`
+MathJSON `HurwitzZeta` · `(broadcastable<complex | infinity>, broadcastable<complex | infinity>, broadcastable<integer>?) -> number`
+
+- argument 1 — The exponent s; s = 1 is a pole. Sample: `2`.
+- argument 2 — The shift a; 0 or a negative integer is a pole when the real part of s is positive. Sample: `2`.
+- argument 3 — The order n of the derivative with respect to a; a call with it stays unevaluated. Sample: `1`.
 
 Hurwitz zeta function ζ(s,a) = Σ_&#123;n=0&#125;^∞ (n+a)^&#123;-s&#125;
 
@@ -1850,9 +1958,11 @@ hurwitzZeta(2, 2)
 
 ### im
 
-MathJSON `Im` · `(complex | infinity) -> number`
+MathJSON `Im` · `(broadcastable<complex | infinity>) -> number`
 
-`Im` is an alias for `Imaginary`, which is the preferred name. Returns the imaginary part of a complex number.
+- argument 1 — The complex number; a real number gives 0. Sample: `3 + 4i`.
+
+`im` is an alias for `imaginary`, which is the preferred name. Returns the imaginary part of a complex number.
 
 ```epsil
 im(3 + 4i)
@@ -1861,7 +1971,9 @@ im(3 + 4i)
 
 ### imaginary
 
-`(complex | infinity) -> number`
+`(broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The number whose imaginary part is taken. Sample: `3 + 4i`.
 
 Imaginary part of a complex number.
 
@@ -1920,7 +2032,9 @@ An input spelling of NaN.
 
 `(value*) -> number`
 
-Like Min, but defined for open sets.
+- arguments 1, … — A number, or a collection or an interval whose elements are bounded. Sample: `interval(open(0), 1)`.
+
+The greatest lower bound of numbers, collections and intervals: like `min`, but the open end of an interval is a bound too.
 
 ```epsil
 [infimum(1, 3, 2), infimum(interval(0, 1))]
@@ -1933,7 +2047,9 @@ Like Min, but defined for open sets.
 
 `(any) -> any`
 
-Interpret a notational expression as its mathematical meaning. In v1: a continuation-bearing `Add`/`Multiply` (e.g. `1 + 2 + \dots + n`) becomes a `Sum`/`Product`. Returns the argument unchanged when the (strict) inference gate does not pass
+- argument 1 — The expression to interpret, such as a sum or a product written with a continuation. Sample: `1 + 2 + ContinuationPlaceholder + n`.
+
+Interpret a notational expression as its mathematical meaning. In v1: a continuation-bearing `Add`/`Multiply` (e.g. `1 + 2 + \dots + n`) becomes a `sum`/`product`. Returns the argument unchanged when the (strict) inference gate does not pass
 
 ```epsil
 interpret(1 + 2 + ContinuationPlaceholder + n)
@@ -1981,9 +2097,11 @@ describes the families the recognizer knows.
 
 ### isComposite
 
-MathJSON `IsComposite` · `(number) -> boolean`
+MathJSON `IsComposite` · `(broadcastable<number>) -> boolean`
 
-`IsComposite(n)` returns `True` if `n` is a composite number
+- argument 1 — The number to test; a non-integer or an integer below 4 is not composite. Sample: `21`.
+
+`isComposite(n)` returns `True` if `n` is a composite number
 
 ```epsil
 [isComposite(21), isComposite(7)]
@@ -1992,9 +2110,11 @@ MathJSON `IsComposite` · `(number) -> boolean`
 
 ### isEven
 
-MathJSON `IsEven` · `(number) -> boolean`
+MathJSON `IsEven` · `(broadcastable<number>) -> boolean`
 
-`IsEven(n)` returns `True` if `n` is an even number
+- argument 1 — The number to test; a non-integer is not even. Sample: `8`.
+
+`isEven(n)` returns `True` if `n` is an even number
 
 ```epsil
 [isEven(7), isEven(8)]
@@ -2003,9 +2123,11 @@ MathJSON `IsEven` · `(number) -> boolean`
 
 ### isOdd
 
-MathJSON `IsOdd` · `(number) -> boolean`
+MathJSON `IsOdd` · `(broadcastable<number>) -> boolean`
 
-`IsOdd(n)` returns `True` if `n` is an odd number
+- argument 1 — The number to test; a non-integer is not odd. Sample: `7`.
+
+`isOdd(n)` returns `True` if `n` is an odd number
 
 ```epsil
 [isOdd(7), isOdd(8)]
@@ -2014,9 +2136,11 @@ MathJSON `IsOdd` · `(number) -> boolean`
 
 ### isPrime
 
-MathJSON `IsPrime` · `(number) -> boolean`
+MathJSON `IsPrime` · `(broadcastable<number>) -> boolean`
 
-`IsPrime(n)` returns `True` if `n` is a prime number
+- argument 1 — The number to test; a non-integer or an integer below 2 is not prime. Sample: `17`.
+
+`isPrime(n)` returns `True` if `n` is a prime number
 
 ```epsil
 [isPrime(17), isPrime(21)]
@@ -2027,6 +2151,8 @@ MathJSON `IsPrime` · `(number) -> boolean`
 
 MathJSON `LCM` · `(any*) -> number`
 
+- arguments 1, … — An integer, or a collection of integers; with no argument the result is 1. Sample: `6`.
+
 Least Common Multiple
 
 ```epsil
@@ -2036,7 +2162,10 @@ Least Common Multiple
 
 ### lambertW
 
-`(z: complex | infinity, branch: integer?) -> number`
+`(z: broadcastable<complex | infinity>, branch: broadcastable<integer>?) -> number`
+
+- `z` — The argument; on the principal branch the value is real for z ≥ -1/e. Sample: `1`.
+- `branch` — The branch: 0, the default, is the principal branch, and -1 the other real branch, for -1/e ≤ z &lt; 0. Sample: `-1`.
 
 Lambert W function (product logarithm)
 
@@ -2146,7 +2275,9 @@ LaTeX: `\operatorname{W}(x)` and `\operatorname{W}_{k}(x)`.
 
 ### lb
 
-`(number) -> number`
+`(broadcastable<number>) -> number`
+
+- argument 1 — The number whose base-2 logarithm is taken. Sample: `8`.
 
 Base-2 Logarithm
 
@@ -2159,13 +2290,29 @@ Base-2 Logarithm
 
 ### lerchPhi
 
-MathJSON `LerchPhi` · `(complex, complex, complex) -> number`
+MathJSON `LerchPhi` · `(z: broadcastable<complex>, s: broadcastable<complex>, a: broadcastable<complex>) -> number`
+
+- `z` — The base of the powers zᵏ in the numerators. Sample: `1/2`.
+- `s` — The exponent of the denominators (k + a)^s. Sample: `2`.
+- `a` — The shift of the denominators (k + a)^s. Sample: `1`.
 
 Lerch transcendent Φ(z,s,a) = Σ_&#123;k=0&#125;^∞ zᵏ(k+a)^&#123;-s&#125;
 
+```epsil
+lerchPhi(1, 2, 1)
+// ➔ 1/6 * pi^2
+```
+
+```epsil
+N(lerchPhi(1/2, 1, 1))
+// ➔ 1.38629436111989061883
+```
+
 ### lg
 
-`(number) -> number`
+`(broadcastable<number>) -> number`
+
+- argument 1 — The number whose base-10 logarithm is taken. Sample: `100`.
 
 Base-10 Logarithm
 
@@ -2178,7 +2325,10 @@ Base-10 Logarithm
 
 ### ln
 
-`(complex | infinity, base: (complex | infinity)?) -> complex | infinity`
+`(broadcastable<complex | infinity>, base: broadcastable<complex | infinity>?) -> complex | infinity`
+
+- argument 1 — The number whose logarithm is taken; the logarithm of 0 is -oo. Sample: `2`.
+- `base` — The base of the logarithm; by default e. Sample: `2`.
 
 Natural Logarithm
 
@@ -2196,7 +2346,10 @@ ln(8, 2)
 
 ### log
 
-`(complex | infinity, base: (complex | infinity)?) -> number`
+`(broadcastable<complex | infinity>, base: broadcastable<complex | infinity>?) -> number`
+
+- argument 1 — The number whose logarithm is taken; the logarithm of 0 is -oo. Sample: `1000`.
+- `base` — The base of the logarithm; by default 10. Sample: `2`.
 
 Log(z, b = 10) = Logarithm of base b
 
@@ -2221,7 +2374,9 @@ the natural logarithm, `lb` the logarithm in base 2 and `lg` in base 10.
 
 ### log10
 
-MathJSON `Log10` · `(number) -> number`
+MathJSON `Log10` · `(broadcastable<number>) -> number`
+
+- argument 1 — The number whose base-10 logarithm is taken. Sample: `1000`.
 
 Base-10 Logarithm
 
@@ -2232,7 +2387,9 @@ Base-10 Logarithm
 
 ### log2
 
-MathJSON `Log2` · `(number) -> number`
+MathJSON `Log2` · `(broadcastable<number>) -> number`
+
+- argument 1 — The number whose base-2 logarithm is taken. Sample: `32`.
 
 Base-2 Logarithm
 
@@ -2255,6 +2412,8 @@ N(machineEpsilon)
 ### max
 
 `(value*) -> number`
+
+- arguments 1, … — A number, or a collection or an interval whose elements are compared; with no argument the result is NaN. Sample: `3`.
 
 Maximum of two or more numbers.
 
@@ -2302,7 +2461,10 @@ no value, as an empty list does.
 
 ### measurement
 
-`(value, value) -> measurement`
+`(value: value, uncertainty: value) -> measurement`
+
+- `value` — The nominal value. Sample: `9.81`.
+- `uncertainty` — The 1σ absolute uncertainty; its sign is dropped, and 0 gives the nominal value alone. Sample: `0.02`.
 
 A nominal value carrying a 1σ absolute uncertainty.
 
@@ -2321,6 +2483,8 @@ N(measurement(5, 0.2) * measurement(3, 0.4))
 ### min
 
 `(value+) -> number`
+
+- arguments 1, … — A number, or a collection or an interval whose elements are compared. Sample: `3`.
 
 Minimum of two or more numbers.
 
@@ -2362,13 +2526,18 @@ the smallest known number are removed.
 
 ### Mod
 
-`(real, real) -> real`
+`(broadcastable<real>, broadcastable<real>, broadcastable<real>?) -> real`
 
-Modulo: the remainder of the floored division of x by y. The sign of the result follows the sign of the divisor y (floored-division convention, matching most CAS). For a truncated/round-to-nearest remainder, see `Remainder`.
+Modulo: the remainder of the floored division of x by y. The sign of the result follows the sign of the divisor y (floored-division convention, matching most CAS). For a truncated/round-to-nearest remainder, see `remainder`.
 
 ```epsil
 [7 % 3, -7 % 3]
 // ➔ [1,2]
+```
+
+```epsil
+Mod(9, 3, 1)
+// ➔ 3
 ```
 
 `Mod(a, b)` is the modulus of `a` by `b`. The operator `a % b` is the same
@@ -2412,7 +2581,7 @@ Mod(sqrt(2), 1)
 
 ### Multiply
 
-`(number*) -> number`
+`(broadcastable<number>*) -> number`
 
 Product of two or more values.
 
@@ -2436,7 +2605,7 @@ Not a Number, the result of a floating-point operation that is undefined or unre
 
 ### Negate
 
-`(complex | infinity) -> number`
+`(broadcastable<complex | infinity>) -> number`
 
 Additive Inverse
 
@@ -2460,7 +2629,9 @@ Negative infinity (−∞).
 
 ### numerator
 
-`(number) -> nothing | number`
+`(broadcastable<number>) -> nothing | number`
+
+- argument 1 — The fraction or the expression whose numerator is taken; an integer is its own numerator. Sample: `3/4`.
 
 Numerator of an expression
 
@@ -2489,7 +2660,9 @@ numerator(4/8)
 
 ### numeratorDenominator
 
-`(number) -> nothing | tuple<number, number>`
+`(broadcastable<number>) -> nothing | tuple<number, number>`
+
+- argument 1 — The fraction or the expression whose numerator and denominator are taken; an integer n gives (n, 1). Sample: `3/4`.
 
 Sequence of Numerator and Denominator of an expression
 
@@ -2533,7 +2706,10 @@ PlusMinus(1, 0.1)
 
 ### polyGamma
 
-MathJSON `PolyGamma` · `(order: integer, complex | infinity) -> number`
+MathJSON `PolyGamma` · `(order: broadcastable<integer>, broadcastable<complex | infinity>) -> number`
+
+- `order` — The order m of the derivative, 0 for the digamma function; a call with one argument is the digamma of that argument. Sample: `1`.
+- argument 2 — The argument; the function has poles at 0 and at the negative integers. Sample: `2`.
 
 Polygamma function, the n-th derivative of the digamma function
 
@@ -2560,7 +2736,7 @@ Positive infinity (+∞).
 
 ### Power
 
-`(complex | infinity, complex | signed_infinity) -> number`
+`(broadcastable<complex | infinity>, broadcastable<complex | signed_infinity>) -> number`
 
 Exponentiation: raise a base to a power.
 
@@ -2623,7 +2799,7 @@ is the exact `0`.
 
 ### PreDecrement
 
-`(number) -> number`
+`(broadcastable<number>) -> number`
 
 Decrement a number by one.
 
@@ -2634,7 +2810,7 @@ PreDecrement(5)
 
 ### PreIncrement
 
-`(number) -> number`
+`(broadcastable<number>) -> number`
 
 Increment a number by one.
 
@@ -2647,7 +2823,10 @@ PreIncrement(5)
 
 `(any, tuple*) -> number`
 
-`Product(f, a, b)` computes the product of `f` from `a` to `b`.
+- argument 1 — The factor, written with the index variables; with no range, a collection whose elements are multiplied. Sample: `1 - 1/k^2`.
+- arguments 2, … — A range of an index variable: (k, a, b) from a to b, (k, a, b, step) with a step, (k, n) from 1 to n; an empty range gives 1, and several ranges nest. Sample: `(k, 2, 10)`.
+
+`product(f, (k, a, b))` computes the product of `f` for `k` from `a` to `b`; `product(L)` multiplies the elements of a collection `L`.
 
 ```epsil
 product(k, (k, 1, 5))
@@ -2664,7 +2843,7 @@ product(1 - 1/k^2, (k, 2, 10))
 ```epsil
 [product([5, x, 11]), product(5), product(x^k)]
 // ➔ [55x,5,prod(x^k)]
-[product(k, k, 1, 5), product(k^2, k in {1, 2, 3})]
+[product(k, k, 1, 5), product(k^2, k in set(1, 2, 3))]
 // ➔ [120,36]
 ```
 
@@ -2755,6 +2934,9 @@ symbolic.
 
 `((integer, integer) -> rational) | ((real) -> rational)`
 
+- argument 1 — The numerator, or with one argument the real number to convert. Sample: `3`.
+- argument 2 — The denominator. Sample: `6`.
+
 Construct a rational number from a numerator and denominator.
 
 ```epsil
@@ -2777,9 +2959,12 @@ number `numerator/denominator`.
 
 ### rationalize
 
-MathJSON `Rationalize` · `(real, real<0..>?) -> rational`
+MathJSON `Rationalize` · `(x: broadcastable<real>, tolerance: broadcastable<real<0..>>?) -> rational`
 
-Approximate a real number by a rational. With a second argument `tolerance`, return the rational with the smallest denominator that approximates the number to within `tolerance` (a continued-fraction convergent); with no tolerance, rationalize at full working precision, as single-argument `Rational`.
+- `x` — The real number to approximate. Sample: `sqrt(3)`.
+- `tolerance` — The largest error allowed; by default about 1e-15, the precision of a machine float. Sample: `0.01`.
+
+Approximate a real number by a rational. With a second argument `tolerance`, return the rational with the smallest denominator that approximates the number to within `tolerance` (a continued-fraction convergent); with no tolerance, rationalize the machine float of the number (about 15 digits), as single-argument `rational`.
 
 ```epsil
 rationalize(1.75)
@@ -2793,9 +2978,11 @@ rationalize(sqrt(3), 1/500)
 
 ### re
 
-MathJSON `Re` · `(complex | infinity) -> number`
+MathJSON `Re` · `(broadcastable<complex | infinity>) -> number`
 
-`Re` is an alias for `Real`, which is the preferred name. Returns the real part of a complex number.
+- argument 1 — The number whose real part is taken. Sample: `3 + 4i`.
+
+`re` is an alias for `real`, which is the preferred name. Returns the real part of a complex number.
 
 ```epsil
 re(3 + 4i)
@@ -2804,7 +2991,9 @@ re(3 + 4i)
 
 ### real
 
-`(complex | infinity) -> number`
+`(broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The number whose real part is taken. Sample: `3 + 4i`.
 
 Real part of a complex number.
 
@@ -2838,6 +3027,9 @@ real(e^(i * pi / 3))
 
 MathJSON `Remainder` · `(T, T) -> T where T: number`
 
+- argument 1 — The dividend. Sample: `7`.
+- argument 2 — The divisor; a divisor of 0 gives NaN. Sample: `3`.
+
 IEEE remainder: the signed remainder after dividing x by y, with the quotient rounded to the nearest integer (ties round toward +Infinity, matching JavaScript `Math.round`)
 
 ```epsil
@@ -2847,7 +3039,10 @@ IEEE remainder: the signed remainder after dividing x by y, with the quotient ro
 
 ### root
 
-MathJSON `Root` · `(complex | infinity, complex | infinity) -> number`
+MathJSON `Root` · `(broadcastable<complex | infinity>, broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The number whose root is taken; a negative number has a real root of an odd degree. Sample: `8`.
+- argument 2 — The degree n of the root, not 0. Sample: `3`.
 
 n-th root of a value.
 
@@ -2858,7 +3053,10 @@ n-th root of a value.
 
 ### round
 
-`(x: real | signed_infinity | ~oo, step: real?) -> real | signed_infinity | ~oo`
+`(x: broadcastable<real | signed_infinity | ~oo>, step: broadcastable<real>?) -> real | signed_infinity | ~oo`
+
+- `x` — The number to round; a tie rounds away from zero. Sample: `3.14159`.
+- `step` — The step whose nearest multiple is returned; by default 1. Its sign is ignored, and a step of 0 gives NaN. Sample: `1/100`.
 
 Rounds a number to the nearest integer, or with a step to the nearest multiple of the step.
 
@@ -2896,7 +3094,9 @@ same arguments.
 
 ### sign
 
-`(complex | signed_infinity | ~oo) -> complex`
+`(broadcastable<complex | signed_infinity | ~oo>) -> complex`
+
+- argument 1 — The number whose sign is taken. Sample: `-3`.
 
 Sign of a number: -1, 0, or 1 for a real; `z/|z|`, the point of the unit circle in its direction, for a complex `z`.
 
@@ -2909,9 +3109,13 @@ Sign of a number: -1, 0, or 1 for a real; `z/|z|`, the point of the unit circle 
 
 ### smoothstep
 
-`(real | signed_infinity, real | signed_infinity, real | signed_infinity) -> nan | real`
+`(edge0: broadcastable<real | signed_infinity>, edge1: broadcastable<real | signed_infinity>, x: broadcastable<real | signed_infinity>) -> nan | real`
 
-Smooth Hermite interpolation between 0 and 1 as x goes from e0 to e1: t²(3 − 2t) with t = Clamp((x − e0)/(e1 − e0), 0, 1). Broadcasts over collection arguments.
+- `edge0` — The value of x at which the result starts to rise from 0. Sample: `0`.
+- `edge1` — The value of x at which the result reaches 1; an edge1 below edge0 makes the curve fall from 1 to 0. Sample: `1`.
+- `x` — The point at which the curve is evaluated. Sample: `0.25`.
+
+Smooth Hermite interpolation between 0 and 1 as x goes from edge0 to edge1: t²(3 − 2t) with t = Clamp((x − edge0)/(edge1 − edge0), 0, 1). Broadcasts over collection arguments.
 
 ```epsil
 [smoothstep(0, 1, -1), smoothstep(0, 1, 1/2), smoothstep(0, 1, 2)]
@@ -2952,7 +3156,9 @@ same order. The result is exact for exact arguments.
 
 ### sqrt
 
-`(complex | infinity) -> complex | infinity`
+`(broadcastable<complex | infinity>) -> complex | infinity`
+
+- argument 1 — The number whose square root is taken; a negative number gives an imaginary root. Sample: `2`.
 
 Square Root
 
@@ -2965,7 +3171,7 @@ Square Root
 
 ### Square
 
-`(number) -> number`
+`(broadcastable<number>) -> number`
 
 Square of a number: x^2.
 
@@ -2976,7 +3182,7 @@ Square of a number: x^2.
 
 ### Subtract
 
-`(number+) -> number`
+`(broadcastable<number>+) -> number`
 
 Difference between two or more values.
 
@@ -2991,7 +3197,10 @@ Difference between two or more values.
 
 `(any, tuple*) -> number`
 
-`Sum(f, [a, b])` computes the sum of `f` from `a` to `b`; `Sum(L)` sums the elements of a collection `L`.
+- argument 1 — The term, written with the index variables; with no range, a collection whose elements are summed. Sample: `k^2`.
+- arguments 2, … — A range of an index variable: (k, a, b) from a to b, (k, a, b, step) with a step, (k, n) from 1 to n; an empty range gives 0, and several ranges nest. Sample: `(k, 1, 10)`.
+
+`sum(f, (k, a, b))` computes the sum of `f` for `k` from `a` to `b`; `sum(L)` sums the elements of a collection `L`.
 
 ```epsil
 sum(k^2, (k, 1, 10))
@@ -3043,7 +3252,7 @@ by its integers, and an open end leaves out its bound. The set can have at
 most 1,000 elements; a sum over an infinite set stays symbolic.
 
 ```epsil
-[sum(n, n in {1, 2, 3}), sum(n, n in [1, 5])]
+[sum(n, n in set(1, 2, 3)), sum(n, n in [1, 5])]
 // ➔ [6,15]
 sum(n, n in interval(open(0), 5))
 // ➔ 15
@@ -3055,16 +3264,16 @@ Several indexing sets give a multiple sum, and an indexing set and a range
 can be mixed:
 
 ```epsil
-sum(n * m, n in {1, 2}, m in {3, 4})
+sum(n * m, n in set(1, 2), m in set(3, 4))
 // ➔ 21
-sum(n + m, n in {1, 2}, (m, 1, 2))
+sum(n + m, n in set(1, 2), (m, 1, 2))
 // ➔ 12
 ```
 
 To keep only some values of the index, sum a filtered comprehension:
 
 ```epsil
-sum([n for n in {1, 2, 3, -1, -2} if n > 0])
+sum([n for n in set(1, 2, 3, -1, -2) if n > 0])
 // ➔ 6
 ```
 
@@ -3175,7 +3384,10 @@ sum((-1)^n, (n, 1, oo))
 
 `["Sum", xs]`, `["Sum", body, ...bounds]`, where a bound is
 `["Limits", index, lower, upper]` (or a `Tuple`) or
-`["Element", index, collection]`.
+`["Element", index, collection]`. A `Limits` bound can have a step as its
+fourth operand, as the Wolfram iterator `{i, imin, imax, di}` does:
+`["Limits", index, lower, upper, step]` is the bound
+`["Element", index, ["Range", lower, upper, step]]`.
 
 ```json example
 ["Sum", ["List", 5, 7, 11]]
@@ -3186,6 +3398,8 @@ sum((-1)^n, (n, 1, oo))
 // ➔ 65
 ["Sum", "k", "k", 1, 10]
 // ➔ 55
+["Sum", "k", ["Limits", "k", 1, 10, 3]]
+// ➔ 22
 ["Sum", ["Power", "n", 2], ["Element", "n", ["Set", 1, 2, 3]]]
 // ➔ 14
 ```
@@ -3224,7 +3438,9 @@ index, such as `m \in T` or `m = 1`, starts a new indexing set.
 
 `(value*) -> number`
 
-Like Max, but defined for open sets.
+- arguments 1, … — A number, or a collection or an interval whose elements are bounded. Sample: `interval(0, open(1))`.
+
+The least upper bound of numbers, collections and intervals: like `max`, but the open end of an interval is a bound too.
 
 ```epsil
 [supremum(1, 3, 2), supremum(interval(0, 1))]
@@ -3235,7 +3451,9 @@ Like Max, but defined for open sets.
 
 ### trigamma
 
-MathJSON `Trigamma` · `(complex | infinity) -> number`
+MathJSON `Trigamma` · `(broadcastable<complex | infinity>) -> number`
+
+- argument 1 — The argument; the function has poles at 0 and at the negative integers. Sample: `1`.
 
 Trigamma function, the derivative of the digamma function
 
@@ -3246,7 +3464,10 @@ N(trigamma(1))
 
 ### truncate
 
-MathJSON `Truncate` · `(x: real | signed_infinity | ~oo, step: real?) -> real | signed_infinity | ~oo`
+MathJSON `Truncate` · `(x: broadcastable<real | signed_infinity | ~oo>, step: broadcastable<real>?) -> real | signed_infinity | ~oo`
+
+- `x` — The number to truncate. Sample: `2.7`.
+- `step` — The step whose multiple is returned; by default 1. Its sign is ignored, and a step of 0 gives NaN. Sample: `10`.
 
 Rounds a number towards zero (removes the fractional part), or with a step to the multiple of the step nearest to the number in the direction of zero.
 
@@ -3257,7 +3478,10 @@ Rounds a number towards zero (removes the fractional part), or with a step to th
 
 ### zeta
 
-`(complex | infinity, (complex | infinity)?) -> number`
+`(s: broadcastable<complex | infinity>, a: broadcastable<complex | infinity>?) -> number`
+
+- `s` — The argument; the function has a pole at 1. Sample: `2`.
+- `a` — The shift of the generalized zeta; by default 1, the Riemann zeta. Sample: `2`.
 
 Riemann zeta function; with two arguments, Wolfram's generalized zeta: for a real a, ζ(s,a) = Σ_&#123;n=0&#125;^∞ |n+a|^&#123;-s&#125; (a term with n+a = 0 omitted, except at s = 0, where ζ(0,a) = 1/2 - a), which is HurwitzZeta(s,a) for a &gt; 0; for a complex a, the Hurwitz sum.
 
@@ -3310,7 +3534,7 @@ $(n + a)^{-s}$ with the principal power. For $a \le 0$ the two differ:
 N(zeta(2.976, -2.664))
 // ➔ 29.9024396938557276849
 N(hurwitzZeta(2.976, -2.664))
-// ➔ (22.600262690249576 - 0.275416075811198i)
+// ➔ (22.6002626902495381466 - 0.275416075811197923629i)
 ```
 
 See also: [Riemann zeta function](https://en.wikipedia.org/wiki/Riemann_zeta_function),

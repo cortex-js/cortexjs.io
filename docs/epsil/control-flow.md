@@ -84,7 +84,7 @@ A default value is one of:
 - a string (`"auto"`), without interpolation;
 - `true` or `false`;
 - the empty list `[]` or the empty dictionary `{}` (in a parameter list, `{}`
-  is the empty dictionary, not the empty set);
+  is the empty dictionary);
 - a constant: a library constant (`pi`, `Integers`), or a symbol declared
   constant before the function is defined: a constant that the host
   declared, a `const` of an earlier program on the same engine, or a `const`
@@ -700,9 +700,9 @@ match x {
 }
 ```
 
-Both endpoints are included, and they are compared with the same tolerance
-`match` uses for every other number leaf, so a subject a hair outside an
-endpoint still selects the case. Only a number **on the real line** matches: a
+Both endpoints are included, and they are compared exactly, as `match`
+compares every other number leaf: a subject a hair outside an endpoint does
+not select the case. Only a number **on the real line** matches: a
 symbol, a collection, a string, a complex number with a nonzero imaginary part
 and `NaN` all fall through to the next case.
 
@@ -855,6 +855,19 @@ match z {
   a + b if a > 0 => a
   _ => 0
 }
+```
+
+A call pattern names its operator as an expression does: a library spelling
+is the library operator, so `sin(a)` matches `sin(1)` and `set(a, b)` matches
+a set of two elements, and a function of the program with the same name
+shadows the spelling.
+
+```epsil
+match sin(1) {
+  sin(a) => a
+  _ => 0
+}
+// ➔ 1
 ```
 
 This is symbolic destructuring, evaluated by the engine's general pattern
@@ -1073,12 +1086,26 @@ is `while true` with a `let` in the body, and it is reported as a
 for x in xs { x }
 ```
 
+The domain `xs` must be a collection: a list, a range, a string, a set. A
+domain that cannot be one is an `incompatible-type` error, as for a
+comprehension. With `let n = 5`, `for i in n { … }` is reported by the static
+check ("expected `collection`, got `number`"): write `for i in 1..n`. A
+domain whose type does not show it (a variable of type `any` that holds `5`)
+ends the loop with the same error at run time, reported as a runtime error.
+
 The loop variable is a binding of the loop. An assignment to it in the body
 changes it for the rest of that iteration only: the next iteration binds it
 to the next element. Such an assignment does not write a variable outside
 the loop, so in a function body it is not the `scope` effect, and the name
 after the loop is not the loop variable. Compiled code does not compile such
 a loop; the interpreter runs it.
+
+The domain is read once, before the first iteration, outside the loop: a
+name in it is never the loop variable. With `let n = 3`, the loop
+`for n in 1..n { … }` runs three times, because the `n` of `1..n` is the
+variable around the loop. A clause of a comprehension follows the same rule
+for its own variable: `[n for n in 1..n]` is `[1, 2, 3]`. The domain of a
+later clause still reads the variables of the earlier clauses.
 
 The loop variable may be a **tuple pattern**, using the same grammar as
 [`let (a, b) = v`](/declarations/#destructuring-declarations) — bare
@@ -1105,7 +1132,8 @@ for x in a in b { x }
 ```
 
 A `for` loop runs for its effects. To build a collection from an iteration,
-write a **comprehension** — the same clause inside a list or brace literal,
+write a **comprehension** — the same clause inside a list or dictionary literal (a set is `setFrom` of a
+list comprehension),
 optionally with an `if` guard:
 
 ```epsil
@@ -1117,9 +1145,9 @@ See [Comprehensions](/syntax/#comprehensions).
 
 ### Parallel loops {#parallel-loops}
 
-`parallel for x in xs { … }` runs the body once for each element, as `for`
-does, but the passes are independent: they can run in any order, and a later
-version of the engine can split them between workers. The value is `nothing`.
+`parallel for x in xs { … }` runs the body once for each element. The passes
+are independent and can run in any order. Compiled JavaScript can split
+eligible loops among workers. The value is `nothing`.
 
 ```epsil-live
 let L = [0, 0, 0]
@@ -1144,8 +1172,8 @@ these rules. `epsil check` reports each one with its own code:
   unspecified value. `epsil check` reports a read written by name in the
   body, also in a function literal written in the body (`L[c] += L[d]`,
   `if s > 3 { … }`), as `parallel-accumulator-read`. A read by another
-  route, such as a function that the body calls, `parse("s")` or a function
-  of the host, is not reported, and its value is unspecified too. The
+  route, such as a function that the body calls or a function of the host,
+  is not reported, and its value is unspecified too. The
   interpreter runs the passes in order, and such a read gives the value that
   the earlier passes gave (see the examples after this list). A loop with no accumulator, and a parallel
   comprehension, can call any function.
@@ -1155,7 +1183,9 @@ these rules. `epsil check` reports each one with its own code:
   for the functions that the body calls: a function that the program defines
   has the effects of its body, and a loop variable or a parameter whose type
   is a function type has the effects of that type. So
-  `parallel for f in [() => print(1)] { f() }` is `parallel-effect`. One case
+  `parallel for f in [() => print(1)] { f() }` is `parallel-effect`. A call
+  of `parse` is `parallel-effect` too: its effects are `any`, because the
+  parsed expression can read and write any variable. One case
   is not seen: a call of a function value whose type is not known, such as a
   function that an unannotated parameter holds, is inferred `pure`, whatever
   function it holds. So `function run(fs) { parallel for f in fs { f() } }`
@@ -1234,12 +1264,17 @@ and it stays an identifier everywhere else. The statement lowers to
 `["ParallelLoop", body, ["Element", "x", "xs"]]`, and the comprehension to
 `["ParallelComprehension", body, …clauses]`.
 
-**On one thread.** In version 0.194.0, the passes of a `parallel for` and of
-a parallel comprehension run in order, on one thread. A program that holds
-one does not compile, on any target: `compile()` declines, and `run()`
-evaluates the program with the interpreter, as `executeEpsil()` does. A later
-release will run these loops on the worker pool again; a program that follows
-the rules above will then need no change.
+**Compiled loops.** The interpreter runs the passes of a `parallel for`
+and of a parallel comprehension in order, on one thread. JavaScript's
+`run()`, GLSL and `interval-js` run supported loops in order too.
+JavaScript's `runAsync()` sends a loop to the engine's worker pool when
+its passes only add to numbers
+(`s += e`) and to the elements of a list declared outside the loop
+(`L[i] += e`), with no other read of them: each worker runs a range of the
+passes, and the partial sums are added in order. JavaScript also compiles a
+parallel comprehension with one unguarded clause and a pure real scalar
+body. `run()` evaluates it in order. When eligible for the worker pool,
+`runAsync()` returns the slices of results in domain order.
 
 ```epsil-live
 function count(H: list<integer>, n: integer) -> list<integer> {
@@ -1314,9 +1349,11 @@ argument:
 ```
 
 The `_` may be left out entirely: a call that is missing required arguments
-receives the piped value in the first slot its type fits — first for a
-collection piped into `take(3)`, second for one piped into the
-callback-first `map(f)` — so these are the same pipeline:
+receives the piped value in the last slot that its type fits, with each
+written argument in a slot that fits it — first for a collection piped into
+`take(3)`, second for one piped into the callback-first `map(f)`. When two
+slots fit, the piped value takes the last one: `3 |> fill(2)` is
+`fill(2, 3)`, three copies of `2`. These are the same pipeline:
 
 ```epsil
 [1, 2, 3] |> map(n => n^2, _)      // [1, 4, 9]
@@ -1447,13 +1484,19 @@ for x in xs {
 }
 ```
 
-Outside a loop they are a `control-outside-loop` diagnostic:
+Outside a loop they are a `control-outside-loop` diagnostic, and so are their
+call forms `Break()` and `Continue()`:
 
 <!-- epsil-test: expect-diagnostics -->
 
 ```epsil
 if x > 1 { break }
 ```
+
+A program with this diagnostic still runs. A `break` or `continue` that
+reaches the end of a function body or the top level of the program is then
+the error `control-outside-loop`: it does not end a loop of the caller, and
+the next statements of the program run.
 
 The loop context **resets at every function and lambda boundary**. A `break`
 written inside a function or lambda defined in a loop body does not target

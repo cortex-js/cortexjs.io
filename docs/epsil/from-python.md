@@ -64,14 +64,15 @@ let double = x => 2x
 | Python | Epsil |
 |:--|:--|
 | `[1, 2, 3]` | `[1, 2, 3]` |
-| `{1, 2, 3}` (set) | `{1, 2, 3}` |
+| `{1, 2, 3}` (set) | `set(1, 2, 3)` |
 | `(1, 2)` (tuple) | `(1, 2)` |
-| `{"a": 1}` (dict) | `{"a" -> 1}`; empty dictionary is `{->}` |
+| `{"a": 1}` (dict) | `{"a" -> 1}`; empty dictionary is `{}`; `{"a": 1}` is an error whose fixit writes the `->` |
 | `d["a"]` | `d["a"]`, or `d.a` when the key is an identifier |
 | `xs[0]` | `xs[1]` — **1-based** |
 | `xs[-1]` | `xs[-1]` |
 | `xs[1:3]` | `xs[2..3]` — 1-based, **inclusive** on both ends |
-| `range(1, 6)` | `1..5` or `Range(1, 5)` — **inclusive** of the end |
+| `range(1, 6)` | `1..5` — **inclusive** of the end, and empty when the end is below the start, as `range` is |
+| `range(5, 0, -1)` | `Range(5, 1, -1)` |
 | `len(xs)` | `length(xs)` |
 | `sorted(xs)` / `sorted(xs, reverse=True)` | `sort(xs)` / `sort(xs, (a, b) => a > b)` |
 | `sum`, `min`, `max`, `any`, `all` | `sum`, `min`, `max`, `any`, `all` |
@@ -81,12 +82,15 @@ let double = x => 2x
 | `xs.index(v)` | `indexOf(xs, v)` |
 | `xs + ys`, `xs.append(v)` | `join(xs, ys)`, `append(xs, v)` — both return a **new** collection |
 | `xs[2] = 9` | `xs[2] = 9` — a rebinding, `xs = replaceAt(xs, 2, 9)`: another name that holds the old list keeps it |
+| `bytearray(n)`, `array.array("d", xs)` | `arrayFrom(repeat(0, n), "integer<0..255>")`, `arrayFrom(xs, "real")` — an array, whose cells `a[i] = v` changes in place |
 | `d.keys()`, `d.values()` | `keys(d)`, `values(d)` |
 | `dict(zip(ks, vs))` | `dictionaryFrom(zip(ks, vs))` |
 | `collections.Counter(xs)` | `tally(xs)` → a `(values, counts)` pair |
 
 Collections are **immutable values**. There is no in-place mutation: build a
-new collection and rebind the name. The values-are-immutable, bindings-are-not
+new collection and rebind the name. The one exception is an
+[array](/evaluation/#arrays), a buffer of cells that a store changes in
+place. The values-are-immutable, bindings-are-not
 model is worth reading once in full — see
 [Values and bindings](/evaluation/#values-and-bindings) — because it also
 explains why a closure sees a later reassignment and why a function cannot
@@ -107,7 +111,8 @@ default. See [Traps](#traps).
 
 List, set and dictionary comprehensions read as in Python, with two
 differences: several `for` clauses are separated by a **comma** instead of a
-repeated `for`, and a dictionary key is written with `->`.
+repeated `for`, and a dictionary key is written with `->`. A set
+comprehension is `setFrom` of a list comprehension.
 
 ```python
 [n**2 for n in range(1, 11) if n % 2 == 1]
@@ -118,13 +123,14 @@ repeated `for`, and a dictionary key is written with `->`.
 
 ```epsil
 [n^2 for n in 1..10 if n % 2 == 1]        // ➔ [1, 9, 25, 49, 81]
-{n % 3 for n in 1..10}                     // ➔ {1, 2, 0}
+setFrom([n % 3 for n in 1..10])            // ➔ Set(0, 1, 2)
 {s -> length(s) for s in ["ab", "cde"]}    // ➔ {"ab" -> 2, "cde" -> 3}
 [(x, y) for x in 1..3, y in 1..x]
 ```
 
 There is no bare generator expression: `sum(n**2 for n in …)` is written with
-brackets, `sum([n^2 for n in 1..10 if n % 2 == 1])`, or as a pipeline. A list
+brackets, `sum([n^2 for n in 1..10 if n % 2 == 1])`, with an indexing set,
+`sum(n^2, n in 1..10 if n % 2 == 1)`, or as a pipeline. A list
 comprehension is lazy like a Python generator, so the brackets cost nothing
 until the list is read. The pipeline operator `|>` with `filter`/`map` remains
 available; `_` is the placeholder for the piped value.

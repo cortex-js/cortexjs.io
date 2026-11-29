@@ -89,7 +89,21 @@ Approximately-not-equal relation.
 
 `(number, number, modulo: number) -> boolean`
 
+- argument 1 — One side of the congruence, an integer, or an integer expression such as `2^(3^20)` that is reduced without being computed; a symbolic side, or a side that is not an integer such as `1/2`, leaves the call unevaluated. Sample: `17`.
+- argument 2 — The other side of the congruence. Sample: `5`.
+- `modulo` — The modulus; its sign does not count, and 0 or a value that is not an integer leaves the call unevaluated. Sample: `3`.
+
 Indicate that two expressions are congruent modulo a number
+
+```epsil
+congruent(17, 5, 3)
+// ➔ true
+```
+
+```epsil
+congruent(-1, 6, 7)
+// ➔ true
+```
 
 `congruent(a, b, m)` is `True` when `a` and `b` are congruent modulo `m`.
 
@@ -137,9 +151,17 @@ Greater-than-or-equal comparison (greater than or equal to).
 
 `(any, any) -> boolean`
 
+- argument 1 — One side; a list is compared as a whole, not element by element. Sample: `(x + 1)^2`.
+- argument 2 — The other side. Sample: `x^2 + 2x + 1`.
+
 Identity comparison (`\equiv`).
 
 True iff the operands are equal for every value of their free variables.
+
+```epsil
+identicallyEqual((x + 1)^2, x^2 + 2x + 1)
+// ➔ true
+```
 
 `identicallyEqual(a, b)` is `True` when the two expressions have the same
 value for every value of their free variables. It applies symbolic
@@ -170,7 +192,20 @@ congruence, and parses as `Congruent`.
 
 `(any, any) -> boolean`
 
+- argument 1 — One expression, compared as written, before it is put in canonical form. Sample: `x + 1`.
+- argument 2 — The other expression. Sample: `1 + x`.
+
 Compare two expressions for structural equality
+
+```epsil
+isSame(x + 1, x + 1)
+// ➔ true
+```
+
+```epsil
+isSame(x + 1, 1 + x)
+// ➔ false
+```
 
 `isSame(a, b)` is `True` when the two expressions are written the same way,
 without canonicalization. To compare their values, use `==`; to compare them
@@ -330,7 +365,7 @@ element with `2`. Numbers compare by exact value, not by notation. With more
 operands it is a chain: `a === b === c`.
 
 ```epsil
-[sqrt(2) === 1.4142135623730951, sqrt(2) == 1.4142135623730951, 0.5 === 1/2]
+[sqrt(2) === 1.41421356237309504880, sqrt(2) == 1.41421356237309504880, 0.5 === 1/2]
 // ➔ [false,true,true]
 let x = 5
 [x === 5, x == 5]

@@ -320,7 +320,10 @@ client from a non-local origin.
 | `compile`   | Compile a program to a target's source code without running it; a decline is reported, not replaced by an interpreter fallback |
 
 The server also exposes the agent-facing language card
-(`/epsil/for-agents/`) as the resource `epsil://docs/for-agents`.
+(`/epsil/for-agents/`) as the resource `epsil://docs/for-agents`. A host that
+puts the card in a prompt of its own reads the file that the package exports as
+`@cortex-js/compute-engine/for-agents.md`; the Compute Engine card is
+`@cortex-js/compute-engine/compute-engine-for-agents.md`.
 
 Each `evaluate` call runs in a fresh session: definitions do not persist
 between calls, so every program must be self-contained. The
@@ -351,8 +354,11 @@ epsil> x^2
 The REPL keeps one session, so top-level declarations and assignments persist
 between inputs. `.clear` starts a fresh session and clears that state.
 
-Unclosed blocks, collections, strings, and expressions ending with an operator
-continue at a secondary prompt:
+An input that more text at its end can complete continues at a secondary
+prompt: an unclosed block, collection, call, string or block comment (also
+after an opening bracket or a comma, as in `[1,`), an expression that ends
+with an operator, and a statement that ends before its next part (`if x`,
+`for x`):
 
 ```text
 epsil> if x > 0 {
@@ -384,9 +390,11 @@ The value of the last statement is written to standard output. Diagnostics are
 written to standard error with their source location and an excerpt:
 
 ```text
-1:4 error: Unexpected symbol "+"
+error: Unexpected symbol "+"
+ --> 1:3
+  |
 1 | 1 +
-       ^
+  |   ^
 ```
 
 The process exits with:

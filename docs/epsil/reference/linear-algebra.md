@@ -90,6 +90,14 @@ shape([[1, 2, 3], [4, 5, 6]])
 // ➔ (2, 3)
 ```
 
+A list whose items have different shapes (a ragged list) has the axes that its
+items have in common. Rows of different lengths give a shape with one axis:
+
+```epsil
+shape([[5, 2, 10, 18], [1, 2, 3]])
+// ➔ (2)
+```
+
 The **rank** is the number of axes, that is the length of the shape. In this
 library, `rank` always has this meaning:
 
@@ -163,11 +171,15 @@ A scalar is **broadcast**: it combines with every element.
 ```
 
 A vector is not broadcast along the rows of a matrix. Operands whose shapes
-do not agree give an `incompatible-dimensions` error:
+do not agree give an `incompatible-dimensions` error. When the types of the
+operands state their shapes, as here, the error is a diagnostic before the
+program runs:
+
+<!-- epsil-test: expect-diagnostics -->
 
 ```epsil
 [[1, 2], [3, 4]] + [[1, 2, 3], [4, 5, 6]]
-// ➔ Error("incompatible-dimensions", "2x2 vs 2x3")
+// incompatible dimensions at `2x2 vs 2x3`
 ```
 
 Functions of one number, such as `sqrt` or `cos`, apply to each element:
@@ -343,6 +355,8 @@ category.
 
 `(matrix) -> matrix`
 
+- argument 1 — The square matrix; a matrix that is not square leaves the call unevaluated. Sample: `[[1, 2], [3, 4]]`.
+
 Adjugate (classical adjoint) of a square matrix.
 
 ```epsil
@@ -377,7 +391,10 @@ but `\operatorname{adj}` is not parsed as `AdjugateMatrix`.
 
 ### characteristicPolynomial
 
-`(matrix, any?) -> expression`
+`(matrix, variable: any?) -> expression`
+
+- argument 1 — The square matrix. Sample: `[[2, 1], [1, 2]]`.
+- `variable` — The variable of the polynomial; by default, `x`. Sample: `t`.
 
 Characteristic polynomial det(x·I − A) of a square matrix (monic).
 
@@ -413,6 +430,8 @@ characteristicPolynomial([[1, 2], [3, 4]], t)
 ### choleskyDecomposition
 
 `(matrix) -> matrix`
+
+- argument 1 — The symmetric positive-definite matrix; another matrix gives an error. Sample: `[[4, 2], [2, 5]]`.
 
 Cholesky decomposition of a positive-definite matrix.
 
@@ -462,6 +481,10 @@ random variables in Monte Carlo simulations, and in Kalman filters.
 
 `(value, axis1: integer?, axis2: integer?) -> value`
 
+- argument 1 — The matrix or tensor; a vector gives the conjugate of each element, and a number its conjugate. Sample: `[[1, 2 + i], [3 - i, 4]]`.
+- `axis1` — The first of the two axes to swap, counted from 1; the axes apply only when both are given, and by default they are the last two. Sample: `1`.
+- `axis2` — The second of the two axes to swap, counted from 1. Sample: `2`.
+
 Conjugate transpose (Hermitian adjoint) of a matrix or tensor.
 
 ```epsil
@@ -505,6 +528,9 @@ conjugateTranspose(T)
 
 `(tuple | vector, tuple | vector) -> tuple | vector`
 
+- argument 1 — The first vector, of three elements. Sample: `[1, 0, 0]`.
+- argument 2 — The second vector, of three elements. Sample: `[0, 1, 0]`.
+
 Cross product of two 3-vectors.
 
 ```epsil
@@ -537,6 +563,8 @@ element by element: it is not parsed as `Cross`.
 ### degree
 
 `(value) -> integer`
+
+- argument 1 — The polynomial, whose total degree is returned; a constant gives 0, and a lone symbol leaves the call unevaluated. Sample: `x^2 + 1`.
 
 Degree of an object
 
@@ -575,7 +603,9 @@ could be a polynomial, and an expression that is not a polynomial leave
 
 MathJSON `Det` · `(matrix) -> number`
 
-`Det` is an alias for `Determinant`, which is the preferred name. Determinant of a square matrix.
+- argument 1 — The square matrix; a matrix that is not square gives an error. Sample: `[[1, 2], [3, 4]]`.
+
+`det` is an alias for `determinant`, which is the preferred name. Determinant of a square matrix.
 
 ```epsil
 det([[1, 2], [3, 4]])
@@ -585,6 +615,8 @@ det([[1, 2], [3, 4]])
 ### determinant
 
 `(matrix) -> number`
+
+- argument 1 — The square matrix; a matrix that is not square gives an error. Sample: `[[1, 2], [3, 4]]`.
 
 Determinant of a square matrix.
 
@@ -626,6 +658,8 @@ det([[1, 2], [3, 4]], 2)
 ### diagonal
 
 `(value) -> value`
+
+- argument 1 — A matrix, whose diagonal is returned, or a vector, which gives the diagonal matrix of its elements; a number is returned as is. Sample: `[1, 2, 3]`.
 
 Extract a matrix diagonal or build a diagonal matrix.
 
@@ -676,7 +710,9 @@ diagonal([[[1]]])
 
 `(value) -> integer`
 
-Dimension of an object
+- argument 1 — The vector, matrix or tensor whose number of elements is returned, a `Hom(V, W)`, whose dimension is the product of the dimensions of V and W, or a `Kernel(M)`, whose dimension is the number of vectors of its basis; a scalar gives 1. A variable that holds the basis of a kernel is a matrix, and gives its number of elements. Sample: `[[1, 2, 3], [4, 5, 6]]`.
+
+Return the dimension of a vector space: the number of elements of a vector, matrix or tensor, the product of the dimensions of the two objects of a `hom`, or the number of basis vectors of a `kernel` written as the argument.
 
 ```epsil
 dimension([[1, 2, 3], [4, 5, 6]])
@@ -698,7 +734,7 @@ dimension(hom([1, 2], [3, 4, 5]))
 When the dimension cannot be found, `dimension` stays unevaluated:
 
 ```epsil
-[dimension(x), dimension({1, 2, 3})]
+[dimension(x), dimension(set(1, 2, 3))]
 // ➔ [Dimension(x),Dimension(Set(1, 2, 3))]
 ```
 
@@ -721,6 +757,9 @@ independent rows, which is
 ### dot
 
 `(list<tuple> | matrix | tuple | vector, list<tuple> | matrix | tuple | vector) -> value`
+
+- argument 1 — The first vector, point or matrix. Sample: `[1, 2, 3]`.
+- argument 2 — The second vector, point or matrix, whose length matches the inner extent of the first. Sample: `[4, 5, 6]`.
 
 Dot product (vector inner product) or matrix product.
 
@@ -758,6 +797,8 @@ dot([1, 2], [3, 4, 5])
 
 `(matrix) -> tuple`
 
+- argument 1 — The square matrix. Sample: `[[2, 1], [1, 2]]`.
+
 Eigenvalue-eigenvector decomposition of a square matrix.
 
 ```epsil
@@ -793,6 +834,8 @@ A * vectors[1] == values[1] * vectors[1]
 ### eigenvalues
 
 `(matrix) -> list`
+
+- argument 1 — The square matrix. Sample: `[[2, 1], [1, 2]]`.
 
 Eigenvalues of a square matrix.
 
@@ -855,6 +898,8 @@ eigenvalues([[1, 2, 3], [4, 5, 6]])
 
 `(matrix) -> list`
 
+- argument 1 — The square matrix. Sample: `[[2, 1], [1, 2]]`.
+
 Eigenvectors of a square matrix.
 
 ```epsil
@@ -898,6 +943,9 @@ eigenvectors([[1, 1], [0, 1]])
 ### fill
 
 `(value: any, integer+) -> list`
+
+- `value` — The value of each element. Sample: `7`.
+- arguments 2, … — The length of one axis: one length gives a list, two give a matrix, and a length of 0 gives an empty list. Sample: `3`.
 
 List or tensor with each element equal to a value. Each operand after the value is the length of one axis.
 
@@ -965,7 +1013,10 @@ fill((i, j) => i + j, (2, 3))
 
 ### flatten
 
-`(value, (+oo | integer)?) -> list`
+`(value, depth: (+oo | integer)?) -> list`
+
+- argument 1 — The tensor or collection to flatten; a scalar gives a list of one element. Sample: `[[1, 2], [3, 4]]`.
+- `depth` — The number of levels to flatten, a non-negative integer or `oo`; by default, all levels. Sample: `1`.
 
 Flatten a tensor or collection into a list.
 
@@ -1043,6 +1094,9 @@ elements and `Range` elements.
 
 `(matrix | vector, matrix | vector) -> matrix | vector`
 
+- argument 1 — The first vector or matrix. Sample: `[1, 2]`.
+- argument 2 — The second vector or matrix, of the same shape as the first. Sample: `[3, 4]`.
+
 Hadamard (element-wise) product of two vectors or matrices of the same shape.
 
 ```epsil
@@ -1085,6 +1139,8 @@ product is written back.
 
 `(value*) -> value`
 
+- arguments 1, … — An object: the first argument is the domain and the second the codomain. Sample: `[1, 2]`.
+
 Hom-set of morphisms between objects
 
 ```epsil
@@ -1115,6 +1171,8 @@ hom(1 + 2, 2 * 3)
 ### identityMatrix
 
 `(integer) -> matrix`
+
+- argument 1 — The number of rows and columns, at least 1. Sample: `3`.
 
 n-by-n identity matrix.
 
@@ -1148,6 +1206,8 @@ identityMatrix(n)
 ### inverse
 
 `(matrix) -> matrix`
+
+- argument 1 — The square matrix; a matrix that is not square gives an error, and a singular matrix leaves the call unevaluated. Sample: `[[1, 2], [3, 4]]`.
 
 Multiplicative inverse of a square matrix.
 
@@ -1198,6 +1258,8 @@ the inverse, and for a list of ranges, the reciprocal of each element.
 
 `(value) -> boolean`
 
+- argument 1 — The value to test; a value that is not a square matrix gives `False`. Sample: `[[1, 0], [0, 5]]`.
+
 Whether the matrix is diagonal (all off-diagonal entries are zero).
 
 ```epsil
@@ -1230,6 +1292,8 @@ isDiagonal([[1, 0, 0], [0, 2, 0]])
 
 `(value) -> boolean`
 
+- argument 1 — The value to test; a value that is not a matrix gives `False`. Sample: `[[1, 2], [3, 4]]`.
+
 Whether the value is a square matrix.
 
 ```epsil
@@ -1261,6 +1325,8 @@ isSquareMatrix([[1, 2, 3], [4, 5, 6]])
 ### isSymmetric
 
 `(value) -> boolean`
+
+- argument 1 — The value to test; a value that is not a square matrix gives `False`. Sample: `[[1, 2], [2, 3]]`.
 
 Whether the matrix is symmetric (A equals its transpose).
 
@@ -1295,7 +1361,9 @@ isSymmetric([[1, 2, 3], [4, 5, 6]])
 
 `(value) -> list`
 
-Kernel (null space) of a linear map
+- argument 1 — The matrix of the linear map; a vector is read as a matrix of one row. Sample: `[[1, 2], [2, 4]]`.
+
+Return a basis of the kernel (null space) of a matrix, as a list of vectors; the list is empty when the columns are independent.
 
 ```epsil
 kernel([[1, 2], [2, 4]])
@@ -1348,7 +1416,9 @@ kernel([[[1]]])
 
 `(matrix) -> tuple`
 
-LU decomposition of a square matrix.
+- argument 1 — The square matrix to decompose. Sample: `[[4, 3], [2, 1]]`.
+
+Return the LU decomposition of a square matrix A: the tuple (P, L, U) with P·A = L·U, where P is a permutation matrix, L is lower triangular with ones on its diagonal and U is upper triangular.
 
 ```epsil
 luDecomposition([[4, 3], [2, 1]])
@@ -1396,7 +1466,10 @@ luDecomposition([[a, b], [c, d]])
 
 `(matrix, matrix | vector) -> value`
 
-Solve the linear system A·x = b for x.
+- argument 1 — The square matrix A of the coefficients; a singular matrix leaves the call unevaluated. Sample: `[[2, 1], [1, 3]]`.
+- argument 2 — The right-hand side b: a vector with one element for each row of A, or a matrix with one row for each row of A. Sample: `[3, 5]`.
+
+Return the solution x of the linear system A·x = b, of the shape of b.
 
 ```epsil
 linearSolve([[2, 1], [1, 3]], [3, 5])
@@ -1445,9 +1518,15 @@ linearSolve([[1, 2], [3, 4]], [5, 6, 7])
 
 ### matrix
 
-`(matrix, string?, string?) -> matrix`
+`(matrix, delimiters: string?, format: string?) -> matrix`
 
-Matrix constructor and canonicalizer.
+- argument 1 — The rows of the matrix. Sample: `[[1, 2], [3, 4]]`.
+- `delimiters` — The opening and closing delimiters, `"()"` by default; `"[]"` and `"{}"` are the other common choices. Sample: `"[]"`.
+- `format` — The alignment of each column: `<` left, `=` center, `>` right, with `|` or `:` for a vertical rule between columns. Sample: `"=="`.
+
+Return the matrix whose rows are the elements of a list of lists.
+
+The delimiters and the column format change only how the matrix is displayed in LaTeX.
 
 ```epsil
 matrix([[1, 2], [3, 4]])
@@ -1514,7 +1593,10 @@ matrix.
 
 `(matrix | vector, matrix | vector) -> matrix | number | vector`
 
-Matrix and vector multiplication.
+- argument 1 — The left factor; its number of columns is the number of rows of the right factor. Sample: `[[1, 2], [3, 4]]`.
+- argument 2 — The right factor; the product of two vectors is their inner product. Sample: `[[5, 6], [7, 8]]`.
+
+Return the matrix product of two matrices, of a matrix and a vector, or of two vectors (their inner product).
 
 ```epsil
 matrixMultiply([[1, 2], [3, 4]], [[5, 6], [7, 8]])
@@ -1581,6 +1663,9 @@ by element.
 ### matrixPower
 
 `(matrix, real) -> matrix`
+
+- argument 1 — The square matrix to raise to a power. Sample: `[[1, 1], [1, 0]]`.
+- argument 2 — The exponent: 0 gives the identity matrix, and a negative integer a power of the inverse. Sample: `10`.
 
 Square matrix raised to a power. Integer powers are the repeated matrix product; a half-integer power (e.g. 1/2) of an exact 2×2 positive-semidefinite matrix is the principal matrix square root.
 
@@ -1650,6 +1735,8 @@ by itself.
 
 `(value) -> integer`
 
+- argument 1 — The matrix whose independent rows are counted; a vector is read as a matrix of one row. Sample: `[[1, 2], [2, 4]]`.
+
 Rank of a matrix (number of linearly independent rows/columns).
 
 ```epsil
@@ -1686,7 +1773,10 @@ matrixRank([[1, 2, 3], [2, 4, 6], [1, 1, 1]])
 
 `(list<tuple> | number | tensor | tuple, (+oo | real | string)?) -> +oo | nan | real`
 
-Vector or matrix norm.
+- argument 1 — The vector, matrix, point or number to measure; a list of points gives the norm of each point. Sample: `[3, 4]`.
+- argument 2 — The order p, by default 2 for a vector and `"Frobenius"` for a matrix: a positive real or `+oo` for a vector; 1, 2, `+oo` (or `"Infinity"`) or `"Frobenius"` for a matrix, and another order leaves a matrix norm unevaluated. Sample: `1`.
+
+Return the norm of a vector, a matrix or a point, or the absolute value of a number.
 
 ```epsil
 norm([3, 4])
@@ -1766,7 +1856,9 @@ symbol `"Frobenius"` leaves `Norm` unevaluated. In LaTeX, `\Vert v \Vert` or
 
 `(integer+) -> list`
 
-List or tensor filled with ones. Each operand is the length of one axis.
+- arguments 1, … — The length of one axis; 0 or a negative length gives an empty axis. Sample: `3`.
+
+Return a list, or a tensor of any rank, whose every element is 1. Each argument is the length of one axis.
 
 ```epsil
 ones(3)
@@ -1800,9 +1892,12 @@ ones(200, 200)
 
 ### onesMatrix
 
-`(integer, integer?) -> matrix`
+`(rows: integer, columns: integer?) -> matrix`
 
-Matrix filled with ones.
+- `rows` — The number of rows, at least 1; a symbol with no value leaves the call unevaluated. Sample: `2`.
+- `columns` — The number of columns, at least 1; `rows` by default. Sample: `3`.
+
+Return a matrix of the given size whose every element is 1.
 
 ```epsil
 onesMatrix(2, 3)
@@ -1834,7 +1929,9 @@ onesMatrix(0, 2)
 
 `(matrix) -> matrix`
 
-Moore-Penrose pseudoinverse of a matrix.
+- argument 1 — The matrix to invert, of any shape; a rank-deficient matrix stays unevaluated. Sample: `[[1, 2], [3, 4], [5, 6]]`.
+
+Return the Moore-Penrose pseudoinverse of a matrix: an n×m matrix for an m×n matrix.
 
 ```epsil
 pseudoInverse([[1, 2], [3, 4], [5, 6]])
@@ -1869,7 +1966,9 @@ pseudoInverse([[1, 2], [2, 4]])
 
 `(matrix) -> tuple`
 
-QR decomposition of a matrix.
+- argument 1 — The matrix to decompose, of any shape. Sample: `[[1, 2], [3, 4], [5, 6]]`.
+
+Return the QR decomposition of an m×n matrix A: the tuple (Q, R) with A = Q·R, where Q is an m×m orthogonal matrix and R is an m×n upper triangular matrix.
 
 ```epsil
 qrDecomposition([[0, 1], [1, 1]])
@@ -1912,6 +2011,8 @@ of vectors.
 
 `(value) -> integer`
 
+- argument 1 — The tensor, list or string whose number of axes is counted; a scalar has rank 0. Sample: `[[1, 2, 3], [4, 5, 6]]`.
+
 The length of the shape of the expression. Note this is not the matrix rank (the number of linearly independent rows or columns in the matrix)
 
 ```epsil
@@ -1934,7 +2035,7 @@ As for `shape`, a set, a dictionary, an infinite collection, or a symbol with
 no value leaves `rank` unevaluated.
 
 ```epsil
-rank({1, 2})
+rank(set(1, 2))
 // ➔ Rank(Set(1, 2))
 ```
 
@@ -1959,7 +2060,12 @@ rank({1, 2})
 
 `(value, tuple) -> value`
 
-Reshape a tensor or collection to a target shape.
+- argument 1 — The tensor, collection or scalar whose elements are arranged; a string stays unevaluated. Sample: `[1, 2, 3, 4, 5, 6]`.
+- argument 2 — The extent of each axis of the result. Sample: `(2, 3)`.
+
+Return the elements of a tensor or collection, in row-major order, arranged in a target shape.
+
+Too few elements are repeated from the start, extra elements are dropped, and a scalar fills the whole shape.
 
 ```epsil
 reshape([1, 2, 3, 4, 5, 6], (2, 3))
@@ -2021,7 +2127,9 @@ missing elements with zeros.
 
 `(matrix) -> matrix`
 
-Reduced row echelon form (RREF) of a matrix.
+- argument 1 — The matrix to reduce, of any shape; exact entries give an exact result. Sample: `[[1, 2, 3], [4, 5, 6]]`.
+
+Return the reduced row echelon form (RREF) of a matrix.
 
 ```epsil
 rowReduce([[1, 2, 3], [4, 5, 6]])
@@ -2055,7 +2163,9 @@ rowReduce([[a, b], [c, d]])
 
 `(matrix) -> tuple`
 
-Singular value decomposition of a matrix.
+- argument 1 — The matrix to decompose, of any shape; a matrix of exact entries stays unevaluated outside `N`. Sample: `[[3, 0], [0, 4]]`.
+
+Return the singular value decomposition of an m×n matrix A, computed in machine precision: the tuple (U, S, V) with A = U·S·Vᵀ, where U and V are orthogonal and S is diagonal.
 
 ```epsil
 N(svd([[3, 0], [0, 4]]))
@@ -2133,7 +2243,9 @@ compress data, and to solve ill-conditioned linear systems.
 
 `(value) -> tuple`
 
-Return the shape tuple of an expression.
+- argument 1 — The tensor, list or string to measure; a scalar has the empty shape `()`. Sample: `[[1, 2, 3], [4, 5, 6]]`.
+
+Return the shape tuple of an expression. A ragged list has the axes that its items have in common: `shape([[1, 2], [3]])` is `(2)`.
 
 ```epsil
 shape([[1, 2, 3], [4, 5, 6]])
@@ -2153,13 +2265,14 @@ has the shape of the list of its elements.
 
 A set, a dictionary, an infinite collection, or a symbol with no value has
 no shape, and `shape` stays unevaluated. A list whose rows have different
-lengths is not a tensor: its shape is the empty shape of a scalar.
+lengths has the shape of the axes that its items have in common, as
+`Dimensions` in Wolfram.
 
 ```epsil
-[shape({1, 2}), shape(1..oo), shape(xs)]
-// ➔ [Shape(Set(1, 2)),Shape(Range(1, +oo)),Shape(xs)]
+[shape(set(1, 2)), shape(1..oo), shape(xs)]
+// ➔ [Shape(Set(1, 2)),Shape(1..oo),Shape(xs)]
 shape([[5, 2, 10, 18], [1, 2, 3]])
-// ➔ ()
+// ➔ (2)
 ```
 
 The elements need not be numbers. A regular nested list of other values,
@@ -2197,6 +2310,8 @@ ambiguous: it also names the length along one axis.
 
 MathJSON `SingularValues` · `(matrix) -> list`
 
+- argument 1 — The matrix of any shape; an m×n matrix has min(m, n) singular values. Sample: `[[3, 0], [0, 4]]`.
+
 The singular values of a matrix, sorted in descending order (including any zero values). Exact for a matrix whose Gram matrix A^T·A (or A·A^T) is at most 2×2 with exact rational entries; numeric otherwise.
 
 ```epsil
@@ -2208,7 +2323,11 @@ singularValues([[3, 0], [0, 4]])
 
 `(number | tensor, axis1: integer?, axis2: integer?) -> number | tensor`
 
-Trace of a matrix or pair of tensor axes.
+- argument 1 — The square matrix, or the tensor whose traces over two axes of equal extent are taken; a scalar is its own trace. Sample: `[[1, 2], [3, 4]]`.
+- `axis1` — The first of the two axes of the trace, counted from 1; the axes apply only when both are given, and by default they are the last two. Sample: `1`.
+- `axis2` — The second of the two axes of the trace, counted from 1 and different from the first. Sample: `2`.
+
+Return the sum of the diagonal elements of a square matrix, or the tensor of the traces over two axes of a tensor.
 
 ```epsil
 trace([[1, 2], [3, 4]])
@@ -2256,6 +2375,10 @@ trace(T, 1, 2)
 
 `(value, axis1: integer?, axis2: integer?) -> value`
 
+- argument 1 — The matrix or tensor to transpose; a scalar, a vector or a string is returned as it is. Sample: `[[1, 2, 3], [4, 5, 6]]`.
+- `axis1` — The first of the two axes to swap, counted from 1; the axes apply only when both are given, and by default they are the last two. Sample: `1`.
+- `axis2` — The second of the two axes to swap, counted from 1. Sample: `2`.
+
 Transpose a matrix or swap two tensor axes.
 
 ```epsil
@@ -2300,7 +2423,9 @@ transpose(T, 1, 2)
 
 `(any+) -> vector`
 
-Construct a column vector.
+- arguments 1, … — An element of the vector. Sample: `1`.
+
+Return the column vector of the arguments: an n×1 matrix with one argument in each row.
 
 ```epsil
 vector(1, 2, 3)
@@ -2357,9 +2482,12 @@ or a `Tuple`, written `[1, 3, 5, 0]`, `(1, 3, 5, 0)` or
 
 ### zeroMatrix
 
-`(integer, integer?) -> matrix`
+`(rows: integer, columns: integer?) -> matrix`
 
-Matrix filled with zeros.
+- `rows` — The number of rows, at least 1; a symbol with no value leaves the call unevaluated. Sample: `2`.
+- `columns` — The number of columns, at least 1; `rows` by default. Sample: `3`.
+
+Return a matrix of the given size whose every element is 0.
 
 ```epsil
 zeroMatrix(2, 3)
@@ -2392,7 +2520,9 @@ zeroMatrix(0)
 
 `(integer+) -> list`
 
-List or tensor filled with zeros. Each operand is the length of one axis.
+- arguments 1, … — The length of one axis; 0 or a negative length gives an empty axis. Sample: `3`.
+
+Return a list, or a tensor of any rank, whose every element is 0. Each argument is the length of one axis.
 
 ```epsil
 zeros(3)

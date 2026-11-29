@@ -601,6 +601,52 @@ can serve several engines, and it is read at each call.
 
 <MemberCard>
 
+##### ComputeEngine.arrayAllocation {#arrayallocation-1}
+
+```ts
+arrayAllocation: ((count, bytesPerCell) => boolean) | undefined;
+```
+
+The permission to allocate the storage of a mutable array, asked once
+by `ArrayFrom` when the count of cells is known and before the engine
+allocates the storage. `bytesPerCell` is the size of one cell: 1, 2, 4
+or 8 for a machine cell, 4 for a tuple cell, 8 for an expression cell.
+A result of `false`, an exception thrown by the function, and a failure
+of the JavaScript allocation give the error `array-allocation-refused`.
+It is a permission: the engine reports no release. It is not called for
+the storage of an array that the host gives. With no function, the
+engine refuses a storage of more than 2 GiB (2^31 bytes) for one array.
+
+</MemberCard>
+
+<MemberCard>
+
+##### ComputeEngine.arrayCreated {#arraycreated-1}
+
+```ts
+arrayCreated: ((array) => void) | undefined;
+```
+
+A function called with each array that `ArrayFrom` made, after the
+construction succeeded: not for a construction that failed, and not for
+an array that the host made with [array](#array). The prelude code that
+makes a raster gives the host no other reference to it, so a host that
+limits the bytes alive holds a weak reference to each array here:
+
+```ts
+const alive = new Set<WeakRef<object>>();
+ce.arrayCreated = (array) => alive.add(new WeakRef(array));
+```
+
+The engine does not catch an exception that the function throws: it
+propagates out of the evaluation. A `TypeError`, a `RangeError` and a
+`ReferenceError` are the exception: as from the handler of any
+operator, they become the error `internal-error` of `ArrayFrom`.
+
+</MemberCard>
+
+<MemberCard>
+
 ##### ComputeEngine.trace {#trace-1}
 
 ```ts
@@ -648,7 +694,7 @@ For a change that must last for one block of code only, use
 
 <MemberCard>
 
-##### ComputeEngine.precision {#precision-1}
+##### ComputeEngine.precision {#precision-2}
 
 ```ts
 get precision(): number
@@ -666,9 +712,12 @@ get tolerance(): number
 set tolerance(v: number | "auto"): void
 ```
 
-The absolute tolerance of the comparisons that involve a float, and of
-`chop()`. A number is kept as set; `'auto'` is `10^(-precision + 2)`,
-recomputed at each precision change.
+The absolute tolerance of `chop()`, of `.is()`, of `ApproxEqual` and of
+the numeric algorithms (the residual test of `Solve`). The comparison
+operators and the methods `.isEqual()`, `.isLess()` and the others do
+not use it: they compare two numbers exactly, at the working precision.
+A number is kept as set; `'auto'` is `10^(-precision + 2)`, recomputed
+at each precision change.
 
 </MemberCard>
 
@@ -705,6 +754,10 @@ not an array of strings, or that lists a name twice, throws
 `invalid-protocol-declaration`; a name that is not a declared protocol
 throws `protocol-unknown`.
 
+`options.description` documents the protocol, and
+`options.memberDescriptions` its members, by name (markdown): an editor
+shows them in the hover of the protocol and in the help of a member.
+
 ####### name
 
 `string`
@@ -718,6 +771,14 @@ throws `protocol-unknown`.
 ####### extends?
 
 readonly `string`[]
+
+####### description?
+
+`string`
+
+####### memberDescriptions?
+
+`Readonly`\<`Record`\<`string`, `string`\>\>
 
 </MemberCard>
 
@@ -786,7 +847,7 @@ Inheritance included: a conformance registered for a supertype answers
 for its subtypes. A CONDITIONAL conformance (`list<T> is P where T is
 P`) recurses, deciding itself against `type`'s own arguments.
 
-`type` may be a `TypeString`, parsed the way [IComputeEngine.type](#type-11)
+`type` may be a `TypeString`, parsed the way [IComputeEngine.type](#type-10)
 parses one.
 
 ####### type
@@ -800,6 +861,7 @@ parses one.
   \| [`SetType`](#settype)
   \| [`BroadcastableType`](#broadcastabletype)
   \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
   \| [`DictionaryType`](#dictionarytype)
   \| [`TupleType`](#tupletype)
   \| [`SymbolType`](#symboltype)
@@ -1032,6 +1094,82 @@ chop(n): number | BigDecimal
 
 <MemberCard>
 
+##### ComputeEngine.array() {#array-1}
+
+```ts
+array(storage, cellType?): Expression & ArrayInterface
+```
+
+**`Experimental`**
+
+A new mutable array that adopts the typed array `storage` as its cells,
+with no pass over the cells and no copy: `ce.array(s).cells === s`.
+
+Without `cellType`, the cell type is the full range of the storage kind:
+`integer<0..255>` for a `Uint8Array`, `integer<-128..127>` for an
+`Int8Array`, `integer<0..65535>` for a `Uint16Array`,
+`integer<-32768..32767>` for an `Int16Array`, `integer<0..4294967295>`
+for a `Uint32Array`, `integer<-2147483648..2147483647>` for an
+`Int32Array` and `real` for a `Float64Array`.
+
+A `cellType` must select the storage kind of `storage`. A tuple of four
+bytes (`type Pixel = tuple<r: Byte, g: Byte, b: Byte, a: Byte>`) takes a
+`Uint8Array` with four bytes for each cell, and the count is
+`storage.length / 4`. The bytes of an `ImageData` are shared with:
+
+```ts
+const image = ce.array(new Uint8Array(data.data.buffer), 'Pixel');
+```
+
+The cells are not checked: each must hold a value of the cell type (see
+`ArrayInterface`). `ce.arrayAllocation` and `ce.arrayCreated` are not
+called.
+
+Throws a `TypeError` for a value that is not a typed array, for a typed
+array of a kind that has no cell type (`Float32Array`, `BigInt64Array`,
+`BigUint64Array`, `Uint8ClampedArray`), for a view of a
+`SharedArrayBuffer` or of a resizable `ArrayBuffer`, for a `cellType`
+with expression cells or of
+another storage kind, and for a tuple cell type with a length that is
+not a multiple of 4.
+
+####### storage
+
+  \| `Uint8Array`\<`ArrayBufferLike`\>
+  \| `Int8Array`\<`ArrayBufferLike`\>
+  \| `Uint16Array`\<`ArrayBufferLike`\>
+  \| `Int16Array`\<`ArrayBufferLike`\>
+  \| `Uint32Array`\<`ArrayBufferLike`\>
+  \| `Int32Array`\<`ArrayBufferLike`\>
+  \| `Float64Array`\<`ArrayBufferLike`\>
+
+####### cellType?
+
+  \| `string`
+  \| [`RecordType`](#recordtype)
+  \| [`AlgebraicType`](#algebraictype)
+  \| [`NegationType`](#negationtype)
+  \| [`CollectionType`](#collectiontype)
+  \| [`ListType`](#listtype)
+  \| [`SetType`](#settype)
+  \| [`BroadcastableType`](#broadcastabletype)
+  \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
+  \| [`DictionaryType`](#dictionarytype)
+  \| [`TupleType`](#tupletype)
+  \| [`SymbolType`](#symboltype)
+  \| [`ExpressionType`](#expressiontype)
+  \| [`NumericType`](#numerictype)
+  \| [`FunctionSignature`](#functionsignature)
+  \| [`ValueType`](#valuetype)
+  \| [`TypeVariable`](#typevariable)
+  \| [`TypeReference`](#typereference)
+  \| [`BoxedType`](#boxedtype)
+
+</MemberCard>
+
+<MemberCard>
+
 ##### ComputeEngine.expr() {#expr-3}
 
 ```ts
@@ -1253,7 +1391,7 @@ readonly [`ExpressionInput`](#expressioninput)[]
 
 ####### metadata?
 
-[`Metadata`](#metadata-1)
+[`Metadata`](#metadata)
 
 ####### form?
 
@@ -1262,85 +1400,6 @@ readonly [`ExpressionInput`](#expressioninput)[]
 ####### scope?
 
 `Scope`
-
-</MemberCard>
-
-<MemberCard>
-
-##### ComputeEngine.\_getCompilationTarget() {#_getcompilationtarget-1}
-
-###### \_getCompilationTarget(name)
-
-```ts
-_getCompilationTarget(name): 
-  | JavaScriptCompilationTarget<Expression>
-  | undefined
-```
-
-####### name
-
-`"javascript"`
-
-###### \_getCompilationTarget(name)
-
-```ts
-_getCompilationTarget(name): 
-  | LanguageTarget<Expression, string, unknown, number>
-  | undefined
-```
-
-####### name
-
-`string`
-
-</MemberCard>
-
-<MemberCard>
-
-##### ComputeEngine.registerCompilationTarget() {#registercompilationtarget-1}
-
-```ts
-registerCompilationTarget(name, target): void
-```
-
-Register a compilation target under `name`, so that
-`compile(expr, { to: name })` resolves it. A later registration under the
-same name replaces the earlier target. Throws when `name` is empty or the
-target lacks one of `getOperators()`, `getFunctions()`, `createTarget()`
-and `compile()`.
-
-Every engine has `javascript` and `interval-js`. Every engine also has
-`glsl` once the full package entry,
-`@cortex-js/compute-engine/epsil` or the CLI has been loaded anywhere in
-the program, whichever entry made the engine and in whichever order. A
-program that loads only `@cortex-js/compute-engine/core` has the two
-built-in targets: import `GLSLTarget`
-from `@cortex-js/compute-engine/compile` and register it here.
-
-####### name
-
-`string`
-
-####### target
-
-`LanguageTarget`\<[`Expression`](#expression-5)\>
-
-</MemberCard>
-
-<MemberCard>
-
-##### ComputeEngine.unregisterCompilationTarget() {#unregistercompilationtarget-1}
-
-```ts
-unregisterCompilationTarget(name): void
-```
-
-Remove the compilation target registered under `name`. A name that is
-not registered is ignored.
-
-####### name
-
-`string`
 
 </MemberCard>
 
@@ -1405,7 +1464,7 @@ ce.number({ re: 2.5, im: 3 }).isExact;
 
 ####### metadata?
 
-[`Metadata`](#metadata-1)
+[`Metadata`](#metadata)
 
 ####### canonical?
 
@@ -1415,6 +1474,30 @@ ce.number({ re: 2.5, im: 3 }).isExact;
 
 ```ts
 number(value, options?): Expression
+```
+
+Create a number literal.
+
+A JavaScript `number` that is a safe integer (`Number.isSafeInteger()`,
+at most `2^53 − 1` in magnitude) is an exact integer. Any other
+`number` is a float. Above machine precision a float holds its shortest
+decimal, the digits `String(x)` prints, not the exact binary value of
+the double: `ce.number(0.1)` is the decimal `0.1`, and
+`ce.number(2 ** 60)` is `1152921504606847000`, not
+`1152921504606846976`. At machine precision a float is the double.
+
+An integer beyond `2^53 − 1` is exact when it is given as a `bigint` or
+as a string of digits.
+
+```js
+ce.number(2 ** 60).isExact;
+// ➔ false
+ce.box(['Remainder', 2 ** 60, 7]).evaluate();
+// ➔ -3 (the remainder of 1152921504606847000)
+ce.function('Remainder', [ce.number(2n ** 60n), ce.number(7)]).evaluate();
+// ➔ 1
+ce.number('1152921504606846976').isExact;
+// ➔ true
 ```
 
 ####### value
@@ -1432,7 +1515,7 @@ number(value, options?): Expression
 
 ####### metadata?
 
-[`Metadata`](#metadata-1)
+[`Metadata`](#metadata)
 
 ####### canonical?
 
@@ -1460,7 +1543,7 @@ symbol(sym, options?): Expression
 
 ####### metadata?
 
-[`Metadata`](#metadata-1)
+[`Metadata`](#metadata)
 
 ####### autoDeclare?
 
@@ -1482,7 +1565,7 @@ string(s, metadata?): Expression
 
 ####### metadata?
 
-[`Metadata`](#metadata-1)
+[`Metadata`](#metadata)
 
 </MemberCard>
 
@@ -1506,7 +1589,7 @@ it reports a diagnostic instead.
 
 ####### metadata?
 
-[`Metadata`](#metadata-1)
+[`Metadata`](#metadata)
 
 </MemberCard>
 
@@ -1623,7 +1706,7 @@ back with `expr.array`.
 
 <MemberCard>
 
-##### ComputeEngine.type() {#type-12}
+##### ComputeEngine.type() {#type-11}
 
 ```ts
 type(type): BoxedType
@@ -1640,6 +1723,7 @@ type(type): BoxedType
   \| [`SetType`](#settype)
   \| [`BroadcastableType`](#broadcastabletype)
   \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
   \| [`DictionaryType`](#dictionarytype)
   \| [`TupleType`](#tupletype)
   \| [`SymbolType`](#symboltype)
@@ -1742,6 +1826,7 @@ createScope(bindings?, parent?): InspectableScope
   \| [`SetType`](#settype)
   \| [`BroadcastableType`](#broadcastabletype)
   \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
   \| [`DictionaryType`](#dictionarytype)
   \| [`TupleType`](#tupletype)
   \| [`SymbolType`](#symboltype)
@@ -1865,6 +1950,7 @@ declareType(name, type, options?): void
   \| [`SetType`](#settype)
   \| [`BroadcastableType`](#broadcastabletype)
   \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
   \| [`DictionaryType`](#dictionarytype)
   \| [`TupleType`](#tupletype)
   \| [`SymbolType`](#symboltype)
@@ -1939,6 +2025,7 @@ declare(id, type, scope?): IComputeEngine
   \| [`SetType`](#settype)
   \| [`BroadcastableType`](#broadcastabletype)
   \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
   \| [`DictionaryType`](#dictionarytype)
   \| [`TupleType`](#tupletype)
   \| [`SymbolType`](#symboltype)
@@ -2018,6 +2105,7 @@ declare(arg1, arg2?, arg3?): IComputeEngine
   \| [`SetType`](#settype)
   \| [`BroadcastableType`](#broadcastabletype)
   \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
   \| [`DictionaryType`](#dictionarytype)
   \| [`TupleType`](#tupletype)
   \| [`SymbolType`](#symboltype)
@@ -2038,6 +2126,7 @@ declare(arg1, arg2?, arg3?): IComputeEngine
      \| [`SetType`](#settype)
      \| [`BroadcastableType`](#broadcastabletype)
      \| [`ObjectType`](#objecttype)
+     \| [`ArrayType`](#arraytype)
      \| [`DictionaryType`](#dictionarytype)
      \| [`TupleType`](#tupletype)
      \| [`SymbolType`](#symboltype)
@@ -2069,6 +2158,7 @@ declare(arg1, arg2?, arg3?): IComputeEngine
      \| [`SetType`](#settype)
      \| [`BroadcastableType`](#broadcastabletype)
      \| [`ObjectType`](#objecttype)
+     \| [`ArrayType`](#arraytype)
      \| [`DictionaryType`](#dictionarytype)
      \| [`TupleType`](#tupletype)
      \| [`SymbolType`](#symboltype)
@@ -2079,6 +2169,8 @@ declare(arg1, arg2?, arg3?): IComputeEngine
      \| [`TypeVariable`](#typevariable)
      \| [`TypeReference`](#typereference)
      \| [`BoxedType`](#boxedtype);
+  `parameters`:   \| `Readonly`\<`Record`\<`string`, [`ParameterDocumentation`](#parameterdocumentation)\>\>
+     \| readonly [`ParameterDocumentation`](#parameterdocumentation)[];
   `inferredSignature`: `boolean`;
   `sgn`: (`ops`, `options`) => [`Sign`](#sign) \| `undefined`;
   `isPositive`: `boolean`;
@@ -2091,11 +2183,10 @@ declare(arg1, arg2?, arg3?): IComputeEngine
   `evaluate`:   \| [`Expression`](#expression-5)
      \| ((`ops`, `options`) => [`Expression`](#expression-5) \| `undefined`);
   `evaluateAsync`: (`ops`, `options`) => `Promise`\<[`Expression`](#expression-5) \| `undefined`\>;
+  `evaluateMod`: [`EvaluateModHandler`](#evaluatemodhandler);
   `evalDimension`: (`args`, `options`) => [`Expression`](#expression-5);
   `derivative`: [`OperatorDerivative`](#operatorderivative);
   `compile`: [`OperatorCompileHandler`](#operatorcompilehandler);
-  `compileShippable`: `boolean`;
-  `compileHelpers`: `Readonly`\<`Record`\<`string`, (...`args`) => `unknown`\>\>;
   `eq`: (`a`, `b`, `prover?`) => `boolean` \| `undefined`;
   `neq`: (`a`, `b`) => `boolean` \| `undefined`;
   `collection`: [`CollectionHandlers`](#collectionhandlers);
@@ -2123,6 +2214,7 @@ declare(arg1, arg2?, arg3?): IComputeEngine
      \| [`SetType`](#settype)
      \| [`BroadcastableType`](#broadcastabletype)
      \| [`ObjectType`](#objecttype)
+     \| [`ArrayType`](#arraytype)
      \| [`DictionaryType`](#dictionarytype)
      \| [`TupleType`](#tupletype)
      \| [`SymbolType`](#symboltype)
@@ -2154,6 +2246,7 @@ declare(arg1, arg2?, arg3?): IComputeEngine
      \| [`SetType`](#settype)
      \| [`BroadcastableType`](#broadcastabletype)
      \| [`ObjectType`](#objecttype)
+     \| [`ArrayType`](#arraytype)
      \| [`DictionaryType`](#dictionarytype)
      \| [`TupleType`](#tupletype)
      \| [`SymbolType`](#symboltype)
@@ -2164,6 +2257,8 @@ declare(arg1, arg2?, arg3?): IComputeEngine
      \| [`TypeVariable`](#typevariable)
      \| [`TypeReference`](#typereference)
      \| [`BoxedType`](#boxedtype);
+  `parameters`:   \| `Readonly`\<`Record`\<`string`, [`ParameterDocumentation`](#parameterdocumentation)\>\>
+     \| readonly [`ParameterDocumentation`](#parameterdocumentation)[];
   `inferredSignature`: `boolean`;
   `sgn`: (`ops`, `options`) => [`Sign`](#sign) \| `undefined`;
   `isPositive`: `boolean`;
@@ -2176,11 +2271,10 @@ declare(arg1, arg2?, arg3?): IComputeEngine
   `evaluate`:   \| [`Expression`](#expression-5)
      \| ((`ops`, `options`) => [`Expression`](#expression-5) \| `undefined`);
   `evaluateAsync`: (`ops`, `options`) => `Promise`\<[`Expression`](#expression-5) \| `undefined`\>;
+  `evaluateMod`: [`EvaluateModHandler`](#evaluatemodhandler);
   `evalDimension`: (`args`, `options`) => [`Expression`](#expression-5);
   `derivative`: [`OperatorDerivative`](#operatorderivative);
   `compile`: [`OperatorCompileHandler`](#operatorcompilehandler);
-  `compileShippable`: `boolean`;
-  `compileHelpers`: `Readonly`\<`Record`\<`string`, (...`args`) => `unknown`\>\>;
   `eq`: (`a`, `b`, `prover?`) => `boolean` \| `undefined`;
   `neq`: (`a`, `b`) => `boolean` \| `undefined`;
   `collection`: [`CollectionHandlers`](#collectionhandlers);
@@ -2728,7 +2822,7 @@ Returns `undefined` if no definition is registered in this engine.
 Otherwise returns `{ kind, signature? }` where `kind` is `'function'`
 when the operator has an `evaluate` or `collection` handler, and
 `'opaque'` when it is declared as a typed-but-opaque node (e.g.,
-`Triangle`, `Sphere`).
+`Triangle`, `Angle`).
 
 Use this to classify heads encountered in parsed MathJSON without
 maintaining a parallel list of "known" operators.
@@ -3591,6 +3685,248 @@ and `CircularReference` markers).
 
 <MemberCard>
 
+### ArrayCells {#arraycells}
+
+```ts
+type ArrayCells = 
+  | Uint8Array
+  | Int8Array
+  | Uint16Array
+  | Int16Array
+  | Uint32Array
+  | Int32Array
+  | Float64Array
+  | Expression[];
+```
+
+The storage of the cells of a mutable array: a typed array for machine
+cells (four bytes for each cell of a tuple of four bytes), an array of
+evaluated expressions for every other cell type.
+
+</MemberCard>
+
+### ArrayInterface {#arrayinterface}
+
+Narrowed interface for a **mutable array**, a value of type `array<T>`.
+
+Obtained via `isMutableArray()`, or made by the host with `ce.array()`. As
+for an object, the instance is the array: two arrays are equal only when
+they are the same instance, and the hash does not change when a cell
+changes.
+
+A host reads and writes the cells through [cells](#cells):
+
+```ts
+const a = ce.array(new Uint8Array(4 * width * height), 'Pixel');
+const bytes = a.cells as Uint8Array;
+bytes[0] = 255; // the red byte of the first pixel
+a.noteStore();
+```
+
+The engine does not check what the host guarantees, and the result is
+unspecified when one of these does not hold:
+
+- one typed array, or two views that overlap, are the cells of one array
+  only;
+- every cell of a storage that the host adopted or wrote holds a value of
+  the cell type;
+- the host calls [noteStore](#notestore) after it writes through `cells`, before
+  any code of the engine reads the array;
+- a storage keeps its length while it is the cells of an array: the host
+  does not detach or transfer its buffer.
+
+Design: `docs/plans/2026-11-25-mutable-arrays-spec.md`.
+
+<MemberCard>
+
+##### ArrayInterface.cells {#cells}
+
+```ts
+readonly cells: 
+  | Uint8Array<ArrayBufferLike>
+  | Int8Array<ArrayBufferLike>
+  | Uint16Array<ArrayBufferLike>
+  | Int16Array<ArrayBufferLike>
+  | Uint32Array<ArrayBufferLike>
+  | Int32Array<ArrayBufferLike>
+  | Float64Array<ArrayBufferLike>
+  | readonly Expression[];
+```
+
+The storage, by reference. A typed array for machine cells, with four
+bytes for each cell of a tuple of four bytes (its length is then
+`4 × count`), and a read-only array of expressions for expression cells.
+
+The storage is valid until the array changes its length, or
+`swapCells()` or `Swap` runs. Read `cells` at each use, and keep no copy
+of the reference between two calls.
+
+</MemberCard>
+
+<MemberCard>
+
+##### ArrayInterface.version {#version}
+
+```ts
+readonly version: number;
+```
+
+The change signal: two reads at the same version saw the same cells. A
+larger version does not prove that a cell changed.
+
+</MemberCard>
+
+<MemberCard>
+
+##### ArrayInterface.count {#count-4}
+
+```ts
+readonly count: number;
+```
+
+The number of cells.
+
+</MemberCard>
+
+<MemberCard>
+
+##### ArrayInterface.cellType {#celltype}
+
+```ts
+readonly cellType: BoxedType;
+```
+
+The cell type: `T` for an `array<T>`.
+
+</MemberCard>
+
+<MemberCard>
+
+##### ArrayInterface.stale {#stale}
+
+```ts
+readonly stale: boolean;
+```
+
+True from a [markStale](#markstale) until its fetch runs.
+
+</MemberCard>
+
+<MemberCard>
+
+##### ArrayInterface.noteStore() {#notestore}
+
+```ts
+noteStore(): void
+```
+
+A host that wrote cells through [cells](#cells) calls it once after its
+writes. It does what a store does after its write: it increments the
+version, invalidates the results that the engine computed from the
+array, and reports one state event.
+
+</MemberCard>
+
+<MemberCard>
+
+##### ArrayInterface.swapCells() {#swapcells}
+
+```ts
+swapCells<S>(storage): S
+```
+
+Take the typed array `storage` as the cells, and return the cells that
+the array had. `storage` has the storage kind and the length of the
+current cells. It counts as a store (the version, the results of the
+engine, one state event). A host that computes a frame in a second
+buffer exchanges the two with no copy:
+
+```ts
+let back = new Uint8Array(frame.cells.length);
+// ... write the next frame in `back`
+back = frame.swapCells(back);
+```
+
+The result has the type of `storage`, so that the exchange above
+type-checks. The value is the typed array that the array held: when
+`storage` is an instance of a subclass (a Node `Buffer`), the cells
+returned are a plain typed array of the same kind, not an instance of
+that subclass.
+
+Throws a `TypeError` for a storage of another kind or another length,
+for an array of expression cells, for a view of a `SharedArrayBuffer`,
+and for a view of a resizable `ArrayBuffer`.
+
+• S extends 
+  \| `Uint8Array`\<`ArrayBufferLike`\>
+  \| `Int8Array`\<`ArrayBufferLike`\>
+  \| `Uint16Array`\<`ArrayBufferLike`\>
+  \| `Int16Array`\<`ArrayBufferLike`\>
+  \| `Uint32Array`\<`ArrayBufferLike`\>
+  \| `Int32Array`\<`ArrayBufferLike`\>
+  \| `Float64Array`\<`ArrayBufferLike`\>
+
+####### storage
+
+`S`
+
+</MemberCard>
+
+<MemberCard>
+
+##### ArrayInterface.markStale() {#markstale}
+
+```ts
+markStale(fetch): void
+```
+
+Record that the cells are out of date, for storage that the host keeps
+elsewhere (a texture of the GPU): `fetch` gives the latest cells. It
+counts as a store (the version, the results of the engine, one state
+event), and writes no cell.
+
+At the next access of the cells, the engine clears the mark and calls
+`fetch(array)` once. The accesses are a read, a store, a `Swap`, a
+`ListFrom`, a slice and the serialization of the cells in the engine,
+the getter [cells](#cells), and compiled code, which tests the mark of
+each array it reads or stores when `run()` starts, after each call of
+a function of the host and after each construction of an array, not
+in its loops: an array of its inputs, one that a value of a name holds,
+and one that entered the code in the same call of `run()` (one that it
+made, or that a name it assigns held after a call of the host), also
+when only a local holds it. When no array of the engine is stale, each
+of those points costs one test, and each array that is made or read
+after a call of the host costs one add to a `WeakSet`, so that it can be
+found when it is marked later. The fetch writes the latest
+cells through [cells](#cells), or gives new storage with
+[swapCells](#swapcells). A [noteStore](#notestore) or `swapCells()` made by the
+fetch is part of the store that `markStale()` was, and does not
+increment the version again. A fetch that throws leaves the array
+stale, with the same fetch, unless it marked the array again or gave
+the cells: the next access calls it again.
+
+An array of expression cells throws a `TypeError`: a fetch has no
+machine cells to write.
+
+A second call before the fetch replaces the pending fetch. A
+`swapCells()` while the array is stale clears the mark and calls no
+fetch: the host gave the cells. A `markStale()` made while compiled code
+runs between two of its tests (from another thread or a timer) is
+unspecified.
+
+```ts
+// The GPU wrote the next generation into a texture.
+board.markStale((a) => readPixelsInto(a.cells as Uint8Array));
+```
+
+####### fetch
+
+(`array`) => `void`
+
+</MemberCard>
+
+<MemberCard>
+
 ### ReplaceOptions {#replaceoptions}
 
 ```ts
@@ -3661,7 +3997,7 @@ Controls how expressions are created.
 
 <MemberCard>
 
-### Metadata {#metadata-1}
+### Metadata {#metadata}
 
 ```ts
 type Metadata = {
@@ -3897,102 +4233,6 @@ type AssumeResult =
 
 ## Compiling
 
-### ArithmeticCompile {#arithmeticcompile}
-
-The compiled form of a value kind (the `compile` field of an
-[ArithmeticDefinition](#arithmeticdefinition)).
-
-The hooks branch on `context.language`, like the `compile` handler of an
-operator definition. `undefined` from a hook declines: the compilation
-then fails with a diagnostic that names the kind type.
-
-<MemberCard>
-
-##### ArithmeticCompile.type? {#type-5}
-
-```ts
-type?: {
-  lowered: string | undefined;
-  add: string | undefined;
-  multiply: string | undefined;
-  apply: string | undefined;
-  entry: boolean;
-  shippable: boolean;
-  helpers: Readonly<Record<string, (...args) => unknown>>;
-  hostNames: readonly string[];
-};
-```
-
-The representation of the kind TYPE and its operations. It belongs to
-the kind type, not to one operator: the operators of one kind type that
-are declared at the same time must give the same object (or none, and
-then they use the one another operator gave).
-
-##### type.shippable?
-
-```ts
-shippable?: boolean;
-```
-
-Whether code from this lowering may be sent to a worker as text.
-Default `false`. A compilation result is shippable only when every
-kind contract it uses says `true` and lists no `hostNames`, and no
-input of the code is a value of a kind (its `entry` check is a
-function of the host, which a worker does not have).
-
-##### type.helpers?
-
-```ts
-helpers?: Readonly<Record<string, (...args) => unknown>>;
-```
-
-Functions that the code of this lowering calls by name. The engine
-copies the source of each one into the compiled code, as
-`const <name> = (<source>);`, so the code carries them to a worker
-and to a stored result. The rules are those of
-`OperatorDefinition.compileHelpers`: a helper must not read a
-variable from outside its own body, and its name is an identifier
-that does not start with `_`. Put a helper here, not in `hostNames`,
-when the code can carry it.
-
-##### type.hostNames?
-
-```ts
-hostNames?: readonly string[];
-```
-
-The functions of the host that the code of this lowering calls and
-that it does not carry (they are not in `helpers`). A worker does not
-have them, so a non-empty list makes the result not shippable,
-whatever `shippable` says.
-
-</MemberCard>
-
-<MemberCard>
-
-##### ArithmeticCompile.value()? {#value-4}
-
-```ts
-value(value, compile, context): string | undefined
-```
-
-The source of a literal value of THIS operator, in the representation of
-the kind type. An operator without it declines a literal of its own.
-
-####### value
-
-[`Expression`](#expression-5)
-
-####### compile
-
-(`expr`) => `string`
-
-####### context
-
-[`OperatorCompileContext`](#operatorcompilecontext)
-
-</MemberCard>
-
 <MemberCard>
 
 ### CompiledType {#compiledtype}
@@ -4033,12 +4273,11 @@ type CompiledExpression = {
 type OperatorCompileContext = {
   language: string;
   typeOf: (expr) => Type;
+  inherited: OperatorCompileHandler;
 };
 ```
 
-The context passed to a custom operator [OperatorCompileHandler](#operatorcompilehandler). A
-curated, stable subset of the internal compilation target: enough to emit
-target-specific source without exposing the full internal machinery.
+The context passed to an operator [OperatorCompileHandler](#operatorcompilehandler).
 
 </MemberCard>
 
@@ -4047,35 +4286,38 @@ target-specific source without exposing the full internal machinery.
 ### OperatorCompileHandler {#operatorcompilehandler}
 
 ```ts
-type OperatorCompileHandler = (args, compile, context) => string | undefined;
+type OperatorCompileHandler = (args, compile, context) => Expression | undefined;
 ```
 
-A custom compilation handler for an operator, set on an
-`OperatorDefinition`. It mirrors a built-in compiled-function handler:
-it receives the (canonical) operands, a `compile` callback to lower a
-sub-expression to target source, and the compilation `context` (branch on
-`context.language`). It returns target source, or `undefined` (or
-an empty string) to fall back to the target's default compilation of this
-operator (a `null` returned from untyped JavaScript is tolerated and
-treated the same).
+A compilation handler for an operator, set on an `OperatorDefinition`. It
+receives the (canonical) operands, a `compile` callback and the
+compilation `context` (branch on `context.language`), and returns:
 
-Takes precedence over the target's built-in operator/function mapping and
-broadcast lowering, so it can override how a built-in operator compiles
-(e.g. a custom-tolerance `GCD`, or a re-mapped `Add`/`Multiply`/`Power`/
-relational operator). It does NOT override the structural / control-flow
-heads (`Sequence`, `Sum`, `Product`, `Function`, `Declare`, `Assign`,
-`Return`, `Break`, `Continue`, `Loop`, `Comprehension`, `If`, `Which`,
-`Match`, `Block`), which have their own bespoke lowering; a handler
-declared on one of those heads is ignored.
+- `undefined` (a `null` or an empty string from untyped JavaScript is
+  treated the same): the library's compilation of this operator.
+- an `Expression`: it is compiled in place of the node, with the
+  library's definitions. A node of the expression that the handler
+  created is compiled with no compile handler consulted, whatever its
+  operator (an `At` in the result of a handler of `At` is the library's
+  `At`). A node under the operands the handler received (the same
+  object), found in the result, is compiled as usual, handlers
+  consulted. Reuse the objects you were given: a copy of an operand
+  (rebuilt from its JSON) is a created node, and an operator inside it no
+  longer gets its handler. A result that holds the node itself declines.
+
+The compilation of the node declines when the handler returns text (a
+handler that writes code text is not supported since 0.194.0), calls the
+`compile` callback, or throws. The callback is kept so that `context`
+stays the third argument.
+
+The handler can be called more than once for one node in one
+compilation: it must be a pure function of its operands and context for
+the duration of a `compile()` call.
 
 ```ts
-ce.declare('MyGcd', {
-  signature: '(number, number) -> number',
-  compile: (args, compile, { language }) =>
-    language === 'javascript'
-      ? `_gcd(${compile(args[0])}, ${compile(args[1])})`
-      : undefined,
-});
+const def = ce.lookupDefinition('Twice');
+if (def && 'operator' in def)
+  def.operator.compile = ([x]) => ce.box(['Multiply', 2, x]);
 ```
 
 </MemberCard>
@@ -5041,6 +5283,21 @@ near-match inside it).
 
 <MemberCard>
 
+##### PureEngineView.precision {#precision}
+
+```ts
+readonly precision: number;
+```
+
+The engine's precision, the number of significant digits of its
+numeric calculations (`ComputeEngine.precision`): a handler that reads
+a float literal reads it to the digits it was rounded to (the branch of
+`Power` for a negative base and a float exponent).
+
+</MemberCard>
+
+<MemberCard>
+
 ##### PureEngineView.strict {#strict}
 
 ```ts
@@ -5090,6 +5347,7 @@ type(type): BoxedType
   \| [`SetType`](#settype)
   \| [`BroadcastableType`](#broadcastabletype)
   \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
   \| [`DictionaryType`](#dictionarytype)
   \| [`TupleType`](#tupletype)
   \| [`SymbolType`](#symboltype)
@@ -5234,6 +5492,59 @@ product `∂ᵢF · ∂gᵢ/∂v` multiplies each coordinate. It is correct only
 when the partial derivative is a number `c` (the Jacobian is `c·I`). When
 the partial derivative is a point (a gradient) or is not given, the
 derivative of the application stays unevaluated.
+
+When the application is a number and an argument that depends on `v` is
+a list or a point (a function declared `(list<number>) -> number`), the
+partial derivative is a gradient and the product is never correct: the
+derivative of the application stays unevaluated, whatever the key gives.
+
+</MemberCard>
+
+<MemberCard>
+
+### ParameterDocumentation {#parameterdocumentation}
+
+```ts
+type ParameterDocumentation = 
+  | string
+  | {
+  description: string;
+  sample: string;
+  keys: Readonly<Record<string, OptionKeyDocumentation>>;
+};
+```
+
+The documentation of one parameter of an operator
+(`OperatorDefinition.parameters`): a description in Markdown, a sample
+value, and for a parameter that takes a dictionary of options, the
+documentation of each key. A string is the description alone.
+
+A sample is one line of Epsil source in the Epsil spelling (`[1, 2, 3]`,
+`x => x^2`, `"crimson"`), of the type of its parameter. An editor shows
+it as faint text in an empty argument; it is not part of the
+description.
+
+</MemberCard>
+
+<MemberCard>
+
+### OptionKeyDocumentation {#optionkeydocumentation}
+
+```ts
+type OptionKeyDocumentation = 
+  | string
+  | {
+  type: string;
+  description: string;
+  sample: string;
+  default: string;
+};
+```
+
+The documentation of one key of a parameter that takes a dictionary of
+options (`ParameterDocumentation.keys`). A string is the description
+alone. `type` is a type string (`tuple<real, real>`); `sample` and
+`default` are Epsil source.
 
 </MemberCard>
 
@@ -6021,19 +6332,6 @@ Default `'none'`.
 
 <MemberCard>
 
-##### ArithmeticDefinition.compile? {#compile}
-
-```ts
-compile?: ArithmeticCompile;
-```
-
-The compiled form of the kind. Absent: every target declines an
-expression that holds a value of the kind.
-
-</MemberCard>
-
-<MemberCard>
-
 ##### ArithmeticDefinition.add()? {#add-1}
 
 ```ts
@@ -6338,6 +6636,7 @@ resultType(operator, operandTypes):
   | SetType
   | BroadcastableType
   | ObjectType
+  | ArrayType
   | DictionaryType
   | TupleType
   | SymbolType
@@ -6535,7 +6834,7 @@ value and the type `unknown`.
 
 <MemberCard>
 
-##### BoxedValueDefinition.value {#value-6}
+##### BoxedValueDefinition.value {#value-5}
 
 ```ts
 value: Expression | undefined;
@@ -6639,17 +6938,13 @@ accepted and re-stamped, never checked against the declaration.
 
 <MemberCard>
 
-##### BoxedValueDefinition.type {#type-7}
+##### BoxedValueDefinition.type {#type-6}
 
 ```ts
 type: BoxedType;
 ```
 
-The type known in the CURRENT state: declaredType narrowed by
-everything the assumptions in force prove about this definition. Reading
-it is what makes a fact visible; nothing derived from it may be STORED
-(see declaredType). Writing it reports a `type-write` state
-event, so cached results that read this type are computed again.
+The static type of the definition. Assigning it writes its contract.
 
 </MemberCard>
 
@@ -6728,6 +7023,7 @@ type OperandRole =
   | {
   kind: "clause";
   type: TypeString;
+  unordered: boolean;
 };
 ```
 
@@ -6794,7 +7090,12 @@ of the operator runs.
   `canonical` handler can narrow from the collection. The index is not a
   free variable of the expression. It is visible in its own clause, in
   the later clauses and in the operands before the first clause (the
-  body), not in an earlier clause. Consecutive `clause` operands are read as the clauses of
+  body), not in an earlier clause. With `unordered: true`, it is visible
+  in the earlier clauses of the run of consecutive `clause` operands too,
+  for an operator that evaluates its clauses in the order of their
+  dependencies, not in the written order: `Sum` and `Product`, where
+  `Sum(i·j, Element(j, Range(1, i)), Limits(i, 1, 3))` is the sum over
+  `i` of the sum over `j`. Consecutive `clause` operands are read as the clauses of
   `Sum`, with the flat spelling: in `Sum(body, k, 1, 10)` the operands
   after the symbol `k` are its bounds, not indexes. An operand that holds
   no index declares nothing. The operand is not evaluated before the
@@ -6891,6 +7192,21 @@ operator.
 
 - [`BoxedBaseDefinition`](#boxedbasedefinition)
 - [`OperatorDefinitionFlags`](#operatordefinitionflags)
+
+<MemberCard>
+
+##### BoxedOperatorDefinition.parameters? {#parameters-1}
+
+```ts
+parameters?: 
+  | Readonly<Record<string, ParameterDocumentation>>
+  | readonly ParameterDocumentation[];
+```
+
+The documentation of the parameters, keyed by parameter name or by
+position (`OperatorDefinition.parameters`).
+
+</MemberCard>
 
 <MemberCard>
 
@@ -7040,7 +7356,7 @@ re-parsing or textually inlining its source.
 
 <MemberCard>
 
-##### BoxedOperatorDefinition.type? {#type-8}
+##### BoxedOperatorDefinition.type? {#type-7}
 
 ```ts
 type?: OperatorTypeHandlerOnTypes;
@@ -7194,6 +7510,16 @@ evaluateAsync?: (ops, options) => Promise<Expression | undefined>;
 
 <MemberCard>
 
+##### BoxedOperatorDefinition.evaluateMod? {#evaluatemod}
+
+```ts
+evaluateMod?: EvaluateModHandler;
+```
+
+</MemberCard>
+
+<MemberCard>
+
 ##### BoxedOperatorDefinition.evalDimension? {#evaldimension}
 
 ```ts
@@ -7217,35 +7543,11 @@ key of its definition. See [OperatorDerivative](#operatorderivative).
 
 <MemberCard>
 
-##### BoxedOperatorDefinition.compile? {#compile-1}
+##### BoxedOperatorDefinition.compile? {#compile}
 
 ```ts
 compile?: OperatorCompileHandler;
 ```
-
-</MemberCard>
-
-<MemberCard>
-
-##### BoxedOperatorDefinition.compileShippable? {#compileshippable}
-
-```ts
-compileShippable?: boolean;
-```
-
-See `OperatorDefinition.compileShippable`.
-
-</MemberCard>
-
-<MemberCard>
-
-##### BoxedOperatorDefinition.compileHelpers? {#compilehelpers}
-
-```ts
-compileHelpers?: Readonly<Record<string, (...args) => unknown>>;
-```
-
-See `OperatorDefinition.compileHelpers`.
 
 </MemberCard>
 
@@ -7537,9 +7839,10 @@ Each list is sorted by name, then by the depth of the scope.
 ### OperatorDefinitionPatch {#operatordefinitionpatch}
 
 ```ts
-type OperatorDefinitionPatch = OperatorDefinition & {
+type OperatorDefinitionPatch = Omit<OperatorDefinition, "compile"> & {
   addSignature:   | Type
      | TypeString;
+  compile: "inherit" | OperatorCompileHandler;
 };
 ```
 
@@ -7571,7 +7874,29 @@ Extending a standard-library operator without replacing its `evaluate`,
 description or a wider signature) keeps it a library operator: `D`,
 compilation and the numeric evaluation of the library still apply to it.
 An extension that replaces one of these handlers is treated as a user
-definition with the same name, as a plain `ce.declare()` is.
+definition with the same name, as a plain `ce.declare()` is. The `compile`
+field of the patch (`'inherit'` or a handler) lets such an extension keep
+the library lowering for compilation.
+
+#### OperatorDefinitionPatch.compile?
+
+```ts
+compile?: "inherit" | OperatorCompileHandler;
+```
+
+How the patch treats the compiled lowering of the operator.
+
+- `'inherit'`: the new `evaluate` agrees with every call that the library
+  lowering compiles, so `compile()` lowers the operator as the library
+  does, as if `evaluate` had not been replaced.
+- a handler ([OperatorCompileHandler](#operatorcompilehandler)): it gets the `compile` of
+  the extended definition as `context.inherited`, and the answer
+  `undefined` keeps the library lowering of that call.
+
+A patch that replaces `evaluate` and states no `compile` declines to
+compile the operator. Only the compiler reads this field: `D` and the
+canonical folds treat a definition with another `evaluate` as a user
+definition.
 
 </MemberCard>
 
@@ -8855,7 +9180,7 @@ it is the name `m_n_0`, the index of the outer sum.
 ##### Parser.resolveSymbol() {#resolvesymbol}
 
 ```ts
-resolveSymbol(id): 
+resolveSymbol(id, purpose?): 
   | {
   type: BoxedType;
   subscriptEvaluate: boolean;
@@ -8879,6 +9204,10 @@ resolves (with `type.isUnknown` true).
 ####### id
 
 `string`
+
+####### purpose?
+
+`"indexed-base"`
 
 </MemberCard>
 
@@ -9769,15 +10098,20 @@ dotNotation: boolean;
 ```
 
 When `true`, member-access heads serialize to dot notation:
-- `First(p)` → `p.x`
-- `Second(p)` → `p.y`
-- `Third(p)` → `p.z`
+- `PointX(p)` → `p.x`
+- `PointY(p)` → `p.y`
+- `PointZ(p)` → `p.z`
 - `Real(z)` → `z.\operatorname{real}`
 - `Imaginary(z)` → `z.\operatorname{imag}`
 - `Length(L)` → `L.\operatorname{count}`
 - `Sum(L)` → `L.\operatorname{total}`
 - `Max(L)` → `L.\max`
 - `Min(L)` → `L.\min`
+- `Mean(L)` → `L.\operatorname{mean}`
+- `Median(L)` → `L.\operatorname{median}`
+- `StandardDeviation(L)` → `L.\operatorname{stdev}`
+- `Sort(L)` → `L.\operatorname{sort}`
+- `Unique(L)` → `L.\operatorname{unique}`
 
 When `false` (default), the standard function-call form is used.
 
@@ -10633,6 +10967,40 @@ detect it.
 
 <MemberCard>
 
+##### NumericValue.bignumReAt() {#bignumreat}
+
+```ts
+bignumReAt(_prec): BigDecimal | undefined
+```
+
+`bignumRe` computed at `prec` significant digits instead of
+`BigDecimal.precision`. Only an exact value computes its big decimal
+(a quotient or a radical); the other values hold it.
+
+####### \_prec
+
+`number`
+
+</MemberCard>
+
+<MemberCard>
+
+##### NumericValue.bignumImAt() {#bignumimat}
+
+```ts
+bignumImAt(_prec): BigDecimal | undefined
+```
+
+`bignumIm` computed at `prec` significant digits (see `bignumReAt`).
+
+####### \_prec
+
+`number`
+
+</MemberCard>
+
+<MemberCard>
+
 ##### NumericValue.isZeroWithTolerance() {#iszerowithtolerance}
 
 ```ts
@@ -10662,10 +11030,21 @@ The sign of complex numbers is undefined
 ##### NumericValue.N() {#n}
 
 ```ts
-abstract N(): NumericValue
+abstract N(prec?): NumericValue
 ```
 
-Return a non-exact representation of the numeric value
+Return a non-exact representation of the numeric value.
+
+The methods that round or bound a result (`N`, `inv`, `add`, `sub`,
+`mul`, `div`, `pow`, `root`, `sqrt`, `abs`, `ln`, `exp`) take an
+optional last argument `prec`, the number of significant digits of the
+working precision. An engine passes its own precision; the default is
+`BigDecimal.precision`, which no engine writes (50 unless the host sets
+it).
+
+####### prec?
+
+`number`
 
 </MemberCard>
 
@@ -10707,8 +11086,12 @@ abstract neg(): NumericValue
 ##### NumericValue.inv() {#inv}
 
 ```ts
-abstract inv(): NumericValue
+abstract inv(prec?): NumericValue
 ```
+
+####### prec?
+
+`number`
 
 </MemberCard>
 
@@ -10717,12 +11100,16 @@ abstract inv(): NumericValue
 ##### NumericValue.add() {#add}
 
 ```ts
-abstract add(other): NumericValue
+abstract add(other, prec?): NumericValue
 ```
 
 ####### other
 
 `number` \| [`NumericValue`](#abstract-numericvalue)
+
+####### prec?
+
+`number`
 
 </MemberCard>
 
@@ -10731,12 +11118,16 @@ abstract add(other): NumericValue
 ##### NumericValue.sub() {#sub}
 
 ```ts
-abstract sub(other): NumericValue
+abstract sub(other, prec?): NumericValue
 ```
 
 ####### other
 
 [`NumericValue`](#abstract-numericvalue)
+
+####### prec?
+
+`number`
 
 </MemberCard>
 
@@ -10745,12 +11136,16 @@ abstract sub(other): NumericValue
 ##### NumericValue.mul() {#mul}
 
 ```ts
-abstract mul(other): NumericValue
+abstract mul(other, prec?): NumericValue
 ```
 
 ####### other
 
 `number` \| `BigDecimal` \| [`NumericValue`](#abstract-numericvalue)
+
+####### prec?
+
+`number`
 
 </MemberCard>
 
@@ -10759,12 +11154,16 @@ abstract mul(other): NumericValue
 ##### NumericValue.div() {#div}
 
 ```ts
-abstract div(other): NumericValue
+abstract div(other, prec?): NumericValue
 ```
 
 ####### other
 
 `number` \| [`NumericValue`](#abstract-numericvalue)
+
+####### prec?
+
+`number`
 
 </MemberCard>
 
@@ -10773,7 +11172,7 @@ abstract div(other): NumericValue
 ##### NumericValue.pow() {#pow}
 
 ```ts
-abstract pow(n): NumericValue
+abstract pow(n, prec?): NumericValue
 ```
 
 ####### n
@@ -10785,6 +11184,10 @@ abstract pow(n): NumericValue
   `im`: `number`;
  \}
 
+####### prec?
+
+`number`
+
 </MemberCard>
 
 <MemberCard>
@@ -10792,10 +11195,14 @@ abstract pow(n): NumericValue
 ##### NumericValue.root() {#root}
 
 ```ts
-abstract root(n): NumericValue
+abstract root(n, prec?): NumericValue
 ```
 
 ####### n
+
+`number`
+
+####### prec?
 
 `number`
 
@@ -10806,8 +11213,12 @@ abstract root(n): NumericValue
 ##### NumericValue.sqrt() {#sqrt}
 
 ```ts
-abstract sqrt(): NumericValue
+abstract sqrt(prec?): NumericValue
 ```
+
+####### prec?
+
+`number`
 
 </MemberCard>
 
@@ -10830,8 +11241,12 @@ abstract gcd(other): NumericValue
 ##### NumericValue.abs() {#abs}
 
 ```ts
-abstract abs(): NumericValue
+abstract abs(prec?): NumericValue
 ```
+
+####### prec?
+
+`number`
 
 </MemberCard>
 
@@ -10840,10 +11255,14 @@ abstract abs(): NumericValue
 ##### NumericValue.ln() {#ln}
 
 ```ts
-abstract ln(base?): NumericValue
+abstract ln(base?, prec?): NumericValue
 ```
 
 ####### base?
+
+`number`
+
+####### prec?
 
 `number`
 
@@ -10854,8 +11273,12 @@ abstract ln(base?): NumericValue
 ##### NumericValue.exp() {#exp}
 
 ```ts
-abstract exp(): NumericValue
+abstract exp(prec?): NumericValue
 ```
+
+####### prec?
+
+`number`
 
 </MemberCard>
 
@@ -10894,12 +11317,16 @@ abstract round(): NumericValue
 ##### NumericValue.eq() {#eq}
 
 ```ts
-abstract eq(other): boolean
+abstract eq(other, prec?): boolean
 ```
 
 ####### other
 
 `number` \| [`NumericValue`](#abstract-numericvalue)
+
+####### prec?
+
+`number`
 
 </MemberCard>
 
@@ -10908,12 +11335,16 @@ abstract eq(other): boolean
 ##### NumericValue.lt() {#lt}
 
 ```ts
-abstract lt(other): boolean | undefined
+abstract lt(other, prec?): boolean | undefined
 ```
 
 ####### other
 
 `number` \| [`NumericValue`](#abstract-numericvalue)
+
+####### prec?
+
+`number`
 
 </MemberCard>
 
@@ -10922,12 +11353,16 @@ abstract lt(other): boolean | undefined
 ##### NumericValue.lte() {#lte}
 
 ```ts
-abstract lte(other): boolean | undefined
+abstract lte(other, prec?): boolean | undefined
 ```
 
 ####### other
 
 `number` \| [`NumericValue`](#abstract-numericvalue)
+
+####### prec?
+
+`number`
 
 </MemberCard>
 
@@ -10936,12 +11371,16 @@ abstract lte(other): boolean | undefined
 ##### NumericValue.gt() {#gt}
 
 ```ts
-abstract gt(other): boolean | undefined
+abstract gt(other, prec?): boolean | undefined
 ```
 
 ####### other
 
 `number` \| [`NumericValue`](#abstract-numericvalue)
+
+####### prec?
+
+`number`
 
 </MemberCard>
 
@@ -10950,12 +11389,16 @@ abstract gt(other): boolean | undefined
 ##### NumericValue.gte() {#gte}
 
 ```ts
-abstract gte(other): boolean | undefined
+abstract gte(other, prec?): boolean | undefined
 ```
 
 ####### other
 
 `number` \| [`NumericValue`](#abstract-numericvalue)
+
+####### prec?
+
+`number`
 
 </MemberCard>
 
@@ -10964,11 +11407,18 @@ abstract gte(other): boolean | undefined
 ##### NumericValue.valueOf() {#valueof-1}
 
 ```ts
-valueOf(): string | number
+valueOf(prec?): string | number
 ```
 
 Object.valueOf(): returns a primitive value, preferably a JavaScript
- number over a string, even if at the expense of precision
+ number over a string, even if at the expense of precision. A complex
+ value is a string with `prec` significant digits in each part. Without
+ `prec`, it uses `BigDecimal.precision`, not the precision of an
+ engine.
+
+####### prec?
+
+`number`
 
 </MemberCard>
 
@@ -10980,7 +11430,8 @@ Object.valueOf(): returns a primitive value, preferably a JavaScript
 toPrimitive: string | number | null
 ```
 
-Object.toPrimitive()
+Object.toPrimitive(). It uses `BigDecimal.precision`, not the
+precision of an engine.
 
 ####### hint
 
@@ -10996,7 +11447,25 @@ Object.toPrimitive()
 toJSON(): unknown
 ```
 
-Object.toJSON
+Object.toJSON. It uses `BigDecimal.precision`, not the precision of
+an engine.
+
+</MemberCard>
+
+<MemberCard>
+
+##### NumericValue.toString() {#tostring-1}
+
+```ts
+abstract toString(prec?): string
+```
+
+A string of the value. A big decimal value is rounded to `prec`
+significant digits (default `BigDecimal.precision`).
+
+####### prec?
+
+`number`
 
 </MemberCard>
 
@@ -11007,6 +11476,9 @@ Object.toJSON
 ```ts
 print(): void
 ```
+
+Print the value to the console. It uses `BigDecimal.precision`, not
+the precision of an engine.
 
 </MemberCard>
 
@@ -11748,6 +12220,8 @@ type OperatorDefinition = Partial<BaseDefinition> & Partial<OperatorDefinitionFl
   signature:   | Type
      | TypeString
      | BoxedType;
+  parameters:   | Readonly<Record<string, ParameterDocumentation>>
+     | ReadonlyArray<ParameterDocumentation>;
   inferredSignature: boolean;
   sgn: (ops, options) => Sign | undefined;
   isPositive: boolean;
@@ -11760,11 +12234,10 @@ type OperatorDefinition = Partial<BaseDefinition> & Partial<OperatorDefinitionFl
   evaluate:   | ((ops, options) => Expression | undefined)
      | Expression;
   evaluateAsync: (ops, options) => Promise<Expression | undefined>;
+  evaluateMod: EvaluateModHandler;
   evalDimension: (args, options) => Expression;
   derivative: OperatorDerivative;
   compile: OperatorCompileHandler;
-  compileShippable: boolean;
-  compileHelpers: Readonly<Record<string, (...args) => unknown>>;
   eq: (a, b, prover?) => boolean | undefined;
   neq: (a, b) => boolean | undefined;
   collection: CollectionHandlers;
@@ -11840,6 +12313,39 @@ when it is canonicalized: `Scaled(3)` is the same expression as
 `Scaled(3, 2)`, and the `evaluate` handler, the `type` handler and the
 compiler see two operands. The default is inserted only when every
 required parameter has an argument. The signature prints the default.
+
+#### OperatorDefinition.parameters?
+
+```ts
+parameters?: 
+  | Readonly<Record<string, ParameterDocumentation>>
+| ReadonlyArray<ParameterDocumentation>;
+```
+
+The documentation of the parameters, keyed by the parameter names of
+the `signature`, so that the arms of an overload set share it. A
+string is the description of the parameter alone. The editor
+services show it in the signature help and in the completion of a
+named argument (`epsilSignatureHelp()`, `epsilCompletions()`).
+
+A list documents the parameters by position instead, for a signature
+whose parameters have no name (`(complex | quantity) -> number`): the
+entry `i` documents the parameter `i` of each arm of the signature. An
+empty string leaves a parameter undocumented.
+
+```js
+parameters: [{ description: 'The angle, in radians.', sample: 'pi / 4' }]
+```
+
+```js
+parameters: {
+  count: { description: 'The number of elements to keep.', sample: '2' },
+  options: {
+    description: 'The options of the plot.',
+    keys: { x: { type: 'tuple<real, real>', description: 'The x range.', sample: '(-5, 5)' } },
+  },
+}
+```
 
 #### OperatorDefinition.inferredSignature?
 
@@ -12014,6 +12520,20 @@ if the `lazy` option is set to `true`.
 
 It is not necessary to further simplify or evaluate the arguments.
 
+A function of the host (a handler that is a JavaScript function, of a
+definition that is not `lazy`) receives a `List` for an argument that
+evaluates to a finite lazy indexed collection: `f(1..3)` receives
+`List(1, 2, 3)`, not `Range(1, 3, 1)`, and `f(map(x => 2x, [1, 2]))`
+receives `List(2, 4)`, with the callback called for each element
+before the handler. Compiled JavaScript passes the same `List`. An
+endless collection, one whose count is not known, one of more than
+`ce.maxCollectionSize` elements, a set, a dictionary and a view with
+an effect whose count is not known without a call that has an effect
+(`Tabulate(f, g())` where `f` and `g` have an effect) are passed as
+they are. A handler that needs the collection as written (to read the
+bounds of a `Range`, or to read only some elements) declares the
+function `lazy: true` and evaluates the operand itself.
+
 If performing numerical calculations and `options.numericalApproximation`
 is `false` return an exact numeric value, for example return a rational
 number or a square root, rather than a floating point approximation.
@@ -12056,6 +12576,48 @@ nested call waits for the evaluation of `node` that is in progress,
 and that evaluation waits for the handler. Otherwise, each nested call
 starts a new evaluation of `node`, which calls the handler again,
 without end. The engine does not detect either case.
+
+#### OperatorDefinition.evaluateMod?
+
+```ts
+evaluateMod?: EvaluateModHandler;
+```
+
+The residue of an application of this operator modulo an integer,
+computed without forming its value.
+
+`Mod(x, m)` calls it, before `x` is evaluated, when `m` is an exact
+integer `>= 2`, the call is not under `.N()` and the operator of `x`
+has the handler; `PowerMod(a, e, m)` calls it for its base `a`. The
+residue it returns, in `[0, m)`, is the answer. `Mod(x, n, d)` reaches
+it through `Mod(x - d, n)`. When the handler returns `undefined`, or
+the operator has none, `x` is evaluated and reduced as usual, so the
+handler must agree with `evaluate`: `Mod(x, m)` has the same value
+with and without it.
+
+- `ops` are the operands of the application, canonical and **not
+  evaluated**. The handler evaluates only what it needs exactly (the
+  index of `Fibonacci`) and reduces the others with `context.mod`.
+- `modulus` is `>= 2`.
+- `context.mod(x)` is the residue of an operand, through its own
+  handler when it has one, so that handlers nest:
+  `Mod(2 * Fibonacci(10^9) + 1, p)`. It never evaluates an operand
+  that has a handler.
+
+Only an operator whose value is always an integer should have one: a
+quotient or a rational literal has none, and `Mod(1/3, 7)` stays `1/3`.
+`Add`, `Multiply`, `Negate`, `Subtract` and `Power` (with an exact
+positive integer exponent) have one.
+
+The handler is read by the interpreter only. Compiled code does not use
+it.
+
+```ts
+ce.declare('Huge', {
+  signature: '(integer) -> integer',
+  evaluateMod: ([n], m) => ...,
+});
+```
 
 #### OperatorDefinition.evalDimension?
 
@@ -12107,175 +12669,28 @@ key is used.
 compile?: OperatorCompileHandler;
 ```
 
-A custom compilation handler for this operator: emit target-language
-source for a call to this operator. Takes precedence over the target's
-built-in operator/function mapping and its broadcast lowering, so it can
-override how a built-in operator compiles (e.g. a custom-tolerance `GCD`,
-or a re-mapped `Add`/`Multiply`/`Power`/relational operator).
+A compilation handler for this operator: it gives an expression that
+`compile()` compiles in place of a call of this operator, or
+`undefined` to keep the library's compilation of the operator. See
+[OperatorCompileHandler](#operatorcompilehandler).
 
-It does NOT override the structural / control-flow heads, which have
-their own bespoke lowering: `Sequence`, `Sum`, `Product`, `Function`,
-`Declare`, `Assign`, `Return`, `Break`, `Continue`, `Loop`,
-`Comprehension`, `If`, `Match`, `Block`. A handler
-declared on one of those heads is ignored.
+The handler is not asked about the structural and control-flow heads,
+which have their own lowering: `Sequence`, `Sum`, `Product`,
+`Function`, `Declare`, `Assign`, `Return`, `Break`, `Continue`,
+`Loop`, `Comprehension`, `If`, `Match`, `Block`. `Which` is the
+exception: its handler is asked.
 
-Exception: `Which` IS overridable (it has no binding structure — its
-operands are plain condition/value pairs a handler can compile through
-the callback it is given). To customize how `Which` compiles while
-keeping its stock evaluation semantics, attach the handler to the
-engine's own definition rather than re-declaring the operator (a
-re-declaration replaces the stock `evaluate`/`canonical` handlers):
+To change how an operator of the engine compiles and keep its
+evaluation, attach the handler to the definition that
+`ce.lookupDefinition()` returns. A re-declaration of the operator
+replaces its `evaluate` and `canonical` handlers and its effects.
 
 ```ts
 const def = ce.lookupDefinition('Which');
 if (def && 'operator' in def) def.operator.compile = myWhichHandler;
 ```
 
-The override is per-engine (each `ComputeEngine` builds its own
-standard-library definitions), and the decline contract applies: a
-handler returning `undefined` falls back to the built-in `Which`
-lowering, coercion and frame-protocol wrapping included.
-
-**Attaching in place is the supported route for EVERY operator the
-engine already defines, not only `Which`.** Three things follow from
-re-declaring instead, and all three are silent:
-
-- A re-declaration REPLACES the stock `evaluate`/`canonical` handlers.
-  Spreading the captured definition (`ce.declare(op, {...orig, compile})`)
-  is an attempt to carry them across by hand and is not equivalent —
-  attaching to the definition `lookupDefinition` returns keeps them by
-  construction, with nothing to carry.
-- A re-declaration also replaces the definition's EFFECTS declaration,
-  and that is what decides whether a compiled `Sum`/`Product` over a
-  body mentioning the operator keeps its NaN early exit — the
-  `if (acc !== acc) return NaN;` emitted between terms, valid because
-  NaN absorbs `+` and `*`, so once the accumulator is NaN no later
-  term can change the answer. An operator definition is GRANTED
-  purity, so a re-declaration that states no effects keeps the exit.
-  One that states any effects refuses it, since skipping terms would
-  skip the effects too — and the lever is the effect SET, not the
-  `pure` keyword: `pure` is a derived reading of `effects`, so
-  `effects: ['random']` or an effect-annotated signature loses the
-  exit exactly as `pure: false` does, while `effects: []` keeps it
-  exactly as an unspecified definition does. For this exit, carrying
-  a `compile` handler costs nothing by itself, whether it supplies
-  source or declines for the target at hand: the gate reads the
-  definition's declared effects, not who supplied the code. The one
-  shape it cannot catch is a handler emitting effectful source under
-  a definition that states no effects.
-
-  The exit this governs is the one the scalar `Sum`/`Product`
-  lowering emits through `BaseCompiler.isEmissionSkippable`. An
-  element-wise (collection-valued) body carries a separate,
-  UNCONDITIONAL latch of the same spelling, emitted so that a
-  length mismatch collapsing the fold to a scalar NaN cannot be
-  broadcast back over the next term's shape. That latch does not
-  consult the declared effects, so declaring effects does not buy
-  back the later iterations of an element-wise body.
-- Call-sharing is the one cost a handler still pays for being on a
-  re-declared definition, and the declared effects do not govern it. A
-  `compile` handler the engine did not install is a live-source
-  splice the CSE harvest cannot analyse, so every node under that
-  head is refused as a candidate and every callee body mentioning it
-  is refused with it. A self-recursive body loses the binding that
-  made its repeated self-call linear and compiles exponentially —
-  measured ×4 per two levels of `R(i,x,y) = R(i-1,x,y) +
-  0.5·S(x,y,R(i-1,x,y))`. Declaring `pure: true` on the
-  re-declaration does NOT restore sharing. Attaching in place is
-  exempt, because the definition is still the engine's own.
-
-The evaluate side is NOT symmetric with the decline contract above:
-returning `undefined` from an `evaluate` handler leaves the expression
-unevaluated rather than falling back, so a handler that means to
-delegate must call the captured original explicitly.
-
-Return `undefined` (or an empty string) to fall back to the
-default compilation (a `null` returned from untyped JavaScript is
-tolerated and treated the same). See [OperatorCompileHandler](#operatorcompilehandler).
-
-On the `javascript` target, the code may call two runtime helpers,
-which keep their names and behavior across releases:
-`_SYS.atNoWrap(base, index)` reads the element at a 1-based position
-(or the elements at a list of positions) with no wrap-around, and
-`_SYS.atMask(base, mask)` keeps the elements where a list of booleans
-is `true`, and reads any other index as `atNoWrap` does. The other
-members of `_SYS` are internal and can change in any release. The
-compile guide ("Runtime Helpers for Generated JavaScript") gives the
-details.
-
-The code a caller handler writes runs only on the thread that compiled
-it: the result is not shippable, so `broadcastAsync()` does not send
-it to the kernel pool (`reason: 'not-shippable'`). This holds also
-for a handler attached in place to a built-in definition. Set
-compileShippable when the code can run on a worker.
-
-#### OperatorDefinition.compileShippable?
-
-```ts
-compileShippable?: boolean;
-```
-
-Whether the code that the compile handler writes can run on
-a worker of the kernel pool. Default: `false`.
-
-A worker receives the compiled code as text and has none of the
-functions or global variables of the thread that compiled it. Set
-`true` only when the code calls nothing but the helpers of the
-compiled-code runtime, the operands that the handler compiled, and the
-functions given in compileHelpers. When the code calls a
-function of the compiling thread (`globalThis.myFn(…)`) and this flag
-is `true`, every cell that a worker evaluates throws, and its value is
-`NaN` (`BroadcastAsyncResult.failed` counts these cells).
-
-A compiled result is shippable only when every caller handler that
-wrote part of its code has this flag.
-
-#### OperatorDefinition.compileHelpers?
-
-```ts
-compileHelpers?: Readonly<Record<string, (...args) => unknown>>;
-```
-
-Functions that the code of the compile handler calls by name.
-The engine copies the source of each function (`fn.toString()`) into
-the code it compiles, as `const <name> = (<source>);`, so the code
-carries its helpers to a worker of the kernel pool and to a stored
-result. A helper is defined only when the handler wrote code for the
-`javascript` or `interval-javascript` target.
-
-Because only the source is copied, a helper must not read a variable
-from outside its own body (a closure variable or an import). Such a
-read throws when the compiled code runs, on every thread. A name must
-be a JavaScript identifier that does not start with `_` (the engine
-uses that prefix for its own names). Choose a name that a parameter of
-a compiled function cannot shadow, for example `myLibFloorIndex`.
-Two definitions may give a helper of the same name only with the same
-source.
-
-On the `interval-javascript` target, a compiled operand comes in one
-of two forms, and a helper must accept both: a bare enclosure
-`{ lo, hi }` (an input such as `_.x`), or the result of an interval
-function, `{ kind: 'interval', value: { lo, hi } }` (for example
-`_IA.sqrt(_.x)`, or any operand in a branch of an `If` whose
-condition narrows it). A result can also be `{ kind: 'partial',
-value: { lo, hi }, … }`, `{ kind: 'empty' }`, `{ kind: 'entire' }`
-or `{ kind: 'singular', … }`. A helper that reads only `x.lo` reads
-`undefined` from the second form, with no error. A helper can return
-either form.
-
-```ts
-ce.declare('Wrap', {
-  signature: '(number, number) -> number',
-  compileShippable: true,
-  compileHelpers: {
-    wrapIndex: (i: number, n: number) => ((i % n) + n) % n,
-  },
-  compile: (args, compile, { language }) =>
-    language === 'javascript'
-      ? `wrapIndex(${compile(args[0])}, ${compile(args[1])})`
-      : undefined,
-});
-```
+The handler is attached to the definition of one engine.
 
 #### OperatorDefinition.eq?
 
@@ -12453,7 +12868,10 @@ scalar reading is written on purpose: `xs[1] + 1` requires `number`
 of the element, exactly as `x + 1` infers a bare `x` as `number`.
 For a base that is a bare function parameter, `At` answers a
 `replace` entry that records each index read separately (a tuple for
-literal indices). Design and rulings: `docs/INFERENCE_ROADMAP.md` §5.
+literal indices). For a base whose type is a tuple, read at a literal
+index inside the tuple, `At` answers that tuple with the one
+component narrowed by `r`. Design and rulings:
+`docs/INFERENCE_ROADMAP.md` §5.
 
 </MemberCard>
 
@@ -12663,7 +13081,7 @@ antiderivative was found. The argument is backward-compatible: the plain
 ### ProtocolMember {#protocolmember}
 
 ```ts
-type ProtocolMember = 
+type ProtocolMember = (
   | {
   kind: "function";
   signature: string;
@@ -12671,12 +13089,24 @@ type ProtocolMember =
   | {
   kind: "readonly" | "readwrite";
   type: string;
+ }) & {
+  description: string;
 };
 ```
 
 One requirement of a protocol. A `function` member's signature is stored
 VERBATIM, with `Self` unsubstituted: `Self` is a textual substitution token
 (ruling P12), never a type the registry can resolve.
+
+#### ProtocolMember.description?
+
+```ts
+description?: string;
+```
+
+The documentation of the member: the `///` comment before it in an
+Epsil `protocol` statement, or `options.memberDescriptions` of
+`ce.declareProtocol()`. Markdown.
 
 </MemberCard>
 
@@ -12690,7 +13120,6 @@ type InferenceWriteEvent = {
   binding: BoxedDefinition;
   target:   | BoxedValueDefinition
      | BoxedOperatorDefinition;
-  valueDef: BoxedValueDefinition;
   from: BoxedType;
   to: BoxedType;
   kind: "inferred";
@@ -12699,7 +13128,7 @@ type InferenceWriteEvent = {
 
 One write of inference evidence onto a definition, as delivered to
 `IComputeEngine._noteInferenceWrite` — the single emission point whose
-subscribers are the provenance history, the fresh-inference set, and the
+subscribers are the provenance history and the
 narrowing sink. See `docs/TYPE-SYSTEM.md`
 (phase 1).
 
@@ -12865,6 +13294,7 @@ wrong body for another.
 type ProtocolRecord = {
   name: string;
   members: Record<string, ProtocolMember>;
+  description: string;
   extends: string[];
   conformances: ConformanceRecord[];
   declaredByStatement: boolean;
@@ -13415,6 +13845,52 @@ can serve several engines, and it is read at each call.
 
 <MemberCard>
 
+##### IComputeEngine.arrayAllocation {#arrayallocation}
+
+```ts
+arrayAllocation: ((count, bytesPerCell) => boolean) | undefined;
+```
+
+The permission to allocate the storage of a mutable array, asked once
+by `ArrayFrom` when the count of cells is known and before the engine
+allocates the storage. `bytesPerCell` is the size of one cell: 1, 2, 4
+or 8 for a machine cell, 4 for a tuple cell, 8 for an expression cell.
+A result of `false`, an exception thrown by the function, and a failure
+of the JavaScript allocation give the error `array-allocation-refused`.
+It is a permission: the engine reports no release. It is not called for
+the storage of an array that the host gives. With no function, the
+engine refuses a storage of more than 2 GiB (2^31 bytes) for one array.
+
+</MemberCard>
+
+<MemberCard>
+
+##### IComputeEngine.arrayCreated {#arraycreated}
+
+```ts
+arrayCreated: ((array) => void) | undefined;
+```
+
+A function called with each array that `ArrayFrom` made, after the
+construction succeeded: not for a construction that failed, and not for
+an array that the host made with [array](#array). The prelude code that
+makes a raster gives the host no other reference to it, so a host that
+limits the bytes alive holds a weak reference to each array here:
+
+```ts
+const alive = new Set<WeakRef<object>>();
+ce.arrayCreated = (array) => alive.add(new WeakRef(array));
+```
+
+The engine does not catch an exception that the function throws: it
+propagates out of the evaluation. A `TypeError`, a `RangeError` and a
+`ReferenceError` are the exception: as from the handler of any
+operator, they become the error `internal-error` of `ArrayFrom`.
+
+</MemberCard>
+
+<MemberCard>
+
 ##### IComputeEngine.trace {#trace}
 
 ```ts
@@ -13462,7 +13938,7 @@ For a change that must last for one block of code only, use
 
 <MemberCard>
 
-##### IComputeEngine.precision {#precision}
+##### IComputeEngine.precision {#precision-1}
 
 ```ts
 get precision(): number
@@ -13480,9 +13956,12 @@ get tolerance(): number
 set tolerance(v: number | "auto"): void
 ```
 
-The absolute tolerance of the comparisons that involve a float, and of
-`chop()`. A number is kept as set; `'auto'` is `10^(-precision + 2)`,
-recomputed at each precision change.
+The absolute tolerance of `chop()`, of `.is()`, of `ApproxEqual` and of
+the numeric algorithms (the residual test of `Solve`). The comparison
+operators and the methods `.isEqual()`, `.isLess()` and the others do
+not use it: they compare two numbers exactly, at the working precision.
+A number is kept as set; `'auto'` is `10^(-precision + 2)`, recomputed
+at each precision change.
 
 </MemberCard>
 
@@ -13519,6 +13998,10 @@ not an array of strings, or that lists a name twice, throws
 `invalid-protocol-declaration`; a name that is not a declared protocol
 throws `protocol-unknown`.
 
+`options.description` documents the protocol, and
+`options.memberDescriptions` its members, by name (markdown): an editor
+shows them in the hover of the protocol and in the help of a member.
+
 ####### name
 
 `string`
@@ -13532,6 +14015,14 @@ throws `protocol-unknown`.
 ####### extends?
 
 readonly `string`[]
+
+####### description?
+
+`string`
+
+####### memberDescriptions?
+
+`Readonly`\<`Record`\<`string`, `string`\>\>
 
 </MemberCard>
 
@@ -13600,7 +14091,7 @@ Inheritance included: a conformance registered for a supertype answers
 for its subtypes. A CONDITIONAL conformance (`list<T> is P where T is
 P`) recurses, deciding itself against `type`'s own arguments.
 
-`type` may be a `TypeString`, parsed the way [IComputeEngine.type](#type-11)
+`type` may be a `TypeString`, parsed the way [IComputeEngine.type](#type-10)
 parses one.
 
 ####### type
@@ -13614,6 +14105,7 @@ parses one.
   \| [`SetType`](#settype)
   \| [`BroadcastableType`](#broadcastabletype)
   \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
   \| [`DictionaryType`](#dictionarytype)
   \| [`TupleType`](#tupletype)
   \| [`SymbolType`](#symboltype)
@@ -13846,6 +14338,82 @@ chop(n): number | BigDecimal
 
 <MemberCard>
 
+##### IComputeEngine.array() {#array}
+
+```ts
+array(storage, cellType?): Expression & ArrayInterface
+```
+
+**`Experimental`**
+
+A new mutable array that adopts the typed array `storage` as its cells,
+with no pass over the cells and no copy: `ce.array(s).cells === s`.
+
+Without `cellType`, the cell type is the full range of the storage kind:
+`integer<0..255>` for a `Uint8Array`, `integer<-128..127>` for an
+`Int8Array`, `integer<0..65535>` for a `Uint16Array`,
+`integer<-32768..32767>` for an `Int16Array`, `integer<0..4294967295>`
+for a `Uint32Array`, `integer<-2147483648..2147483647>` for an
+`Int32Array` and `real` for a `Float64Array`.
+
+A `cellType` must select the storage kind of `storage`. A tuple of four
+bytes (`type Pixel = tuple<r: Byte, g: Byte, b: Byte, a: Byte>`) takes a
+`Uint8Array` with four bytes for each cell, and the count is
+`storage.length / 4`. The bytes of an `ImageData` are shared with:
+
+```ts
+const image = ce.array(new Uint8Array(data.data.buffer), 'Pixel');
+```
+
+The cells are not checked: each must hold a value of the cell type (see
+`ArrayInterface`). `ce.arrayAllocation` and `ce.arrayCreated` are not
+called.
+
+Throws a `TypeError` for a value that is not a typed array, for a typed
+array of a kind that has no cell type (`Float32Array`, `BigInt64Array`,
+`BigUint64Array`, `Uint8ClampedArray`), for a view of a
+`SharedArrayBuffer` or of a resizable `ArrayBuffer`, for a `cellType`
+with expression cells or of
+another storage kind, and for a tuple cell type with a length that is
+not a multiple of 4.
+
+####### storage
+
+  \| `Uint8Array`\<`ArrayBufferLike`\>
+  \| `Int8Array`\<`ArrayBufferLike`\>
+  \| `Uint16Array`\<`ArrayBufferLike`\>
+  \| `Int16Array`\<`ArrayBufferLike`\>
+  \| `Uint32Array`\<`ArrayBufferLike`\>
+  \| `Int32Array`\<`ArrayBufferLike`\>
+  \| `Float64Array`\<`ArrayBufferLike`\>
+
+####### cellType?
+
+  \| `string`
+  \| [`RecordType`](#recordtype)
+  \| [`AlgebraicType`](#algebraictype)
+  \| [`NegationType`](#negationtype)
+  \| [`CollectionType`](#collectiontype)
+  \| [`ListType`](#listtype)
+  \| [`SetType`](#settype)
+  \| [`BroadcastableType`](#broadcastabletype)
+  \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
+  \| [`DictionaryType`](#dictionarytype)
+  \| [`TupleType`](#tupletype)
+  \| [`SymbolType`](#symboltype)
+  \| [`ExpressionType`](#expressiontype)
+  \| [`NumericType`](#numerictype)
+  \| [`FunctionSignature`](#functionsignature)
+  \| [`ValueType`](#valuetype)
+  \| [`TypeVariable`](#typevariable)
+  \| [`TypeReference`](#typereference)
+  \| [`BoxedType`](#boxedtype)
+
+</MemberCard>
+
+<MemberCard>
+
 ##### IComputeEngine.expr() {#expr-2}
 
 ```ts
@@ -14067,7 +14635,7 @@ readonly [`ExpressionInput`](#expressioninput)[]
 
 ####### metadata?
 
-[`Metadata`](#metadata-1)
+[`Metadata`](#metadata)
 
 ####### form?
 
@@ -14076,85 +14644,6 @@ readonly [`ExpressionInput`](#expressioninput)[]
 ####### scope?
 
 `Scope`
-
-</MemberCard>
-
-<MemberCard>
-
-##### IComputeEngine.\_getCompilationTarget() {#_getcompilationtarget}
-
-###### \_getCompilationTarget(name)
-
-```ts
-_getCompilationTarget(name): 
-  | JavaScriptCompilationTarget<Expression>
-  | undefined
-```
-
-####### name
-
-`"javascript"`
-
-###### \_getCompilationTarget(name)
-
-```ts
-_getCompilationTarget(name): 
-  | LanguageTarget<Expression, string, unknown, number>
-  | undefined
-```
-
-####### name
-
-`string`
-
-</MemberCard>
-
-<MemberCard>
-
-##### IComputeEngine.registerCompilationTarget() {#registercompilationtarget}
-
-```ts
-registerCompilationTarget(name, target): void
-```
-
-Register a compilation target under `name`, so that
-`compile(expr, { to: name })` resolves it. A later registration under the
-same name replaces the earlier target. Throws when `name` is empty or the
-target lacks one of `getOperators()`, `getFunctions()`, `createTarget()`
-and `compile()`.
-
-Every engine has `javascript` and `interval-js`. Every engine also has
-`glsl` once the full package entry,
-`@cortex-js/compute-engine/epsil` or the CLI has been loaded anywhere in
-the program, whichever entry made the engine and in whichever order. A
-program that loads only `@cortex-js/compute-engine/core` has the two
-built-in targets: import `GLSLTarget`
-from `@cortex-js/compute-engine/compile` and register it here.
-
-####### name
-
-`string`
-
-####### target
-
-`LanguageTarget`\<[`Expression`](#expression-5)\>
-
-</MemberCard>
-
-<MemberCard>
-
-##### IComputeEngine.unregisterCompilationTarget() {#unregistercompilationtarget}
-
-```ts
-unregisterCompilationTarget(name): void
-```
-
-Remove the compilation target registered under `name`. A name that is
-not registered is ignored.
-
-####### name
-
-`string`
 
 </MemberCard>
 
@@ -14219,7 +14708,7 @@ ce.number({ re: 2.5, im: 3 }).isExact;
 
 ####### metadata?
 
-[`Metadata`](#metadata-1)
+[`Metadata`](#metadata)
 
 ####### canonical?
 
@@ -14229,6 +14718,30 @@ ce.number({ re: 2.5, im: 3 }).isExact;
 
 ```ts
 number(value, options?): Expression
+```
+
+Create a number literal.
+
+A JavaScript `number` that is a safe integer (`Number.isSafeInteger()`,
+at most `2^53 − 1` in magnitude) is an exact integer. Any other
+`number` is a float. Above machine precision a float holds its shortest
+decimal, the digits `String(x)` prints, not the exact binary value of
+the double: `ce.number(0.1)` is the decimal `0.1`, and
+`ce.number(2 ** 60)` is `1152921504606847000`, not
+`1152921504606846976`. At machine precision a float is the double.
+
+An integer beyond `2^53 − 1` is exact when it is given as a `bigint` or
+as a string of digits.
+
+```js
+ce.number(2 ** 60).isExact;
+// ➔ false
+ce.box(['Remainder', 2 ** 60, 7]).evaluate();
+// ➔ -3 (the remainder of 1152921504606847000)
+ce.function('Remainder', [ce.number(2n ** 60n), ce.number(7)]).evaluate();
+// ➔ 1
+ce.number('1152921504606846976').isExact;
+// ➔ true
 ```
 
 ####### value
@@ -14246,7 +14759,7 @@ number(value, options?): Expression
 
 ####### metadata?
 
-[`Metadata`](#metadata-1)
+[`Metadata`](#metadata)
 
 ####### canonical?
 
@@ -14274,7 +14787,7 @@ symbol(sym, options?): Expression
 
 ####### metadata?
 
-[`Metadata`](#metadata-1)
+[`Metadata`](#metadata)
 
 ####### autoDeclare?
 
@@ -14296,7 +14809,7 @@ string(s, metadata?): Expression
 
 ####### metadata?
 
-[`Metadata`](#metadata-1)
+[`Metadata`](#metadata)
 
 </MemberCard>
 
@@ -14320,7 +14833,7 @@ it reports a diagnostic instead.
 
 ####### metadata?
 
-[`Metadata`](#metadata-1)
+[`Metadata`](#metadata)
 
 </MemberCard>
 
@@ -14437,7 +14950,7 @@ back with `expr.array`.
 
 <MemberCard>
 
-##### IComputeEngine.type() {#type-11}
+##### IComputeEngine.type() {#type-10}
 
 ```ts
 type(type): BoxedType
@@ -14454,6 +14967,7 @@ type(type): BoxedType
   \| [`SetType`](#settype)
   \| [`BroadcastableType`](#broadcastabletype)
   \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
   \| [`DictionaryType`](#dictionarytype)
   \| [`TupleType`](#tupletype)
   \| [`SymbolType`](#symboltype)
@@ -14556,6 +15070,7 @@ createScope(bindings?, parent?): InspectableScope
   \| [`SetType`](#settype)
   \| [`BroadcastableType`](#broadcastabletype)
   \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
   \| [`DictionaryType`](#dictionarytype)
   \| [`TupleType`](#tupletype)
   \| [`SymbolType`](#symboltype)
@@ -14679,6 +15194,7 @@ declareType(name, type, options?): void
   \| [`SetType`](#settype)
   \| [`BroadcastableType`](#broadcastabletype)
   \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
   \| [`DictionaryType`](#dictionarytype)
   \| [`TupleType`](#tupletype)
   \| [`SymbolType`](#symboltype)
@@ -14753,6 +15269,7 @@ declare(id, type, scope?): IComputeEngine
   \| [`SetType`](#settype)
   \| [`BroadcastableType`](#broadcastabletype)
   \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
   \| [`DictionaryType`](#dictionarytype)
   \| [`TupleType`](#tupletype)
   \| [`SymbolType`](#symboltype)
@@ -14832,6 +15349,7 @@ declare(arg1, arg2?, arg3?): IComputeEngine
   \| [`SetType`](#settype)
   \| [`BroadcastableType`](#broadcastabletype)
   \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
   \| [`DictionaryType`](#dictionarytype)
   \| [`TupleType`](#tupletype)
   \| [`SymbolType`](#symboltype)
@@ -14852,6 +15370,7 @@ declare(arg1, arg2?, arg3?): IComputeEngine
      \| [`SetType`](#settype)
      \| [`BroadcastableType`](#broadcastabletype)
      \| [`ObjectType`](#objecttype)
+     \| [`ArrayType`](#arraytype)
      \| [`DictionaryType`](#dictionarytype)
      \| [`TupleType`](#tupletype)
      \| [`SymbolType`](#symboltype)
@@ -14883,6 +15402,7 @@ declare(arg1, arg2?, arg3?): IComputeEngine
      \| [`SetType`](#settype)
      \| [`BroadcastableType`](#broadcastabletype)
      \| [`ObjectType`](#objecttype)
+     \| [`ArrayType`](#arraytype)
      \| [`DictionaryType`](#dictionarytype)
      \| [`TupleType`](#tupletype)
      \| [`SymbolType`](#symboltype)
@@ -14893,6 +15413,8 @@ declare(arg1, arg2?, arg3?): IComputeEngine
      \| [`TypeVariable`](#typevariable)
      \| [`TypeReference`](#typereference)
      \| [`BoxedType`](#boxedtype);
+  `parameters`:   \| `Readonly`\<`Record`\<`string`, [`ParameterDocumentation`](#parameterdocumentation)\>\>
+     \| readonly [`ParameterDocumentation`](#parameterdocumentation)[];
   `inferredSignature`: `boolean`;
   `sgn`: (`ops`, `options`) => [`Sign`](#sign) \| `undefined`;
   `isPositive`: `boolean`;
@@ -14905,11 +15427,10 @@ declare(arg1, arg2?, arg3?): IComputeEngine
   `evaluate`:   \| [`Expression`](#expression-5)
      \| ((`ops`, `options`) => [`Expression`](#expression-5) \| `undefined`);
   `evaluateAsync`: (`ops`, `options`) => `Promise`\<[`Expression`](#expression-5) \| `undefined`\>;
+  `evaluateMod`: [`EvaluateModHandler`](#evaluatemodhandler);
   `evalDimension`: (`args`, `options`) => [`Expression`](#expression-5);
   `derivative`: [`OperatorDerivative`](#operatorderivative);
   `compile`: [`OperatorCompileHandler`](#operatorcompilehandler);
-  `compileShippable`: `boolean`;
-  `compileHelpers`: `Readonly`\<`Record`\<`string`, (...`args`) => `unknown`\>\>;
   `eq`: (`a`, `b`, `prover?`) => `boolean` \| `undefined`;
   `neq`: (`a`, `b`) => `boolean` \| `undefined`;
   `collection`: [`CollectionHandlers`](#collectionhandlers);
@@ -14937,6 +15458,7 @@ declare(arg1, arg2?, arg3?): IComputeEngine
      \| [`SetType`](#settype)
      \| [`BroadcastableType`](#broadcastabletype)
      \| [`ObjectType`](#objecttype)
+     \| [`ArrayType`](#arraytype)
      \| [`DictionaryType`](#dictionarytype)
      \| [`TupleType`](#tupletype)
      \| [`SymbolType`](#symboltype)
@@ -14968,6 +15490,7 @@ declare(arg1, arg2?, arg3?): IComputeEngine
      \| [`SetType`](#settype)
      \| [`BroadcastableType`](#broadcastabletype)
      \| [`ObjectType`](#objecttype)
+     \| [`ArrayType`](#arraytype)
      \| [`DictionaryType`](#dictionarytype)
      \| [`TupleType`](#tupletype)
      \| [`SymbolType`](#symboltype)
@@ -14978,6 +15501,8 @@ declare(arg1, arg2?, arg3?): IComputeEngine
      \| [`TypeVariable`](#typevariable)
      \| [`TypeReference`](#typereference)
      \| [`BoxedType`](#boxedtype);
+  `parameters`:   \| `Readonly`\<`Record`\<`string`, [`ParameterDocumentation`](#parameterdocumentation)\>\>
+     \| readonly [`ParameterDocumentation`](#parameterdocumentation)[];
   `inferredSignature`: `boolean`;
   `sgn`: (`ops`, `options`) => [`Sign`](#sign) \| `undefined`;
   `isPositive`: `boolean`;
@@ -14990,11 +15515,10 @@ declare(arg1, arg2?, arg3?): IComputeEngine
   `evaluate`:   \| [`Expression`](#expression-5)
      \| ((`ops`, `options`) => [`Expression`](#expression-5) \| `undefined`);
   `evaluateAsync`: (`ops`, `options`) => `Promise`\<[`Expression`](#expression-5) \| `undefined`\>;
+  `evaluateMod`: [`EvaluateModHandler`](#evaluatemodhandler);
   `evalDimension`: (`args`, `options`) => [`Expression`](#expression-5);
   `derivative`: [`OperatorDerivative`](#operatorderivative);
   `compile`: [`OperatorCompileHandler`](#operatorcompilehandler);
-  `compileShippable`: `boolean`;
-  `compileHelpers`: `Readonly`\<`Record`\<`string`, (...`args`) => `unknown`\>\>;
   `eq`: (`a`, `b`, `prover?`) => `boolean` \| `undefined`;
   `neq`: (`a`, `b`) => `boolean` \| `undefined`;
   `collection`: [`CollectionHandlers`](#collectionhandlers);
@@ -15542,7 +16066,7 @@ Returns `undefined` if no definition is registered in this engine.
 Otherwise returns `{ kind, signature? }` where `kind` is `'function'`
 when the operator has an `evaluate` or `collection` handler, and
 `'opaque'` when it is declared as a typed-but-opaque node (e.g.,
-`Triangle`, `Sphere`).
+`Triangle`, `Angle`).
 
 Use this to classify heads encountered in parsed MathJSON without
 maintaining a parallel list of "known" operators.
@@ -16302,9 +16826,12 @@ Use `{ digits: 'auto' }` to round arbitrary-precision
 numbers to `ce.precision` significant digits. The default
 (`'max'`) emits all available digits with no rounding.
 
+Use `{ objects }` to write a MathJSON expression of your own in place of
+each object and mutable array (see `JsonSerializationOptions.objects`).
+
 ####### options?
 
-`Readonly`\<`Partial`\<[`JsonSerializationOptions`](#jsonserializationoptions)\>\>
+`Readonly`\<`Partial`\<`JsonSerializationOptions`\<[`Expression`](#expression-5)\>\>\>
 
 </MemberCard>
 
@@ -17525,7 +18052,7 @@ If not a canonical expression, return `undefined`.
 
 <MemberCard>
 
-##### Expression.description {#description-1}
+##### Expression.description {#description-2}
 
 ```ts
 readonly description: string[] | undefined;
@@ -17933,7 +18460,7 @@ console.log(nonlinear.solve(["x", "y"])); // Returns [{ x: 2, y: 3 }, { x: 3, y:
 
 <MemberCard>
 
-##### Expression.value {#value-7}
+##### Expression.value {#value-6}
 
 ```ts
 get value(): Expression | undefined
@@ -18127,7 +18654,7 @@ declared types.
 
 <MemberCard>
 
-##### Expression.array {#array-1}
+##### Expression.array {#array-3}
 
 ```ts
 readonly array: readonly number[] | undefined;
@@ -18525,7 +19052,7 @@ Similar to`expr.valueOf()` but includes a hint.
 
 <MemberCard>
 
-##### Expression.toString() {#tostring-1}
+##### Expression.toString() {#tostring-2}
 
 ```ts
 toString(): string
@@ -18543,9 +19070,10 @@ Note that lazy collections are eagerly evaluated.
 Used when coercing a `Expression` to a `String`.
 
 For arbitrary-precision numbers (`BigNumericValue`), the output is
-rounded to `BigDecimal.precision` significant digits. Digits beyond the
-working precision are noise from precision-bounded operations (division,
-transcendentals) and are not displayed. Machine-precision numbers use
+rounded to the precision of the engine (`ce.precision`) in significant
+digits. Digits beyond the working precision are noise from
+precision-bounded operations (division, transcendentals) and are not
+displayed. Machine-precision numbers use
 their native `Number.toString()`.
 
 </MemberCard>
@@ -18914,7 +19442,7 @@ singular values of a matrix.
 
 <MemberCard>
 
-##### Expression.type {#type-13}
+##### Expression.type {#type-12}
 
 ```ts
 get type(): BoxedType
@@ -18928,6 +19456,7 @@ set type(type:
   | SetType
   | BroadcastableType
   | ObjectType
+  | ArrayType
   | DictionaryType
   | TupleType
   | SymbolType
@@ -18940,15 +19469,13 @@ set type(type:
   | BoxedType): void
 ```
 
-The type of the value of this expression.
+The static type of this expression. A symbol reads the declared or
+inferred type of its binding. A function call has its result type,
+and a function value has its signature.
 
-If a symbol the type of the value of the symbol.
-
-If a function expression, the type of the value of the function
-(the result type).
-
-If a symbol with a `"function"` type (a function literal), returns the
-signature.
+To test a proposition under the current assumptions, use `ce.verify()`.
+For example, a symbol declared `real` keeps that type when an
+assumption establishes that it belongs to the integers.
 
 If not valid, return `"error"`.
 
@@ -19128,6 +19655,34 @@ never matches a key, because a key is a string, not a symbol. For
 
 </MemberCard>
 
+<MemberCard>
+
+### EvaluateModContext {#evaluatemodcontext}
+
+```ts
+type EvaluateModContext = {
+  engine: ComputeEngine;
+  mod: (x) => bigint | undefined;
+};
+```
+
+The `context` of an `evaluateMod` handler. See
+`OperatorDefinition.evaluateMod` (types-definitions.ts).
+
+</MemberCard>
+
+<MemberCard>
+
+### EvaluateModHandler {#evaluatemodhandler}
+
+```ts
+type EvaluateModHandler = (ops, modulus, context) => bigint | undefined;
+```
+
+The signature of an `evaluateMod` handler.
+
+</MemberCard>
+
 ## Serialization
 
 <MemberCard>
@@ -19231,19 +19786,15 @@ controlled by the `notation` / `avoidExponentsInRange` options.
 ### JsonSerializationOptions {#jsonserializationoptions}
 
 ```ts
-type JsonSerializationOptions = {
-  prettify: boolean;
-  inferredAnnotations: boolean;
-  exclude: string[];
-  shorthands: ("all" | "number" | "symbol" | "function" | "string" | "dictionary")[];
-  metadata: ("all" | "wikidata" | "latex" | "sourceOffsets")[];
-  repeatingDecimal: boolean;
-  digits: DisplayDigits;
-};
+type JsonSerializationOptions<T> = KernelJsonSerializationOptions<T>;
 ```
 
 Options to control serialization to MathJSON when using
 `Expression.toMathJson()`.
+
+#### Type Parameters
+
+• T = [`Expression`](#expression-5)
 
 </MemberCard>
 
@@ -19908,7 +20459,7 @@ readonly expression: Expression;
 
 <MemberCard>
 
-##### Tensor.array {#array}
+##### Tensor.array {#array-2}
 
 ```ts
 readonly array: NestedArray<DataTypeMap[DT]>;
@@ -20350,6 +20901,7 @@ new BoxedType(type, typeResolver?): BoxedType
   \| [`SetType`](#settype)
   \| [`BroadcastableType`](#broadcastabletype)
   \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
   \| [`DictionaryType`](#dictionarytype)
   \| [`TupleType`](#tupletype)
   \| [`SymbolType`](#symboltype)
@@ -20649,6 +21201,7 @@ Box an ordinary type, sharing immutable type values within a resolver.
   \| [`SetType`](#settype)
   \| [`BroadcastableType`](#broadcastabletype)
   \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
   \| [`DictionaryType`](#dictionarytype)
   \| [`TupleType`](#tupletype)
   \| [`SymbolType`](#symboltype)
@@ -20709,6 +21262,7 @@ Normalization is shared only for immutable input types.
   \| [`SetType`](#settype)
   \| [`BroadcastableType`](#broadcastabletype)
   \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
   \| [`DictionaryType`](#dictionarytype)
   \| [`TupleType`](#tupletype)
   \| [`SymbolType`](#symboltype)
@@ -20745,6 +21299,7 @@ Normalization is shared only for immutable input types.
   \| [`SetType`](#settype)
   \| [`BroadcastableType`](#broadcastabletype)
   \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
   \| [`DictionaryType`](#dictionarytype)
   \| [`TupleType`](#tupletype)
   \| [`SymbolType`](#symboltype)
@@ -20824,6 +21379,7 @@ polymorphic one.
   \| [`SetType`](#settype)
   \| [`BroadcastableType`](#broadcastabletype)
   \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
   \| [`DictionaryType`](#dictionarytype)
   \| [`TupleType`](#tupletype)
   \| [`SymbolType`](#symboltype)
@@ -20856,6 +21412,7 @@ is(other): boolean
   \| [`SetType`](#settype)
   \| [`BroadcastableType`](#broadcastabletype)
   \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
   \| [`DictionaryType`](#dictionarytype)
   \| [`TupleType`](#tupletype)
   \| [`SymbolType`](#symboltype)
@@ -20902,6 +21459,7 @@ Throws if `other` is a string that is not a valid type.
   \| [`SetType`](#settype)
   \| [`BroadcastableType`](#broadcastabletype)
   \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
   \| [`DictionaryType`](#dictionarytype)
   \| [`TupleType`](#tupletype)
   \| [`SymbolType`](#symboltype)
@@ -20980,6 +21538,7 @@ Throws if `other` is a string that is not a valid type.
   \| [`SetType`](#settype)
   \| [`BroadcastableType`](#broadcastabletype)
   \| [`ObjectType`](#objecttype)
+  \| [`ArrayType`](#arraytype)
   \| [`DictionaryType`](#dictionarytype)
   \| [`TupleType`](#tupletype)
   \| [`SymbolType`](#symboltype)
@@ -21233,6 +21792,7 @@ type PrimitiveType =
   | "dictionary"
   | "record"
   | "object"
+  | "array"
   | "tuple"
   | "value"
   | "scalar"
@@ -21296,6 +21856,8 @@ A primitive type is a simple type that represents a concrete value.
              e.g. `tuple<number, boolean>`, `tuple<x: number, y: boolean>`.
           - `string`: a string of characters, i.e. an indexed collection of
              `character`. A sibling of `list<character>`, not a subtype.
+   - `array`: a mutable array, e.g. `array<integer<0..255>>`. Not a
+      collection.
 
 </MemberCard>
 
@@ -21717,6 +22279,35 @@ and the lattice bullet of "The rest of the system" (ruling B6).
 
 <MemberCard>
 
+### ArrayType {#arraytype}
+
+```ts
+type ArrayType = {
+  kind: "array";
+  elements: Type;
+};
+```
+
+`array<T>` is the type of a mutable array whose cells hold values of type
+`T`.
+
+Every cell is a read/write position, so the cell type is **invariant**, as
+the field type of an object is: `array<S>` is a subtype of `array<T>` only
+when `S` and `T` are mutual subtypes, and a type variable in the cell type
+verifies only as `inout`. Every `array<T>` is a subtype of the bare
+primitive `'array'`; `array<any>` is one more invariant instance, not the
+bare type.
+
+An array type is disjoint from every collection type and from `object`: an
+array is not a collection and is never broadcast over. The cell type alone
+selects the storage (`arrayStorageKind()`).
+
+Spec: `docs/plans/2026-11-25-mutable-arrays-spec.md`, sections 2 and 3.
+
+</MemberCard>
+
+<MemberCard>
+
 ### DictionaryType {#dictionarytype}
 
 ```ts
@@ -21968,6 +22559,7 @@ type Type =
   | BroadcastableType
   | RecordType
   | ObjectType
+  | ArrayType
   | DictionaryType
   | TupleType
   | SymbolType

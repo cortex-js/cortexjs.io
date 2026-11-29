@@ -13,6 +13,12 @@ Every code fence on this page is executed by the test suite and its `// ➔`
 output verified — the examples cannot drift from the implementation. Epsil is
 **experimental**: syntax and semantics may change between releases.
 
+This card names the `epsil` command for each task: running a program, checking
+it, looking up the library. When you have no shell, use what your host gives
+you for the same task. The Epsil MCP server has the tools `evaluate`, `check`
+and `doc`; a host that embeds Epsil can give its own tools; on the web, the
+[Standard Library](/library/) page lists every function.
+
 ## What Epsil Is
 
 Epsil is a programming language for scientific computing built on the Compute
@@ -70,16 +76,17 @@ g(x) + f(2)
 - **Comments**: `// line` and `/* block */`. NOT `#` (that starts a pragma).
 - **Statements**: one per line, or separated by `;`. Two expressions on one
   line with no separator is a diagnostic. A line ending in an infix operator
-  continues onto the next line.
+  continues onto the next line, and so does a line that starts with `.` (a
+  chain broken before its dots: `b.grow(2)` then `  .grow(3)`).
 - **Whitespace rule**: an infix operator has spaces on both sides or neither
   (`a + b` or `a+b`; `a +b` is a diagnostic). Prefix `-x`/`!x` and postfix
   `n!` must touch their operand.
 - **Types** (optional) use the Compute Engine type language:
   `let n: integer = 4`, `f(x: real) -> real = x^2`. Parameter types are
   enforced at call time.
-- **Collections**: list `[1, 2, 3]`, set `{1, 2, 3}`, tuple `(1, 2)`,
-  dictionary `{one -> 1, two -> 2}`, empty dictionary `{->}` (`{}` is the
-  empty set). Access dictionaries with `d["key"]`; identifier-shaped keys also
+- **Collections**: list `[1, 2, 3]`, set `set(1, 2, 3)`, tuple `(1, 2)`,
+  dictionary `{one -> 1, two -> 2}`, empty dictionary `{}` (`{1, 2, 3}` is
+  an error: write `set(1, 2, 3)`). Access dictionaries with `d["key"]`; identifier-shaped keys also
   have the shorthand `d.key`. Tuples index like lists (`p[1]` is the first
   component); a matrix (list of lists)
   indexes as `m[2, 1]` or `m[2][1]`.
@@ -117,7 +124,7 @@ actually happens → write instead:**
 | `xs[0]` for first element | **Silently** yields `NaN` — indexing is **1-based** | `xs[1]`; negative indices work: `xs[-1]` is the last element |
 | `7 // 2` floor division | **Silent wrong value**: `//` starts a comment, so this is just `7` | `floor(7 / 2)` |
 | `7 / 2` integer division | Exact rational `7/2`, not `3` or `3.5` | `floor(7 / 2)` for `3`; `N(7 / 2)` for `3.5` |
-| `range(1, 5)` excludes end | Inert call + did-you-mean; `Range(1, 5)` **includes** 5: `[1,2,3,4,5]` | `Range(1, n)` or `1..n` for 1…n inclusive |
+| `range(1, 5)` excludes end | Inert call + did-you-mean; `Range(1, 5)` **includes** 5: `[1,2,3,4,5]` | `1..n` for 1…n inclusive (empty when `n < 1`) |
 | `x = 5` at top level | Assigns — `=` assigns only as a whole statement with a name on the left | `x == 5` for the equation |
 | `# comment` | Diagnostic (`#` introduces pragmas) | `// comment` or `/* … */` |
 | `def f(x):` / `(x) => …` / `lambda x: …` | Parse diagnostics; `(x) -> …` is recovered with a did-you-mean-`=>` fixit | `f(x) = expr`, `x => expr`, or `function f(x) { … }` |
@@ -130,6 +137,7 @@ actually happens → write instead:**
 | `s[0]` / `len(s)` on a string | Works — a string is a collection of its characters (grapheme clusters), 1-based | `s[1]`, `length(s)` |
 | `"a" + "b"` | Error values inside an `Add` | `"\(a) and \(b)"` interpolation, or `join(a, b)` |
 | `xs[2] = 9` | Works, as a rebinding: `xs = replaceAt(xs, 2, 9)`. Collections are immutable values, so another name that holds the old list keeps it | *(nothing to change)* |
+| A buffer written in place (`bytearray`, a NumPy array) | A list is rebuilt at each element write | An array: `let a = arrayFrom(repeat(0, n), "integer<0..255>")`, then `a[i] = v` stores in place, and every name that holds `a` sees it. Not a collection: `sum(listFrom(a))` ([Arrays](/evaluation/#arrays)) |
 | `and` / `or` / `not` | Parse diagnostics (reserved words) | `&&`, `\|\|`, `!` |
 | `x**0.5` habits: `x^1/2` | Parses as `(x^1)/2` — precedence, not a root | `sqrt(x)` or `x^(1/2)` |
 | `math.floor`, `np.mean` | No modules/namespaces | Everything is global: `floor`, `mean`, `sin`, … |
@@ -142,6 +150,80 @@ convention of Python (`-7 % 3` → `2`); `xs[-1]` is the last element; `0.1 +
 0.2 == 0.3` is `True` (decimal arithmetic); chained comparisons `1 < 2 < 3`
 work; `2 in [1, 2, 3]` works; lowercase `true`/`false` are accepted
 (canonically `True`/`False`).
+
+## Order of Preference
+
+Prefer a library function, then broadcasting, then a pipeline, and write a loop
+last. Search the library (`epsil doc <keywords>`, or your host's lookup) before
+you write a loop: `nthPrime`, `primeFactors`, `gcd`, `mandelbrot` and `julia` are library
+functions, and a hand-written loop for one of them is longer and slower.
+
+1. **A library function**: `gcd(1071, 462)`, `nthPrime(100)`,
+   `count(xs, pred)`, `sum`, `mean`, `max`.
+2. **Broadcasting**: arithmetic (`+ - * / ^`), the ordering comparisons
+   (`< <= > >=`) and a function whose parameters are numbers (`sqrt`, `sin`,
+   `abs`, `floor`, `Mod`, `isPrime`, `nthPrime`, …) apply to each element of a
+   list or a range, and give a list. An aggregate (`sum`, `max`, `length`,
+   `gcd`) takes the whole list. When you are not sure that a function
+   broadcasts, evaluate it on a short list.
+3. **A pipeline**: `map(f, xs)` and `filter(xs, pred)` (note the argument
+   order of each), `count`, `fold`, `reduce`, chained with `|>`. A pipe stage
+   that is a one-parameter lambda whose body uses its parameter as a number is
+   applied to each element of a list or a range, so it needs no `map`:
+   `xs |> x => x^2` and `xs |> _^2` are `xs^2`. In an operator-written stage
+   (`_^2`, `_ + 1`) `_` is the parameter of that lambda; in a call stage
+   (`take(_, 10)`, `length(_)`) `_` is the whole piped value.
+4. **A loop**, for an effect (a `print`, a write to an array) or for a state
+   whose next value depends on the previous one and whose number of turns is
+   not known in advance.
+
+```epsil
+(sqrt([1, 4, 9]) + 1, (1..5)^2, isPrime(1..6), Mod(1..6, 3) == 0)
+// ➔ ([2,3,4], [1,4,9,16,25], [false,true,true,false,true,false], [false,false,true,false,false,true])
+```
+
+```epsil
+(1..5 |> _^2 |> sum, [[1, 2], [3]] |> length(_))
+// ➔ (55, 2)
+```
+
+Instead of this loop, which sums the first 100 primes:
+
+```epsil
+let total = 0
+let found = 0
+let n = 2
+while found < 100 {
+  if isPrime(n) {
+    total = total + n
+    found = found + 1
+  }
+  n = n + 1
+}
+total
+// ➔ 24133
+```
+
+write the library function, broadcast over a range:
+
+```epsil
+nthPrime(1..100) |> sum
+// ➔ 24133
+```
+
+More pairs:
+
+| Instead of a loop that… | Write |
+|:--|:--|
+| builds the list of the squares of 1…10 | `(1..10)^2` |
+| adds `1/k` for `k` from 1 to 10 | `sum(1 / (1..10))` |
+| counts the primes `p ≤ 100` with `p % 4 == 1` | `count(1..100, p => isPrime(p) && Mod(p, 4) == 1)` |
+| keeps the multiples of 3 up to 20 | `filter(1..20, k => Mod(k, 3) == 0)` |
+
+```epsil
+(sum(1 / (1..10)), count(1..100, p => isPrime(p) && Mod(p, 4) == 1))
+// ➔ (7381/2520, 11)
+```
 
 ## Verified Idioms
 
@@ -181,29 +263,22 @@ reduce([1, 2, 3, 4], (acc, x) => acc + x, 0) + sum(1..100)
 // ➔ 5060
 ```
 
-Loops are for effect — accumulate into a variable declared outside:
+A loop is the right form when each turn depends on the previous one and the
+number of turns is not known in advance. It evaluates to `nothing`, so
+accumulate into a variable declared outside. To build a list in a loop, spread
+the old list into a new literal (each literal snapshots the current value);
+never `join(xs, [k])` on every turn, which nests a lazy recipe per turn and
+takes seconds by a thousand elements. The Collatz path of 6:
 
 ```epsil
-let a = 1071
-let b = 462
-while b != 0 {
-  let t = a % b
-  a = b
-  b = t
+let n = 6
+let path = [n]
+while n != 1 {
+  n = n / 2 if n % 2 == 0 else 3 * n + 1
+  path = [...path, n]
 }
-a
-// ➔ 21
-```
-
-Building a list in a loop — spread the old list into a new literal (each
-literal snapshots the current value); never `join(xs, [k])` on every turn,
-which nests a lazy recipe per turn and takes seconds by a thousand elements:
-
-```epsil
-let xs = []
-for k in 1..3 { xs = [...xs, k * k] }
-xs
-// ➔ [1, 4, 9]
+path
+// ➔ [6, 3, 10, 5, 16, 8, 4, 2, 1]
 ```
 
 Structural `match` (an expression; `_` is the wildcard; a bare name **binds**
@@ -263,7 +338,8 @@ search by concept with `epsil doc <keywords>`.
   `sort` (optional comparator — see below), `indexOf`, `join`, `append`,
   `sum`, `mean`, `standardDeviation` (sample, n−1), `map`, `filter`,
   `count(xs)` / `count(xs, v)` / `count(xs, pred)`,
-  `reduce(list, f, init)`, `Range(a, b)` inclusive, `Range(a, b, step)`.
+  `reduce(list, f, init)`, `a..b` inclusive and counting up,
+  `Range(a, b, step)`.
 - **Strings**: `characters`, `stringSplit(s)` (splits on whitespace by
   default), `String(x)`, `join(a, b)` to concatenate strings,
   `StringJoin(xs, sep?)` to join ONE collection with an optional separator
@@ -297,25 +373,39 @@ sort([3, 1, 4, 1, 5], (a, b) => a > b)
 
 ## Watch Out For
 
+- **Comparisons have no tolerance**: `==`, `<`, `<=`, `>`, `>=` and `!=`
+  compare two numbers exactly, at the working precision, so `1e-11 > 1e-12`
+  is `true` and `sqrt(3.5) * sqrt(3.5) == 3.5` is `false`. Compare two
+  computed values with `abs(a - b) < eps`, or remove a small part with
+  `chop`.
+- **`a..b` counts up, `Range(a, b)` counts toward `b`**: `1..n` is empty when
+  `n` is 0, so `for k in 1..n { … }` then runs zero times. The call
+  `Range(1, n)` with no step is `[1, 0]` when `n` is 0. To count down, write
+  the step: `Range(5, 1, -1)`.
 - **Laziness**: `Range`, `map`, `filter`, `take`, `drop`, `join` are
   generators — they enumerate when materialized (indexed, aggregated, or
-  iterated; e.g. a `take(xs, 3)` stored inside a tuple stays an unevaluated
-  `Take(...)`), and a deferred mapping function reads variables **at
+  iterated), and a deferred mapping function reads variables **at
   materialization time**. Collection *literals* snapshot their element values
-  immediately, and so does an **assignment**: `let ys = filter(xs, p)` and
+  immediately (`(take(xs, 3), 1)` holds the list of the three elements), and
+  so does an **assignment**: `let ys = filter(xs, p)` and
   `xs = filter(xs, p)` store the list of the elements when the generator is
   finite and reads a variable. A generator with no last element
   (`filter(1..oo, p)`) stays lazy when it is assigned: a variable operand
   gives its value at the assignment, and the inline function reads its
   variables when an element is computed. List a finite part with `listFrom`
-  to keep the elements of that time.
+  to keep the elements of that time. The **value of a program** (its last
+  statement) is listed too when it is a finite generator:
+  `map(u => u + 1, [5, 6])` gives the list `[6, 7]`, in the text, the
+  MathJSON and the LaTeX of the value. A range stays a range.
 - **Output is the engine's textual form, with Epsil symbols**: a string
   prints in quotes (`"florb"`), a boolean as `true`/`false`, the absence
-  markers as `nothing`/`missing`, and a symbol unquoted (`a1`). Derived
-  collections (`Range`, `map`/`filter` results, loop-built lists)
-  preview-elide above 10 elements (`[1,2,3,4,5,...,]`); the value is complete
-  — the CLI's `--json` output materializes the full elements (up to 10,000).
-  Literals print in full.
+  markers as `nothing`/`missing`, and a symbol unquoted (`a1`). A value that
+  is still a lazy collection (a `Range`, a generator with no last element)
+  preview-elides above 10 elements (`[1,2,3,4,5,...,26,27,28,29,30]`,
+  `[2,4,6,8,10,...]`); the value is complete — the CLI's `--json` output
+  materializes the full elements (up to 10,000). Literals print in full,
+  and so does a finite `map`/`filter` result that is the value of the
+  program, because that value is a list.
 - **Arguments are evaluated before a call** — `f(a + 1)` receives the value
   — except for a `hold` function (`hold f(e) = …`), which receives the
   expression as written and evaluates it wherever the body reads it
