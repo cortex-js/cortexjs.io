@@ -993,8 +993,8 @@ the array stale with a fetch, a function that writes the latest cells into
 store, and `stale` is `true` until the fetch runs. The engine calls the fetch
 once, at the next access of the cells: a read, a store, `Swap`, `ListFrom`,
 the serialization of the cells, the property `cells`, and compiled code that
-can reach the array, when `run()` starts, after each call of a function of the
-host and after each construction of an array. A `swapCells()` while the array
+can reach the array and reads or stores a cell, when `run()` starts, after
+each call of a function of the host and after each construction of an array. A `swapCells()` while the array
 is stale calls no fetch. A fetch that throws leaves the array stale, so the
 next access calls it again. An array of expression cells has no cells that a
 fetch can write, and `markStale()` throws a `TypeError` for it.

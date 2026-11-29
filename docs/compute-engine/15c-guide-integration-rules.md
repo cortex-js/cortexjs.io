@@ -61,6 +61,24 @@ integral is evaluated from its antiderivative.
 ce.parse("\\int_0^1 \\frac{x^2}{\\sqrt{1+x^3}}\\,dx").evaluate();
 ```
 
+### Powers Next to a Gamma or Hypergeometric Function
+
+Some antiderivatives use the incomplete gamma function or a hypergeometric
+function. In such an answer, a power of the second argument of `Gamma`, or of
+one minus the last argument of `Hypergeometric2F1` or `AppellF1`, is written
+as an exponential of a logarithm:
+
+```js
+ce.parse("\\int x^m e^x\\,dx").evaluate().latex;
+// ➔ "\frac{\Gamma(m+1, -x)x^{m}}{\exp(m\ln(-x))}"
+```
+
+$\exp(m\ln(-x))$ is the principal value of $(-x)^m$. The engine evaluates
+$(-x)^m$ as the real root when $-x$ is negative and $m$ is a fraction with an
+odd denominator ($(-8)^{1/3}$ is $-2$), and the antiderivative needs the
+principal value there, because the gamma function is a principal value. The
+other powers of the answer keep their form.
+
 ## Step-by-Step Explanations
 
 With the rules loaded, `expr.explain('Integrate')` traces the integration

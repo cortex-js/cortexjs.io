@@ -358,6 +358,48 @@ polynomialGCD(x^2 - 1, x - 1)
 // ➔ ["Subtract", "x", 1]
 ```
 
+## GroebnerBasis
+
+The first variable of the list is the largest in the monomial order. In the
+lexicographic order (`{order -> "lex"}`) the last elements of the basis
+eliminate the first variables: here the last element is a polynomial in `y`
+alone.
+
+```epsil
+groebnerBasis([x^2 + y^2 - 1, x - y], [x, y], {order -> "lex"})
+// ➔ [x - y,2y^2 - 1]
+groebnerBasis([x^3 - 2x*y, x^2*y - 2y^2 + x], [x, y])
+// ➔ [x^2,x * y,2y^2 - x]
+```
+
+With `{modulus -> p}` the coefficients are integers modulo the prime `p`.
+A system with no solution has the basis `[1]`, and a polynomial with a
+symbol that is not in the list of variables leaves the call unevaluated:
+
+```epsil
+groebnerBasis([x*y - 1, x^2 + y], [x, y], {order -> "lex", modulus -> 7})
+// ➔ [y^2 + x,y^3 + 1]
+groebnerBasis([x + y - 1, x + y - 2], [x, y])
+// ➔ [1]
+groebnerBasis([a*x - 1], [x])
+// ➔ GroebnerBasis([a * x - 1], [x])
+```
+
+The lexicographic order can take much longer than the default order, in
+particular with rational coefficients. A call that exceeds the work limit
+stays unevaluated.
+
+### MathJSON
+
+`["GroebnerBasis", polys, vars]`, `["GroebnerBasis", polys, vars, options]`,
+where `polys` and `vars` are `List` expressions and `options` is a
+`Dictionary` with the keys `order` (`"grevlex"` or `"lex"`) and `modulus`.
+
+```json example
+["GroebnerBasis", ["List", ["Subtract", ["Multiply", "x", "y"], 1], ["Subtract", "x", "y"]], ["List", "x", "y"]]
+// ➔ ["List", ["Add", ["Power", "y", 2], -1], ["Add", "x", ["Negate", "y"]]]
+```
+
 ## Cancel
 
 The like terms of the result are collected. With no variable and no single

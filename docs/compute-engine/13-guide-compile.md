@@ -1874,8 +1874,8 @@ currying, partial application and function values.
 
 A function literal that you compile to JavaScript can assign a variable of
 the engine that it closes over, such as the state of an animation. The
-variable must have a declared type of real, integer or boolean values, or of
-a list of such values:
+variable must have a declared type of real, integer or boolean values, of
+a list of such values, or `color`:
 
 ```js
 ce.declare("s", "real");
@@ -1929,6 +1929,24 @@ const flip = compile(ce.box(["Function",
 
 flip.run(16);                 // ➔ NaN
 ce.box("g").evaluate().json;  // ➔ ["List", ["List", 0, 1], ["List", 1, 1]]
+```
+
+A variable of type `color` is read in sRGB, and `run()` writes back the
+color of the body in its own space, with machine numbers. The body must
+assign it a color on every path: a write of a value that can be the color
+read at the start of the call declines, since the interpreter keeps that
+color in its own space.
+
+```js
+ce.declare("tint", "color");
+ce.assign("tint", ce.box(["Rgb", 0, 0, 0]));
+const fade = compile(ce.box(["Function",
+  ["Assign", "tint", ["Rgb255", ["Divide", "t", 16], 10, 20]],
+  ["Typed", "t", "'real'"]]));
+
+fade.run(40);                    // ➔ NaN
+ce.box("tint").evaluate().json;
+// ➔ ["Rgb", 0.00980392156862745, 0.0392156862745098, 0.0784313725490196]
 ```
 
 A user function that the body calls can read and assign a variable of a
@@ -2128,7 +2146,10 @@ construction of an array, never in a loop. It fetches each stale array that
 it can reach: a parameter, a name it reads, an array that a value of a name
 holds, and an array that it made or read again from a name during the call.
 A stale array that the code cannot reach stays stale, so its cells are not
-read back. When no array of the engine is stale, each check is one test.
+read back. Code that reads, stores and swaps no cell (it only passes an
+array to a function of the host, or returns it) checks no array: the array
+stays stale until the next access of its cells. When no array of the engine
+is stale, each check is one test.
 
 ```js
 const device = new Uint8Array([1, 2, 3, 4]);
