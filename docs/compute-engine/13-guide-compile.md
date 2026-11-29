@@ -1113,6 +1113,18 @@ const dot = compile(ce.box(["Dot", "L", "K"]));
 dot.run({ L: [1, 2], K: [3, 4] });     // ➔ 11
 ```
 
+An `If` or a `Which` whose condition is a list selects at each position, and
+compares the length of the condition with the length of each list among its
+branches:
+
+```js
+ce.declare("N", "list<real>");
+const pick = compile(ce.box(["If", ["Greater", "N", 0], "L", 0]));
+pick.run({ N: [1, -1], L: [5, 6] });      // ➔ [5, 0]
+pick.run({ N: [1, -1, 1], L: [1, 2] });
+// throws RangeError: incompatible-dimensions: lists of lengths 3 and 2
+```
+
 Lists whose lengths the compiler proves equal (the same input, two stated
 lengths) are not compared. The GLSL and interval targets compare no length:
 there, the result for lists of two lengths is unspecified.
@@ -1212,6 +1224,25 @@ prefixes.run({ n: 3 });                                // ➔ [[1], [1, 2], [1, 
 
 const more = compile(ce.box(["Append", "g", ["Range", 1, "n"]]));
 more.run({ g: [[1, 2, 3], [4]], n: 2 });               // ➔ [[1, 2, 3], [4], [1, 2]]
+```
+
+A tuple input whose parts are lists of numbers can be read at an index known
+only at run time; out of range the row is absent, so its `Length` is `NaN`. A
+`Fold` or a `Reduce` can carry a tuple of a number and a list:
+
+```js
+ce.declare("T", "tuple<list<integer>, list<integer>>");
+ce.declare("k", "integer");
+const len = compile(ce.box(["Length", ["At", "T", "k"]]));
+len.run({ T: [[1, 2], [3]], k: 1 });                   // ➔ 2
+len.run({ T: [[1, 2], [3]], k: 3 });                   // ➔ NaN
+
+ce.declare("P", "list<integer>");
+const sums = compile(ce.box(["Fold",
+  ["Function", ["Tuple", ["Add", ["At", "a", 1], "b"],
+    ["Append", ["At", "a", 2], "b"]], "a", "b"],
+  ["Tuple", 0, "P"], ["Range", 1, "n"]]));
+sums.run({ P: [1, 2], n: 4 });                         // ➔ [10, [1, 2, 1, 2, 3, 4]]
 ```
 
 `Transpose`, `MatrixMultiply` and `Trace` read a list that the program
@@ -1319,6 +1350,32 @@ const table = ["Tabulate", ["Function", ["Multiply", "i", "j"], "i", "j"], "n", 
 compile(ce.box(["Sum", table])).success;         // ➔ false
 compile(ce.box(["Max", table])).run({ n: 2 });   // ➔ 6
 ```
+
+The operations that `evaluate()` computes element by element compile for
+matrices of run-time size: `M + A`, `M - A`, `M / A`, a matrix with a number
+(`2M`, `M / 2`, `M + 1`), `-M`, and a function of one argument such as
+`Sin(M)`. Two matrices are compared once for their number of rows and once
+for the length of their rows. The result is a matrix that the operators above
+read:
+
+```js
+compile(ce.box(["Add", "M", ["Multiply", 2, "M"]])).run({ M });
+// ➔ [[3, 6, 9], [12, 15, 18]]
+compile(ce.box(["Transpose", ["Add", "M", 1]])).run({ M });
+// ➔ [[2, 5], [3, 6], [4, 7]]
+
+const sum = compile(ce.box(["Add", "M", "A"]));
+sum.run({ M, A: [[1, 1, 1], [2, 2, 2]] });   // ➔ [[2, 3, 4], [6, 7, 8]]
+sum.run({ M, A: [[1, 0], [0, 1]] });
+// throws RangeError: incompatible-dimensions: lists of lengths 2 and 3
+```
+
+`Multiply` of two matrices is the matrix product in `evaluate()`, and a
+power of a matrix is the matrix power: write `MatrixMultiply` and
+`MatrixPower` to compile them. `Multiply(M, A)` and a matrix with a flat list
+(`M + L`) decline. A comparison of two matrices (`M < A`) compiles element
+by element: `run()` returns the matrix of booleans, but the operators above
+do not read it.
 
 A matrix of a stated size, such as `matrix<real^2x3>`, compiles as before:
 its sums are written out, and a length is compared only beside an operand

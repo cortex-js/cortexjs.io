@@ -2841,6 +2841,71 @@ a value, or a function defined by clauses. An expression boxed before the
 extension keeps the old definition. The third argument can also be
 `{ scope, extend }`; a scope alone as the third argument works as before.
 
+**A patch that replaces `evaluate` and compiling.** Such a definition is no
+longer the library's, so `compile()` calls its `evaluate` as a function of the
+host. The field `compile` of the patch keeps the library lowering:
+
+- `compile: 'inherit'` says that the new `evaluate` agrees with every call that
+  the library lowering compiles. The calls compile as before.
+- `compile: handler` receives the lowering of the extended definition as
+  `context.inherited`. A handler that returns `undefined` keeps the library
+  lowering of that call.
+
+```js
+const beta = ce.lookupDefinition("Beta").operator.evaluate;
+ce.declare("Beta", {
+  // 0 at a pole of Beta, the library value elsewhere
+  evaluate: (ops, options) =>
+    ops[0].is(0) ? ce.number(0) : beta(ops, options),
+  compile: "inherit",
+}, { extend: true });
+compile(ce.box(["Beta", "s", "a"])).code;  // ➔ "_SYS.ir.beta(_.s, _.a)"
+
+const zeta = ce.lookupDefinition("Zeta").operator.evaluate;
+ce.declare("Zeta", {
+  evaluate: zeta,
+  // change the two-operand calls only
+  compile: (args, compile, context) =>
+    args.length === 2
+      ? ce.function("HurwitzZeta", [args[0], args[1]])
+      : context.inherited?.(args, compile, context),
+}, { extend: true });
+compile(ce.box(["Zeta", "s"])).code;       // ➔ "_SYS.ir.zeta(_.s)"
+compile(ce.box(["Zeta", "s", "a"])).code;  // ➔ "_SYS.ir.hurwitzzeta(_.s, _.a)"
+```
+
+A patch that replaces `evaluate` and has no `compile` field does not compile
+its calls. `'inherit'` on an operator that extends no library definition and
+has no `compile` handler does not compile them either. Any other value of
+`compile` throws. `D` and the canonical simplifications still treat the
+operator as one of yours, not the library's.
+
+**A residue without the value: `evaluateMod`.** An operator definition can
+give `evaluateMod(ops, modulus, context)`. It returns the residue of a call in
+`[0, modulus)` as a `bigint`, or `undefined` to decline. `ops` are canonical
+and not evaluated. `Mod(x, m)` calls it before `x` is evaluated when `m` is an
+exact integer `>= 2` and the call is not under `.N()`. `PowerMod(a, e, m)`
+calls it for its base `a`. `context.mod(y)` gives the residue of an operand,
+through its own `evaluateMod` when it has one. `Add`, `Multiply`, `Negate`,
+`Subtract` and `Power` (positive integer exponent) have an `evaluateMod`, so an
+operand whose value is too large to compute can still be reduced:
+
+```js
+ce.declare("Huge", {
+  signature: "(integer) -> integer",
+  evaluate: () => { throw new Error("too big"); },
+  // a stand-in: the residue of Huge(n) is that of n
+  evaluateMod: ([n], m) => Number.isInteger(n.re) ? BigInt(n.re) % m : undefined,
+});
+ce.box(["Mod", ["Huge", 10], 7]).evaluate();                             // ➔ 3
+ce.box(["Mod", ["Add", ["Multiply", 2, ["Huge", 5]], 3], 97]).evaluate(); // ➔ 13
+ce.box(["PowerMod", ["Huge", 3], 100, 7]).evaluate();                    // ➔ 4
+```
+
+The interpreter reads `evaluateMod`; compiled code does not. A patch with
+`{ extend: true }` that replaces `evaluate` drops the old `evaluateMod`,
+unless it gives its own.
+
 The standard functions are in a `system` scope, so a new declaration in the
 `global` scope or a child scope replaces the original declaration.
 
