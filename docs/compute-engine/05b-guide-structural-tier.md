@@ -708,3 +708,29 @@ A contained parse does not narrow a symbol declared in an **outer** scope:
 parsing and boxing change no definition, also an inferred one. So
 `narrowings()` has nothing to report after a parse. The type that the parse
 requires of such a symbol is kept with the expression.
+
+## Prepared Document Revisions
+
+A revision returned by Document preparation gives you the parsed row in
+`rawRows`, the checked definition in `definitions`, and the binding scope in
+`scope`. For a definition, `rawBody` gives the body after the host's lowering
+and before canonicalization. The checked body of a function definition
+already binds its parameters. Structural boxing in the revision's scope
+expands its macros and retains ordinary function calls.
+
+Use a boxed expression while the revision that supplied its bindings is open.
+After a source edit, read the new revision's row and box it in the new scope.
+A dependency can change what a row means even when the row's text is the same.
+You can retain source MathJSON as syntax and prepare it again.
+
+When you pass `typePolicy` to `prepare()`, the revision reports accepted
+type annotations in `promotedContracts`. A proposal is declined if it would
+give a previously valid formula the static type `error`. Independent proposals
+can still be accepted in the same revision.
+
+A field definition exposes its generated callable as `fieldHelper` and its
+argument order as `fieldParameters`. CE gives each generated field binding a
+distinct name within the engine. Treat the name as opaque and resolve it in
+that revision's scope. If a cached MathJSON expression contains a helper
+absent from the new revision's field definitions, rebuild the expression
+from the new revision before using it.

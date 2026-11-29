@@ -139,7 +139,9 @@ the string as UTF-16 code units, not as characters, so the `TypeError` names
 the binding and says so. A binding whose type admits a string (`string`,
 `indexed_collection<character>`) is not refused. These entry checks are on by
 default; `compile(expr, { entryChecks: false })` turns them off, for a caller
-that validates its own inputs.
+that validates its own inputs. A mutable array input (`array<T>`) must belong to
+the engine that compiled the expression. The array check still runs with
+`entryChecks: false`.
 
 ```javascript
 ce.declare('L', 'list<number>');
@@ -283,7 +285,9 @@ not of `sysHelpers`. The options give the runtime the state it cannot read from 
 A seeded program gives the same values interpreted, with `run()` and from the
 stored code. A name that holds draws over literals under a number as the seed,
 such as `a := WithRandomSeed(7, RandomChoice([0, 1), 3))`, compiles as its
-value, a constant list, also on `glsl`; a seeded value that reads another name
+value, a constant list, also on `glsl` and `interval-js`; so does a sum,
+difference, product or quotient of numbers and such values, such as
+`2·WithRandomSeed(7, RandomChoice([0, 1), 3)) - 1`. A seeded value that reads another name
 or calls a user function declines. A `vars` entry that is not a read of the inputs object (for
 example `vars: { c: 'Math.PI' }`) is copied into the code as text, so the
 name it reads must exist where the code runs.
@@ -550,15 +554,16 @@ carries `runtimeVersion` for them, as a `javascript` result does.
 ### Parallel Loops: `runAsync()`
 
 A `parallel for` loop (`ParallelLoop` in MathJSON) says that its passes are
-independent. On `javascript` it compiles as a `for` loop: the passes run in
-order on the calling thread, and give the interpreter's values. The body may
+independent. On all compilation targets it can compile as a `for` loop.
+The passes run in order under the target's usual loop and body limits. The body may
 change a variable declared outside the loop only with `+=` (`AddTo`). The
 compilation declines (`success: false`, and `run()` evaluates the program
 with the interpreter) when the body assigns such a variable another way, when
 it has a `break` or a `continue` of the loop itself (one of an inner loop is
 allowed), and when the program draws a random number or sets a random seed:
 the interpreter runs each pass in a random frame of its own, which compiled
-code does not have. On `glsl` and `interval-js` it declines.
+code does not have. GLSL and `interval-js` support scalar reductions such
+as `parallel for k in 1..4 { s += k * x }`.
 
 ```javascript
 ce.declare('H', 'list<integer>');
@@ -590,27 +595,42 @@ add: to numbers (`s += e`) and to the elements of a list declared outside the
 loop (`L[i] += e`), with no other read of them. The passes are split into one
 range per worker, and the calling thread adds the partial sums in order. An
 integer accumulator gets the value of `run()`; a real one can differ from it
-in the last digits (the terms are added in another grouping). A loop that
-does not qualify, and one of fewer passes than `options.minPasses` (default
-20,000), runs in order on the calling thread. `options.onLoop` reports where
-each loop ran, and `willParallelize()` says whether a loop would go to the
-pool now:
+in the last digits (the terms are added in another grouping). By default,
+`runAsync()` estimates which route is faster. It accounts for the work per
+pass, the data copied, and whether the pool or kernel needs to start, then
+learns from completed runs at comparable sizes. Pass a positive
+`options.minPasses` to select by pass count. `options.onLoop` reports where
+each eligible loop ran. For an automatic decision, `dispatch.warmth` describes
+startup state and `dispatch.basis` says whether the engine used an estimate,
+a measurement, or a sample of the other route. `willParallelize()` checks
+eligibility and pool availability. Supply a pass count to get an estimate
+without input sizes. Read `parallelLoopFallbacks` for compile-time reasons, such as
+`'accumulator-dependency'` or `'unsupported-position'`.
 
 ```javascript
 ce.workers = pool;
 const routes = [];
 await count.runAsync(
   { H: [0, 0, 0], n: 30000 },
-  { onLoop: (r) => routes.push(r) }
+  { minPasses: 20000, onLoop: (r) => routes.push(r) }
 );                          // ➔ [10000, 10000, 10000]
 routes;                     // ➔ [{ passes: 30000, route: 'pool' }]
 count.willParallelize();    // ➔ true
 ```
 
-A worker stops at the deadline of a `ce.withTimeLimit()` around the call of
-`runAsync()`, and the promise then rejects with its `CancellationError`. An
-error of a pass rejects with the error that `run()` gives. Do not change
+When the deadline of a `ce.withTimeLimit()` around `runAsync()` expires, the
+promise rejects with that frame's `CancellationError`. The pool can give a
+running worker a grace period to stop before replacing it. An error of a
+pass rejects with the error that `run()` gives. Do not change
 `inputs` until the promise settles: the program reads them after it waits.
+
+JavaScript also compiles an eager numeric comprehension such as
+`[k^2 parallel for k in 1..n]`. The supported form has one unguarded
+clause that binds one name and a pure real scalar body. `run()`
+evaluates it in order. If the comprehension qualifies for the pool,
+`runAsync()` builds consecutive output slices on workers and joins them
+in domain order. `onLoop`, `willParallelize()` and `minPasses` apply to
+these comprehensions too.
 
 ### Limiting Loops: `iterationBudget`
 
@@ -652,10 +672,10 @@ and emitted as a literal instead of being lowered structurally:
 
 ```javascript
 compile(ce.parse("\\sum_{n=1}^{10} n^2 + x")).code
-// ➔ "(() => {\n  return (_.x + 385);\n})()"
+// ➔ "(_.x + 385)"
 
 compile(ce.parse("\\sqrt{2} x")).code
-// ➔ "(() => {\n  return (1.4142135623730951 * _.x);\n})()"
+// ➔ "(1.4142135623730951 * _.x)"
 ```
 
 Numbers and booleans fold. A constant collection does not fold in 0.194.0:
@@ -770,6 +790,18 @@ r.run([3, 4])      // ➔ [3, 4], from the interpreter, which applies the functi
 
 Declare the parameter to compile the function: `(v: list<real>) ↦ Norm(v)`
 compiles and gives `5` for `[3, 4]`.
+
+When every use in the body requires a matrix, the parameter is read as a
+matrix of real numbers whose size is known at run time, on `javascript`:
+
+```javascript
+const det = compile(ce.box(['Function', ['Determinant', 'A'], 'A']));
+det.success                 // ➔ true
+det.run([[1, 2], [3, 4]])   // ➔ -2
+```
+
+A use that also accepts a list or a number, such as `A ↦ Trace(A)`, declines:
+declare the parameter, as `(A: matrix<real>) ↦ Trace(A)`.
 
 An input with no declared type has the type that the compiled expression
 requires of it: in `x + 1`, `x` is a `number`, and `freeSymbolTypes` reports
@@ -937,6 +969,18 @@ compile(expr, { inputs: { x: "real" } }).run({ x: 3 });
 // ➔ 9: `x` is an input in the expression and in the body of `g`
 ```
 
+The option also supplies the types of free names in an assigned expression.
+Here the coefficients are read through the stored list `C`.
+
+```js
+ce.assign("C", ce.parse("[c_1,c_2,c_3]"));
+const polynomial = ce.parse(String.raw`\sum_{i=0}^{2}C[i+1]x^{i}`);
+const inputs = { x: "real", c_1: "real", c_2: "real", c_3: "real" };
+
+compile(polynomial, { inputs }).run({ x: 2, c_1: 1, c_2: 1, c_3: 1 });
+// ➔ 7
+```
+
 The given type wins over a declaration and over a stored value, for that
 compilation only:
 
@@ -1016,7 +1060,7 @@ ce.declare("x", "real");
 ce.declare("L", "list<real>");
 
 const f = compile(ce.parse("x > 0"));
-f.code;      // ➔ "(() => {\n  return (0 < _.x);\n})()"
+f.code;      // ➔ "(0 < _.x)"
 f.run({});   // ➔ false: undefined result, x is left out
              //   (the interpreter has no value for x > 0)
 
@@ -1124,7 +1168,9 @@ each element is a list of integers or reals, of a length known only at run
 time, gives an array of arrays. Every reader above reads it, a local, an
 `If` or a `Coalesce` can hold it, a user function can return it, a `Loop`, a
 `Fold` or a `Reduce` can carry it, and as the result `run()` returns the
-arrays:
+arrays. A function declared to return a matrix such as `matrix<real>` must
+produce rows of a uniform width that the compiler can prove. Use
+`list<list<real>>` for a result whose row lengths can differ.
 
 ```js
 ce.declare("n", "integer");
@@ -1250,6 +1296,30 @@ compile(ce.box(["Determinant", "M"])).run({ M });
 compile(ce.box(["RowReduce", "M"])).success;               // ➔ false
 ```
 
+`Sum` and `Product` of a matrix give the list of the sums and of the products
+of its columns, as `evaluate()` does (it adds the rows element by element).
+`Max` and `Min` give one number, the largest and the smallest element:
+
+```js
+compile(ce.box(["Sum", "M"])).run({ M });       // ➔ [5, 7, 9]
+compile(ce.box(["Product", "M"])).run({ M });   // ➔ [4, 10, 18]
+compile(ce.box(["Max", "M"])).run({ M });       // ➔ 6
+compile(ce.box(["Map", ["Function", ["Sum", "r"], "r"], "M"])).run({ M });
+// ➔ [6, 15], the sum of each row
+```
+
+For a list with no row, `evaluate()` gives the number `0` for `Sum` and not a
+list. So `Sum` and `Product` compile only for a matrix that has a row: an input
+or a parameter with a matrix type, or a matrix with a stated number of rows.
+They decline for a table whose number of rows is known only at run time:
+
+```js
+// `n` is declared `integer` above.
+const table = ["Tabulate", ["Function", ["Multiply", "i", "j"], "i", "j"], "n", 3];
+compile(ce.box(["Sum", table])).success;         // ➔ false
+compile(ce.box(["Max", table])).run({ n: 2 });   // ➔ 6
+```
+
 A matrix of a stated size, such as `matrix<real^2x3>`, compiles as before:
 its sums are written out, and a length is compared only beside an operand
 whose length is known at run time. A matrix with one stated dimension, and a
@@ -1332,12 +1402,7 @@ compile(ce.box(['Unique', 'L'])).run({ L: ['pear', 'fig', 'apple', 'fig'] });
 compile(ce.box(['Max', 'L'])).success;                        // ➔ false
 ```
 
-`ColorToString(c)` and `ColorToString(c, format)` with a literal format
-compile to `javascript` when `c` is a color constructor (`Rgb`, `Hsl`,
-`Hsv`, `Oklab`, `Oklch`), a name whose value is one, a conversion of one to
-its own space (`AsRgb(Rgb(…))`) or a tuple of three numbers, and give the
-interpreter's string. Another color (`ColorMix`, a conversion to another
-space) does not compile.
+`ColorToString` compiles to `javascript`: see "Colors" below.
 
 `RangeOf` and `At` of a string, an order of a character and a string, and `String`
 of a number do not compile, and no string compiles to `glsl` or `interval-js`. Code with a
@@ -1368,6 +1433,78 @@ compile(ce.box(['PadStart', 's', 'n', { str: '0' }])).run({ s: '7', n: -1 });
 
 The integer operations `Mod` and `GCD` compile, and compute with doubles: an
 operand beyond the safe integer range (±2^53) is not checked.
+
+### Colors
+
+A compiled color has the color space of the interpreter's value and an
+alpha. On `javascript` a color result is the object
+`{space, c0, c1, c2, alpha}`, in the space of the expression (`rgb`, `hsl`,
+`hsv`, `oklab` or `oklch`), with `alpha` `undefined` for an opaque color:
+
+```js
+ce.declare('x', 'real');
+compile(ce.box(['Rgb', 'x', 0.5, 0.2, 0.5])).run({ x: 0.3 });
+// ➔ { space: "rgb", c0: 0.3, c1: 0.5, c2: 0.2, alpha: 0.5 }
+```
+
+Inside the code a color is four numbers, so a color that is made, converted,
+compared or read in one function allocates nothing. The conversions among
+sRGB, OKLab and OKLCh, `ColorMix` and `ColorDelta` give the interpreter's
+numbers. An `If` or a `Which` whose arms are colors of two spaces gives the
+same color in OKLCh (`space: "oklch"`), where the interpreter gives the arm
+taken in its own space.
+
+On `glsl` a color is a `vec4` of its three channels and its alpha, and the
+compile result names the space of a color result in `resultColorSpace`. Wrap
+the expression in `AsRgb(…)` to get sRGB:
+
+```js
+compile(ce.box(['AsRgb', ['Rgb', 'x', 0.5, 0.2, 0.5]]), { to: 'glsl' }).code;
+// ➔ "vec4(x, 0.5, 0.2, 0.5)"
+```
+
+**A color input.** A name declared `color` with no value, or named in
+`inputs: { tint: 'color' }`, is an input. On `javascript` pass the object of
+a result, in any of the five spaces; the code converts it to sRGB once:
+
+```js
+ce.declare('tint', 'color');
+const shade = compile(ce.box(['ColorMix', ['Rgb', 'x', 0.3, 0.7], 'tint']));
+shade.freeSymbolTypes.tint.lowered;   // ➔ "color"
+shade.run({ x: 0.5, tint: { space: 'hsl', c0: 30, c1: 1, c2: 0.5 } });
+// ➔ { space: "oklch", c0: 0.6278…, c1: 0.1724…, c2: 358.67…, alpha: undefined }
+```
+
+An `alpha` that is absent or `undefined` is 1; a value that is not a color
+object throws a `TypeError`. Code with a color input has no batch form
+(`broadcast()` throws). On `glsl` the input is a `vec4` uniform
+(`lowered: "vec4"`) of the sRGB channels and the alpha: read the fields `r`,
+`g`, `b` and `alpha` of the color in the interpreter, and bind them.
+
+The host chooses the space of an input, so the operators whose value depends
+on the space a color is written in do not compile on an input: `AsHsv`,
+`AsHsl`, `ColorToString`, `GamutMap`, the field `hex`, and a call of a
+function of the host. Convert first: `AsRgb(tint).hex` compiles.
+
+A user function can take a color parameter, declared `color` or with no type,
+and return a color. A color given to a function of the host is the color the
+interpreter passes (`Rgb(…)` for an sRGB color).
+
+`ColorToString(c)` and `ColorToString(c, format)` with a literal format
+compile to `javascript` for a color whose space is known when the code is
+compiled, and give the interpreter's string:
+
+```js
+compile(ce.box(['ColorToString',
+  ['ColorMix', ['Rgb', 'x', 0, 0], ['Oklch', 0.5, 0.1, 30]]])).run({ x: 0.4 });
+// ➔ "#7d2b22"
+```
+
+Not compiled: `ColorToString` of an `If` of colors of two spaces or of an
+input, `ColorToColorspace` of a color whose alpha is known only at run time
+(its tuple has three or four elements), a list of colors as an input or on
+`glsl`, `ColorFromColorspace`, and colors in `interval-js` and in the
+`bigint` mode.
 
 ### Rows of Different Lengths: `Chunk` and `Partition`
 
@@ -1454,6 +1591,33 @@ console.log(compile("\\sqrt{6\\sum^{100}_{n=1}\\frac{1}{n^2}}").run());
 // ➔ 3.1320...
 ```
 
+### Integrating a Fixed-Length List
+
+The JavaScript compiler can integrate a short, fixed-length list of real-valued
+expressions over real bounds. It returns one integral per list element.
+
+```javascript
+const integrals = compile(ce.parse(String.raw`\int_{0}^{a}[x,2x,x^2]\,dx`), {
+  inputs: { a: 'real' },
+});
+integrals.run({ a: 2 }); // [2, 4, 2.6666666666666665]
+```
+
+An integrand that is a list of a length known only when the code runs, such as
+an expression that maps over an input of type `list<real>`, compiles to one
+integral per element of that list. Each node of the integrand that is a list
+and reads the variable must work element by element: arithmetic and the other
+functions that map over a list, `If` and `Which` with scalar conditions, and a
+nested integral. Lists of different lengths throw.
+
+```javascript
+const perElement = compile(
+  ce.parse(String.raw`\int_{0}^{1}\frac{x}{\mathrm{ElementMax}(E, x)}\,dx`),
+  { inputs: { E: 'list<real>' } }
+);
+perElement.run({ E: [0.5, 2] }); // [0.75, 0.25]
+```
+
 ### Lambda Expressions
 
 A lambda expression uses $\mapsto$ (`\mapsto`) to explicitly declare
@@ -1509,6 +1673,28 @@ argument, write `Coalesce` in the call: `g(Coalesce(At(L, 100), 2))` gives `3`.
 Lambdas are useful when the variable name is user-specified rather than assumed
 by convention. A lambda like `\theta \mapsto 1 + \cos(\theta)` makes the
 parameter explicit, avoiding ambiguity.
+
+A lambda that reads another variable compiles when the variable has a value,
+which the compiled code then holds, or when its name is in the `inputs`
+option. On the `javascript` target, pass the values of the inputs in an
+object after the arguments:
+
+```js
+const f = ce.parse("x \\mapsto a x");
+
+compile(f).success;
+// ➔ false: `a` has no value, and `run()` takes only the arguments
+
+const g = compile(f, { inputs: { a: "real" } });
+g.run(3, { a: 2 });
+// ➔ 6
+```
+
+A function that a block or another function made holds the values of the
+local variables that it reads, when the block assigns each of them only where
+it declares it. In Epsil, after `let f = do { let k = 6; (x) => x + k }`,
+`compile(f).run(1)` is `7`. A variable that the block assigns again, and the
+variable of a loop, do not compile; give them in `inputs`.
 
 **Declared parameter types are checked when compiling, not when running.** A
 call of a user function compiles only when the static type of each argument
@@ -1569,9 +1755,9 @@ evaluates them:
 
 - a partial application or a curried call: `Apply(f, 1)` with `f` a function
   of two parameters, or `Apply(Apply(f, 1), u)`;
-- a function passed as an argument to a user function, for example
-  `h(x ↦ x + u)`, and a function with a parameter declared with a function
-  type, for example `h = (g: function) ↦ g(1)`;
+- a function passed as an argument to a user function that calls it, for
+  example `h(x ↦ x + u)`, and a function with a parameter declared with a
+  function type, for example `h = (g: function) ↦ g(1)`;
 - a call whose value is a function: with `mk = a ↦ (x ↦ x + a)`,
   `Apply(mk(1), u)`;
 - a call of a function stored in a local of a block that is assigned more than
@@ -1579,6 +1765,30 @@ evaluates them:
 - a function literal applied to itself, `Apply(f, f, L)` with
   `f = (self, t) ↦ …self(self, Rest(t))…`: the argument `self` is a function
   passed as an argument.
+
+On JavaScript, a function given to a function that you declared with an
+`evaluate` handler compiles. The handler receives the function, as it does
+from the interpreter. The function can be a name, a user function or a
+function literal, and it can go through a parameter of no stated type or of
+type `any` of a user function that passes it on:
+
+```js
+ce.declare("applyAt", {
+  signature: "(any, real) -> real",
+  evaluate: ([f, x]) => ce.box(["Apply", f, x]).evaluate(),
+});
+ce.declare("u", "real");
+ce.assign("sq", ce.parse("t \\mapsto t^2"));
+ce.assign("viaHost", ce.box(["Function", ["applyAt", "f", "x"], "f", "x"]));
+
+compile(ce.box(["applyAt", "sq", "u"])).run({ u: 3 });   // ➔ 9
+compile(ce.box(["viaHost", "sq", "u"])).run({ u: 3 });   // ➔ 9
+```
+
+The engine evaluates the function when the handler calls it, so the function
+can read only the names that the engine holds. A function that reads an input
+of the compiled expression or a parameter of the compiled function, such as
+`t ↦ t + u` here, does not compile.
 
 A recursive function compiles when it is defined by name with a declared
 signature; on JavaScript it is a recursive JavaScript function:
@@ -1739,11 +1949,23 @@ the interpreter gives it: a value of a named tuple type `Figure` is
 `["Range", 1, 3]` or a `Map` over a list, reaches the function as the `List`
 of its elements in the interpreter, and the compiled code passes the same
 `List`; such a list compiles when its length is known when the code is
-compiled. A color, a value that holds a color, a collection inside a list
+compiled. A color is the color that the interpreter passes, of the space it
+is written in. A color that can be of two spaces (an `If` of an `Rgb` and an
+`Hsv`), a color input, a list of colors, a collection inside a list
 (`[1..3]`, which the interpreter passes as `["List", ["Range", 1, 3, 1]]`),
 a list of a length known only at run time (`Range(1, n)`, a `Filter`)
 and a list whose elements have an effect (a `Map` whose function draws a
 random number or calls a function of the host) as an argument decline. The
+interpreter calls the constructor function of a declared type
+(`function E(kind: string, bad: list<string>) -> E`) as a function of the
+host too, so it lists the arguments of that function in the same way. A
+value of the type given to a function of the host compiles when it holds
+`[]`, a lazy list of a known length, or the result of a `Filter` whose
+predicate has no effect: `hostDraw(E("c", filter(xs, s => s != "x")))`
+passes the record with the `List` of the kept elements. When that `Filter`
+keeps more than `ce.maxCollectionSize` elements (10,000 by default), the
+interpreter keeps the `Filter` in the record, and the compiled code passes
+the `List`. The
 result type must be `real`, `integer`, `boolean` or `nothing`: with the
 signature `(real) -> any`, the call declines. A value `nothing` can only be
 the value of the compiled function, also through a function of the program
@@ -1802,8 +2024,8 @@ function that calls the host.
 
 A [mutable array](/compute-engine/guides/types/#mutable-arrays) whose cells
 are stored in a typed array compiles to JavaScript: the cell type is a
-bounded integer type such as `integer<0..255>`, `real`, or a tuple of four
-bytes. The compiled code reads and writes the cells of the engine's array,
+bounded integer type such as `integer<0..255>`, `real`, a tuple of four
+bytes, or `color`. The compiled code reads and writes the cells of the engine's array,
 with no copy when `run()` starts or returns. The interpreter, the compiled
 code and the host program share one typed array.
 
@@ -1842,6 +2064,26 @@ sum.run(pixels);   // ➔ 200
 sum.run([1, 2]);   // throws a TypeError: not an array of the engine
 ```
 
+An array that the host marked stale (`markStale(fetch)`) gets its fetch
+called before the code reads or stores its cells. The code checks when
+`run()` starts, after each call of a function of the host and after each
+construction of an array, never in a loop. It fetches each stale array that
+it can reach: a parameter, a name it reads, an array that a value of a name
+holds, and an array that it made or read again from a name during the call.
+A stale array that the code cannot reach stays stale, so its cells are not
+read back. When no array of the engine is stale, each check is one test.
+
+```js
+const device = new Uint8Array([1, 2, 3, 4]);
+pixels.markStale((a) => a.cells.set(device));
+sum.run(pixels);   // ➔ 3: the fetch ran once, at the start of run()
+```
+
+An array of a named tuple type keeps the field order and byte ranges from
+its construction. If the type is redefined with a different layout, a
+compiled function expecting the original layout refuses the new array.
+Swapping two arrays also requires compatible cell layouts.
+
 A store compiles too: `["Assign", ["At", "screen", "k"], "v"]`, `a[i] = v`
 in Epsil. A function that only stores gives `NaN` (the value `Nothing`):
 
@@ -1853,6 +2095,13 @@ const fill = compile(ce.box(["Function",
 fill.run(1, 9);    // ➔ NaN
 ce.box("screen").evaluate().cells;  // ➔ Uint8Array [9, 6, 7, 8]
 ```
+
+A compiled store in an `array<color>` writes the four bytes that the
+interpreter writes, and a compiled read gives the interpreter's color. A
+field of a cell (`a[i].r`) is one byte read; a copy of a cell (`a[j] = a[i]`)
+copies the four bytes; a test against a constant color (`a[i] == live`)
+compares the bytes. A store of a color that can be of two spaces at run time
+(an `If` of an `Rgb` and an `Hsl`) declines: convert each arm with `asRgb`.
 
 Compiled code and the interpreter differ in two cases, which the
 interpreter reports as errors:
@@ -1887,6 +2136,21 @@ console.log(x, y);
 This is particularly useful for parametric curves. Both `Tuple` and `List`
 expressions compile to arrays.
 
+JavaScript accepts a named tuple of two to four real or integer fields
+as an object keyed by its field names. You can pass a compiled result of
+the same type directly as the input value.
+
+```javascript
+executeEpsil(ce, 'type Point = tuple<x: real, y: real>');
+ce.declare('p', 'Point');
+
+const readX = compile(ce.box(['Field', 'p', "'x'"]));
+readX.run({ p: { x: 3, y: 4 } }); // ➔ 3
+readX.freeSymbolTypes.p.lowered;   // ➔ "record"
+```
+
+Use `run()` for each value when the input is a named tuple.
+
 On JavaScript, an input can be a tuple whose parts are strings and numbers,
 such as `tuple<string, integer>`. The host passes an array, and the compiled
 code reads each part at a constant index: `At(T, 1)`, `At(T, -1)`, or
@@ -1910,6 +2174,74 @@ Any other read of such a tuple (`T` as a whole, `Length(T)`, `T[n]` at an index
 known only at run time, an argument of a function) declines, and so does the
 input on GLSL, in the interval mode and in the `bigint` mode.
 
+A JavaScript callback can return a captured list of named tuples with empty
+list fields. The declared field type supplies the element type of the empty
+list, even when the tuple is nested. In this example, `options` stays an empty
+array in the result.
+
+```javascript
+executeEpsil(ce, `type Leaf = tuple<geom: list, options: list<real>>
+type Group = tuple<parts: list>
+let leaf = Leaf([1], [])
+let figure = Group([leaf])
+let frame = (t: real) => figure`);
+
+const frame = compile(ce.box('frame').evaluate(), { to: 'javascript' });
+frame.run(0); // ➔ { parts: [{ geom: [1], options: [] }] }
+```
+
+### Tagged Results from Host Operators
+
+A host operator's `compile` handler can return a dictionary expression with a
+literal string `__tag`. JavaScript returns an object with the declared keys
+and values. A result list or comprehension can return an array of these
+objects, including fields whose list lengths vary at run time.
+
+```javascript
+ce.declare('HostSeries', {
+  signature: '(list<real>) -> expression',
+  compile: ([values]) =>
+    ce.function('Dictionary', [
+      ce.function('Tuple', [ce.string('__tag'), ce.string('series')]),
+      ce.function('Tuple', [ce.string('values'), values]),
+    ]),
+});
+ce.declare('n', 'integer');
+const series = compile(
+  ce.expr(['HostSeries', ['Take', ['List', 1, 2, 3], 'n']]),
+  { fallback: false }
+);
+series.run({ n: 2 }); // ➔ { __tag: 'series', values: [1, 2] }
+```
+
+The host owns the tag, field names, and operand conversion. The dictionary
+is an ordinary record, so the program can also read it:
+`Length(At(HostSeries(Take([1, 2, 3], n)), "values"))` gives `2` at `n = 2`.
+Field ranks are known at compile time; a field of rank 2 whose inner length
+is known only at run time declines. A tagged dictionary with the keys `re`
+and `im` declines, as the result would read it as a complex number.
+
+### Lists of Records
+
+On JavaScript a list of records of one type compiles, and `run()` returns
+an array of objects:
+
+```javascript
+executeEpsil(ce, `type P = tuple<k: integer, x: real>
+function points(t: real) { [P(k, t * k) for k in 1..3] }
+function total(t: real) { let ps = points(t); ps[1].x + ps[3].x + length(ps) }`);
+ce.declare('t', 'real');
+compile(ce.box(['points', 't'])).run({ t: 2 });
+// ➔ [{ k: 1, x: 2 }, { k: 2, x: 4 }, { k: 3, x: 6 }]
+compile(ce.box(['total', 't'])).run({ t: 2 }); // ➔ 11
+```
+
+A comprehension, a filter and a literal list of records make one. The
+program reads it with an index, `length`, a loop or a `map` over it, passes
+it to a function and returns it, and a record can hold it in a field.
+`isMissing(ps[i])`, `ps[i] ?? p0` and `ps[i]?!` decline when `i` can be out
+of range, and so does a list of lists of records.
+
 ### Dictionary Expressions
 
 On JavaScript a dictionary literal compiles, and `run()` returns an object
@@ -1930,11 +2262,41 @@ console.log(f.run({ t: 0 }));
 A read of a key, `d.x` or `d["x"]` in Epsil (`["At", d, "'x'"]`), compiles.
 A key that the dictionary does not have, an index that is not a key
 (`d[1]`), and other operations on a dictionary (`Length`, `Keys`,
-arithmetic) do not compile, and the interpreter computes them. A function
+arithmetic) do not compile, and the interpreter computes them. One
+exception: a loop over the keys of a dictionary literal, `for k in keys(d)`
+in Epsil, compiles as one pass per key, in the order of the keys, so `d[k]`
+reads each value; it does not compile when the body has a `break` or a
+`continue`. A function
 declared by the host with `evaluate` receives the dictionary of the engine,
 with each value that is a `List` or a `Tuple` literal
 (`{"p" -> (t, 1)}`); a value that can be a lazy collection, such as a
-`Range`, does not compile there.
+`Range`, does not compile there. A parameter of no stated type, of type
+`any` or of a `dictionary` type holds a dictionary literal, also as the
+default of an optional parameter, such as `opts: dictionary = {->}` in
+Epsil.
+
+`DictionaryFrom` of a list of pairs whose keys are strings known when the
+code is compiled also gives an object. A later pair with the same key
+replaces the value, as in the interpreter:
+
+```js
+ce.declare("t", "real");
+const g = compile(ce.box([
+  "DictionaryFrom",
+  ["List", ["Tuple", "'a'", "t"], ["Tuple", "'b'", "'x'"], ["Tuple", "'a'", 3]],
+]));
+console.log(g.success);
+// ➔ true
+console.log(g.run({ t: 2 }));
+// ➔ { a: 3, b: "x" }
+```
+
+The list can be a local that starts as `[]` and grows by
+`pairs = [...pairs, (k, v)]` in Epsil, in straight-line code or in a
+`for k in keys(d)` loop over a dictionary literal. Such a local written in
+another loop, or in an `if` whose test is known only when the code runs,
+does not compile.
+
 A dictionary does not compile to `glsl`, to `interval-js` or in the `bigint`
 mode.
 
@@ -2196,8 +2558,13 @@ when every write of it has that form: a list of reals, integers or booleans,
 or a list of points. Its length can change at each write, in a loop or in the
 arms of an `If`, and the list can be read in any way (`ys = xs`, `f(xs)`). A
 written value of another type (a point of three numbers into a list of
-pairs), a local that is also changed element by element, and an empty list of
-no stated type decline. On `glsl` and `interval-js` such a local declines.
+pairs) and a local that is also changed element by element decline. An empty
+list of no stated type starts as an empty list of integers, which a write of
+reals widens. A block local that holds a value of a named tuple type can be
+replaced as a whole the same way, `out = Figure(…)`, when each value written
+has fields of the same types as the first one, except the length of a list
+field; a write of one field of it declines. On `glsl` and `interval-js` such a
+local declines.
 
 ```live
 // import { compile } from '@cortex-js/compute-engine';
@@ -2927,22 +3294,32 @@ compiles:
   An `If` with no else branch gives `NaN` where its condition is false.
 - **Sums and indexing**: `Sum` and `Product` over integer ranges (their
   bounds can read an input), and `At` with an integer index on a list or a
-  point.
+  point. A scalar reduction can also read a filtered list of stated length.
+  For `A: list<real^24>`, `Sum(Filter(A, x => x > threshold))` scans `A` and
+  adds each element for which the pure predicate holds. A scalar reduction
+  also accepts a one-clause comprehension over a provably small integer
+  range, such as `Min([Sin(i) for i in 2 * Range(0, Ceil(t/4))])` with
+  `t: real<0..5>`. An `At` of a pure `Map` or `ListJoin` of stated length
+  can read its real element directly.
 - **List operators** of a list whose length is stated or a point: `First`,
   `Second`, `Third`, `Last`, `Count`, `IsEmpty`, `Rest`, `Most`, `Reverse`,
   `Take` and `Drop` (with a constant count), `RotateLeft`, `RotateRight`,
   `Mean`, `Dot`, `Norm`, `ArgMax`, `ArgMin`, `MaxBy` and `MinBy` (with or
   without a key function), and `Cross` of two vectors of three components.
-- **Functions**: calls of user functions with no recursion.
+- **Functions**: calls of user functions and bounded direct recurrences.
+  A recurrence with a fixed-shape numeric result can lower to a loop when
+  its base case is at zero, its step reads one predecessor at depth one
+  less and keeps all other arguments, and each call has a provable integer
+  depth of at most 64.
 - **Work done when compiling**: constant folding and derivatives with a
   closed form.
 
 Random draws, matrices (other than a list of rows of 2 to 4 numbers, an
 array of vectors), `Integrate`, `Median`, `Sort`, `Ordering`, `Unique`,
-lists whose length is known only at run time, colors, a list
-local changed element by element, comprehensions, `parallel for`, symbolic operations,
-strings, dictionaries, function values and recursion do not compile to
-`glsl` in 0.194.0.
+lists whose length is known only at run time, lists of colors,
+`ColorToString`, a list local changed element by element, general comprehensions,
+symbolic operations, strings, dictionaries, function values and general
+recursion decline on `glsl`.
 
 `canCompile(expr, options)` tells whether `compile(expr, options)` gives
 code. It takes the options of `compile()` and answers `{ ok: true }` (with
@@ -3162,6 +3539,7 @@ The sampler type and the texture format follow the cell type:
 | Signed integers (`integer<-128..127>`) | `highp isampler2D` | `R8I`, `R16I`, `R32I` |
 | `real` | `highp sampler2D` | `R32F` (upload a `Float32Array`) |
 | A tuple of four bytes | `highp usampler2D` | `RGBA8UI` |
+| `color` | `highp usampler2D` | `RGBA8UI` |
 
 A value of a named pixel type (a declared tuple of four bytes) is a `vec4`
 in the shader: a cell that the program reads, the constructor, a parameter
@@ -3206,14 +3584,63 @@ m.code;
 // ➔ "vec2 v18 = _fn_ir_u0_mid(vec2(x, y), vec2(y, x));\nreturn v18[int(0.0)];"
 ```
 
-A named type with a field that is not a number, with one field or with more
-than four, and an input declared with a named tuple type, are not compiled
-to GLSL.
+A host input declared with a named tuple type uses one vector uniform.
+Supply its components in the order of the fields in the declaration.
+
+```javascript
+ce.declare('p', 'Point');
+const readX = compile(ce.box(['Field', 'p', "'x'"]), { to: 'glsl' });
+readX.code;                       // ➔ "p[int(0.0)]"
+readX.freeSymbolTypes.p.type;      // ➔ "Point"
+readX.freeSymbolTypes.p.lowered;   // ➔ "vec2"
+```
+
+GLSL supports named tuple types with two to four real or integer fields.
+
+A named tuple whose fields are numbers and arrays, such as a raster, is an
+input too. Declare it with no value, or name it in `inputs`; its value is
+never put in the code, even for a constant, since its cells change after the
+compilation. Each number field is a `float` uniform named
+`<name>_<field>`, and each array field is a sampler of that name with its
+count. A function that takes the record receives the fields as separate
+arguments.
+
+```javascript
+executeEpsil(ce, `type alias Byte = integer<0..255>
+type Pixel = tuple<r: Byte, g: Byte, b: Byte, a: Byte>
+type Raster = tuple<width: integer, height: integer, pixels: array<Pixel>>
+function get(r: Raster, x: integer, y: integer) -> Pixel {
+  if x < 0 || y < 0 || x >= r.width || y >= r.height { Pixel(0, 0, 0, 0) }
+  else { r.pixels[y * r.width + x + 1] }
+}`);
+ce.declare('board', 'Raster');
+ce.declare('x', 'integer');
+ce.declare('y', 'integer');
+
+const r = compile(ce.box(['get', 'board', 'x', 'y']), { to: 'glsl' });
+r.code;
+// ➔ "vec4 v30 = _fn_ir_u0_get(board_width, board_height, board_pixels, board_pixels_count, x, y);\nreturn v30;"
+r.freeSymbolTypes.board.fields.width;
+// ➔ { name: "board_width", lowered: "float" }
+r.freeSymbolTypes.board.fields.pixels;
+// ➔ { name: "board_pixels", lowered: "highp usampler2D", count: "board_pixels_count" }
+```
+
+Bind every field, read or not. A new raster of the same type is a new binding
+of the same uniforms, with no new compilation. With
+`storage: { 'board.pixels': 'sampler2D' }` the pixels are read from a
+normalized `RGBA8` texture. The record needs at least one array field. A
+store to it, the whole record as a result and `Equal` of two records decline.
 
 A read of a tuple cell is one texel fetch and gives a `vec4`. With
 `storage: { A: 'sampler2D' }`, cells stored in a `Uint8Array` (bytes, or a
 tuple of four bytes) are read from a normalized texture (`R8` or `RGBA8`)
 instead; the values are still 0 to 255.
+
+A read of a `color` cell (`array<color>`) is one texel fetch and gives a
+`vec4` of sRGB channels from 0 to 1: the texel divided by 255 from an
+`RGBA8UI` texture, or the texel as it is from a normalized `RGBA8` texture
+(`storage: { A: 'sampler2D' }`).
 
 A read follows the rule of `At`: the first cell is 1, a negative index counts
 from the end, and an index that is 0, not an integer or out of range gives
@@ -3298,8 +3725,8 @@ g.run({ lo: 1, hi: 2 }, 0.5);
 ```
 
 Such a function takes only its arguments, so a lambda whose body reads another
-variable (`x \mapsto a x`) does not compile (`success: false`), and it has no
-`broadcast()`.
+variable (`x \mapsto a x`) does not compile (`success: false`), also with the
+name in `inputs`, and it has no `broadcast()`.
 
 **When a program does not compile.** A program that the target does not
 compile declines: with the default `fallback`, the result has

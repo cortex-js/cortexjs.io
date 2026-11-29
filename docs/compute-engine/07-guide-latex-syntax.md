@@ -226,7 +226,6 @@ without prescribing a computation, so they evaluate to themselves.
 | `\angle ABC`      | `["Angle", "A", "B", "C"]` |
 | `\varangle ABC`   | `["Angle", "A", "B", "C"]` |
 | `\triangle ABC`   | `["Triangle", "A", "B", "C"]` |
-| `\operatorname{polygon}(A, B, \ldots)` | `["Polygon", "A", "B", …]` |
 | `\widehat{AB}`    | `["Arc", "A", "B"]` |
 
 ### Notation Changes

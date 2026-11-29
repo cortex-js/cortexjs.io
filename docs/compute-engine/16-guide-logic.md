@@ -319,7 +319,8 @@ constrained to a finite domain.
 ### Finite Domain Evaluation
 
 Specify a finite domain using `Element` with a `Set`, `List`, `Range`, or
-`Interval`:
+`Interval`, or with a call whose value is a finite collection, such as
+`["Sort", ["List", 3, 2, 1]]` or `["Take", ["List", 5, 3, 8, 1], 2]`:
 
 ```js example
 // Universal: all elements satisfy the predicate

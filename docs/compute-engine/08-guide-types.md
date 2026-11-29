@@ -812,7 +812,10 @@ single compiled artifact.
 
 The type can also be used in declarations and signatures, e.g.
 `ce.declare('b', 'broadcastable<number>')` for a parameter that accepts a
-number or an array of numbers of any rank and is processed element-wise.
+number or an array of numbers of any rank and is processed element-wise. An
+operator with a JavaScript `evaluate` handler is the exception: its handler
+receives such an argument whole, and the call is typed with the declared
+result, unless the definition sets `broadcastable: true`.
 
 Note that a bare undeclared symbol does **not** type as broadcastable: in
 `2x`, the symbol `x` is inferred to be a number by the arithmetic itself.
@@ -879,6 +882,7 @@ The cell type selects how the cells are stored.
 | within −2,147,483,648 to 2,147,483,647 | An `Int32Array` |
 | `real`, with or without a range | A `Float64Array` |
 | A tuple of four elements, each an integer type within 0 to 255 | A `Uint8Array`, four bytes for each cell |
+| `color` | A `Uint8Array`, four bytes R, G, B, A of sRGB for each cell |
 | Every other type | The evaluated expressions |
 
 </div>
@@ -898,6 +902,26 @@ ce.box(['At', ['ArrayFrom', ['List', ['Rational', 1, 3]], { str: 'rational' }], 
 
 Without `type`, the cells hold expressions: `["ArrayFrom", ["List", 0, 0]]`
 is an `array<number>`. Name the cell type to get a typed array.
+
+A `color` cell holds a color as four bytes of sRGB, as the pixels of an
+`ImageData` are. A store converts the color to sRGB and stores each channel
+`v` as `floor(255 v + 0.5)`, clipped to 0 to 255 (a channel outside the
+gamut is clipped, not gamut mapped; `NaN` stores 0). A read gives an `Rgb`
+color of the bytes divided by 255, with no alpha when the alpha byte is
+255. A read out of range gives `["Rgb", NaN, NaN, NaN]`. A store of a value
+that is not a color is the error `incompatible-type`.
+
+```js example
+const bytes = new Uint8Array(8);
+ce.assign('px', ce.array(bytes, 'color'));
+ce.box(['Assign', ['At', 'px', 1], ['Hsl', 30, 1, 0.5]]).evaluate();
+bytes;                                       // ➔ Uint8Array [255, 128, 0, 255, 0, 0, 0, 0]
+ce.box(['At', 'px', 1]).evaluate().json;     // ➔ ["Rgb", 1, 0.5019607843137255, 0]
+```
+
+So `a[i] = c` then `a[i].hex == c.hex` holds for a color in the gamut, and
+`a[i] == c` holds when the channels of `c` are multiples of 1/255
+(`rgb255(255, 128, 0)`); otherwise compare with `a[i].matches(c, 1/255)`.
 
 ### An Array Is Not a Collection
 
@@ -961,6 +985,26 @@ pixels.version;                                    // ➔ 2
 const back = pixels.swapCells(new Uint8Array([9, 9, 9, 9]));
 back;                                              // ➔ Uint8Array [200, 77, 3, 4]
 ce.box(['ListFrom', 'p']).evaluate().json;         // ➔ ["List", 9, 9, 9, 9]
+```
+
+A host whose latest cells are elsewhere (a texture that a GPU computed) marks
+the array stale with a fetch, a function that writes the latest cells into
+`cells` or gives them with `swapCells()`. `markStale(fetch)` counts as a
+store, and `stale` is `true` until the fetch runs. The engine calls the fetch
+once, at the next access of the cells: a read, a store, `Swap`, `ListFrom`,
+the serialization of the cells, the property `cells`, and compiled code that
+can reach the array, when `run()` starts, after each call of a function of the
+host and after each construction of an array. A `swapCells()` while the array
+is stale calls no fetch. A fetch that throws leaves the array stale, so the
+next access calls it again. An array of expression cells has no cells that a
+fetch can write, and `markStale()` throws a `TypeError` for it.
+
+```js example
+const device = new Uint8Array([5, 6, 7, 8]);
+pixels.markStale((a) => a.cells.set(device));
+pixels.stale;                                      // ➔ true
+ce.box(['ListFrom', 'p']).evaluate().json;         // ➔ ["List", 5, 6, 7, 8]
+pixels.stale;                                      // ➔ false
 ```
 
 `ce.array(storage, cellType)` takes a cell type that selects the kind of
@@ -2944,6 +2988,9 @@ Inference writes happen at these moments:
    `h(v) = v[1] + v[2]`, `h([(1, 2), (3, 4)])` is `(4, 6)`, the first
    point plus the second. To apply `h` to each point, declare the
    parameter: `h(v: tuple<number, number>) = v[1] + v[2]` gives `[3, 7]`.
+   A call that consumes the parameter as a whole collection can appear in a
+   local initializer. In Epsil, after `function h(xs) { let m = mean(xs); m }`,
+   `h([1, 3])` gives `2`.
    A parameter that the body assigns gets no collection type in the
    signature from any of its uses: they do not describe the argument. So a
    list argument is applied to each element, unless the function calls
@@ -3138,6 +3185,12 @@ definition is compatible with the type. It lowers to the same operator with
 the attributes dictionary `["Dictionary", ["KeyValuePair", "alias",
 "True"]]` — the surface mirror of `ce.declareType()`'s `{ alias: true }`
 option.
+
+A documentation comment on an Epsil type declaration becomes the
+`description` string in the attributes dictionary. For a dictionary alias,
+the Epsil editor reads its `@key`, `@sample`, and `@default` tags to offer
+keys and show their documentation, including inside tuples, lists, and
+record fields.
 
 Both forms can take type parameters — `type alias Pair<T> = tuple<T, T>`, see
 [Generic Type Aliases](#generic-type-aliases), and

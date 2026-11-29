@@ -397,6 +397,16 @@ ce.expr(['Reshape', ['List', 5, 10, 15], ['Tuple']]).evaluate();
 
 ### Transpose
 
+For a declared list of fixed-width rows, the default transpose uses that width
+as its row count. If `P` has type `list<list<real^2>>`, both `Transpose(P)` and
+`ConjugateTranspose(P)` have type `matrix<real^(2x?)>`. The result has two rows
+whose length depends on the number of rows in `P`.
+
+For matrices and higher-rank tensors, `Transpose` and `ConjugateTranspose`
+wait for the values of both explicit axes. Axes are integers counted from 1.
+`Transpose` preserves Boolean cells, so transposing `[[True, False]]` gives
+`[[True], [False]]`.
+
 `Transpose` swaps rows and columns (or specified axes):
 
 ```js example
@@ -423,7 +433,9 @@ ce.parse('A^T');  // → ["Transpose", "A"]
 
 ### Conjugate Transpose
 
-For complex matrices, `ConjugateTranspose` transposes and conjugates each element:
+For complex matrices, `ConjugateTranspose` transposes and conjugates each element.
+Passing the same axis twice preserves the shape and still conjugates each cell.
+For example, `ConjugateTranspose([[1 + 2i, 3]], 1, 1)` gives `[[1 - 2i, 3]]`.
 
 ```js example
 ce.expr(['ConjugateTranspose', ['List',
@@ -540,16 +552,15 @@ ce.parse('\\operatorname{tr}(A)');  // → ["Trace", "A"]
 
 ### Inverse
 
+For a singular matrix, `Inverse` stays unevaluated. This also applies to
+matrices with complex decimal entries.
+
 ```js example
 ce.expr(['Inverse', ['List',
   ['List', 1, 2],
   ['List', 3, 4]
 ]]).evaluate();
 // → [[-2, 1], [1.5, -0.5]]
-
-// Inverse of a scalar is its reciprocal
-ce.expr(['Inverse', 4]).evaluate();
-// → 0.25
 ```
 
 **LaTeX:** Use superscript `-1`:
@@ -559,6 +570,13 @@ ce.parse('\\begin{pmatrix} 1 & 2 \\\\ 3 & 4 \\end{pmatrix}^{-1}').evaluate();
 // → [[-2, 1], [1.5, -0.5]]
 
 ce.parse('A^{-1}');  // → ["Inverse", "A"]
+```
+
+For a scalar reciprocal, divide 1 by the scalar.
+
+```js example
+ce.expr(['Divide', 1, 4]).N();
+// → 0.25
 ```
 
 ### Norm
@@ -1112,6 +1130,10 @@ ce.expr(['Add',
 ]).evaluate();
 // → Error("incompatible-dimensions", "2x2 vs 2x3")
 ```
+
+When the types of the operands state their shapes (list literals, or symbols
+declared as `list<real^2>` or `matrix<real^(2x3)>`), the sum is this error as
+soon as it is built, before it is evaluated, and its type is `error`.
 
 ## Accessing Elements
 

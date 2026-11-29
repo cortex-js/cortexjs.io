@@ -32,7 +32,7 @@ LaTeX commands.
 | [Arithmetic](/reference/arithmetic/)                 | `Add` `Multiply` `Power` `Exp` `Log` `ExponentialE` `ImaginaryUnit`... |
 | [Calculus](/reference/calculus/)                     | `D` `Derivative` `Integrate`...                                                |
 | [Collections](/reference/collections/)               | `List` `Reverse` `Filter`...                                           |
-| [Colors](/reference/colors/)                         | `Color` `ColorToString` `ColorMix` `ColorContrast` `ContrastingColor` `Colormap` `ColorToColorspace` `ColorFromColorspace` |
+| [Colors](/reference/colors/)                         | `Color` `Rgb255` `ColorToString` `ColorMix` `ColorMatches` `ColorUpdate` `ColorContrast` `ContrastingColor` `Colormap` `ColorToColorspace` `ColorFromColorspace` |
 | [Complex](/reference/arithmetic/#complex-numbers)                       | `Real` `Conjugate`, `ComplexRoots`...                                  |
 | [Control Structures](/reference/control-structures/) | `If` `Block` `Loop` ...                                          |
 | [Core](/reference/core/)                             | `Declare` `Assign` `Error` `LatexString`...                       |
