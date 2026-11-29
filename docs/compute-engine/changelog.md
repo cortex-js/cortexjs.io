@@ -13,6 +13,74 @@ import ChangeLog from '@site/src/components/ChangeLog';
 <ChangeLog>
 ## Coming Soon
 
+### Resolved Issues
+
+- **With the integration rules loaded, more antiderivatives with an
+  incomplete gamma or a hypergeometric function have the integrand as their
+  derivative when an exponent is a fraction with an odd denominator.**
+  `\int x^me^x\,dx` gave `\frac{\Gamma(m+1,-x)x^m}{(-x)^m}`. At `m = \frac13`
+  and `x = 0.3` its derivative was `-0.452 - 0.783i` where the integrand is
+  `0.904`: `(-x)^m` is the real cube root there, and the gamma function needs
+  the principal value. The answer is now
+  `\frac{\Gamma(m+1,-x)x^m}{\exp(m\ln(-x))}`.
+  `\int\frac{\sqrt[3]{a+bx}}{(c+dx)^{2/3}}\,dx`, wrong for `bc < ad`, is
+  corrected the same way. The other powers of an answer keep their form.
+  `expr.explain('Integrate')` shows the change as the step
+  `integrate.principal-powers`.
+
+## 0.205.1 _2026-11-29_
+
+### Improvements
+
+- **A test of a tuple type on a parameter of type `any` compiles to JavaScript
+  when the argument proves it.** With
+  `function tested(b: any) -> real { if b is tuple<real, real> { b[1] } else { 0 } }`,
+  `(t: real) => tested((t, 1))` declined ("neither proves nor excludes
+  tuple\<real, real>"); it now compiles and gives `2` at `t = 2`, as the
+  interpreter does. An argument whose type does not prove the test, such as
+  `(t, sqrt(t - 5))`, still declines.
+- **A boolean given to a parameter of type `any` compiles to JavaScript.**
+  With `function one(v: any) -> real { if v is boolean { 1 } else { 2 } }`,
+  `(t: real) => one(t > 1)` declined ("the parameter v of one is not a
+  scalar (any)"), as did a boolean value of a dictionary read in
+  `for k in keys(opts) { … one(opts[k]) … }`; a string, a color, a list or
+  `nothing` there compiled. It now compiles and gives `1` at `t = 2`, as the
+  interpreter does.
+- **`N` of a dictionary of tuples and lists compiles to JavaScript.**
+  `N(options, 15)` of `{bounds -> ((0, 0), (t, 1)), grid -> true}` declined;
+  it now gives the dictionary, as the interpreter does. Before, only a
+  dictionary of numbers, strings and booleans compiled.
+- **`length(listFrom(parts))` of a rest parameter compiles to JavaScript.**
+  With `function variadic(...parts) -> real { length(listFrom(parts)) }`,
+  `(t: real) => variadic(t, 2, 3)` declined ("a scalar where a list is
+  required"); it now gives `3`.
+- **A compiled function can assign a variable of type `color`.** For
+  `let tint = rgb(0, 0, 0)`, the function `(t: real) => do { tint = rgb255(t / 16, 10, 20); 0 }` compiles to JavaScript; it declined with "an
+  assignment of tint, of type color". After `run(40)`, `tint` is
+  `Rgb(0.0098…, 0.039…, 0.078…)`, the color that the interpreter writes, with
+  machine numbers. A write of a value that can be the color read at the start
+  of the call (`if (t > 1) { tint = rgb255(t, 10, 20) }`) still declines.
+- **`PrimeFactors`, `FactorInteger` and the functions that use a prime
+  factorization (`Totient`, `Divisors`, …) factor integers of up to 60
+  digits whose prime factors are all large.**
+  `["PrimeFactors", {num: "210000000024964400000672351479"}]` threw a
+  `CancellationError` (`iteration-limit-exceeded`) after about 1.3 s; it now
+  gives `[300000000012371, 700000000054349]` in about 0.05 s. A 40-digit
+  product of two 20-digit primes takes about 0.2 s, a 50-digit one about
+  1.5 s, a 60-digit one about 13 s. An integer whose two largest prime
+  factors both have more than about 15 digits, and which has more than 60
+  digits, still throws, after about 3 s with no time limit.
+- **The sine or cosine of a quadratic has an antiderivative when the sign of
+  its leading coefficient is known.** Only
+  `\int\sin(ax^2)\,dx` and `\int\cos(ax^2)\,dx` with a number `a` had one.
+  Now `\int\sin(ax^2+bx+c)\,dx` and `\int\cos(ax^2+bx+c)\,dx` give a closed
+  form with `FresnelS` and `FresnelC` of `\sqrt{2|a|/\pi}\,(x+\frac{b}{2a})`:
+  `\int\sin(x^2+1)\,dx` is
+  `\sqrt{\frac{\pi}{2}}\left(\cos(1)\,\mathrm{FresnelS}(\sqrt{2/\pi}\,x)+\sin(1)\,\mathrm{FresnelC}(\sqrt{2/\pi}\,x)\right)`.
+  The coefficients may be symbolic when the sign of `a` is known, as for the
+  integral of `e^{ax^2+bx+c}`: `\int\sin(kx^2+x)\,dx` has a closed form for
+  `k` declared positive, and stays unevaluated for a `k` of unknown sign.
+
 ### Behavior Changes
 
 - **`ArrayFrom(a)` of a mutable array copies a cell that the host wrote
@@ -37,6 +105,24 @@ import ChangeLog from '@site/src/components/ChangeLog';
 
 ### Resolved Issues
 
+- **With the integration rules loaded, more antiderivatives have the
+  integrand as their derivative.** `\int(dx)^m\arctan(cx^n)\,dx` gave an
+  answer with `\arctan(cx)`, the antiderivative for `n = 1`; the answer now
+  has `\arctan(cx^n)`. `\int\frac{(ex)^m(A+Bx^2)}{(a+bx^2)(c+dx^2)}\,dx` had
+  a factor `\frac{1}{A^2}` where `\frac{1}{e^2}` is right. Some integrals of
+  `\cot(d+ex)^m` over a trinomial in `\tan(d+ex)` gave the negative of the
+  antiderivative, and some with `(d+ex)^q\arctan(cx)` or with square roots of
+  linear factors had a wrong sign or a complex value.
+- **With the integration rules loaded, an integrand with a written-out zero
+  coefficient no longer prints `Assertion failed`.** Integrating
+  `\frac{1}{-3\sin(0x)-3}` printed it on the console and stayed unevaluated;
+  it now gives `-\frac{x}{3}`. Integrands with `\tan(0x)` printed it too.
+- **The antiderivative of the sine or cosine of a quadratic is no longer
+  wrong.** `\int\sin(a+bx+cx^2)\,dx` gave `-\frac{\cos(cx^2+bx+a)}{b}`, as if
+  the argument were linear, and `\int\cos(3x^2+x)\,dx` gave `\sin(3x^2+x)`.
+  The first now stays unevaluated, because the sign of `c` is not known; the
+  second gives a closed form with `FresnelS` and `FresnelC`. A linear
+  argument (`\int\sin(2x+1)\,dx`) still gives its closed form.
 - **A product with the square root of an odd power keeps its value for a
   negative base.** `x\sqrt{x^3}` simplified to `x^{5/2}`, which has the
   opposite sign for every `x < 0` (at `x = -2`, `-5.66i` against `5.66i`);
@@ -45,6 +131,29 @@ import ChangeLog from '@site/src/components/ChangeLog';
   gave `-\frac{1}{3x^{3/2}}`, wrong for `x < 0`; it now gives
   `-\frac{1}{3\sqrt{x^3}}`. A fold that keeps the value is still made:
   `x\sqrt{x^5}` is `x^{7/2}` and `x(x^3)^{2/3}` is `x^3`.
+- **A negative fractional power of a power, a quotient or a product keeps its
+  value for a negative base.** `(1/x)^{-1/4}` was `\sqrt[4]{x}` and
+  `(x^3)^{-1/4}` was `x^{-3/4}`: at `x = -2` the first gave `0.84 + 0.84i`
+  instead of `0.84 - 0.84i`, the second `-0.42 - 0.42i` instead of
+  `0.42 - 0.42i`. `(x^2)^{-1/4}` was `\frac{1}{\sqrt{x}}`, and
+  `(xy)^{-1/4}` was split into the roots of `x` and `y`. They now stay
+  `\frac{1}{\sqrt[4]{\ldots}}`. A rewrite that keeps the value is still made:
+  `(x^3)^{-1/3}` is `\frac{1}{x}`.
+- **An odd root of a value declared `complex` is its principal value.** With
+  `z` and `w` declared `complex`, `\sqrt[3]{z^3}` simplified to `z`,
+  `z(z^3)^{2/3}` to `z^3`, `(zw)^{-1/3}` to `\frac{1}{\sqrt[3]{z}\sqrt[3]{w}}`
+  and `(-z)^{-1/3}` to `-\frac{1}{\sqrt[3]{z}}`: these rewrites read an odd
+  root as the real root, which is right only for a real radicand. At
+  `z = -1 + i`, `\sqrt[3]{z^3}` is `1.366 + 0.366i`, not `-1 + i`. They now
+  stay as written. For an unconstrained symbol they are still made, as the
+  generic-real convention says: `\sqrt[3]{x^3}` is `x`.
+- **With the integration rules loaded, an integral of a product of three
+  square roots of linear factors no longer gives the negative of the
+  antiderivative.** `\int\frac{\sqrt{c+dx}}{\sqrt{a+bx}\sqrt{g+hx}}\,dx` had
+  the wrong sign when `bg < ah`: at `a = 0.7`, `b = 1.3`, `c = 2.3`,
+  `d = 1.1`, `g = 0.9`, `h = 1.9` and `x = 0.21`, its derivative was
+  `-1.415` where the integrand is `1.415`. `\sqrt{c+dx}\sqrt{a+bx}\sqrt{g+hx}`
+  and `\frac{\sqrt{a+bx}\sqrt{g+hx}}{\sqrt{c+dx}}` were wrong the same way.
 - **A call of `AddTo` on a cell of an array that a constant list holds is no
   longer reported.** With `const m = [arrayFrom([1, 2])]`, `epsil check`
   reported `AddTo(m[1][2], 1)` as an assignment to the constant `m`, although
@@ -59,6 +168,25 @@ import ChangeLog from '@site/src/components/ChangeLog';
   no longer reported as `array-allocation-refused`.** When the function of
   the host marks `a` stale and the fetch fails, the error of the fetch is
   reported.
+
+### Performance
+
+- **Compiled code that reads no cell of an array no longer runs its pending
+  fetch.** A function `(t) => do { draw(board); 0 }` whose host function
+  `draw` marks the cells of `board` stale (`markStale()`) called the fetch
+  after each call of `draw`; it now calls none, and the fetch runs at the next
+  access of the cells. Code that reads or stores a cell fetches as before.
+- **The simplification of an indefinite integral's result has a step budget
+  of its own (CE-2014).** With the integration rules loaded,
+  `ce.expr(['Integrate', f, 'x']).evaluate()` for
+  `f = (a + b sin(e+fx))^m (c + d sin(e+fx)) (A + C sin²(e+fx))` found the
+  antiderivative in about 1 s, then took about 400 s to simplify it; two
+  similar integrands took about 12 minutes and more than 20 minutes. They now
+  take about 9 s. A result whose simplification needs more than 50,000 steps
+  (see `ce.withStepBudget()`) is returned unsimplified; it is the same
+  antiderivative, written at more length. On the answers of the rules for
+  the 1,280 integrands of casbench's benches F and H, this applies to 16 of
+  663.
 
 ## 0.205.0 _2026-11-29_
 
