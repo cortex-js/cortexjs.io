@@ -25,7 +25,7 @@ collection.
 let xs = [1, 2]; [...take(xs, 1), 9, ...drop(xs, 1)]
 // ➔ [1,9,2]
 let xs = [1, 2]; [...xs, 1..3]
-// ➔ [1,2,Range(1, 3)]
+// ➔ [1,2,1..3]
 ```
 
 A string is an indexed collection of characters, so it spreads into its
@@ -58,7 +58,7 @@ dictionary literal merges spread dictionaries; on a key that occurs twice, the
 later entry wins.
 
 ```epsil
-{1, ...[2, 2, 3]}
+set(1, ...[2, 2, 3])
 // ➔ Set(1, 2, 3)
 let d = {"a" -> 1, "b" -> 2}; {...d, "a" -> 5}
 // ➔ {"a" -> 5, "b" -> 2}
@@ -99,7 +99,7 @@ is `set<T>`; `set` is short for `set<any>`. A repeated element is kept once:
 two elements are the same when `IsSame` says they are.
 
 ```epsil
-{12, 15, 17, 12, 15}
+set(12, 15, 17, 12, 15)
 // ➔ Set(12, 15, 17)
 ```
 
@@ -112,7 +112,7 @@ in a [list literal](#list): a string spreads into its characters, and a tuple
 does not spread.
 
 ```epsil
-{...{1, 2}, 3}
+set(...set(1, 2), 3)
 // ➔ Set(1, 2, 3)
 ```
 
@@ -132,8 +132,10 @@ In LaTeX, `\lbrace 12, 15, 17 \rbrace`.
 
 ## Range
 
-`a..b` is `Range(a, b)`. With one argument, the argument is the upper bound
-and the lower bound is 1. With no step, the step is 1, or -1 when the lower
+`a..b` is `Range(a, b, 1)`: it counts up, and it is empty when `a` is
+greater than `b`, so a loop over `1..n` runs zero times when `n` is 0. With
+one argument, `Range` takes the argument as the upper bound and 1 as the
+lower bound. With no step, the step of `Range` is 1, or -1 when the lower
 bound is greater than the upper bound. A step of the wrong sign gives an
 empty range.
 
@@ -141,6 +143,8 @@ empty range.
 Range(7)
 // ➔ [1,2,3,4,5,6,7]
 5..2
+// ➔ []
+Range(5, 2)
 // ➔ [5,4,3,2]
 Range(10, 1, -3)
 // ➔ [10,7,4,1]
@@ -319,11 +323,11 @@ To give every element the same value, use
 ## Table
 
 Each iterator spec names an index and its bounds, and the body is evaluated
-once for each value of the index. A spec is written with parentheses or with
-braces: `(k, 1, 5)` and `{k, 1, 5}` are the same. A fourth element is a step.
+once for each value of the index. A spec is written with parentheses:
+`(k, 1, 5)`. A fourth element is a step.
 
 ```epsil
-table(k^2, {k, 1, 5})
+table(k^2, (k, 1, 5))
 // ➔ [1,4,9,16,25]
 table(k, (k, 1, 10, 4))
 // ➔ [1,5,9]
@@ -345,15 +349,14 @@ table(i => i^2, 5)
 // ➔ [1,4,9,16,25]
 ```
 
-The two spellings of a spec are interchangeable in the other functions that
-take one, step included. `integrate` has no step, so it does not read a spec
-of four elements as a range in either spelling.
+The other functions that take a spec read it the same way, step included.
+`integrate` has no step: a spec of four elements is an error.
 
 ```epsil
-[sum(k, (k, 1, 10, 2)), sum(k, {k, 1, 10, 2})]
-// ➔ [25,25]
+sum(k, (k, 1, 10, 2))
+// ➔ 25
 integrate(x, (x, 0, 1, 2))
-// ➔ int(x)
+// ➔ error: Type error: incompatible type: tuple<symbol, any, any> at `(x, 0, 1, 2)` in `integrate(x, (x, 0, 1, 2))`
 ```
 
 ### MathJSON
@@ -845,7 +848,7 @@ known or is infinite, the expression stays unevaluated.
 
 ```epsil
 take(1..oo, -2)
-// ➔ Take(Range(1, +oo), -2)
+// ➔ Take(1..oo, -2)
 ```
 
 See [`drop`](#drop) for the elements after the first `n`.
@@ -881,7 +884,7 @@ applies to an infinite collection too.
 
 ```epsil
 drop(1..oo, -2)
-// ➔ Drop(Range(1, +oo), -2)
+// ➔ Drop(1..oo, -2)
 drop(1..oo, 2)
 // ➔ [3,4,5,6,7,...]
 ```
@@ -1109,8 +1112,8 @@ and gives a string.
 ```epsil
 sort("dcba")
 // ➔ "abcd"
-sort({3, 1, 2})
-// ➔ error: Type error: expected `indexed_collection`, got `set<integer>` at `{1, 2, 3}` in `sort({3, 1, 2})`
+sort(set(3, 1, 2))
+// ➔ error: Type error: expected `indexed_collection`, got `set<integer>` at `set(1, 2, 3)` in `sort(set(3, 1, 2))`
 ```
 
 #### The order function
@@ -1229,7 +1232,7 @@ infinite collection, or when a comparison cannot be decided.
 [argMax([5, 2, 10, 18]), argMax([-3, 1, -2], abs)]
 // ➔ [4,1]
 argMax(1..oo)
-// ➔ ArgMax(Range(1, +oo))
+// ➔ ArgMax(1..oo)
 ```
 
 ### MathJSON
@@ -1304,7 +1307,7 @@ With one argument, `count` is the number of elements, as
 rows.
 
 ```epsil
-[count([[1, 2], [3, 4]]), count({1, 2}), count("abc")]
+[count([[1, 2], [3, 4]]), count(set(1, 2)), count("abc")]
 // ➔ [2,2,3]
 ```
 
@@ -1353,7 +1356,7 @@ unbounded one, `count` stays unevaluated.
 
 ```epsil
 count(1..oo, 2)
-// ➔ Count(Range(1, +oo), 2)
+// ➔ Count(1..oo, 2)
 ```
 
 ### MathJSON
@@ -1418,13 +1421,12 @@ contains([a, b], 3)
 ```
 
 Over a set, `contains` is a membership test, as `in` is: two numbers with no
-unknowns are compared by value (with the engine's tolerance when one of them
-is inexact), and a value with an unknown leaves the answer open.
+unknowns are compared by exact value, with no tolerance, and a value with an unknown leaves the answer open.
 
 ```epsil
-[contains({1, 2, 3}, e), contains({1, 2, 3}, 2.0)]
+[contains(set(1, 2, 3), e), contains(set(1, 2, 3), 2.0)]
 // ➔ [false,true]
-contains({1, 2, 3}, x)
+contains(set(1, 2, 3), x)
 // ➔ Contains(Set(1, 2, 3), x)
 ```
 
@@ -1531,7 +1533,7 @@ rangeOf([9, 7, 5, 3], [7], 0)
 rangeOf([9, 7, 5, 3], [])
 // ➔ error: Runtime error: out of range: a non-empty needle, []
 rangeOf(1..oo, [7, 5])
-// ➔ RangeOf(Range(1, +oo), [7,5])
+// ➔ RangeOf(1..oo, [7,5])
 ```
 
 #### With slice
@@ -1662,7 +1664,7 @@ unevaluated.
 startsWith("hello", "he")
 // ➔ true
 startsWith(1..oo, [1, 2])
-// ➔ StartsWith(Range(1, +oo), [1,2])
+// ➔ StartsWith(1..oo, [1,2])
 ```
 
 A prefix that would end inside a grapheme cluster does not match: the first
@@ -1696,7 +1698,7 @@ needs a collection of known length; otherwise it stays unevaluated.
 
 ```epsil
 endsWith(1..oo, [2, 3])
-// ➔ EndsWith(Range(1, +oo), [2,3])
+// ➔ EndsWith(1..oo, [2,3])
 ```
 
 A suffix that would begin inside a grapheme cluster does not match: the only
@@ -1873,7 +1875,7 @@ filtering changes the length. A set gives a set.
 ```epsil
 [filter((5, 2, 10), _ < 10), filter(1..6, isPrime)]
 // ➔ [[5,2],[2,3,5]]
-filter({5, 2, 10, 18}, _ < 10)
+filter(set(5, 2, 10, 18), _ < 10)
 // ➔ Set(2, 5)
 ```
 
@@ -1940,11 +1942,14 @@ map(((p, q)) => p + q, [(1, 2), (3, 4)])
 #### Elements the function cannot accept
 
 An element that the function cannot accept is kept as an error cell, and the
-other elements are mapped.
+other elements are mapped. The `epsil` command line reports a result that
+holds an error cell as a runtime error, so the example reads the cells one by
+one.
 
 ```epsil
-map(sqrt, [16, "banana"])
-// ➔ [4,Error(ErrorCode("incompatible-type", "number", "string"), "banana")]
+let L = map(sqrt, [16, "banana"])
+[L[1], isError(L[2])]
+// ➔ [4,true]
 ```
 
 An absent element (`Missing`) gives `Missing` under a numeric function, and
@@ -2242,7 +2247,7 @@ than once is kept once.
 ```epsil
 join([5, 2, 10, 18], [1, 2, 3])
 // ➔ [5,2,10,18,1,2,3]
-[join({1, 2}, {2, 3}), join({1, 2}, [2, 3])]
+[join(set(1, 2), set(2, 3)), join(set(1, 2), [2, 3])]
 // ➔ [Set(1, 2, 3),Set(1, 2, 3)]
 ```
 
@@ -2510,7 +2515,7 @@ listFrom(1..3)
 listFrom("abc")
 // ➔ ["a","b","c"]
 listFrom(1..oo)
-// ➔ ListFrom(Range(1, +oo))
+// ➔ ListFrom(1..oo)
 ```
 
 ### MathJSON

@@ -124,11 +124,11 @@ are computed when they are read. `count` and `in` answer without listing
 the elements, and the spread `...` lists them:
 
 ```epsil
-[...cartesianProduct({1, 2}, {a, b})]
+[...cartesianProduct(set(1, 2), set(a, b))]
 // ➔ [(1, a),(1, b),(2, a),(2, b)]
-[count(cartesianProduct({1, 2}, {3, 4}, {5, 6, 7}))]
+[count(cartesianProduct(set(1, 2), set(3, 4), set(5, 6, 7)))]
 // ➔ [12]
-(1, 3) in cartesianProduct({1, 2}, {3, 4})
+(1, 3) in cartesianProduct(set(1, 2), set(3, 4))
 // ➔ true
 cartesianProduct([1, 2], [3, 4])
 // ➔ error: Type error: expected `set`, got `vector<integer^2>` at `[1, 2]` in `cartesianProduct([1, 2], [3, 4])`
@@ -157,9 +157,9 @@ The power set is a lazy collection: it stays as written, and `count` and
 whatever the order of its elements:
 
 ```epsil
-[count(powerSet({1, 2, 3})), count(powerSet({}))]
+[count(powerSet(set(1, 2, 3))), count(powerSet(set()))]
 // ➔ [8,1]
-[{2, 1} in powerSet({1, 2, 3}), {4} in powerSet({1, 2, 3})]
+[set(2, 1) in powerSet(set(1, 2, 3)), set(4) in powerSet(set(1, 2, 3))]
 // ➔ [true,false]
 ```
 

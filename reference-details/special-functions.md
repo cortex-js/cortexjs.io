@@ -67,7 +67,7 @@ a multiple of $2\pi i$:
 N(gammaLn(-1.5))
 // ➔ 0.860047015376481014511
 N(logGamma(-1.5))
-// ➔ (0.8600470153764792 - 6.283185307179586i)
+// ➔ (0.860047015376481014511 - 6.28318530717958647693i)
 ```
 
 `polyGamma(-1, z)` is `logGamma(z)`:
@@ -567,12 +567,12 @@ The trigonometric argument is a multiple of $\pi z$, so the functions have
 period 1 in `z`. This is the convention of [Fungrim](https://fungrim.org)
 and mpmath, not the classical convention with period $\pi$.
 
-`N` computes the value in double precision. At `τ = i`, $\theta_3(0, i)$
+`N` computes the value to the engine precision. At `τ = i`, $\theta_3(0, i)$
 is $\pi^{1/4}/\Gamma(3/4)$:
 
 ```epsil
 [N(jacobiTheta(3, 0, i)), N(pi^(1/4) / gamma(3/4))]
-// ➔ [1.086434811213308,1.08643481121330801458]
+// ➔ [1.08643481121330801458,1.08643481121330801458]
 ```
 
 The optional fourth argument is the order of differentiation with respect

@@ -61,7 +61,7 @@ by its integers, and an open end leaves out its bound. The set can have at
 most 1,000 elements; a sum over an infinite set stays symbolic.
 
 ```epsil
-[sum(n, n in {1, 2, 3}), sum(n, n in [1, 5])]
+[sum(n, n in set(1, 2, 3)), sum(n, n in [1, 5])]
 // ➔ [6,15]
 sum(n, n in interval(open(0), 5))
 // ➔ 15
@@ -73,16 +73,16 @@ Several indexing sets give a multiple sum, and an indexing set and a range
 can be mixed:
 
 ```epsil
-sum(n * m, n in {1, 2}, m in {3, 4})
+sum(n * m, n in set(1, 2), m in set(3, 4))
 // ➔ 21
-sum(n + m, n in {1, 2}, (m, 1, 2))
+sum(n + m, n in set(1, 2), (m, 1, 2))
 // ➔ 12
 ```
 
 To keep only some values of the index, sum a filtered comprehension:
 
 ```epsil
-sum([n for n in {1, 2, 3, -1, -2} if n > 0])
+sum([n for n in set(1, 2, 3, -1, -2) if n > 0])
 // ➔ 6
 ```
 
@@ -248,7 +248,7 @@ index, such as `m \in T` or `m = 1`, starts a new indexing set.
 ```epsil
 [product([5, x, 11]), product(5), product(x^k)]
 // ➔ [55x,5,prod(x^k)]
-[product(k, k, 1, 5), product(k^2, k in {1, 2, 3})]
+[product(k, k, 1, 5), product(k^2, k in set(1, 2, 3))]
 // ➔ [120,36]
 ```
 
@@ -753,7 +753,7 @@ shape. See
 [7, 11] + 3
 // ➔ [10,14]
 [1, 2] + [1, 2, 3]
-// ➔ error: Runtime error: incompatible dimensions at `2 vs 3`
+// ➔ error: Static error: incompatible dimensions at `2 vs 3` in `[1, 2] + [1, 2, 3]`
 ```
 
 The elements can be symbols, and exact elements, such as rationals and
@@ -968,7 +968,7 @@ elsewhere:
 N(gammaLn(-1.5))
 // ➔ 0.860047015376481014511
 N(logGamma(-1.5))
-// ➔ (0.8600470153764792 - 6.283185307179586i)
+// ➔ (0.860047015376481014511 - 6.28318530717958647693i)
 ```
 
 ### MathJSON
@@ -1060,7 +1060,7 @@ $(n + a)^{-s}$ with the principal power. For $a \le 0$ the two differ:
 N(zeta(2.976, -2.664))
 // ➔ 29.9024396938557276849
 N(hurwitzZeta(2.976, -2.664))
-// ➔ (22.600262690249576 - 0.275416075811198i)
+// ➔ (22.6002626902495381466 - 0.275416075811197923629i)
 ```
 
 See also: [Riemann zeta function](https://en.wikipedia.org/wiki/Riemann_zeta_function),

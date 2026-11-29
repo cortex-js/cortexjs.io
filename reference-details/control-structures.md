@@ -124,8 +124,8 @@ If([true, false], 5)
 // ➔ [5,NaN]
 If([true, false], (1, 2))
 // ➔ [(1, 2),(NaN, NaN)]
-If([true, false], {1, 2})
-// ➔ error: Type error: expected `list<number | tuple> | number | tuple`, got `set<integer>` at `{1, 2}` in `If([True, False], {1, 2})`
+If([true, false], set(1, 2))
+// ➔ error: Type error: expected `list<number | tuple> | number | tuple`, got `set<integer>` at `set(1, 2)` in `If([True, False], set(1, 2))`
 ```
 
 **Different lengths.** When the types give both lengths and they differ,
@@ -157,7 +157,7 @@ read.
 
 ```epsil
 If([true, false], 1..n)
-// ➔ If([true,false], Range(1, n))
+// ➔ If([true,false], 1..n)
 let n = 5
 If([true, false], 1..n)
 // ➔ [1,NaN]
@@ -1009,16 +1009,13 @@ while true { i += 1; if i > 3 { Break(i * 10) } }
 // ➔ 40
 ```
 
-The keyword `break` outside a loop is the `control-outside-loop`
-diagnostic. The call `Break()` outside a loop does not evaluate: it is its
-own value. A block that evaluates it stops there, and the value of the
-block is `Break()`.
+The keyword `break` and the call `Break()` outside a loop are the
+`control-outside-loop` error. A `Break()` that reaches the end of a function
+body is the same error: it does not end a loop of the caller.
 
 ```epsil
 Break()
-// ➔ Break()
-do { 1; Break(); 2 }
-// ➔ Break()
+// ➔ error: "Break()" is only valid inside a "while" or "for" body; the loop context resets at every function and lambda boundary
 ```
 
 ### MathJSON
@@ -1039,13 +1036,12 @@ s
 // ➔ 8
 ```
 
-The keyword `continue` outside a loop is the `control-outside-loop`
-diagnostic. The call `Continue()` outside a loop does not evaluate: it is
-its own value.
+The keyword `continue` and the call `Continue()` outside a loop are the
+`control-outside-loop` error.
 
 ```epsil
 Continue()
-// ➔ Continue()
+// ➔ error: "Continue()" is only valid inside a "while" or "for" body; the loop context resets at every function and lambda boundary
 ```
 
 ### MathJSON

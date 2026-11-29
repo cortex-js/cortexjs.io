@@ -123,11 +123,28 @@ console.log(ce.parse("L[i]").evaluate().toString());
 // ➔ 20
 ```
 
-Four things are worth knowing before you do this:
+Five things are worth knowing before you do this:
 
 - **Declare before parsing.** An expression parsed before the declaration has
   already had the constant substituted, and declaring afterwards does not
   change it. Declare at engine setup.
+- **MathJSON is affected too.** `ce.box()` substitutes the constant as
+  `ce.parse()` does, so a host that writes `"e"` or `"i"` in MathJSON for a
+  variable must declare it as well. Without the declaration, `subs()` does
+  not reach the constant: the expression holds `ExponentialE`, not `e`, so
+  the key `e` matches nothing and is ignored without an error.
+
+  ```js
+  const expr = ce.box(["Add", "e", "x"]);
+  console.log(expr.json);
+  // ➔ ["Add", "x", "ExponentialE"]
+  console.log(expr.subs({ e: 0.7, x: 1 }).N().toString());
+  // ➔ 3.71828182845904523536
+
+  ce.declare("e", "real");   // `expr`, boxed before, keeps ExponentialE
+  console.log(ce.box(["Add", "e", "x"]).subs({ e: 0.7, x: 1 }).N().toString());
+  // ➔ 1.7
+  ```
 - **Prefer `integer` for an index.** `integer` rejects a fractional value at
   assignment; a symbol declared `unknown` accepts `i = 1.5` and passes the
   fractional index through to the access with no diagnostic.

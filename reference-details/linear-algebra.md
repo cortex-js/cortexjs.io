@@ -224,13 +224,14 @@ has the shape of the list of its elements.
 
 A set, a dictionary, an infinite collection, or a symbol with no value has
 no shape, and `shape` stays unevaluated. A list whose rows have different
-lengths is not a tensor: its shape is the empty shape of a scalar.
+lengths has the shape of the axes that its items have in common, as
+`Dimensions` in Wolfram.
 
 ```epsil
-[shape({1, 2}), shape(1..oo), shape(xs)]
-// ➔ [Shape(Set(1, 2)),Shape(Range(1, +oo)),Shape(xs)]
+[shape(set(1, 2)), shape(1..oo), shape(xs)]
+// ➔ [Shape(Set(1, 2)),Shape(1..oo),Shape(xs)]
 shape([[5, 2, 10, 18], [1, 2, 3]])
-// ➔ ()
+// ➔ (2)
 ```
 
 The elements need not be numbers. A regular nested list of other values,
@@ -279,7 +280,7 @@ As for `shape`, a set, a dictionary, an infinite collection, or a symbol with
 no value leaves `rank` unevaluated.
 
 ```epsil
-rank({1, 2})
+rank(set(1, 2))
 // ➔ Rank(Set(1, 2))
 ```
 
@@ -1001,7 +1002,7 @@ dimension(hom([1, 2], [3, 4, 5]))
 When the dimension cannot be found, `dimension` stays unevaluated:
 
 ```epsil
-[dimension(x), dimension({1, 2, 3})]
+[dimension(x), dimension(set(1, 2, 3))]
 // ➔ [Dimension(x),Dimension(Set(1, 2, 3))]
 ```
 

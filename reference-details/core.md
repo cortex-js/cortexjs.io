@@ -870,15 +870,20 @@ unknown stays unevaluated.
 polynomial equation gives all its roots, the complex ones too. A root is
 exact when the polynomial has a closed form that the engine knows: a rational
 root, a quadratic factor with rational coefficients, a pure power `x^n = c`,
-or a polynomial in `x^g`; the other roots are floats. Any other equation
-gives its real solutions only. A symbol other than the unknown, with no value
-and no type, counts as real.
+or a polynomial in `x^g`; the other roots are floats. An exponential
+equation with an exponent linear in the unknown gives its complex roots, a
+family with the period `2πi` and an integer parameter,
+`ArbitraryInteger(1)`; over the real numbers it gives the real roots only.
+Any other equation gives its real solutions only. A symbol other than the
+unknown, with no value and no type, counts as real.
 
 ```epsil
 [solve(x^2 + 1 == 0, x), solve(x^3 == 8, x)]
 // ➔ [[i,-i],[2,-1 + sqrt(3) * i,-1 - sqrt(3) * i]]
-[solve(e^x == -1, x), solve(abs(x - 1) == 3, x), solve(abs(x - a) == 2, x)]
-// ➔ [[],[-2,4],[a - 2,a + 2]]
+[solve(e^x == -1, x), solve(e^x == -1, x in RealNumbers)]
+// ➔ [[2i * pi * ArbitraryInteger(1) + i * pi],[]]
+[solve(abs(x - 1) == 3, x), solve(abs(x - a) == 2, x)]
+// ➔ [[-2,4],[a - 2,a + 2]]
 ```
 
 **Trigonometric equations** have infinitely many solutions. With no domain,
@@ -898,17 +903,16 @@ solve(sin(x) == 0, x in interval(0, 10))
 // ➔ [0,pi,2pi,3pi]
 ```
 
-**A decimal number in the equation.** The engine compares two numbers within
-its tolerance (`1e-10` by default), so `10 == 10.0000000000001` is `True`.
-Over the real or complex numbers, `solve` does not use the tolerance: the
-solutions are the exact roots, with the decimal numbers as they are written.
-Over a discrete domain, each element is checked with the tolerance.
+**A decimal number in the equation.** The engine compares two numbers
+exactly, with no tolerance, so `10 == 10.0000000000001` is `False`. The
+solutions are the exact roots, with the decimal numbers as they are written,
+and over a discrete domain each element is checked exactly.
 
 ```epsil
-solve(x == 10.0000000000001, x in interval(-10, 10))
-// ➔ []
-solve(x == 10.0000000000001, x in -10..10)
-// ➔ [10]
+solve(x == 10.0000000000001, x)
+// ➔ [10.0000000000001]
+[solve(x == 10.0000000000001, x in -10..10), solve(x == 10, x in -10..10)]
+// ➔ [[],[10]]
 ```
 
 **When `solve` stays unevaluated**, the reason is usually one of these: the
@@ -1174,7 +1178,7 @@ stays unevaluated.
 String(characterFrom("x"))
 // ➔ "x"
 String(1..oo)
-// ➔ String(Range(1, +oo))
+// ➔ String(1..oo)
 ```
 
 With more than one argument, `String` broadcasts over a collection argument,
@@ -1242,9 +1246,16 @@ use is to annotate the parameters and the result of a
 
 ## Parse
 
+`parse` evaluates the expression that it reads, so `parse("x + x")` with
+`x = 3` is `6`. An operator that holds its argument, such as `solve`, `D`,
+`integrate`, `limit` and `expand`, reads the parsed expression without
+evaluating it.
+
 ```epsil
 parse("\\frac{\\pi}{2}")
 // ➔ 1/2 * pi
+D(parse("y^2"), y)
+// ➔ 2y
 ```
 
 ### MathJSON
@@ -1430,7 +1441,7 @@ let c: character = "a"
 type(c)
 // ➔ TypeFrom("character")
 let d: character = "ab"
-// ➔ error: Type error: The value ""ab"" of type "string" is not compatible with the declared type "character" in `let d: character = "ab"`
+// ➔ error: Type error: The value "ab" of type "string" is not compatible with the declared type "character" in `let d: character = "ab"`
 function f(c: character) { c }
 let s = "a"
 f(s)
@@ -1609,9 +1620,9 @@ follows from what the function does:
   `a` and `b`.
 
   ```epsil
-  union({1}, "ab")
+  union(set(1), "ab")
   // ➔ Set(1, "b", "a")
-  setMinus({1, "ab"}, "ab")
+  setMinus(set(1, "ab"), "ab")
   // ➔ Set(1)
   ```
 
@@ -1680,14 +1691,20 @@ An **annotated expression** carries metadata that does not change what the
 expression means: the color or size of its text, a tooltip, a link. It can
 annotate a string, and also a variable, an operator or a function, for
 instance to highlight part of a formula. In LaTeX, `\textcolor` makes an
-annotated expression. Annotated expressions are like the attributed strings
-of other systems. See [`Annotated`](#annotated).
+annotated expression: `\textcolor{blue}{\pi}` is
+`["Annotated", "Pi", {"dict": {"color": "blue"}}]`. Annotated expressions are
+like the attributed strings of other systems. See [`Annotated`](#annotated).
+
+An annotated expression evaluates to the expression without its metadata, and
+`parse` evaluates what it reads, so `parse(#"\textcolor{blue}{\pi}"#)` is
+`pi`. A held annotated expression keeps its metadata, and its LaTeX applies
+it:
 
 ```epsil
 parse(#"\textcolor{blue}{\pi}"#)
-// ➔ Annotated(pi, {"color" -> "blue"})
-Latex(parse(#"\textcolor{blue}{\pi}"#))
-// ➔ "\textcolor{blue}{\pi}"
+// ➔ pi
+Latex(Hold(Annotated(pi, {"color" -> "blue"})))
+// ➔ "\mathrm{Hold}(\textcolor{blue}{\pi})"
 ```
 
 When `\textcolor` (or `\color`) wraps an operator alone, such as `=` in
@@ -1698,22 +1715,19 @@ operand, such as `\textcolor{red}{x + 1}`, is still annotated.
 ```epsil
 parse(#"x \textcolor{red}{=} y"#)
 // ➔ x == y
-parse(#"\textcolor{red}{x + 1}"#)
-// ➔ Annotated(x + 1, {"color" -> "red"})
 ```
 
 ### Text expressions
 
 A `Text` expression is a sequence of strings, annotated expressions and other
 `Text` expressions: formatted text, such as the result of parsing
-`\text{Hello \textbf{world}}`. In LaTeX, the elements of a `Text` expression
-are serialized one by one, each with the commands of its formatting.
+`\text{Hello \textbf{world}}`. In LaTeX, the elements of a held `Text`
+expression are serialized one by one, each with the commands of its
+formatting.
 
 ```epsil
-parse(#"\text{Hello \textcolor{blue}{world}}"#)
-// ➔ Text("Hello ", Annotated("world", {"color" -> "blue"}))
-Latex(parse(#"\text{Hello \textcolor{blue}{world}}"#))
-// ➔ "\text{Hello }\textcolor{blue}{\text{world}}"
+Latex(Hold(Text("Hello ", Annotated("world", {"color" -> "blue"}))))
+// ➔ "\mathrm{Hold}(\text{Hello }\textcolor{blue}{\text{world}})"
 ```
 
 A `String` converts each of its arguments to text and joins them, so the
@@ -2580,11 +2594,12 @@ baseForm(11, 2) * baseForm(5, 2)
 
 In LaTeX, a numeral with an integer subscript, such as `10111_2` or
 `2748_{16}`, is parsed as `BaseForm` when every digit is valid in the base.
-Otherwise it stays a `Subscript`.
+Otherwise it stays a `Subscript`. `parse` evaluates the `BaseForm`, which
+gives its value.
 
 ```epsil
 parse("10111_2")
-// ➔ BaseForm(23, 2)
+// ➔ 23
 parse("19_2")
 // ➔ Subscript(19, 2)
 let q = parse("11_8 - 3_8 = 6_8")
@@ -2598,7 +2613,7 @@ be solved:
 
 ```epsil
 parse("161_b")
-// ➔ BaseForm(b^2 + 6b + 1, b)
+// ➔ b^2 + 6b + 1
 let e = parse("161_b + 134_b = 315_b")
 solve(e, b)
 // ➔ [0,8]

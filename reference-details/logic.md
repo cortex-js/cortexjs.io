@@ -98,22 +98,22 @@ write the range `a..b`. A quantifier over an interval stays unevaluated.
 ```epsil
 [exists(x in interval(1, 2), x == 1), exists(n in 1..2, n == 1)]
 // ➔ [Exists(Element(x, Interval(1, 2)), x == 1),true]
-[forAll(x in {1, 2, 3}, x > 0), exists(x in [1, 2, 3], x > 2)]
+[forAll(x in set(1, 2, 3), x > 0), exists(x in [1, 2, 3], x > 2)]
 // ➔ [true,true]
 forAll(n in 1..10, n < 10)
 // ➔ false
 exists(n in 1..1000, n == 1000)
 // ➔ true
 exists(n in 1..2000, n == 1500)
-// ➔ Exists(Element(n, Range(1, 2000)), n == 1500)
+// ➔ Exists(Element(n, 1..2000), n == 1500)
 [forAll(n in 1..2000, n > 0), forAll(n in 1..2000, n < 1500)]
-// ➔ [true,ForAll(Element(n, Range(1, 2000)), n < 1500)]
+// ➔ [true,ForAll(Element(n, 1..2000), n < 1500)]
 ```
 
 Over an empty domain, `forAll` is true and `exists` is false.
 
 ```epsil
-[forAll(x in {}, x > 0), exists(x in {}, x > 0)]
+[forAll(x in set(), x > 0), exists(x in set(), x > 0)]
 // ➔ [true,false]
 ```
 
@@ -121,9 +121,9 @@ Nested quantifiers of the same kind are evaluated over the Cartesian
 product of their domains.
 
 ```epsil
-forAll(x in {1, 2}, forAll(y in {1, 2}, x + y > 0))
+forAll(x in set(1, 2), forAll(y in set(1, 2), x + y > 0))
 // ➔ true
-exists(x in {1, 2}, exists(y in {1, 2}, x + y == 4))
+exists(x in set(1, 2), exists(y in set(1, 2), x + y == 4))
 // ➔ true
 ```
 
@@ -149,7 +149,7 @@ exists(x, x^2 == 1)
 `forAll` and `exists`. `!` applied to a quantifier is kept as a negation.
 
 ```epsil
-[notForAll(x in {1, 2, 3}, x > 1), notExists(x in {1, 2, 3}, x > 5)]
+[notForAll(x in set(1, 2, 3), x > 1), notExists(x in set(1, 2, 3), x > 5)]
 // ➔ [true,true]
 !forAll(x, x > 1)
 // ➔ !ForAll(x, 1 < x)
@@ -263,9 +263,9 @@ The first argument introduces the variable: a symbol, or `x in S`. With a
 finite `S`, the proposition is decided by trying each element.
 
 ```epsil
-exists(x in {5, 2, 10, 18}, x > 15)
+exists(x in set(5, 2, 10, 18), x > 15)
 // ➔ true
-exists(x in {5, 2, 10}, x > 15)
+exists(x in set(5, 2, 10), x > 15)
 // ➔ false
 exists(x, x > 15)
 // ➔ Exists(x, 15 < x)
@@ -277,7 +277,7 @@ proposition.
 
 ```epsil
 let x = 100
-exists(x in {5, 2, 10}, x > 15)
+exists(x in set(5, 2, 10), x > 15)
 // ➔ false
 ```
 
@@ -319,9 +319,9 @@ trying each element. To ask whether every element of a collection satisfies
 a predicate, use [`all`](/reference/collections/#all).
 
 ```epsil
-forAll(x in {5, 2, 10, 18}, x > 0)
+forAll(x in set(5, 2, 10, 18), x > 0)
 // ➔ true
-forAll(x in {5, 2, 10, 18}, x > 5)
+forAll(x in set(5, 2, 10, 18), x > 5)
 // ➔ false
 ```
 
@@ -367,9 +367,9 @@ satisfies `p`. It is evaluated over a finite domain like
 [`exists`](/reference/logic/#exists).
 
 ```epsil
-existsUnique(x in {1, 2, 3}, x == 2)
+existsUnique(x in set(1, 2, 3), x == 2)
 // ➔ true
-existsUnique(x in {1, 2, 3}, x > 1)
+existsUnique(x in set(1, 2, 3), x > 1)
 // ➔ false
 existsUnique(x, x > 1)
 // ➔ ExistsUnique(x, 1 < x)
@@ -395,10 +395,10 @@ predicate can be any function of the program:
 
 ```epsil
 function P(x) { x > 0 }
-forAll(x in {1, 2}, P(x))
+forAll(x in set(1, 2), P(x))
 // ➔ true
 function P(x) { x > 0 }
-exists(x in {-1, -2}, P(x))
+exists(x in set(-1, -2), P(x))
 // ➔ false
 ```
 

@@ -88,7 +88,7 @@ element with `2`. Numbers compare by exact value, not by notation. With more
 operands it is a chain: `a === b === c`.
 
 ```epsil
-[sqrt(2) === 1.4142135623730951, sqrt(2) == 1.4142135623730951, 0.5 === 1/2]
+[sqrt(2) === 1.41421356237309504880, sqrt(2) == 1.41421356237309504880, 0.5 === 1/2]
 // ➔ [false,true,true]
 let x = 5
 [x === 5, x == 5]
