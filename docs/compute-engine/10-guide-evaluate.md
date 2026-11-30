@@ -445,6 +445,16 @@ ce.box(['ND', ['Multiply', 2, 'G'], 1]).N().print();
 // ➔ 1.0806046117191754
 ```
 
+When the symbol is read inside an inner integral, limit or derivative, that
+operator uses the variable of the formula, and an outer operator with no
+variable written chooses its variable from the other symbols. In this double
+integral, the inner integral is over `x` and the outer integral is over `y`:
+
+```js
+ce.parse('\\int_0^1\\int_0^1 G y').evaluate().print();
+// ➔ 1/2 - 1/2 * cos(1)
+```
+
 To use an assumption instead of a value (which *does* inform simplification and
 solving), use `ce.assume()` rather than `ce.assign()`.
 
