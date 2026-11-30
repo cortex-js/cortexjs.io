@@ -2096,6 +2096,186 @@ In such a function a list variable declines, and so does a call of the host
 in the body of a `Sum` or in a callback of `Map` or `Filter`, and a recursive
 function that calls the host.
 
+### A Function Given to a Function of the Host
+
+A function literal given to a function of the host can read a parameter or a
+local of the compiled code when the host function declares that it does not
+keep the function: `keeps: false` says that the host function applies a
+function it receives only before it returns. The flag has the form of
+`invokes`: a boolean, or one boolean for each operand (`keeps: { 1: false }`).
+
+```js
+const seen = [];
+ce.declare("hostSample", {
+  signature: "(any) -> real",
+  keeps: false,
+  evaluate: ([f]) => {
+    seen.push(f);
+    return ce.function("Apply", [f, ce.number(1)]).evaluate();
+  },
+});
+const tick = compile(executeEpsil(ce,
+  "(t: real) => do { let turn = t / 10; hostSample((x: real) => x + turn) }"
+).value);
+
+tick.run(10);         // ➔ 2
+tick.run(20);         // ➔ 3
+seen[0] === seen[1];  // ➔ true
+```
+
+The host function receives one function value for the compiled program, the
+same object at each run. It reads `turn` as the interpreter does: by
+reference, so it sees the value of the current run, and a function that
+assigns the local (`(x) => do { turn = turn + x; turn }`) changes it for the
+code after the call. A run allocates no value of the engine for this.
+
+The captured name must be a real number, an integer, a boolean or a color,
+and the function literal must read or assign it in its own text, not through
+another function that it calls. Without `keeps: false` the compilation
+declines, as before: a host function that can keep the function (a timer, an
+event handler) needs the locals of each run, which compiled code does not
+keep. A captured string, list or tuple declines too.
+
+`keeps: false` is a promise of the host: when the host function applies the
+function after it returned, or keeps a function that the function made while
+it was applied, that later application reads the values of the latest run.
+
+#### Compiling the Function That the Host Received: the `references` Option
+
+A host function often compiles the function it received and keeps the code
+(a pixel loop, a plot). The local that the function reads changes at each
+call, so its value must not be put in the code. With `references: true`, such
+a local is a _reference_: the code reads it as an input, the result lists it
+in `references`, and `readReferences(functionValue)` reads its current value
+from the function value of the call.
+
+```js
+const rows = new WeakMap();
+const out = [];
+ce.declare("hostFill", {
+  signature: "(any) -> real",
+  keeps: false,
+  evaluate: ([f]) => {
+    const key = functionLiteralKey(f);
+    let code = rows.get(key);
+    if (code === undefined) {
+      code = compile(f, { references: true });
+      rows.set(key, code);
+    }
+    const value = code.run(3, 4, code.readReferences(f));
+    out.push(value);
+    return ce.number(value);
+  },
+});
+const tick = compile(executeEpsil(ce,
+  "(t: real) => do { let turn = t / 10; hostFill((x: real, y: real) => x * y + turn) }"
+).value);
+
+for (const t of [10, 20, 30]) tick.run(t);
+out;  // ➔ [13, 14, 15], from one compilation of the pixel function
+```
+
+The result of that compilation:
+
+```js
+code.references;
+// ➔ [{ name: "turn", kind: "local", type: "real", lowered: "number" }]
+code.code;  // ➔ (a0, a1, _ = {}) => { return ((a0 * a1) + _.turn); }
+```
+
+- `functionLiteralKey(f)` returns an object that is the same for every
+  function value made from one function literal, and different for two
+  literals with the same text. Use it as the key of a `WeakMap`. For a symbol
+  that holds a function, it returns the key of that function.
+- `readReferences(f)` reads each reference from the function value `f` and
+  checks it against the type that the code was compiled for. It throws a
+  `StaleReferenceError` (a `TypeError` whose field `reference` is the name)
+  when the value is not a finite number of that type, or when `f` is not a
+  value of the function literal that was compiled. Compile again, or apply
+  the function on the interpreter.
+- `run()` takes the references in its inputs object, after the arguments of
+  a function literal (`run(x, y, refs)`) or merged with the other inputs
+  (`run({ ...refs, y })`). It throws a `StaleReferenceError` when a
+  reference is missing.
+- A reference is not in `freeSymbols` nor in `symbolDeps`: a new value needs
+  no new compilation.
+- The same option serves a function value that the interpreter made (the
+  callback ran interpreted) and a loop that calls the function through a name
+  that the host declared.
+
+With the option, every local that the function value reads from the code that
+made it is a reference, or the compilation declines: a local that is not a
+real number, an integer, a boolean or a color; a local read through another
+function that the function calls; a function held in a local. After a
+decline, check `success` and compile without the option: that compilation
+puts the value in the code and lists the name in `symbolDeps`, as before, when
+the host compiles during an interpreted call.
+
+Without the option, a compilation that reads a local of compiled code
+declines: no scope of the engine holds that local, so the host could not see
+that its value changed. A host that compiles the functions it receives from
+compiled code therefore passes `references: true`.
+
+A result with references has `run` and `readReferences` only: it has no
+`broadcast`, `broadcastAsync` or `runAsync`, and it is not `shippable`.
+
+The option also covers the variables of the engine. A variable whose value
+a compilation would put in the code is a reference of the kind `variable`
+when its value is a real number, an integer, a boolean or a color: `run()`
+reads its current value at each call, so assigning the variable needs no new
+compilation.
+
+```js
+executeEpsil(ce, `let speed: real = 2
+let kernel = (x: real) => x * speed`);
+const code = compile(ce.box(["kernel", "x"]), {
+  references: true,
+  inputs: { x: "real" },
+});
+
+code.references;
+// ➔ [{ name: "speed", kind: "variable", type: "real", lowered: "number" }]
+code.run({ x: 3 });       // ➔ 6
+ce.box("speed").value = 5;
+code.run({ x: 3 });       // ➔ 15
+code.readReferences();    // ➔ { speed: 5 }
+```
+
+A value in the inputs object of `run()` wins over the variable. A constant,
+a name given in `inputs`, a variable that the code assigns, a variable of
+another type (a list, a string, a function) and a variable that holds a
+formula (`gain = 2 * x`) are not references: their names stay in
+`symbolDeps`. `run()` throws a `StaleReferenceError` when the
+variable was declared again or holds a value of another type.
+
+On the `glsl` target the option gives the same list. Each reference is an
+input of the shader: the code reads it by its name, and the host declares a
+uniform of the type `lowered` and sets it before each draw from
+`readReferences(f)`. A real number or an integer is a `float`, a boolean a
+`bool`, and a color a `vec4` whose value is the array of its sRGB channels
+and its alpha. The shader text is the same at each call, so the host builds
+it once. A function literal does not compile as the root on `glsl`: compile a
+call of the function, `kernel(x, y)`, with `kernel` declared as the function
+value.
+
+```js
+// In the host function, with `f` the function value it received:
+ce.declare("kernel", { value: f });
+const shader = compile(ce.box(["kernel", "x", "y"]), {
+  to: "glsl",
+  references: true,
+  inputs: { x: "real", y: "real" },
+});
+shader.references;
+// ➔ [{ name: "turn", kind: "local", type: "real", lowered: "float" }]
+shader.code;       // ➔ float v8 = _fn_ir_u0_kernel(x, y, turn); return v8;
+shader.preamble;
+// ➔ float _fn_ir_u0_kernel(float v0, float v1, float v3) {
+//     return ((v0 * v1) + v3);
+//   }
+shader.readReferences(f);  // ➔ { turn: 1 } when the tick ran with t = 10
+```
+
 ### Mutable Arrays
 
 A [mutable array](/compute-engine/guides/types/#mutable-arrays) whose cells

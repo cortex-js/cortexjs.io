@@ -1227,7 +1227,8 @@ console.log(result.y.json);  // 10
 ```
 
 The `solve()` method returns an object mapping variable names to their solutions,
-or `null` if the system has no unique solution (inconsistent or under-determined).
+or an empty array if the system is inconsistent. An under-determined system
+returns a parametric solution (see below).
 
 ```js example
 // 3x3 system: x + y + z = 6, 2x + y - z = 1, x - y + 2z = 5
@@ -1235,10 +1236,13 @@ const system3 = ce.parse('\\begin{cases}x+y+z=6\\\\2x+y-z=1\\\\x-y+2z=5\\end{cas
 const result3 = system3.solve(['x', 'y', 'z']);
 // → { x: 1, y: 2, z: 3 }
 
-// Inconsistent system returns null
+// Inconsistent system returns an empty array
 const bad = ce.parse('\\begin{cases}x+y=1\\\\x+y=2\\end{cases}');
-bad.solve(['x', 'y']);  // → null
+bad.solve(['x', 'y']);  // → []
 ```
+
+An inconsistent system with a non-rational coefficient or a parameter, such as
+`x + y = a, x + y = a + 1`, returns `null`.
 
 #### Exact Rational Arithmetic
 
@@ -1285,8 +1289,8 @@ const solution = ce.expr(['MatrixMultiply', A_inv, b]).evaluate();
 
 #### Non-linear Polynomial Systems
 
-The `solve()` method also handles certain non-linear polynomial systems with
-2 equations and 2 variables. Two patterns are recognized:
+The `solve()` method also handles non-linear polynomial systems. For 2
+equations in 2 variables, two patterns are tried first:
 
 **Product + Sum Pattern**: Systems where one equation is a product `xy = p` and
 another is a sum `x + y = s`:
@@ -1309,9 +1313,42 @@ const result = e.solve(['x', 'y']);
 // → [{ x: 2, y: 3 }, { x: -1, y: 6 }]
 ```
 
+**Gröbner Basis**: Other systems whose equations are polynomials with rational
+coefficients in the unknowns, in any number of unknowns, are solved with a
+Gröbner basis when they have finitely many solutions and the values of each
+unknown are roots that the univariate solver gives exactly:
+
+```js example
+// The elementary symmetric functions of 1, 2 and 3
+const e = ce.parse('\\begin{cases}x+y+z=6\\\\xy+yz+zx=11\\\\xyz=6\\end{cases}');
+const result = e.solve(['x', 'y', 'z']);
+// → [{ x: 1, y: 2, z: 3 }, { x: 1, y: 3, z: 2 }, { x: 2, y: 1, z: 3 },
+//    { x: 2, y: 3, z: 1 }, { x: 3, y: 1, z: 2 }, { x: 3, y: 2, z: 1 }]
+
+// Two ellipses
+const conics = ce.parse('\\begin{cases}x^2+y^2=1\\\\4x^2+y^2=2\\end{cases}');
+conics.solve(['x', 'y']);
+// → x = ±√3/3, y = ±√6/3 (four solutions)
+```
+
+A system with no solution returns an empty array:
+
+```js example
+ce.parse('\\begin{cases}x^2+y^2=1\\\\x^2+y^2=4\\end{cases}').solve(['x', 'y']);
+// → []
+```
+
+Each solution is checked in the original equations. The result is `null` when
+the system has infinitely many solutions, when an equation has a parameter or
+a floating-point coefficient, when the univariate solver gives the values of an
+unknown only as floating-point numbers, or when the computation is too large.
+
 Non-linear systems return an array of solution objects (since there may be
 multiple solutions), unlike linear systems which return a single object.
-Only real solutions are returned; complex solutions are filtered out.
+Only real solutions are returned; complex solutions are filtered out. A system
+whose solutions are all complex, such as `x² + y² = -1, x = y`, returns an
+empty array. When the unknowns are declared `complex`, the complex solutions
+are returned: `x² + y² = -2, x = y` gives `x = y = -i` and `x = y = i`.
 
 #### Linear Inequality Systems
 
@@ -1374,7 +1411,7 @@ const result3 = e3.solve(['a', 'b', 'c', 'd']);
 
 The solver uses Gaussian elimination to identify which variables are "pivot"
 variables (determined by the equations) and which are "free" variables (can take
-any value). Inconsistent systems still return `null`.
+any value). Inconsistent systems return an empty array.
 
 ## Performance Considerations
 
