@@ -605,7 +605,8 @@ for (const step of system.explain("solve", { variable: ["x", "y"] }).steps)
 ```
 
 Nonlinear 2×2 systems show the product–sum or solve-and-substitute
-strategy. A system of **linear inequalities** in two variables is traced
+strategy; other polynomial systems show their lexicographic Gröbner basis,
+a triangular system with the same solutions. A system of **linear inequalities** in two variables is traced
 through constraint normalization (each inequality rewritten with zero on
 the right-hand side), the intersection points of the boundary lines, and
 the feasible corner points — the same vertices `solve()` returns:
