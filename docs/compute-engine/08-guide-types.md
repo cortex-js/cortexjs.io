@@ -458,7 +458,16 @@ ce.parse("(4,2)/2").evaluate();         // ➔ (2, 1)
 
 Adding a scalar to a tuple (`1 + (2,3)`) is an error — a scalar does not
 broadcast into a point — as is multiplying two tuples (there is no implicit
-dot product). A symbol declared with a tuple type participates in vector
+dot product).
+
+Beside a list, a tuple is one value: it is repeated whole in each element of
+the result, and its components are not paired with the elements of the list.
+
+```js
+ce.parse("[2, 3] \\cdot (1, 2)").evaluate();   // ➔ [(2, 4), (3, 6)]
+ce.box(["Power", ["Tuple", 1, 2], ["List", 3, 4]]).evaluate();
+// ➔ [(1, 8), (1, 16)]
+``` A symbol declared with a tuple type participates in vector
 arithmetic symbolically, and its components can be accessed with the
 `.x`/`.y`/`.z` member syntax (`P.x` is `First(P)`).
 
@@ -770,13 +779,13 @@ Arithmetic in the Compute Engine broadcasts over collections at run time:
 `2 \cdot [1, 2, 3]` evaluates to `[2, 4, 6]`. When an operand is a visible
 collection, the result has a concrete collection type (`vector<3>`,
 `list<number>`). But when the collection-ness of an operand is not statically
-visible — typically a call to a function whose return type is `unknown` — the
-result may be a scalar *or* a list, depending on what the call returns. Such
+visible — for example an operand declared `broadcastable<number>` — the
+result may be a scalar *or* a list, depending on the value. Such
 expressions are typed `broadcastable<T>`:
 
 ```js
-ce.declare('h', '(number) -> unknown');
-ce.parse('2h(x) - 1').type;
+ce.declare('b', 'broadcastable<number>');
+ce.parse('2b - 1').type;
 // ➔ broadcastable<number>
 ```
 
@@ -789,9 +798,10 @@ The subtyping rules follow from the meaning "a `T`, or a tensor of `T`":
   vector, a matrix, a range, `matrix<boolean^(2x2)>` (a
   `broadcastable<boolean>`)
 - A `tuple`, a `string`, a `set` and a value typed only `indexed_collection<T>`
-  are **not** subtypes of `broadcastable<T>`. A tuple and a string bind
-  atomically (a broadcasting operator applied to a string receives the whole
-  string, not its characters), a set is not indexed, and the type
+  are **not** subtypes of `broadcastable<T>`. A string binds atomically (a
+  broadcasting operator applied to a string receives the whole string, not
+  its characters), a tuple is a point (see below for a tuple at a
+  `broadcastable<T>` parameter), a set is not indexed, and the type
   `indexed_collection<T>` also holds tuples, so it does not say that the value
   is a list
 - A list of lists is **not** a `broadcastable<number>`, because its rows can
@@ -806,16 +816,61 @@ The subtyping rules follow from the meaning "a `T`, or a tensor of `T`":
 
 A `broadcastable<T>` expression can be used anywhere the runtime can resolve
 the ambiguity: further arithmetic propagates the type, indexing with `At`
-(`(2h(x)-1)[1]`) is valid, with the element type `T | tensor<T>` (a cell, or
+(`(2b-1)[1]`) is valid, with the element type `T | tensor<T>` (a cell, or
 a row of a matrix), and compiled JavaScript handles both outcomes with a
 single compiled artifact.
 
-The type can also be used in declarations and signatures, e.g.
-`ce.declare('b', 'broadcastable<number>')` for a parameter that accepts a
-number or an array of numbers of any rank and is processed element-wise. An
-operator with a JavaScript `evaluate` handler is the exception: its handler
-receives such an argument whole, and the call is typed with the declared
-result, unless the definition sets `broadcastable: true`.
+#### A `broadcastable<T>` parameter
+
+A parameter declared `broadcastable<T>` is the only parameter that maps a
+function over a list. The declared type of each parameter decides how a
+call binds its argument:
+
+- A parameter with **no declared type** takes its argument whole, and the
+  operators of the body decide what happens to it. With `g(A) := A^2`,
+  `g([[1, 2], [3, 4]])` is the matrix power `[[7, 10], [15, 22]]`, while
+  `f(x) := x^2 + 1` gives `[2, 5, 10]` for `f([1, 2, 3])`, because `Power`
+  and `Add` work element by element.
+- A parameter declared with **another type** accepts only that type:
+  `((u: real) ↦ 2u)([1, 2])` and `((u: real) ↦ 2u)((1, 2))` are
+  `incompatible-type` errors.
+- A parameter declared **`broadcastable<T>`** maps: the function is applied
+  once per element, each element must be a `T`, and in the body the
+  parameter is a `T`. When `T` cannot hold a list, the map goes to the cells
+  of a list at every depth; when it can (`broadcastable<value>`), one level
+  down. A tuple maps over its components when `T` cannot hold a tuple. The
+  other parameters receive their argument whole in each call, and two lists
+  at mapped parameters must have the same length.
+
+```js
+ce.assign('g', ce.parse('(A\\colon broadcastable<number>) \\mapsto A^2'));
+ce.parse('g([[1, 2], [3, 4]])').evaluate();   // ➔ [[1, 4], [9, 16]]
+
+ce.assign('d', ce.parse('(u\\colon broadcastable<real>) \\mapsto 2u'));
+ce.parse('d((1, 2))').evaluate();             // ➔ (2, 4)
+
+ce.assign('n', ce.box(["Function", ["Length", "x"],
+  ["Typed", "x", "'broadcastable<value>'"]]));
+ce.box(["n", ["List", ["List", 1, 2], ["List", 3, 4, 5]]]).evaluate();
+// ➔ [2, 3]
+
+ce.assign('k', ce.box(["Function", ["Add", ["Mean", "L"], "n"],
+  ["Typed", "L", "'list<number>'"], ["Typed", "n", "'broadcastable<integer>'"]]));
+ce.box(["k", ["List", 1, 2, 6], ["List", 1, 2]]).evaluate();
+// ➔ [4, 5]
+```
+
+To apply a function whose parameter has no declared type to each element of
+a list, declare the parameter `broadcastable<T>`, or map explicitly with
+`Map(g, L)`. A function defined by several clauses takes its arguments
+whole, also when a clause declares `broadcastable<T>`.
+
+An operator defined with a JavaScript `evaluate` handler follows the same
+rule: its handler is called once per element at each parameter that the
+signature declares `broadcastable<T>`, and receives the argument whole at
+every other parameter. The `broadcastable: true` flag of a definition is
+deprecated: it maps every parameter, and the engine warns once for each
+operator that sets it.
 
 Note that a bare undeclared symbol does **not** type as broadcastable: in
 `2x`, the symbol `x` is inferred to be a number by the arithmetic itself.
@@ -1641,9 +1696,10 @@ contract. An effect-free signature never needs the parentheses — it is always
 read as a return type.
 
 Two refinements apply to this check. A **collection argument against a scalar
-parameter broadcasts**: with `h` declared `(number) -> number`, `h([1, 2, 3])`
-— or `h(L + 1)` for a list-valued `L` — is accepted and maps element-wise,
-typing as the corresponding vector. And a **collection parameter defers what
+parameter is refused**: with `h` declared `(number) -> number`, `h([1, 2, 3])`
+is an `incompatible-type` error; declare the parameter `broadcastable<number>`
+to apply `h` to each element (see [Broadcastable](#broadcastable)). And a
+**collection parameter defers what
 it cannot decide**: an argument whose static type neither proves nor refutes
 conformance (say, a symbol declared plain `list` passed to a `matrix`
 parameter) is accepted provisionally and checked against its actual value
@@ -2987,17 +3043,16 @@ Inference writes happen at these moments:
    argument, a list of points included, is taken whole. With
    `h(v) = v[1] + v[2]`, `h([(1, 2), (3, 4)])` is `(4, 6)`, the first
    point plus the second. To apply `h` to each point, declare the
-   parameter: `h(v: tuple<number, number>) = v[1] + v[2]` gives `[3, 7]`.
+   parameter: `h(v: broadcastable<tuple<number, number>>) = v[1] + v[2]`
+   gives `[3, 7]`. A parameter declared `tuple<number, number>` accepts only
+   a point, and a list of points there is an `incompatible-type` error.
    A call that consumes the parameter as a whole collection can appear in a
    local initializer. In Epsil, after `function h(xs) { let m = mean(xs); m }`,
    `h([1, 3])` gives `2`.
    A parameter that the body assigns gets no collection type in the
-   signature from any of its uses: they do not describe the argument. So a
-   list argument is applied to each element, unless the function calls
-   itself with a collection at that position (item 2). With
-   `g(n) := Block(Assign(n, Range(1, n)), Sum(n))`, the signature is
-   `(n: unknown) -> number` and `g([3, 4])` is `[6, 10]`. Declare the
-   parameter (`n: list`) to take a list whole.
+   signature from any of its uses: they do not describe the argument. The
+   argument is still taken whole, as at every parameter with no declared
+   type.
 4. **Uses of an element**: a use of an element taken out of a collection
    refines the collection's *element* type, in the expression that holds
    the use. `xs[1] + 1` makes an undeclared
@@ -3026,8 +3081,8 @@ Inference writes happen at these moments:
    declaration-level contracts, not parameter types that are stamped on the
    body. So `f: (any, any) -> unknown` assigned `(a, b) \mapsto a + 10b` reads
    `(any, any) -> number`, the scalar reading of the body, while `f((1, 2),
-   (3, 4))` still evaluates to the point `(31, 42)` and the call itself types
-   `any`. A declared scalar or collection parameter type IS stamped on the
+   (3, 4))` still evaluates to the point `(31, 42)`, typed
+   `tuple<integer, integer>`. A declared scalar or collection parameter type IS stamped on the
    parameter before the body is read: `(real | nan) -> unknown` assigned
    `t \mapsto t + 1` reads `-> nan | real`, not `-> number`.
    Functions with such placeholders that call one another in a cycle get

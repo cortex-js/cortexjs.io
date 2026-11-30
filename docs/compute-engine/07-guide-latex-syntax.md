@@ -797,6 +797,31 @@ ce.expr(['Mean', 'L']).toLatex({ dotNotation: true }); // ➔ "L.\\operatorname{
 Multi-operand forms (e.g. `Sum` with an index range) are never emitted as dot
 notation — only arity-1 forms are affected.
 
+### Points in a Function Body
+
+In a function body, a point `(a, b)` parses to `PointList(a, b)` when a
+coordinate reads a parameter of the function that can receive a list: a
+parameter with no declared type, or one declared with a type that admits a
+list (`real | list<real>`, `list<number>`, `any`). A call with a list then
+gives a list of points, and a call with numbers gives a point. Lists of
+different lengths pair up to the shorter one. A parameter declared with a
+scalar type, a free symbol, and a point written outside a function keep
+`Tuple`.
+
+```live
+console.log(ce.parse("t \\mapsto (t, t^2)").json);
+// ➔ ["Function", ["Block", ["PointList", "t", ["Power", "t", 2]]], "t"]
+
+console.log(ce.parse("(t\\colon real) \\mapsto (t, t^2)").json);
+// ➔ ["Function", ["Block", ["Tuple", "t", ["Power", "t", 2]]], ["Typed", "t", "'real'"]]
+
+ce.parse("f(t) \\coloneq (t, t^2)").evaluate();
+console.log(ce.parse("f([1, 2])").evaluate().toString());
+// ➔ [(1, 1),(2, 4)]
+console.log(ce.parse("f(3)").evaluate().toString());
+// ➔ (3, 9)
+```
+
 ### Restriction Braces
 
 Trailing `\{cond\}` after an expression masks the value by a predicate. This
