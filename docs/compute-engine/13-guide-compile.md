@@ -785,7 +785,7 @@ declines instead, and the name of the parameter is in `unsupported`:
 const r = compile(ce.box(['Function', ['Norm', 'v'], 'v']));
 r.success          // ➔ false
 r.unsupported      // ➔ ['v']
-r.run([3, 4])      // ➔ [3, 4], from the interpreter, which applies the function to each element
+r.run([3, 4])      // ➔ 5, from the interpreter, which binds the list whole
 ```
 
 Declare the parameter to compile the function: `(v: list<real>) ↦ Norm(v)`
@@ -1096,7 +1096,8 @@ Declare one shape (`real` or `list<real>`), or a union of shapes
 On the `javascript` target, an operation that reads two lists index by
 index compares their lengths once, before its loop, when the compiler cannot
 prove them equal: an element-wise operation (`L + K`, `L < K`), `Dot(L, K)`,
-and a user function of scalar parameters called with two lists. Where the
+and a user function called with two lists at its `broadcastable<real>`
+parameters. Where the
 lengths differ it throws a `RangeError`, where `evaluate()` gives the error
 `incompatible-dimensions`:
 
@@ -3760,9 +3761,10 @@ compile(ce.parse('d([x, y], [1, 2])'), { to: 'glsl' }).code;
 ```
 
 A call of a user function with a list of 2 to 4 reals has the value that
-the interpreter gives. When every parameter of the function is scalar, the
-interpreter applies the function to each element of the list, and the
-shader code calls the function on each component. Otherwise the list binds
+the interpreter gives. A parameter with no declared type takes the list
+whole; when every use of it in the body works element by element, as
+`Mod(u, 1)` does, the shader code calls the function on each component, and
+so does a parameter declared `broadcastable<real>`. Otherwise the list binds
 its parameter whole, as a `vec2` to `vec4`:
 
 ```javascript

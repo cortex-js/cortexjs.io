@@ -561,6 +561,28 @@ that the call leaves out: an absent value that the call supplies (`Missing`,
 boolean, a string, `[]`, `{}`, or a constant symbol. See
 [Default Values](/compute-engine/guides/types/#default-values).
 
+A parameter declared `broadcastable<T>` maps the operator over a list: the
+`evaluate` handler is called once for each element, and the results form a
+list. A parameter of any other type receives its argument whole, and an
+argument that is not of that type is an `incompatible-type` error: the
+`double` above refuses `[1, 2, 3]`.
+
+```js
+ce.declare("scale", {
+  signature: "(x: broadcastable<number>, factor: number) -> number",
+  evaluate: ([x, k]) => x.mul(k),
+});
+ce.box(["scale", ["List", 1, 2, 3], 10]).evaluate();
+// ➔ [10, 20, 30], the handler is called three times
+ce.box(["scale", ["List", 1, 2, 3], ["List", 1, 2]]).evaluate();
+// ➔ an incompatible-type error: `factor` is a number
+```
+
+The `broadcastable: true` flag of a definition, which maps every parameter,
+is deprecated: declare `broadcastable<T>` at each parameter that maps
+instead. The flag still works, and the engine warns once for each operator
+that sets it.
+
 The optional `description` and `keywords` properties make a definition easier
 to discover with `ce.searchDefinitions()`. The search includes definition
 names, descriptions, synonyms, keywords, and associated LaTeX commands:
@@ -1168,9 +1190,9 @@ An operator that accepts the kind by its type (its parameter names the kind
 type, or is `value` or `any`) is never an apply site: its handler runs. Nor
 are the arithmetic operators and the comparisons, which use the other hooks.
 
-A function applied to a collection is applied to each element, so `apply`
-is called for each element: `Sin([U1, U2])` is a list of two results of
-`apply`. At an operator whose parameter is a collection (`Mean`), `apply`
+An operator that maps over a collection (`Sin`, or an operator with a
+parameter declared `broadcastable<T>`) calls `apply` for each element:
+`Sin([U1, U2])` is a list of two results of `apply`. At an operator whose parameter is a collection (`Mean`), `apply`
 receives the collection, and `ops.elements(i)` gives its elements.
 
 The numeric facts of a value of a kind (`isPositive`, `sgn`, `isInteger`,
