@@ -199,6 +199,29 @@ console.log("5*x ➔", ce.expr(["Multiply", 5, "x"]).match(pattern));
 // ➔ null : the expression does not match the pattern
 ```
 
+The product of two matrices is not commutative. A pattern that is a product
+matches a product of matrices only when the matrices are in the same order. A
+scalar factor matches at any place, and a wildcard keeps its place between the
+matrices.
+
+```live example
+ce.declare("A", "matrix");
+ce.declare("B", "matrix");
+ce.declare("C", "matrix");
+
+console.log("B*A ➔", ce.expr(["Multiply", "B", "A"]).match(["Multiply", "A", "B"]));
+// ➔ null : the matrices are in another order
+
+console.log("2*A*B ➔", ce.expr(["Multiply", 2, "A", "B"]).match(["Multiply", "A", "B", "_k"]));
+// ➔ { _k: 2 } : the scalar factor matches at any place
+
+console.log("A*B*C ➔", ce.expr(["Multiply", "A", "B", "C"]).match(["Multiply", "A", "_x", "C"]));
+// ➔ { _x: B } : the wildcard is between `A` and `C`
+
+console.log("A*B ➔", ce.expr(["Multiply", "A", "B"]).match(["Multiply", "_x", "A"]));
+// ➔ null : no matrix is in front of `A`
+```
+
 ### Exact Matching
 
 By default, the `expr.match()` method will match some variants of the same
