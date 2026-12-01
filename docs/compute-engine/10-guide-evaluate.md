@@ -448,6 +448,16 @@ ce.box(['ND', ['Multiply', 2, 'G'], 1]).N().print();
 // ➔ 1.0806046117191754
 ```
 
+When the symbol is read inside an inner integral, limit or derivative, that
+operator uses the variable of the formula, and an outer operator with no
+variable written chooses its variable from the other symbols. In this double
+integral, the inner integral is over `x` and the outer integral is over `y`:
+
+```js
+ce.parse('\\int_0^1\\int_0^1 G y').evaluate().print();
+// ➔ 1/2 - 1/2 * cos(1)
+```
+
 To use an assumption instead of a value (which *does* inform simplification and
 solving), use `ce.assume()` rather than `ce.assign()`.
 
@@ -660,6 +670,78 @@ const inner = ce.expr(['Add', 'x', 1]);
 ce.popScope();
 console.log(inner.evaluate()); // 501: it keeps the definitions of the popped scope
 console.log(e.evaluate()); // 101
+```
+
+### Importing a Definition from Another Scope
+
+**To make a definition of one scope visible in another scope** use
+`ce.bindImport(name, { scope, name }, target)`. It binds `name` in `target`
+(by default, the current scope) to the definition that `scope` holds under
+the given name (by default, `name`). The two scopes share the definition, so
+it is a view, not a copy: a read gives the current value, and a function
+runs in the scope where it was defined. A notebook uses it to let one cell
+read the names that another cell defines.
+
+The view is read-only. `ce.assign()`, `ce.undeclare()` and the `value`
+setter of the name in `target` throw a `ReadOnlyImportError`, and an `Assign`
+or a `Declare` of the name evaluated there is the error `read-only-import`.
+The scope that owns the definition still writes it. A declaration in a
+nested scope hides the view, as it hides any outer name.
+
+```ts
+const settings = ce.createScope({});
+ce.pushScope(settings);
+ce.declare('k', { type: 'real', value: 2 });
+ce.declare('scale', 'function');
+ce.assign('scale', ce.parse('x \\mapsto kx'));
+ce.popScope();
+
+const sheet = ce.createScope({});
+ce.bindImport('k', { scope: settings }, sheet);
+ce.bindImport('scale', { scope: settings }, sheet);
+
+ce.pushScope(sheet);
+const e = ce.parse('\\operatorname{scale}(3) + k');
+e.evaluate().print();
+// ➔ 8
+// ce.assign('k', 5) here throws a ReadOnlyImportError
+ce.popScope();
+
+ce.pushScope(settings);
+ce.assign('k', 10);
+ce.popScope();
+e.evaluate().print();
+// ➔ 40     (the view reads the current value)
+```
+
+`ce.bindImport()` throws when `scope` has no binding of the name of its own,
+and when `target` already declares `name` (a view can be bound again).
+
+**To remove a view** use `ce.unbindImport(name, target)`. The definition of
+the owner is unchanged. It returns `false` when `target` holds no view of
+that name.
+
+An `["Import", source, name, …]` statement of a `Program` asks
+`ce.importResolver` for each name: the function receives
+`{ specifier, name }` (no `specifier` when `source` is `Nothing`) and returns
+`{ scope, name }`, or `undefined` when the name does not resolve. The import
+then calls `ce.bindImport()`. With no answer, or with no resolver, the
+`Program` runs none of its statements, and its value is the error
+`unresolved-import` (`unsupported-specifier` when `source` is a string and no
+resolver is set). The Epsil `import` statement lowers to this operator.
+
+```ts
+ce.importResolver = ({ name }) =>
+  name === 'k' ? { scope: settings } : undefined;
+
+ce.pushScope(ce.createScope({}));
+ce.box(['Program', ['Import', 'Nothing', 'k'], ['Multiply', 'k', 3]])
+  .evaluate()
+  .print();
+// ➔ 30
+ce.box(['Program', ['Import', 'Nothing', 'w'], 1]).evaluate().print();
+// ➔ Error(ErrorCode("unresolved-import", "w"))
+ce.popScope();
 ```
 
 

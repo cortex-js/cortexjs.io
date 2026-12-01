@@ -3016,7 +3016,11 @@ Inference writes happen at these moments:
    examples above). This includes *forwarding* through user functions: in
    `g(c) = pick(c)` where `pick`'s own body indexes its parameter, the
    collection evidence inferred for `pick` propagates to `c`, so `g` binds
-   a list argument whole instead of broadcasting over it. A self-call is
+   a list argument whole instead of broadcasting over it. When the callee
+   is defined by clauses, one clause that takes a collection at that
+   position is enough: with `function h(xs: number) { xs + 10 }` and
+   `function h(xs: list<number>) { mean(xs) }`, `function k(xs) { h(xs) }`
+   gives `2` for `k([1, 2, 3])`, as `h([1, 2, 3])` does. A self-call is
    evidence too: when a function calls itself and passes a collection (a
    list literal, a range, a set, a comprehension, a `filter` result) at a
    parameter's position, that parameter takes a whole collection. With

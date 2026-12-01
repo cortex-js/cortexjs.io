@@ -71,6 +71,9 @@ as an exponential of a logarithm:
 ```js
 ce.parse("\\int x^m e^x\\,dx").evaluate().latex;
 // ➔ "\frac{\Gamma(m+1, -x)x^{m}}{\exp(m\ln(-x))}"
+
+ce.parse("\\int \\sqrt[3]{x} e^x\\,dx").evaluate().latex;
+// ➔ "\frac{\Gamma(\frac{4}{3}, -x)\sqrt[3]{x}}{\exp(\frac{\ln(-x)}{3})}"
 ```
 
 $\exp(m\ln(-x))$ is the principal value of $(-x)^m$. The engine evaluates

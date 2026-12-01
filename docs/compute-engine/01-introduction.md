@@ -143,10 +143,11 @@ if (global?.ComputeEngine) {
 ```
 
 The object holds `ComputeEngine` (the class), `version`, `LatexSyntax`,
-`LATEX_DICTIONARY`, `compile`, the type guards (`isExpression`, `isNumber`,
+`LATEX_DICTIONARY`, `compile`, `canCompile`, `functionLiteralKey`,
+`createDocumentEnvironment`, the type guards (`isExpression`, `isNumber`,
 `isSymbol`, `isFunction`, `isString`, `isCharacter`, `isTensor`,
-`isDictionary`, `isObject`, `isCollection`, `isIndexedCollection`), and the
-helpers `numericValue` and `sym`. Its TypeScript type is
+`isDictionary`, `isObject`, `isMutableArray`, `isCollection`,
+`isIndexedCollection`), and the helpers `numericValue` and `sym`. Its TypeScript type is
 `ComputeEngineGlobal`. The type guards test the structure of an expression,
 so they work on an expression made by another copy of the bundle.
 

@@ -1386,6 +1386,24 @@ matrix of complex numbers or of booleans without stated dimensions, decline.
 A list of lists of booleans, of points or of complex numbers, GLSL, the
 interval target and the `bigint` mode decline.
 
+`Contains`, `IndexOf`, `Element` and `Unique` of a list of lists of integers
+or reals compile: a row matches a list of the same length with the same
+elements. Both lists must be inputs, list literals, or the element that a
+`Map` or a `Filter` over such a list gives to its function. `evaluate()` does
+not find a lazy list, such as `Reverse([2, 1])`, equal to a list of the same
+elements, so a lazy list declines:
+
+```js
+ce.declare("xss", "list<list<integer>>");
+const first = compile(ce.box(
+  ["Map", ["Function", ["IndexOf", "xss", "k"], "k"], "xss"]));
+first.run({ xss: [[1, 2], [3], [1, 2]] });   // ➔ [1, 2, 1]
+compile(ce.box(["Unique", "xss"])).run({ xss: [[1, 2], [3], [1, 2]] });
+// ➔ [[1, 2], [3]]
+compile(ce.box(["Contains", "xss", ["Reverse", ["List", 2, 1]]])).success;
+// ➔ false
+```
+
 A user function whose body is a list of lists whose lengths the body
 settles, such as a `Map` of a `Map` over a `Range` of constant bounds, gives
 a list of lists of those lengths. One step of the Game of Life compiles
@@ -1410,8 +1428,8 @@ A string compiles to `javascript` as a JavaScript string: an input declared
 `string`, a string literal, and the text operators `Length` (of a string),
 `ToUpperCase`, `ToLowerCase`, `CaseFold`, `Trim`, `TrimStart`, `TrimEnd`,
 `StringRepeat`, `PadStart`, `PadEnd`, `StringReplace` (also with a literal
-`RegExp`), `StartsWith`, `EndsWith`, `StringCompare`, `String` of strings,
-`StringJoin` of a string, and `Equal`, `NotEqual` and `KroneckerDelta` of two
+`RegExp`), `StartsWith`, `EndsWith`, `StringCompare`, `String` of strings
+and of some numbers (see below), `StringJoin` of a string, and `Equal`, `NotEqual` and `KroneckerDelta` of two
 strings. The compiled value is the interpreter's: the
 operators count characters (grapheme clusters), and a string input is read
 as the engine reads one (NFC, a lone surrogate replaced with U+FFFD).
@@ -1462,8 +1480,24 @@ compile(ce.box(['Max', 'L'])).success;                        // ➔ false
 
 `ColorToString` compiles to `javascript`: see "Colors" below.
 
-`RangeOf` and `At` of a string, an order of a character and a string, and `String`
-of a number do not compile, and no string compiles to `glsl` or `interval-js`. Code with a
+`String` of a number compiles to `javascript` when the number is a literal,
+an integer, or an input of the compiled code, and gives the interpreter's
+text. Another number does not compile: the interpreter keeps an exact value
+and writes it as a fraction or a radical (`String(t/1000)` is `"2/125"` at
+`t = 16`), where the compiled code has a decimal number:
+
+```javascript
+ce.declare('t', 'real');
+ce.declare('n', 'integer');
+compile(ce.box(['String', { str: 'score: ' }, 'n'])).run({ n: 3 });
+// ➔ "score: 3"
+compile(ce.box(['String', { str: 't = ' }, 't'])).run({ t: 1.5 });
+// ➔ "t = 1.5"
+compile(ce.box(['String', ['Divide', 't', 1000]])).success;   // ➔ false
+```
+
+`RangeOf` and `At` of a string, an order of a character and a string, and
+another `String` of a number do not compile, and no string compiles to `glsl` or `interval-js`. Code with a
 string input or a string result reports `strings: true` and has no batch
 form: `broadcast()` and `broadcastAsync()` throw, and so do the batch
 loaders of the runtime.
@@ -2049,12 +2083,19 @@ predicate has no effect: `hostDraw(E("c", filter(xs, s => s != "x")))`
 passes the record with the `List` of the kept elements. When that `Filter`
 keeps more than `ce.maxCollectionSize` elements (10,000 by default), the
 interpreter keeps the `Filter` in the record, and the compiled code passes
-the `List`. The
+the `List`. A list that `Reduce` builds compiles too, also of a length known
+only at run time, when the reducer is a function literal whose step joins the
+accumulator, at most once, with list literals: `hostDraw(reduce(points, (acc: list, p: any) => [...acc, p[1], p[2]], []))`
+passes the `List` of the coordinates, as the interpreter does. When the list
+has more than `ce.maxCollectionSize` elements, the interpreter passes a lazy
+`ListJoin` of the same elements, and the compiled code passes the `List`. The
 result type must be `real`, `integer`, `boolean` or `nothing`: with the
 signature `(real) -> any`, the call declines. A value `nothing` can only be
 the value of the compiled function, also through a function of the program
 that returns it, such as
-`function draw(...args) { figureDraw(listFrom(args)) }`.
+`function draw(...args) { figureDraw(listFrom(args)) }`, or through an `if`
+that is the last statement of the function and whose arm ends in the call,
+such as `t => do { if k < 3 { k = k + 1; hostDraw(t) } }`.
 
 A `List` or `Tuple` literal passes the engine's value, the one the
 interpreter would pass:
@@ -2142,7 +2183,9 @@ and the function literal must read or assign it in its own text, not through
 another function that it calls. Without `keeps: false` the compilation
 declines, as before: a host function that can keep the function (a timer, an
 event handler) needs the locals of each run, which compiled code does not
-keep. A captured string, list or tuple declines too.
+keep. A captured tuple of real numbers (a point), and a captured list of real
+numbers or of tuples of real numbers (a list of points), compile; a captured
+string, list of lists, or tuple of other values declines.
 
 `keeps: false` is a promise of the host: when the host function applies the
 function after it returned, or keeps a function that the function made while
@@ -2211,9 +2254,53 @@ code.code;  // ➔ (a0, a1, _ = {}) => { return ((a0 * a1) + _.turn); }
   callback ran interpreted) and a loop that calls the function through a name
   that the host declared.
 
+A local that holds a tuple of two or more real numbers (a point) is a
+reference too, of the type `tuple<real, real>` (of integers when its declared
+type holds only integers). `readReferences(f)` gives it as an array of
+numbers; on `glsl` it is a `vec2`, `vec3` or `vec4` uniform. With the host
+function above:
+
+```js
+const tick = compile(executeEpsil(ce,
+  "(t: real) => do { let p = (t, t / 10); hostFill((x: real, y: real) => x * p[1] + y * p[2]) }"
+).value);
+
+for (const t of [10, 20, 30]) tick.run(t);
+out;               // ➔ [34, 68, 102], from one compilation
+code.references;
+// ➔ [{ name: "p", kind: "local", type: "tuple<real, real>", lowered: "point" }]
+code.readReferences(f);  // ➔ { p: [30, 3] } after the tick t = 30
+```
+
+A tuple with named elements, or with an element that is not a real number,
+is not a reference.
+
+On the `javascript` target, a local that holds a list of real numbers, or a
+list of tuples of real numbers of one length, is a reference too. Its type
+has no stated length, and `readReferences(f)` gives it as an array of numbers
+or of arrays of numbers. The code reads the list, and its length, at each
+run, so a list of moving points needs one compilation. With the host function
+above:
+
+```js
+const tick = compile(executeEpsil(ce,
+  "(t: real) => do { let sites = [(t, 1), (2, t / 10)]; hostFill((x: real, y: real) => x * sites[1][1] + y * sites[2][2]) }"
+).value);
+
+for (const t of [10, 20, 30]) tick.run(t);
+out;               // ➔ [34, 68, 102], from one compilation
+code.references;
+// ➔ [{ name: "sites", kind: "local", type: "list<tuple<real, real>>", lowered: "array" }]
+code.readReferences(f);  // ➔ { sites: [[30, 1], [2, 3]] } after the tick t = 30
+```
+
+A list of lists, an empty list and a list of other values are not
+references. On `glsl` a list local declines: a shader has no uniform of a
+length known at run time.
+
 With the option, every local that the function value reads from the code that
 made it is a reference, or the compilation declines: a local that is not a
-real number, an integer, a boolean or a color; a local read through another
+real number, an integer, a boolean, a color, such a tuple or such a list; a local read through another
 function that the function calls; a function held in a local. After a
 decline, check `success` and compile without the option: that compilation
 puts the value in the code and lists the name in `symbolDeps`, as before, when
@@ -2229,7 +2316,8 @@ A result with references has `run` and `readReferences` only: it has no
 
 The option also covers the variables of the engine. A variable whose value
 a compilation would put in the code is a reference of the kind `variable`
-when its value is a real number, an integer, a boolean or a color: `run()`
+when its value is a real number, an integer, a boolean or a color, or, on
+`javascript`, a list of real numbers or of tuples of real numbers: `run()`
 reads its current value at each call, so assigning the variable needs no new
 compilation.
 
@@ -2251,7 +2339,7 @@ code.readReferences();    // ➔ { speed: 5 }
 
 A value in the inputs object of `run()` wins over the variable. A constant,
 a name given in `inputs`, a variable that the code assigns, a variable of
-another type (a list, a string, a function) and a variable that holds a
+another type (another list, a string, a function) and a variable that holds a
 formula (`gain = 2 * x`) are not references: their names stay in
 `symbolDeps`. `run()` throws a `StaleReferenceError` when the
 variable was declared again or holds a value of another type.
@@ -2673,8 +2761,11 @@ its case values only when each value is a literal and a case takes every value
 
 `N(x)` and `N(x, p)` of a number, a string or a boolean compile to `x`, for a
 precision `p` of at least 15 digits; a smaller precision does not compile,
-because the interpreter rounds to `p` digits. On `interval-js`, `N` of a
-number does not compile.
+because the interpreter rounds to `p` digits. On `javascript`, `N` of a list
+or a tuple of real numbers, of a list of points or a pair of points
+(`N(((-2, -2), (t, 2)), 15)`), and of a dictionary of such values, strings and
+booleans (`N({bounds -> ((-2, -2), (2, 2)), grid -> true}, 15)`) compiles to
+`x` too. On `interval-js`, `N` of a number does not compile.
 
 ### Values That Are Absent
 
