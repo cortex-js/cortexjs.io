@@ -863,7 +863,11 @@ ce.box(["k", ["List", 1, 2, 6], ["List", 1, 2]]).evaluate();
 To apply a function whose parameter has no declared type to each element of
 a list, declare the parameter `broadcastable<T>`, or map explicitly with
 `Map(g, L)`. A function defined by several clauses takes its arguments
-whole, also when a clause declares `broadcastable<T>`.
+whole, also when a clause declares `broadcastable<T>`: the argument selects
+the clause. To apply the clauses to each element of a list, declare the
+name with a signature before you define the clauses: after
+`ce.declare('fib', '(broadcastable<integer>) -> integer')`, a call of `fib`
+with a list selects a clause for each element.
 
 An operator defined with a JavaScript `evaluate` handler follows the same
 rule: its handler is called once per element at each parameter that the
@@ -3569,6 +3573,31 @@ parameters are not distinguishable from the payload (same arity, overlapping
 types — including unannotated parameters against a same-arity definition) is
 **rejected at install**; use a different arity or annotate the parameters
 with types disjoint from the definition body.
+
+A field of the payload can have the type `any` or `unknown`, for example a
+symbol declared `any`. The call is valid when it is boxed, and the
+constructor checks the value of the field when the call is evaluated:
+
+```js
+ce.declare("q", "any");
+const c = ce.box(["circle", ["Dictionary",
+  ["KeyValuePair", {str: "x"}, "q"],
+  ["KeyValuePair", {str: "y"}, 2],
+  ["KeyValuePair", {str: "r"}, 3]]]);
+c.isValid;
+// ➔ true
+
+ce.assign("q", 1);
+c.evaluate().json;
+// ➔ ["circle", {dict: {x: 1, y: 2, r: 3}}]
+
+ce.assign("q", ce.string("a"));
+c.evaluate().operator;
+// ➔ "Error"
+```
+
+The keys and the other fields must fit the definition when the call is
+boxed.
 
 A constructor function may call itself (a recursive normalizer); returning
 its own constructed value passes through un-nested. Assigning a function

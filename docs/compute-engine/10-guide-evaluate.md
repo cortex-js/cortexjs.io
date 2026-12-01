@@ -385,7 +385,7 @@ variable, they work on its value, and the variable's name in the value denotes
 their variable. `ND`, `NIntegrate` and `NLimit` read the body of their function
 argument in the same way. `Sum`, `Product` and the other operators that iterate
 over an index do not: their index does not reach into the value of another
-symbol.
+symbol, also when the sum is the operand of `D` or `Integrate`.
 
 ```js
 ce.assign('G', ce.parse('\\sin(x)'));
@@ -406,6 +406,9 @@ ce.box(['NIntegrate', ['Function', 'G', 'x'], 0, 1]).N().print();
 
 ce.parse('\\sum_{x=1}^{3} G').evaluate().print();
 // ➔ 3sin(x)
+
+ce.parse('\\int_0^1 \\left(\\sum_{x=1}^{3} G\\right) dx').evaluate().print();
+// ➔ 3 - 3cos(1)
 ```
 
 A symbol that holds a formula can also be the whole operand, with no variable

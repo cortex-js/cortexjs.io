@@ -288,6 +288,48 @@ ce.parse("y").evaluate();
 // ➔ y (value cleared when scope exited)
 ```
 
+## Assumptions and Bound Variables
+
+An assumption is about one symbol. A bound variable with the same name is
+another variable, and the assumption does not apply to it: the index of a sum
+or of a product, the parameter of a function, and the variable of a limit, of a
+derivative or of an integral.
+
+```js
+ce.assume(ce.parse("k > 0"));
+
+ce.parse("\\sqrt{k^2}").simplify().print();
+// ➔ k
+
+// The index k takes negative values: |k| is not rewritten to k
+ce.parse("\\sum_{k=-3}^{3} |k|").simplify().print();
+// ➔ sum_(k=-3)^(3)(|k|)
+
+ce.parse("\\sum_{k=-3}^{3} |k|").evaluate().print();
+// ➔ 12
+```
+
+A symbol that is free in the body keeps its assumptions:
+
+```js
+ce.assume(ce.parse("x > 0"));
+ce.parse("\\sum_{k=1}^{3} |x| k").simplify().print();
+// ➔ 6x
+```
+
+The result of a derivative or of an indefinite integral is an expression of
+the symbol, so `simplify()` of the result uses the assumptions:
+
+```js
+ce.assume(ce.parse("x > 0"));
+
+const d = ce.parse("\\frac{d}{dx} |x|").evaluate();
+d.print();
+// ➔ Sign(x)
+
+d.simplify().print();
+// ➔ 1
+```
 
 
 ## Assumption Propositions

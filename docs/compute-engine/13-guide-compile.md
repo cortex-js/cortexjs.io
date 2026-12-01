@@ -2031,7 +2031,15 @@ is written in. A color that can be of two spaces (an `If` of an `Rgb` and an
 (`[1..3]`, which the interpreter passes as `["List", ["Range", 1, 3, 1]]`),
 a list of a length known only at run time (`Range(1, n)`, a `Filter`)
 and a list whose elements have an effect (a `Map` whose function draws a
-random number or calls a function of the host) as an argument decline. The
+random number or calls a function of the host) as an argument decline.
+`ListFrom` of a list of real numbers, booleans or strings is a `List` in the
+interpreter, of any length, so the compiled code passes it, also inside a
+tuple or a record and when its length is known only at run time: with a
+function `hostPlot` of signature `(any) -> nothing`,
+`hostPlot(("kept", listFrom(filter([1, 2, 3], x => x > t))))` in Epsil
+passes `["Tuple", "'kept'", ["List", 1, 2, 3]]` at `t = 0.5`. Use it to pass
+a list that the program computes, such as the coordinates of a polyline:
+`listFrom(flatten(map(p => [p[1], p[2]], points)))`. The
 interpreter calls the constructor function of a declared type
 (`function E(kind: string, bad: list<string>) -> E`) as a function of the
 host too, so it lists the arguments of that function in the same way. A

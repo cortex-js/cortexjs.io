@@ -203,7 +203,9 @@ a promise that it never changes.
    operands are gone entirely. A constant whose value may be zero is not
    folded: with `z` declared `{ value: 0, isConstant: true }`, `z/z` and
    `0/z` stay quotients, and their value is `NaN`, as for `0/0`. The power
-   `z^0` is `NaN`, as `0^0` is.
+   `z^0` is `NaN`, as `0^0` is. The same holds for an operand that has the
+   number 0 as a factor: `(0x)/(0x)` and `0/(0x)` stay quotients, and their
+   value is `NaN`.
 
    ```ts
    ce.parse('\\frac{x}{x}', { form: 'raw' }).json; // ➔ ["Divide", "x", "x"]
