@@ -2123,21 +2123,22 @@ ce.box(["Function", ["Typed", body, "'(T) -> T where T'"], "x"]).type;
 The same holds in Epsil: `function mk(x) -> (T) -> T where T { … }` defines
 a generic `mk`.
 
-**Broadcasting.** A generic literal broadcasts like any other function whose
-parameters are scalar: a collection argument is mapped, down to the scalar
-leaves, and the result carries the argument's shape. Since the variable binds
-an *element* (see [Bounds](#bounds)), a result that mentions it is the
-per-element answer:
+**Broadcasting.** A generic literal follows the rule of every function: a
+parameter maps over a collection only when it is declared `broadcastable<T>`
+(see [Broadcastable](#broadcastable)). When the bound of `T` cannot hold a
+list, the collection argument is mapped down to the scalar leaves, and the
+result carries the argument's shape. Since the variable binds an *element*
+(see [Bounds](#bounds)), a result that mentions it is the per-element answer:
 
 ```js
-ce.declare("dup", "(x: T) -> tuple<T, T> where T");
+ce.declare("dup", "(x: broadcastable<T>) -> tuple<T, T> where T: number");
 ce.assign("dup", ce.box(["Function", ["Tuple", "x", "x"], "x"]));
 
 ce.box(["dup", 5]).type;
 // ➔ "tuple<integer, integer>"
 
 ce.box(["dup", ["List", 1, 2]]).type;
-// ➔ "list<tuple<integer, integer>>"
+// ➔ "list<tuple<integer, integer>^2>"
 
 ce.box(["dup", ["List", 1, 2]]).evaluate().toString();
 // ➔ "[(1, 1),(2, 2)]"
@@ -2145,6 +2146,10 @@ ce.box(["dup", ["List", 1, 2]]).evaluate().toString();
 ce.box(["dup", ["List", ["List", 1, 2], ["List", 3, 4]]]).evaluate().toString();
 // ➔ "[[(1, 1),(2, 2)],[(3, 3),(4, 4)]]"
 ```
+
+A parameter declared `T` takes its argument whole, and `T` binds the
+collection: with the signature `(x: T) -> tuple<T, T> where T`,
+`dup([1, 2])` is `([1,2], [1,2])`.
 
 **Limits.** The first four are rejected, each with its own message:
 
@@ -3015,23 +3020,16 @@ Inference writes happen at these moments:
    parameter requires the parameter's type of the symbol (see the `f(n)`
    examples above). This includes *forwarding* through user functions: in
    `g(c) = pick(c)` where `pick`'s own body indexes its parameter, the
-   collection evidence inferred for `pick` propagates to `c`, so `g` binds
-   a list argument whole instead of broadcasting over it. When the callee
+   collection evidence inferred for `pick` propagates to `c`. When the callee
    is defined by clauses, one clause that takes a collection at that
    position is enough: with `function h(xs: number) { xs + 10 }` and
    `function h(xs: list<number>) { mean(xs) }`, `function k(xs) { h(xs) }`
-   gives `2` for `k([1, 2, 3])`, as `h([1, 2, 3])` does. A self-call is
-   evidence too: when a function calls itself and passes a collection (a
-   list literal, a range, a set, a comprehension, a `filter` result) at a
-   parameter's position, that parameter takes a whole collection. With
-   `f(n, s) = s if n == 0 else f(n - 1, [1, 2])`, `f(1, [0])` is `[1, 2]`
-   and the inferred signature is `(unknown, list<any>) -> unknown`. The
-   parameter with no type still maps a list, one call per element, with the
-   whole collection passed to each call: `f([0, 1], [9])` is
-   `[[9], [1, 2]]`. A
-   self-call that forwards a parameter unchanged, or passes a scalar, is no
-   evidence, so `f(x) = x * 2` still broadcasts: `f([1, 2, 3])` is
-   `[2, 4, 6]`. A type inferred as
+   gives `2` for `k([1, 2, 3])`, as `h([1, 2, 3])` does. The inferred type
+   does not decide how an argument is bound: a parameter with no declared
+   type takes a list whole, and the operators of the body decide what
+   happens to it (see [Broadcastable](#broadcastable)). `f(x) = x * 2` gives
+   `[2, 4, 6]` for `f([1, 2, 3])` because the multiplication works element
+   by element. A type inferred as
    a union by one use is narrowed again by another use whose parameter admits
    only some of its members: `ToUpperCase(s)` infers `s` as
    `character | string`, and a `Sort(s)` in the same expression narrows it to
