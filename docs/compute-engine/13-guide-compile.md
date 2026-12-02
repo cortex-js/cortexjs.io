@@ -889,6 +889,19 @@ body per member. With `y: real | tuple<real, real>`, `f(y)` compiles to
 `[2, 4]` for `y = [1, 2]`. To avoid the test, declare one shape, or compile
 one function for each shape.
 
+A parameter declared `broadcastable<A | B>` takes the shape of the argument
+of each call, when the static type of the argument is an arm of the union:
+one variant per shape, and no test. A list maps, one element per call, as in
+the interpreter. With
+`m := (a: broadcastable<number | tuple>, b: broadcastable<number | tuple>)
+↦ (a + b)/2` and `t: real`, `m(t, 2)` gives `3` for `t = 4`, and
+`m((1, 2), (3, 4))` gives `[2, 3]`. A list of points at a parameter declared
+`broadcastable<unknown>` maps one point per call: with
+`f := (p: broadcastable<unknown>) ↦ p^2` and `P: list<tuple<real, real>>`,
+`f(P)` gives `[[1, 4], [9, 16]]` for `P = [[1, 2], [3, 4]]`. A point that is
+not an arm of the union (two numbers at `number | tuple<real, real, real>`)
+declines.
+
 ### Which Definitions the Compiled Code Reads
 
 A compilation reads each name from the scope the expression was boxed in,
