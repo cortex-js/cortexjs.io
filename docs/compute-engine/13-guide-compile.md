@@ -1631,6 +1631,47 @@ list (a `Range`, a `Map`), are evaluated by the interpreter. Rows of one
 length (a list of a stated length that the count divides) are a list of
 lists, with no such restriction.
 
+## Running an Epsil Program Compiled
+
+`executeEpsil()` and `executeEpsilAsync()` run an Epsil program with the
+interpreter, unless the option `mode` is `"compile"`. Then each statement
+that is not a declaration (`function`, `type`, ...) is compiled to
+JavaScript on its own and run. A value goes from one compiled statement to
+the next as a JavaScript value, and every top-level name is bound in the
+scope of the program when the run ends. Every number is a float, also the
+value of a statement that runs with the interpreter.
+
+A statement that does not compile runs with the interpreter, and the next
+statement is compiled again. Its report in `statements` says why, in
+`declined`: the code of the compiler (`outside-profile`, ...),
+`symbolic-input` for a name with no value, `unknown-input-type` for a name
+whose type is not one shape, `stale-read` when a function that the
+statement calls reads a name that the statement assigns, `unsupported-type`
+for a string, a record, a function value or a complex number, and
+`result-mismatch` when the compiled value is not of the type of the name.
+
+```js
+const result = executeEpsil(
+  ce,
+  'const t = 1/3\nlet s = 0\nfor i in 1..10 { s += i * t }\nlet name = "total"\ns',
+  { mode: "compile" }
+);
+result.statements.map((s) => [s.route, s.declined?.code]);
+// ➔ [["compiled"], ["compiled"], ["compiled"], ["interpreted", "unsupported-type"], ["compiled"]]
+result.values.map((v) => [v.name, v.type.toString(), v.js]);
+// ➔ [["t", "real", 0.3333333333333333], ["s", "number", 18.333333333333332], ["name", "string", undefined]]
+```
+
+The report of a compiled statement splits its `time` into `compile`, `run`
+and `convert`; a compilation takes about half a millisecond for a short
+statement. `iterationBudget` limits the loop passes of each compiled
+statement: over it, the value of the program is an error with the code
+`"iteration-limit-exceeded"` and the run stops. With `parallel: true`,
+`executeEpsilAsync()` runs the `parallel for` loops of a compiled statement
+with [`runAsync()`](#parallel-loops-runasync), and the report of the
+statement lists them in `loops`. With `mode: "compile-only"`, a statement
+that does not compile is an error.
+
 ## Implicit Compilation and the `jit` Setting
 
 Beyond explicit `compile()` calls, the engine **compiles automatically** in a

@@ -249,6 +249,20 @@ programs too. A host that shares one engine between Epsil and other evaluation,
 and wants the cap for the latter, assigns `ce.iterationLimit` after the program
 has run.
 
+The time of an Epsil program is bounded by a span around the call, or by the
+option `timeLimitMs` of `executeEpsil()` and `executeEpsilAsync()`, which
+bounds the whole run. When it expires, the statement that is running gets the
+error value `["Error", message, "timeout"]`, which is the value of the program,
+and no later statement runs:
+
+```js
+const result = executeEpsil(ce, 'let n = 0\nwhile true { n += 1 }', {
+  timeLimitMs: 30,
+});
+result.value.op2.string;
+// ➔ "timeout"
+```
+
 ## Asynchronous Evaluation
 
 For long-running computations, `evaluateAsync()` evaluates without blocking the
