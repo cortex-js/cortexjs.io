@@ -724,7 +724,10 @@ that name.
 An `["Import", source, name, …]` statement of a `Program` asks
 `ce.importResolver` for each name: the function receives
 `{ specifier, name }` (no `specifier` when `source` is `Nothing`) and returns
-`{ scope, name }`, or `undefined` when the name does not resolve. The import
+`{ scope, name }`, or `undefined` when the name does not resolve. An item
+`["Tuple", "default", local, "Whole"]` (the Epsil `import "…" as local`,
+which takes a source as a whole) asks for `{ specifier, name: "default",
+whole: true }`, and needs a string `source`. The import
 then calls `ce.bindImport()`. With no answer, or with no resolver, the
 `Program` runs none of its statements, and its value is the error
 `unresolved-import` (`unsupported-specifier` when `source` is a string and no
