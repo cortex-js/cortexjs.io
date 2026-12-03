@@ -1861,6 +1861,19 @@ ce.box(["pick", "n", "n"]).type; // ➔ "integer"
 ce.box(["pick", "n", "r"]).type; // ➔ "real"
 ```
 
+An argument whose type is not known yet (a symbol with no declared type, or
+a parameter of a function literal) contributes nothing to the solution, but
+it can hold any value that the bound of the variable admits. In the result
+type, such a variable is read as the join of its solution and its bound, or
+as `unknown` when the variable has no bound:
+
+```js
+ce.declare("pickReal", { signature: "(T, T) -> T where T: real" });
+
+ce.box(["pick", "n", "x"]).type; // ➔ "unknown"
+ce.box(["pickReal", "n", "x"]).type; // ➔ "real"
+```
+
 Variables in element positions are solved by matching the argument's structure:
 
 ```js
