@@ -1710,6 +1710,16 @@ parameter) is accepted provisionally and checked against its actual value
 when the operator evaluates; only a provable mismatch (a flat `list<number>`
 can never be a matrix) errors immediately at canonicalization.
 
+A function with a body checks the elements that a list argument holds
+against the element type of its parameter: with `h` declared
+`(list<integer>) -> integer`, `h([1.5])` and `h([1, "a"])` are
+`incompatible-type` errors, also when a symbol holds the list or the argument
+evaluates to it. A list held by a symbol is checked when the call is
+evaluated, so the check reads the value that the symbol holds then. A `NaN`
+element is accepted at `list<real>` and `list<integer>`, as a `NaN` argument
+is at `real` and `integer`: `h([1, NaN])` gives `1`. A `Missing` element and
+an element with no value are not refused.
+
 ## Generic Signatures
 
 A signature such as `(list<number>) -> number` pins the types of a function
@@ -2099,6 +2109,15 @@ ce.box(["f", "'a'"]).type; // ➔ "string"
 ce.box(["f", "'a'"]).evaluate().toString(); // ➔ "0"
 ```
 
+A call with a collection argument (a list, a set, a tuple) at a parameter
+that is not `broadcastable<T>` is the exception: the parameter receives the
+collection whole, and the call is typed from the body, with the parameter
+typed as the argument. With the same `f`:
+
+```js
+ce.box(["f", ["List", 1, 2]]).type; // ➔ "0"
+```
+
 One test is made when the literal is assigned: when each type variable of the
 result has a bound, a body whose type has no value in common with the result
 read at those bounds is refused, as for a declared ground signature:
@@ -2163,6 +2182,24 @@ ce.box(["dup", ["List", ["List", 1, 2], ["List", 3, 4]]]).evaluate().toString();
 A parameter declared `T` takes its argument whole, and `T` binds the
 collection: with the signature `(x: T) -> tuple<T, T> where T`,
 `dup([1, 2])` is `([1,2], [1,2])`.
+
+When `T` has no bound, a `broadcastable<T>` parameter maps one level of a
+list and takes every other value whole (a set, a tuple, a string). For an
+argument whose type can be either, the type of the call is the union of the
+two calls:
+
+```js
+ce.declare("pair", "(x: broadcastable<T>) -> tuple<T, T> where T");
+ce.assign("pair", ce.box(["Function", ["Tuple", "x", "x"], "x"]));
+ce.declare("u", "list<integer> | set<integer>");
+
+ce.box(["pair", "u"]).type;
+// ➔ "list<tuple<integer, integer>> | tuple<set<integer>, set<integer>>"
+
+ce.assign("u", ce.box(["Set", 1, 2]));
+ce.box(["pair", "u"]).evaluate().toString();
+// ➔ "(Set(1, 2), Set(1, 2))"
+```
 
 **Limits.** The first four are rejected, each with its own message:
 
@@ -3072,6 +3109,15 @@ Inference writes happen at these moments:
    signature from any of its uses: they do not describe the argument. The
    argument is still taken whole, as at every parameter with no declared
    type.
+   An arithmetic expression over a parameter with no declared type is typed
+   `number` in the body, and it is a list when the parameter is bound to a
+   list. An operator that requires a collection accepts such an expression:
+   with `f(u, v) = first(u + v)`, `f([1, 2], [3, 4])` gives `4`, and
+   `f(1, 2)` is an `incompatible-type` error when the call is evaluated.
+   The same holds for a local whose initial value is such an expression, and
+   for a conditional whose branch is one: after
+   `function g(u, v) { let s = u + v; first(s) }`, `g([1, 2], [3, 4])`
+   gives `4`.
 4. **Uses of an element**: a use of an element taken out of a collection
    refines the collection's *element* type, in the expression that holds
    the use. `xs[1] + 1` makes an undeclared
