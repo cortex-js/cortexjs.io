@@ -1029,12 +1029,43 @@ numbers do not apply to a matrix: `e^A e^B` is not combined into `e^{A+B}`
 (`Exp` of a matrix is element-wise, see below), and `A^a / A^b` is left as it
 is.
 
-:::warning[No matrix exponential]
+:::warning[Exp of a matrix is element-wise]
 `Exp` applied to a matrix broadcasts **element-wise**: `["Exp", M]` computes
 $e^{m_{ij}}$ entry by entry — it is **not** the matrix exponential $e^M$,
-which is not currently implemented. The same holds for other scalar functions
-(`Sin`, `Ln`, …): applied to a matrix, they all map over the entries.
+which is `MatrixExp` (see [Matrix Exponential](#matrix-exponential)). The
+same holds for other scalar functions (`Sin`, `Ln`, …): applied to a matrix,
+they all map over the entries.
 :::
+
+## Matrix Exponential
+
+`MatrixExp` is the matrix exponential $e^A = \sum_k A^k/k!$ of a square
+matrix. The solution of the linear system `x' = A x` with `x(0) = x0` is
+`MatrixExp(t·A)·x0`.
+
+```js example
+ce.expr(['MatrixExp', ['List', ['List', 0, 1], ['List', -1, 0]]]).evaluate();
+// → [[cos(1),sin(1)],[-sin(1),cos(1)]]
+
+ce.expr(['MatrixExp', ['Multiply', 't', ['List', ['List', 0, 1], ['List', -1, 0]]]]).evaluate();
+// → [[cos(t),sin(t)],[-sin(t),cos(t)]]
+
+ce.expr(['MatrixExp', ['List', ['List', 1, 2, 0], ['List', 0, 1, 1], ['List', 1, 0, 1]]]).evaluate();
+// → MatrixExp([[1,2,0],[0,1,1],[1,0,1]])
+
+ce.expr(['MatrixExp', ['List', ['List', 1, 2, 0], ['List', 0, 1, 1], ['List', 1, 0, 1]]]).N();
+// → [[3.6395373547052547,5.8939373607358645,2.8094316549509672],[1.4047158274754838,3.6395373547052547,2.9469686803679322],[2.9469686803679327,2.8094316549509677,3.639537354705255]]
+```
+
+`evaluate()` gives an exact value for a diagonal matrix, a triangular matrix
+with equal diagonal entries, and, for a matrix of rational numbers (or an
+expression times one, such as $tA$), for a 2×2 matrix, a triangular matrix
+with distinct diagonal entries, and a nilpotent matrix plus a multiple of the
+identity. Any other matrix of exact numbers stays unevaluated, and `.N()`
+computes its value in machine precision by scaling and squaring with a Padé
+approximant. A matrix that is not square gives an `expected-square-matrix`
+error. The [Epsil reference](/reference/linear-algebra/#matrixexp) has more
+examples.
 
 ## Hadamard (Element-wise) Product
 

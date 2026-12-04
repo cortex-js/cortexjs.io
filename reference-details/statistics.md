@@ -231,10 +231,64 @@ linearRegression([1, 2, 3, 4, 5], [2, 4, 5, 4, 5], x)
 // ➔ 3/5 * x + 11/5
 ```
 
+For the standard errors of `b0` and `b1`, fit the line with
+`findFit(data, a * x + b, [a, b], [x])`: see `findFit`.
+
 ### MathJSON
 
 `["LinearRegression", xs, ys]`, `["LinearRegression", points]`, with an
 optional variable.
+
+## FindFit
+
+The **nonlinear least-squares fit** of a model to data. The result is a
+record:
+
+- `parameters`: the fitted value of each parameter.
+- `converged`: true at a minimum of the sum of squared residuals, or at an
+  exact fit.
+- `residualNorm`: `√(Σr²)`, the norm of the residuals at the fitted values.
+- `iterations`: the number of solver iterations.
+- `standardErrors`: the standard error of each parameter, keyed by parameter
+  name as `parameters`.
+- `covariance`: the covariance matrix of the parameters, a list of lists in
+  the order of the parameter list of the call.
+- `rSquared`: the coefficient of determination, `1 − Σr² / Σ(y − ȳ)²`.
+
+The covariance matrix is `s² (JᵀJ)⁻¹`, with `J` the Jacobian of the residuals
+at the fitted values, `s² = Σr² / (n − p)`, `n` the number of data points and
+`p` the number of free parameters. A standard error is the square root of a
+diagonal entry. This is the linear approximation of the model at the fitted
+values: it ignores the bounds of a parameter, also when the parameter stopped
+at a bound. A parameter held fixed by its bounds, `(a, a0, a0, a0)`, has a
+standard error of 0. When the fit did not converge, the values are computed
+at the parameters that it returns.
+
+A slope with its standard error:
+
+```epsil
+let fit = findFit([(1, 2.1), (2, 3.9), (3, 6.2), (4, 7.8), (5, 10.1)], a * x + b, [a, b], [x])
+[fit.parameters.a, fit.standardErrors.a, fit.rSquared]
+// ➔ [1.9899999999896214,0.059721576223896435,0.9973053289009771]
+```
+
+The slope is `1.99 ± 0.06`.
+
+The entries of `standardErrors` and `covariance` are `NaN` when they are not
+defined: when there are no more data points than free parameters, when `J` is
+numerically rank deficient (for example, with a parameter that the model does
+not mention), and when the fit timed out or has no residual. `rSquared` is
+`NaN` when the fit has no residual or every `y` is the same.
+
+```epsil
+findFit([(1, 2), (2, 5)], a * x + b, [a, b], [x]).standardErrors
+// ➔ {"a" -> NaN, "b" -> NaN}
+```
+
+### MathJSON
+
+`["FindFit", data, model, params, vars]`, with an optional dictionary of
+options.
 
 ## PolynomialFit
 

@@ -1322,6 +1322,77 @@ by itself.
 // ➔ ["List", ["List", 7, 10], ["List", 15, 22]]
 ```
 
+## MatrixExp
+
+The [matrix exponential](https://en.wikipedia.org/wiki/Matrix_exponential)
+$e^A = \sum_k A^k/k!$ of a square matrix. `x(t) = matrixExp(t * A) * x0` is
+the solution of the linear system of differential equations `x' = A x` with
+`x(0) = x0`. `exp` of a matrix is not the matrix exponential: it is the
+exponential of each element.
+
+```epsil
+matrixExp([[0, 1], [-1, 0]])
+// ➔ [[cos(1),sin(1)],[-sin(1),cos(1)]]
+exp([[0, 1], [-1, 0]])
+// ➔ [[1,e],[1 / e,1]]
+```
+
+The value is exact for:
+
+- a diagonal matrix, and a triangular matrix whose diagonal elements are all
+  the same, also with symbolic elements;
+- a 2×2 matrix of rational numbers (complex ones included, such as
+  `1 + i/2`);
+- a triangular matrix of rational numbers whose diagonal elements are all
+  different;
+- a matrix of rational numbers that is a nilpotent matrix plus a multiple of
+  the identity matrix, such as a Jordan block.
+
+An expression times such a matrix of rational numbers also has an exact value,
+which gives $e^{tA}$ with a symbolic `t`:
+
+```epsil
+matrixExp([[1, 1], [0, 1]])
+// ➔ [[e,e],[0,e]]
+matrixExp([[0, 1, 2], [0, 0, 3], [0, 0, 0]])
+// ➔ [[1,1,7/2],[0,1,3],[0,0,1]]
+matrixExp(t * [[0, 1], [-1, 0]])
+// ➔ [[cos(t),sin(t)],[-sin(t),cos(t)]]
+matrixExp(-i * t * [[0, 1], [1, 0]])
+// ➔ [[cos(t),-i * sin(t)],[-i * sin(t),cos(t)]]
+matrixExp(t * [[-1, 0, 0], [1, -2, 0], [0, 2, 0]])
+// ➔ [[e^(-t),0,0],[-e^(-2t) + e^(-t),e^(-2t),0],[-2e^(-t) + e^(-2t) + 1,1 - e^(-2t),1]]
+```
+
+For another matrix of exact numbers, the result stays unevaluated, and `N`
+gives its numeric value. A matrix with a decimal or complex decimal element
+has a numeric value without `N`. This numeric value is computed in machine
+precision (about 16 digits), by scaling and squaring with a Padé
+approximant, also when the precision of the engine is higher; under `N`, a
+matrix with an exact value has the precision of the engine. When an element
+of the numeric value is too large for a machine number, the result stays
+unevaluated: `N(matrixExp([[800, 1, 0], [0, 1, 1], [1, 0, 1]]))`. The matrix
+must be square.
+
+```epsil
+matrixExp([[1, 2, 0], [0, 1, 1], [1, 0, 1]])
+// ➔ MatrixExp([[1,2,0],[0,1,1],[1,0,1]])
+N(matrixExp([[1, 2, 0], [0, 1, 1], [1, 0, 1]]))
+// ➔ [[3.6395373547052547,5.8939373607358645,2.8094316549509672],[1.4047158274754838,3.6395373547052547,2.9469686803679322],[2.9469686803679327,2.8094316549509677,3.639537354705255]]
+matrixExp([[1, 2, 3], [4, 5, 6]])
+// ➔ error: Runtime error: expected square matrix at `[[1,2,3],[4,5,6]]`
+```
+
+### MathJSON
+
+`["MatrixExp", matrix]`. A compiled expression does not support
+`MatrixExp`: its compilation falls back to the interpreter.
+
+```json example
+["MatrixExp", ["List", ["List", 0, 1], ["List", -1, 0]]]
+// ➔ ["List", ["List", ["Cos", 1], ["Sin", 1]], ["List", ["Negate", ["Sin", 1]], ["Cos", 1]]]
+```
+
 ## Eigenvalues
 
 The [eigenvalues](https://en.wikipedia.org/wiki/Eigenvalue) of a square
@@ -1626,3 +1697,110 @@ compress data, and to solve ill-conditioned linear systems.
 ### MathJSON
 
 `["SVD", matrix]`. The result is a `Tuple` of three matrices.
+
+## Fourier
+
+The [discrete Fourier transform](https://en.wikipedia.org/wiki/Discrete_Fourier_transform)
+of a list `u` of n real or complex numbers is the list `v` of n complex
+numbers with, in the default convention (Mathematica's),
+
+`v_s = (1/√n) · Σ_r u_r · e^(2πi (r−1)(s−1)/n)`
+
+```epsil
+fourier([1.0, 2, 3, 4])
+// ➔ [5,(-1 - i),-1,(-1 + i)]
+```
+
+The transform is computed with machine numbers, by a fast Fourier transform:
+its cost is proportional to `n log n` for every length n, a power of two or
+not. A list of exact numbers stays unevaluated; `N` computes it, as for
+`besselJ`:
+
+```epsil
+fourier([1, 2, 3, 4])
+// ➔ Fourier([1,2,3,4])
+N(fourier([1, 2, 3, 4]))
+// ➔ [5,(-1 - i),-1,(-1 + i)]
+```
+
+#### Conventions
+
+The option `{parameters -> (a, b)}` selects a convention, as Mathematica's
+`FourierParameters`: `v_s = n^(−(1−a)/2) · Σ_r u_r · e^(2πi·b (r−1)(s−1)/n)`.
+`a` is a real number and `b` is `1` or `-1`.
+
+- `(0, 1)`, the default: the scale `1/√n` on both transforms.
+- `(1, -1)`, signal processing: no scale and the kernel `e^(−2πi…)`, as
+  NumPy's `numpy.fft.fft`.
+- `(-1, 1)`, data analysis: the scale `1/n`.
+
+```epsil
+fourier([1.0, 2, 3, 4], {parameters -> (1, -1)})
+// ➔ [10,(-2 + 2i),-2,(-2 - 2i)]
+fourier([1.0, 2, 3, 4], {parameters -> (-1, 1)})
+// ➔ [2.5,(-0.5 - 0.5i),-0.5,(-0.5 + 0.5i)]
+```
+
+The magnitude of the transform is the spectrum of a sampled signal. A sine
+wave of 3 periods over 16 samples has its peaks at the positions 4 and 14
+(the frequencies 3 and −3):
+
+```epsil
+let x = map(k => sin(2 * pi * 3 * k / 16), 0..15)
+round(abs(N(fourier(x, {parameters -> (1, -1)}))))
+// ➔ [0,0,0,8,0,0,0,0,0,0,0,0,0,8,0,0]
+```
+
+#### Matrices
+
+The transform of a matrix is the 2D transform: the transform of each row,
+then of each column. The scale is that of a transform of length
+`rows × columns`.
+
+```epsil
+fourier([[1.0, 2], [3, 4]])
+// ➔ [[5,-1],[-2,0]]
+```
+
+An empty list, an element that is not a number, a matrix whose rows have
+different lengths and an unknown option are errors.
+
+```epsil
+fourier([])
+// ➔ error: Runtime error: unexpected argument
+fourier([1.0, 2], {parameters -> (0, 2)})
+// ➔ error: Runtime error: unexpected argument
+```
+
+### MathJSON
+
+`["Fourier", list]` and `["Fourier", list, options]`, where `options` is a
+dictionary with the key `parameters`.
+
+```json example
+["Fourier", ["List", 1.5, 2, 3, 4], {"dict": {"parameters": [1, -1]}}]
+// ➔ ["List", 10.5, ["Complex", -1.5, 2], -1.5, ["Complex", -1.5, -2]]
+```
+
+## InverseFourier
+
+The inverse of [`fourier`](#fourier), with the same conventions: in the
+default one,
+
+`u_r = (1/√n) · Σ_s v_s · e^(−2πi (r−1)(s−1)/n)`
+
+and with `{parameters -> (a, b)}`, the scale `n^(−(1+a)/2)` and the kernel
+`e^(−2πi·b…)`. So `inverseFourier(fourier(v))` is `v`, up to rounding, when
+both use the same convention:
+
+```epsil
+inverseFourier([5.0, -1 - i, -1, -1 + i])
+// ➔ [1,2,3,4]
+let v = [0.5, 2, -1, 3, 0.25]
+max(abs(inverseFourier(fourier(v, {parameters -> (1, -1)}), {parameters -> (1, -1)}) - v)) < 1e-15
+// ➔ true
+```
+
+### MathJSON
+
+`["InverseFourier", list]` and `["InverseFourier", list, options]`.

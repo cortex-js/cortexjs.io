@@ -158,18 +158,18 @@ const sum = ce.parse("x+1");
 const integer = ["Element", "x", "Integers"];
 
 ce.assume(integer);
-ce.verify(integer);       // true
+ce.verify(integer).value; // true
 x.isInteger;              // true
 x.type.toString();        // "real"
 sum.type.toString();      // "real"
 
 ce.forget("x");
-ce.verify(integer);       // undefined
+ce.verify(integer).value; // undefined
 x.type.toString();        // "real"
 ```
 
 The same distinction applies to bounds. After assuming `q > 4`, use
-`ce.verify("q > 0")` to test the consequence. Use a declared ranged type
+`ce.verify("q > 0").value` to test the consequence. Use a declared ranged type
 when a bound is part of the variable's contract.
 
 An equality assumption supplies a value for evaluation in its scope:
@@ -254,7 +254,7 @@ ce.forget("x");
 ce.parse("x").evaluate();
 // ➔ x (symbol, no longer has a value)
 
-ce.verify(ce.parse("x > 0"));
+ce.verify(ce.parse("x > 0")).value;
 // ➔ undefined (assumption cleared)
 ```
 
@@ -266,13 +266,13 @@ assumptions:
 
 ```js
 ce.declare("x", "number");
-ce.verify(ce.parse("x > 2"));
+ce.verify(ce.parse("x > 2")).value;
 // ➔ undefined
 
 ce.pushScope();
 
 ce.assume(ce.parse("x > 4"));
-ce.verify(ce.parse("x > 2"));
+ce.verify(ce.parse("x > 2")).value;
 // ➔ true
 
 ce.assume(ce.parse("y = 10"));
@@ -281,7 +281,7 @@ ce.parse("y").evaluate();
 
 ce.popScope(); // all assumptions made in the current scope are forgotten
 
-ce.verify(ce.parse("x > 2"));
+ce.verify(ce.parse("x > 2")).value;
 // ➔ undefined
 
 ce.parse("y").evaluate();
@@ -380,7 +380,7 @@ still have an unknown static type:
 ```js
 const within = ["Less", ["Abs", "q"], 1];
 ce.assume(within);
-ce.verify(within);            // true
+ce.verify(within).value;      // true
 ce.expr("q").isFinite;        // true
 ce.expr("q").type.toString(); // "unknown"
 ```
@@ -435,15 +435,54 @@ ce.assume(["NotElement", "z", ["Set", 0]]);
 **To test if a particular assumption is valid** call the `ce.verify()` method.
 
 ```js
-ce.verify(ce.parse("x > 0"));
+ce.verify(ce.parse("x > 0")).value;
 ```
 
 
-The method `ce.verify()` returns `true` if the assumption is true, `false` if it is
-not, and `undefined` if it cannot be determined.
+The method `ce.verify()` returns an object whose `value` is `true` if the
+assumption is true, `false` if it is not, and `undefined` if it cannot be
+determined.
 
 Logical operators (`And`, `Or`, `Not`) use 3-valued logic, so expressions like
-`And(True, Unknown)` return `undefined`.
+`And(True, Unknown)` have the value `undefined`.
+
+### Counterexamples
+
+When the `value` is `undefined` and the predicate has free variables, the
+result can also hold a `counterexample` and an `example`: values of the free
+variables at which the predicate is false, and at which it is true. The engine
+tries a fixed list of small exact numbers (0, 1, -1, 2, -2, 1/2, ...), keeps
+those that are members of the type of each variable and satisfy the
+assumptions about it, and decides the predicate at each point with exact
+arithmetic.
+
+```js
+ce.declare("x", "real");
+ce.verify("\\sqrt{x^2} = x");
+// ➔ { value: undefined, counterexample: { x: -1 }, example: { x: 0 } }
+
+ce.verify("(x+1)^2 = x^2 + 2x + 2");
+// ➔ { value: undefined, counterexample: { x: 0 } }
+
+ce.assume("x > 1");
+ce.verify("x > 2");
+// ➔ { value: undefined, counterexample: { x: 2 }, example: { x: 3 } }
+
+ce.declare("n", "integer");
+ce.verify("2n = 1");
+// ➔ { value: undefined, counterexample: { n: 0 } }
+```
+
+The values are boxed exact numbers. A counterexample shows that the predicate
+does not hold for every value, but it does not change `value`: `false` means
+that the predicate holds for no value.
+
+A point where the predicate can only be decided with floating-point numbers,
+or where it is not defined, is neither a counterexample nor an example. So
+`ce.verify("\\sin^2 x + \\cos^2 x = 1")` has the example `{ x: 0 }` and no
+counterexample, and `x = 1` is not a counterexample of
+$\frac{x^2-1}{x-1} = x+1$. Not finding a counterexample does not prove a
+predicate.
 
 While `ce.verify()` is appropriate to get boolean answers, more complex queries can
 also be made.

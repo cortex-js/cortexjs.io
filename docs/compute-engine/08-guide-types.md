@@ -383,7 +383,7 @@ A ranged type can appear in four ways:
 
 A bound recorded by `ce.assume()` is available to reasoning. For example,
 if `q` is declared `real`, after `ce.assume("q > 4")` its type is still
-`real` and `ce.verify("q > 0")` returns `true`.
+`real` and `ce.verify("q > 0")` returns `{ value: true }`.
 
 Ranges are deliberately **not** propagated through arithmetic: the sum of
 two values in `real<-1..>` is not itself in `real<-1..>`, so `x + y` falls
