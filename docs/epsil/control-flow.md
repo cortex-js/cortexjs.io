@@ -91,7 +91,9 @@ A default value is one of:
   of the same program, in the same block or an enclosing one, written before
   the function, with any value (`const W = 5; function f(k = W) { k + 1 }`
   gives `f()` = 6, and `const L = [1]; function g(k = L) { k }` gives `g()`
-  = `[1]`);
+  = `[1]`), or a top-level `const` of the same program with a literal value
+  (a number, a string, a boolean, `[]` or `{}`), written anywhere in the
+  program;
 - a symbol that the parameter type lists
   (`mode: symbol<Auto> | symbol<Manual> = Auto`).
 
@@ -99,9 +101,18 @@ A default is a constant. A symbol that names a variable (a `let` of the
 program), or a symbol that is not declared and that no `symbol<…>` parameter
 type lists, is not a default value: write a constant, or pass the argument.
 At the top level of a program, a function statement is defined before the
-other statements run, so a `const` written after it is not a constant for its
-defaults:
-`function f(k = W) { k + 1 }; const W = 5` is an error. A known limitation:
+other statements run. A top-level `const` with a literal value written after
+it is a default all the same, and the default is that value, so a call made
+before the `const` statement runs gets it too:
+`function f(k = W) { k + 1 }; const W = 5; f()` gives 6, and the signature of
+`f` is `(k: unknown = 5) -> number`. Any other `const` written after the
+function is not a constant for its defaults:
+`function f(k = W) { k + 1 }; const W = sqrt(2)` is an error, and so is a
+`const` written after the function in a block that is not the top level of
+the program. The order of the run does not change: a statement that reads
+`W` before `const W = 5` runs is still an error. The default of a protocol
+requirement (`protocol P { function f(self, k: real = W) -> real }`) still
+needs the `const` written before the protocol. A known limitation:
 a constant declaration that the host canonicalizes and does not run makes its
 name a constant for a later default. On an engine where `W` is a variable,
 canonicalize `["Declare", "W", {"value": 5, "constant": "True"}]` without
@@ -185,7 +196,25 @@ g()
 ```
 
 The type of a local function is its declared type, or `function` when it has
-none, and a call of it is typed from that type.
+none, and a call of it is typed from that type. A call of a local function
+can name its arguments, also when it has no declared type:
+
+```epsil
+function outer(a) {
+  function pw(x, n) { if n == 0 { 1 } else { x * pw(x, n - 1) } }
+  pw(a, n: 2)
+}
+outer(3)
+// ➔ 9
+```
+
+For a local function with no declared type, a named call is the error
+`argument-names-unavailable` when the block assigns to the name anywhere,
+also in a nested block or function (an assignment can give the name another
+function), and when the function has a rest parameter. A named call can skip
+a parameter whose default is a value (`k = 1`), but not one whose default
+names a constant (`k = pi`): a local of the body can hide the constant, so
+give that argument.
 
 ### Effect specifiers
 
@@ -324,6 +353,19 @@ a `lazy` operator, and `DefineFunction` carries it as the attribute
 - The effects of an argument are the caller's business: they contribute to
   the call exactly as they would under an ordinary function, since the body
   may evaluate the argument.
+- An argument cannot change a variable of the calling function that the hold
+  function cannot see: the body evaluates the argument outside the calling
+  function. Such a call is the error `held-argument-writes-caller-local`,
+  also when the body does not read the parameter. Write the change before
+  the call, as `g` does in the example below.
+
+```epsil
+hold id(e) = e
+function f() { let q = 3; id(do { q = q + 1; q }) }
+f()   // ➔ the error held-argument-writes-caller-local
+function g() { let q = 3; q = q + 1; id(q) }
+g()   // ➔ 4
+```
 
 `hold` is a contextual keyword, like `type`: it claims a statement only as
 the prefix of a function definition, and stays a legal identifier everywhere
@@ -357,6 +399,18 @@ The substitution is by **name**, and deliberately reaches inside the body's
 own binders (that is what ties `sum`'s index to the caller's variable), so it
 also reaches any *other* use of that name in the body: do not reuse a `bind`
 parameter's name for an unrelated local or index inside the same function.
+
+A binder of the body that does not use a `bind` parameter does not reach the
+arguments: when an argument has a name that such a binder also binds, the
+binder gets another name for the call. The `j` of the argument below is the
+caller's `j`, not the index of the inner `sum`:
+
+```epsil
+let j = 10
+hold ss(body, bind i, n) = sum(sum(body, (j, 1, i)), (i, 1, n))
+ss(k * j, k, 2)
+// ➔ 50
+```
 
 ### Algebraic properties
 
@@ -474,7 +528,8 @@ trailing arguments.
 
 Writing `->` where a function was meant — `(x, y) -> x + y`,
 `(n: integer) -> n^2` — is a diagnosed typo: the parser suggests `=>` with a
-fixit and recovers as the intended function, so the program still runs. And
+fixit. The editor reads it as the intended function, and the program does
+not run until the arrow is fixed. And
 when a declaration's annotation is a function type with named parameters, the
 lambda can be omitted entirely — `const f : (x: number) -> number = x^2 + 1`
 binds `x` from the annotation. See
@@ -1493,10 +1548,10 @@ call forms `Break()` and `Continue()`:
 if x > 1 { break }
 ```
 
-A program with this diagnostic still runs. A `break` or `continue` that
-reaches the end of a function body or the top level of the program is then
-the error `control-outside-loop`: it does not end a loop of the caller, and
-the next statements of the program run.
+A program with this diagnostic does not run. In MathJSON, a `Break` or a
+`Continue` that reaches the end of a function body or a statement of a
+`Block` is the error `control-outside-loop`: it does not end a loop of the
+caller, and the next statements of the block run.
 
 The loop context **resets at every function and lambda boundary**. A `break`
 written inside a function or lambda defined in a loop body does not target

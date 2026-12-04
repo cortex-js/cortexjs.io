@@ -180,11 +180,13 @@ receiver: `c |> scale(2)` is `c.scale(2)`.
 A stage may also be a **lambda**, written inline without parentheses — after
 `|>` the arrow binds tighter than the pipe, and the lambda's body ends at the
 next `|>`. A pipe is a call written the other way round: `xs |> f` is
-`f(xs)`, for a lambda as for a named function. So when the piped value is a
-list (or a range), a one-parameter lambda whose body uses its parameter as a
-**scalar** (`x^2`, `x + 1`) is applied **to each element**, at every depth of
-a nested list, as calling it on the list does; `_^2` is shorthand for such a
-lambda. A set, a tuple (a point) or a string is passed whole. The following
+`f(xs)`, for a lambda as for a named function. The parameter of the lambda
+receives the piped value **whole**, and the operators of the body decide
+what happens to it: when the piped value is a list (or a range), a body that
+uses its parameter as a **scalar** (`x^2`, `x + 1`) computes each element,
+at every depth of a nested list, because the arithmetic operators do; `_^2`
+is shorthand for such a lambda. A lambda that must run once per element
+uses `map`, or declares its parameter `broadcastable<T>`. The following
 three pipelines are equivalent:
 
 ```epsil-live
@@ -220,11 +222,11 @@ The fix is the **call** form above, with `_` marking the piped value's slot
 two-parameter `add` is this error, not a partially applied `add`.
 
 When the piped value is a collection whose elements are tuples and you want to
-name their components, use a **tuple pattern** parameter — the extra
-parentheses are what make it one parameter taking a pair:
+name their components, `map` a lambda with a **tuple pattern** parameter — the
+extra parentheses are what make it one parameter taking a pair:
 
 ```epsil-live
-[(1, 2), (3, 4)] |> ((p, q)) => p + q
+[(1, 2), (3, 4)] |> map(((p, q)) => p + q)
 // ➔ [3, 7]
 ```
 
@@ -845,6 +847,27 @@ The word forms `and`, `or`, and `not`, and the equivalence infix operator
 logical implication: it is the mapsto arrow (see
 [Anonymous functions](#anonymous-functions)), which is also what separates a
 `match` pattern from its result.
+
+## The order of the operands of an arithmetic operator
+
+The order in which the operands of an arithmetic operator (`+`, `-`, `*`, `/`)
+are evaluated is not specified: canonicalization reorders the operands of a sum
+and of a product. So the value of an expression that calls a function which
+assigns a variable, and that also reads that variable, is not specified:
+
+```epsil
+let total: real = 0
+let bump = (t: real) => do { total = total + t; total }
+bump(3) + total     // the value is not specified
+```
+
+To read the variable after the call, call the function in a statement of its
+own:
+
+```epsil
+let a = bump(3)
+a + total           // 6
+```
 
 ## Assignment vs. equality
 

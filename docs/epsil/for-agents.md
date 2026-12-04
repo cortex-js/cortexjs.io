@@ -90,6 +90,12 @@ g(x) + f(2)
   have the shorthand `d.key`. Tuples index like lists (`p[1]` is the first
   component); a matrix (list of lists)
   indexes as `m[2, 1]` or `m[2][1]`.
+- **Objects**: every value above is immutable. A type declared
+  `object{…}` (`type Account = object{owner: string, balance: real}`, then
+  `let a = Account(owner: "Ada", balance: 10)`) has fields that are
+  assigned in place (`a.balance = a.balance + 5`, not `+=`); every name that
+  holds the object sees the change, and `==` is identity. A field of a
+  record cannot be assigned (`immutable-value-assignment`).
 - **Spread**: in a call argument list, `...t` splices a **tuple**'s elements
   in as positional arguments (`f(...p)`, `max(...t)`, `g(1, ...p, ...q)`).
   Tuples only — spreading a list is an `incompatible-type` error — and `...`
@@ -140,7 +146,7 @@ actually happens → write instead:**
 | A buffer written in place (`bytearray`, a NumPy array) | A list is rebuilt at each element write | An array: `let a = arrayFrom(repeat(0, n), "integer<0..255>")`, then `a[i] = v` stores in place, and every name that holds `a` sees it. Not a collection: `sum(listFrom(a))` ([Arrays](/evaluation/#arrays)) |
 | `and` / `or` / `not` | Parse diagnostics (reserved words) | `&&`, `\|\|`, `!` |
 | `x**0.5` habits: `x^1/2` | Parses as `(x^1)/2` — precedence, not a root | `sqrt(x)` or `x^(1/2)` |
-| `math.floor`, `np.mean` | No modules/namespaces | Everything is global: `floor`, `mean`, `sin`, … |
+| `math.floor`, `np.mean` | No namespaces; the library needs no import | Everything is global: `floor`, `mean`, `sin`, … |
 | `for` loop building a value | Loops are for **effect**; their value is `nothing` | Accumulate into a `let`, or use `map`/`filter`/`reduce` |
 | f-strings / template literals | Backtick is the verbatim-symbol quote; `${}` invalid | `"x is \(x)"` works in any string |
 
@@ -161,18 +167,22 @@ functions, and a hand-written loop for one of them is longer and slower.
 1. **A library function**: `gcd(1071, 462)`, `nthPrime(100)`,
    `count(xs, pred)`, `sum`, `mean`, `max`.
 2. **Broadcasting**: arithmetic (`+ - * / ^`), the ordering comparisons
-   (`< <= > >=`) and a function whose parameters are numbers (`sqrt`, `sin`,
-   `abs`, `floor`, `Mod`, `isPrime`, `nthPrime`, …) apply to each element of a
-   list or a range, and give a list. An aggregate (`sum`, `max`, `length`,
+   (`< <= > >=`) and a library function whose parameters are numbers
+   (`sqrt`, `sin`, `abs`, `floor`, `Mod`, `isPrime`, `nthPrime`, …) apply to
+   each element of a list or a range, and give a list. A function you write
+   does so only at a parameter declared `broadcastable<number>`: at
+   `x: number`, a list is an `incompatible-type` error. An aggregate (`sum`, `max`, `length`,
    `gcd`) takes the whole list. When you are not sure that a function
    broadcasts, evaluate it on a short list.
 3. **A pipeline**: `map(f, xs)` and `filter(xs, pred)` (note the argument
    order of each), `count`, `fold`, `reduce`, chained with `|>`. A pipe stage
-   that is a one-parameter lambda whose body uses its parameter as a number is
-   applied to each element of a list or a range, so it needs no `map`:
-   `xs |> x => x^2` and `xs |> _^2` are `xs^2`. In an operator-written stage
-   (`_^2`, `_ + 1`) `_` is the parameter of that lambda; in a call stage
-   (`take(_, 10)`, `length(_)`) `_` is the whole piped value.
+   that is a one-parameter lambda takes the whole list or range, and its body
+   maps where its operators broadcast, so it needs no `map`:
+   `xs |> x => x^2` and `xs |> _^2` are `xs^2`. A lambda whose parameter is
+   declared `broadcastable<number>` is applied to each element. In an
+   operator-written stage (`_^2`, `_ + 1`) `_` is the parameter of that
+   lambda; in a call stage (`take(_, 10)`, `length(_)`) `_` is the whole piped
+   value.
 4. **A loop**, for an effect (a `print`, a write to an array) or for a state
    whose next value depends on the previous one and whose number of turns is
    not known in advance.

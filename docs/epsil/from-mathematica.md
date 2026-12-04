@@ -46,6 +46,8 @@ function does.
 | `f = Function[x, x^2]` | `f = x => x^2` |
 | `#^2 &` | `x => x^2` — no slot/`&` syntax |
 | `expr /. x -> 3` | `replaceAll(expr, Rule(x, 3))` |
+| `expr /. f[x_] /; x > 1 -> 0` | `replaceAll(expr, Rule(f(_x), 0, x => x > 1))` |
+| `a b c /. a b -> z` | `replaceAll(a*b*c, Rule(a*b, z))` — a rule for a product or a sum also replaces some of the factors or terms |
 | `a == b`, `SameQ[a, b]` | `a == b`, `a === b` — see below |
 | `expr // N` | `expr \|> N` (or `~>`) |
 | `N[expr]`, `N[expr, 25]` | `N(expr)`, `N(expr, 25)` |
@@ -241,6 +243,7 @@ This is the part that needs the least translation:
 | `series[f, {x, 0, n}]` | `series(f, x, 0)` — the tail is a `bigO` term |
 | `Det`, `inverse`, `transpose`, `eigenvalues` | `determinant`, `inverse`, `transpose`, `eigenvalues` |
 | `dot`, `cross`, `linearSolve` | same names |
+| `Fourier[u]`, `InverseFourier[v]`, `FourierParameters -> {a, b}` | `fourier(u)`, `inverseFourier(v)`, `fourier(u, {parameters -> (a, b)})` — same default; a list of exact numbers stays unevaluated, `N(fourier(u))` computes it |
 | `pi`, `Infinity`, `I`, `E` | `pi`, `Infinity`, **`i`**, **`e`** — lowercase |
 | `PrimeQ`, `nextPrime`, `factorInteger`, `divisors` | `isPrime`, `nextPrime`, `factorInteger`, `divisors` |
 | `binomial`, `gcd`, `lcm`, `n!` | same |

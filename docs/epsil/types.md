@@ -115,6 +115,23 @@ r                  // Error(ErrorCode("incompatible-type", "integer", "1.5"), �
 At a parameter typed `real` or `number`, the body is applied to a name with no
 type and no value: with `function f(x: real) { x^2 }`, `f(x)` gives `x^2`.
 
+A list parameter checks the elements that the list holds:
+
+```epsil
+function first(xs: list<integer>) -> integer { xs[1] }
+first([7, 2])   // 7
+first([1.5])    // Error(ErrorCode("incompatible-type", "list<integer>", "vector<real^1>"), [1.5])
+```
+
+A `NaN` element is accepted at `list<real>` and `list<integer>`, as a `NaN`
+argument is at `real` and `integer`: `NaN` is what `0/0` or a read past the
+end of a list of numbers gives.
+
+```epsil
+function first(xs: list<integer>) -> integer { xs[1] }
+first([1, NaN])   // 1
+```
+
 A **return** annotation (`-> integer`) is recorded in the function's
 signature and shown by `about`. The value that a call returns is checked
 against it, and a value of another type is an `incompatible-type` error:
@@ -485,12 +502,42 @@ frac(2, 4) == frac(1, 2)
 // ➔ true
 ```
 
+A declared result of a constructor function names the type itself, and the
+body still returns the payload:
+
+```epsil-live
+type pt = tuple<x: real, y: real>
+function pt(r: real) -> pt { (r, 2 * r) }
+pt(3)
+// ➔ pt(3, 6)
+```
+
 A value that already satisfies the definition can be handed to the
 constructor directly — one argument, checked and tagged, body skipped.
 That raw spelling is also how a constructed value prints and reads back
 (`circle(1, 2, 3)` prints as `circle({x -> 1, y -> 2, r -> 3})`), so a
 round trip injects the payload unchanged and a normalizing constructor's
 values stay equal after it.
+
+A field of that record can have the type `any` or `unknown`: a parameter
+declared `any`, the result of a function with no declared result, or the
+result of a function that is declared later in the program. The check of
+the program accepts the field, and the constructor
+checks its value when the call runs, as it checks an argument of the same
+type:
+
+```epsil-live
+type circle = record{x: number, y: number, r: number}
+function circle(x, y, r) { {x -> x, y -> y, r -> r} }
+function unit(x: any) { circle({x -> x, y -> 0, r -> 1}) }
+unit(2) == circle(2, 0, 1)
+// ➔ true
+```
+
+`unit("a")` is an `incompatible-type` error when it runs. The keys and the
+other fields must still fit the definition when the program is checked, and
+so must a component typed `any` inside a field, such as `v` in
+`{pos -> (v, 1)}`.
 
 Because the payload spelling must construct unchanged, a constructor's
 parameters have to be *distinguishable* from the payload itself: a
@@ -934,6 +981,45 @@ A record type is a `dictionary<V>` when every field type, optional fields
 too, is a `V`: a function that takes a `dictionary<integer>` takes
 `{a -> 1, b -> 2}`.
 
+## Objects
+
+An **object** is a value whose fields can be changed in place. Declare an
+object type with `object{…}`, which lists the fields as a record type does,
+and make a value with the constructor that the declaration defines. An
+assignment to a field stores into the object: every name that holds the
+object sees the change, also a function that received it as an argument.
+Two objects are equal only when they are the same object, not when their
+fields are equal.
+
+```epsil-live
+type Account = object{owner: string, balance: real}
+function deposit(acc: Account, amount: real) { acc.balance = acc.balance + amount }
+let a = Account(owner: "Ada", balance: 10)
+let b = a
+deposit(a, 5)
+(a.balance, b.balance, a == b, a == Account(owner: "Ada", balance: 15))
+// ➔ (15, 15, true, false)
+```
+
+Use a record when the value does not change, and an object when a program
+changes it in place. An assignment to a field of a record is the error
+`immutable-value-assignment`: with `p = {x -> 1}`, `p.x = 2` is refused.
+
+The rules of an object type:
+
+- An object type is nominal: two object types with the same fields are
+  different types, and a record is not an object.
+- A field of an object cannot be optional.
+- A field is not a target of `+=` (`add-to-target`): write
+  `a.balance = a.balance + 1`. A cell of an [array](/evaluation/#arrays)
+  that a field holds is one: `s.pixels[i] += 1`.
+- A field that holds a list holds an immutable list: `s.px[2] = 9` is
+  `immutable-value-assignment`. Store a new list in the field, or make the
+  field an `array<T>`.
+- A protocol with a `readwrite` property, or with a function member whose
+  effects include `state`, can be conformed to only by an object type (see
+  [Protocols](/protocols/#the-mutability-gate)).
+
 ## Absence values
 
 Epsil distinguishes three related kinds of absence:
@@ -984,7 +1070,9 @@ is a `NaN` argument. Write `g(x ?? 2)` to replace an absent argument.
 A default is a constant: a number, a string, `true`, `false`, `[]`, `{}`, a
 constant (a library constant, `over: set = Integers`, `k: real = pi`, or a
 symbol declared constant before the function is defined, such as a `const`
-written before it in the same program, with any value), or a symbol that
+written before it in the same program, with any value, or a top-level
+`const` with a literal value written anywhere in the program, whose value is
+then the default), or a symbol that
 the parameter type lists (`mode: symbol<Auto> | symbol<Manual> = Auto`). A
 call that leaves out the argument receives that value, as if it had written
 it. A default that names a variable (`(k = n) => k`), or a symbol that is not

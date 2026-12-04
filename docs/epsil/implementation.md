@@ -70,7 +70,14 @@ Ignoring source-location metadata, the expression is:
 ```
 
 Empty source gives `["Program"]`. The parser recovers from most syntax errors
-and returns a partial expression alongside its diagnostics. Every parsed node also carries source offsets so a
+and returns a partial expression alongside its diagnostics. `executeEpsil` does
+not run a program whose parse has an error: it returns the diagnostics and
+`Nothing`, because the partial expression is the parser's guess at the
+program. A warning does not stop the run. `checkEpsil` and the editor
+functions read the partial expression. With a parse error, the static type
+check covers the top-level statements that hold no error and read no name
+that a statement with an error may bind; `executeEpsil` and `checkEpsil`
+report its diagnostics with the parse errors. Every parsed node also carries source offsets so a
 host can associate a diagnostic or expression with the original text.
 
 The tree is exactly what was written: the lowercase spelling of a library
@@ -276,6 +283,15 @@ Host-state pragmas remain disabled unless
 `allowHostPragmas: true` is explicitly supplied. Pragma values are computed by
 the parser and inserted into the produced MathJSON before execution begins.
 
+The `resolveImport` option resolves the `import` statements of the program:
+given `{ specifier?, name }`, it returns the scope that holds the definition
+(`{ scope, name? }`), or `undefined`. It is set as `ce.importResolver` for the
+run, and the previous resolver is put back when the run ends, also when it
+throws. `executeEpsilAsync()`, `checkEpsil()` and the editor functions
+(`epsilCompletions()`, `epsilHover()`, `epsilDefinition()`,
+`epsilSignatureHelp()`) take the same option; the editor functions read the
+type of an imported name from the definition that it resolves to.
+
 A host can give an evaluation an explicit time budget by wrapping it in the
 engine's `withTimeLimit()` span:
 
@@ -290,7 +306,98 @@ When the budget expires the program stops: `result.value` is the
 `Error("Timeout exceeded", "timeout")` of the statement that hit the deadline,
 `result.valueRange` points at that statement, and no later statement runs.
 See [Evaluation](/evaluation/#interruptibility) for the rest of the
-cancellation model.
+cancellation model. The option `timeLimitMs` does the same without the span:
+`executeEpsil(ce, source, { timeLimitMs: 500 })`. It bounds the whole run,
+beside `statementTimeLimitMs`, which bounds each statement.
+
+### What a run reports
+
+Beside `value` and `diagnostics`, the result describes the run statement by
+statement:
+
+- `values`: each top-level name that the program declares (`let`, `const`)
+  or assigns, with its value after the run (`expression`), the type of its
+  binding (`type`), `constant`, and the annotation as written
+  (`declaredType`). A name that the program only reads from the scope
+  around it is not listed, and neither is a function.
+- `functions`: each function of a `function` statement, with one canonical
+  `DefineFunction` MathJSON expression for each clause. A host boxes and
+  evaluates the clauses on another engine to declare the function there.
+- `statements`: one report for each statement that ran, in source order:
+  its range, its route (`declaration` for a `function`, `type`, `protocol`,
+  conformance, `import` or `export` statement, `interpreted` otherwise), the
+  top-level names it declares or assigns, and its time in milliseconds.
+
+```js
+const ce = new ComputeEngine();
+const result = executeEpsil(
+  ce,
+  "const t = 1/3\nfunction f(x) { x + t }\nlet y = f(1)\ny"
+);
+result.values.map((v) => [v.name, v.type.toString(), v.expression.toString()]);
+// ➔ [["t", "rational<0.33..0.34>", "1/3"], ["y", "number", "4/3"]]
+result.functions[0].clauses;
+// ➔ [["DefineFunction", "f", ["Function", ["Block", ["Add", "x", "t"]], "x"]]]
+result.statements.map((s) => [s.route, s.names]);
+// ➔ [["interpreted", ["t"]], ["declaration", ["f"]], ["interpreted", ["y"]], ["interpreted", []]]
+```
+
+The names stay bound in the scope the program ran in, so
+`ce.box("y").evaluate()` gives `4/3` after the run.
+
+A statement whose value holds an error, and which reads a name that an
+earlier statement that failed set, also through a function of the program,
+gives one diagnostic, `depends-on-failed`, in place of a `runtime-error` that
+repeats the first failure. It underlines the place that the `runtime-error`
+would have underlined, and its note points at the failed statement. A
+statement whose value also holds an error of its own keeps the
+`runtime-error` of that error. The last statement keeps its error as the
+value of the program.
+
+### The compile modes
+
+With `mode: 'compile'`, each statement that is not a declaration is
+compiled to JavaScript on its own and run. Its inputs are the names it
+reads, and the names that the functions it calls read; its outputs are the
+names it writes. A value goes from one compiled statement to the next as a
+JavaScript value; each top-level name is bound in the scope of the program
+when the run ends. Every number is a float: a statement that runs with the
+engine gives the numeric value of its result.
+
+A statement that does not compile runs with the engine, and the next
+statement is compiled again. Its report has the route `interpreted` and
+`declined`, with a code, a message and the input that caused it, when one
+did: the code of the compiler (`outside-profile`, ...), `symbolic-input` (a
+name with no value), `unknown-input-type` (a name whose type is not one
+shape), `stale-read` (a function that the statement calls reads a name that
+the statement assigns), `unsupported-type` (a string, a record, a function
+value, a complex number) or `result-mismatch` (the compiled value is not of
+the type of the name). The report of a compiled statement has the route
+`compiled`, and its `time` is split into `compile`, `run` and `convert`.
+
+```js
+const ce = new ComputeEngine();
+const result = executeEpsil(
+  ce,
+  'const t = 1/3\nlet s = 0\nfor i in 1..10 { s += i * t }\nlet name = "total"\ns',
+  { mode: "compile" }
+);
+result.statements.map((s) => [s.route, s.declined?.code]);
+// ➔ [["compiled"], ["compiled"], ["compiled"], ["interpreted", "unsupported-type"], ["compiled"]]
+result.values.map((v) => [v.name, v.type.toString(), v.js]);
+// ➔ [["t", "real", 0.3333333333333333], ["s", "number", 18.333333333333332], ["name", "string", undefined]]
+```
+
+`iterationBudget` limits the loop passes of each compiled statement: over
+it, the value of the program is
+`Error("Compiled code ran more than 100 ...", "iteration-limit-exceeded")`
+and the run stops. With `parallel: true`, `executeEpsilAsync()` runs the
+`parallel for` loops of a compiled statement on `ce.workers`, and the report
+of the statement lists them in `loops`. A run with `debug` hooks uses the
+interpret mode.
+
+`mode: 'compile-only'` makes a statement that does not compile an error,
+`compile-declined`, for tests that check that a program compiles whole.
 
 ### Asynchronous execution
 
@@ -579,30 +686,29 @@ The items match the word typed, ignoring case. The labels that start with
 the word come first. For a name and a word of two characters or more, the
 labels whose humps the word matches follow (each character continues a hump
 or starts a later one: `idM` gives `identityMatrix`, `invH` gives
-`inverseHaversine`, `mc` gives `max_count`), then the labels that hold the
-characters of the word in order from their first character (`ivs` gives
-`inverse`). A fix-it, a keyword and a likely value match by prefix only.
+`inverseHaversine`, `mc` gives `max_count`). A label that holds the
+characters of the word in order, but with a run that starts inside a hump,
+does not match: `fte` does not give `filter`, and `ivs` does not give
+`inverse`. A fix-it, a keyword and a likely value match by prefix only.
 
 ```ts
 const source = "let b = isM";
 const result = epsilCompletions(ce, source, source.length);
 result.items.map((i) => i.label);
-// ➔ ["isMatch", "isMissing", "isSquareMatrix", "isCompatibleUnit", ...]
+// ➔ ["isMatch", "isMissing", "isSquareMatrix"]
 result.items[0].matchRanges; // ➔ undefined: a prefix match
 result.items[2].matchRanges; // ➔ [[0, 2], [8, 9]]: "is" and "M"
-result.items[3].matchRanges; // ➔ [[0, 2], [4, 5]]: "is" and "m"
 ```
 
 `isMatch` and `isMissing` start with `isM`, `isSquareMatrix` matches its
-humps, `isCompatibleUnit` is a subsequence. A hump or subsequence item has
-`matchRanges`, the characters of its label that the word matched (offsets
-into the label, end excluded, adjacent characters in one range), so that an
-editor can show them in bold; a prefix item has none, as its first
-`range[1] - range[0]` characters matched. Of the ways a word matches the
-humps, the one with the fewest ranges is chosen (`imat` on
-`identityMatrixAt` gives `i` and `Mat`); in a subsequence, each character
-is at its first place after the one before. Within each of the three, the
-items come sorted by `rank`:
+humps; `isCompatibleUnit` does not match, as its `m` starts no hump. A hump
+item has `matchRanges`, the characters of its label that the word matched
+(offsets into the label, end excluded, adjacent characters in one range),
+so that an editor can show them in bold; a prefix item has none, as its
+first `range[1] - range[0]` characters matched. Of the ways a word matches
+the humps, the one with the fewest ranges is chosen (`imat` on
+`identityMatrixAt` gives `i` and `Mat`). Within each of the two, the items
+come sorted by `rank`:
 1 for the likely values, 2 and 3 for the names of the source and of the
 library whose type matches the expected type, 4 and 5 for the other names,
 6 for the keywords. A condition of `if` or `while`, or the collection of a
@@ -1004,7 +1110,8 @@ serializeEpsil(["Add", ["Multiply", 2, "x"], 1]);
 
 The serializer formats an expression; it does not execute it. Comments are
 currently lossy on the parse side, so parsing and then serializing source code
-does not preserve comments or the author's original whitespace. The serializer
+does not preserve comments or the author's original whitespace; to rewrite
+source code, use [`formatEpsil()`](#formatting). The serializer
 can still *emit* a `/* … */` comment when an expression carries a `comment`
 metadata field, but nothing on the parse side populates that field.
 
@@ -1037,6 +1144,105 @@ serializeEpsil(3811);
 // ➔ "3_811"
 serializeEpsil(3811, { numberFormat: { digitGroup: 0 } });
 // ➔ "3811"
+```
+
+### Formatting
+
+`formatEpsil(source, options?)` writes a program in the Epsil style, the one
+`epsil format` applies (see [Formatting a Program](/cli/#formatting-a-program)).
+It works on the source, not on its MathJSON: comments, names, numbers,
+strings and operator spellings are kept, and only the space between tokens,
+the line breaks, the trailing commas and the `;` between statements change.
+
+```js
+import { formatEpsil } from "@cortex-js/compute-engine/epsil";
+
+formatEpsil("let   total=1+2 // sum");
+// ➔ { ok: true, text: "let total = 1 + 2 // sum\n", changed: true }
+```
+
+A program with a syntax error is not formatted: the result is
+`{ ok: false, diagnostics }`, with the diagnostics of `parseEpsil()`. Before it
+returns, `formatEpsil()` parses its output and checks that it is the same
+program with the same comments; when it is not (a defect of the formatter),
+the result is `ok: false` with a `format-failed` diagnostic, and the source
+should be left as it is. Formatting is idempotent: the formatted text formats
+to itself.
+
+The statements between `// epsil-format: off` and `// epsil-format: on` are
+copied as written. A directive that changes nothing (a misspelled value, or a
+directive that is not on a line of its own between statements) gives a
+`format-directive-ignored` warning in the `warnings` field of the result; the
+field is absent when there is no warning.
+
+The options:
+
+- `margin`: the column that a line should not pass, 80 by default.
+- `cursor`: an offset in the source, such as the position of the cursor in an
+  editor. The result gives the matching offset in the formatted text, at the
+  same place of the same token, in `cursor`.
+- `parseLatex`: the LaTeX parser used for the `$…$` islands when the program
+  is parsed to check the result. By default an island is kept as its text,
+  which is enough to compare the two parses.
+- `typeNames`: the type names that the host declares, which an annotation may
+  name, as the option of the same name of `parseEpsil()`. Without them, an
+  annotation that names such a type (`let t: Timer = …`) is the error
+  `type-annotation-error`, and the program is not formatted.
+
+```js
+formatEpsil("let   total=1+2", { cursor: 11 });
+// ➔ { ok: true, text: "let total = 1 + 2\n", changed: true, cursor: 10 }
+```
+
+### Fixing
+
+`fixEpsil(source, options?)` rewrites each call written in its MathJSON
+spelling to its Epsil spelling, then formats the result with `formatEpsil()`;
+`epsil fix` runs it (see [Fixing a Program](/cli/#fixing-a-program)).
+
+```js
+import { ComputeEngine, fixEpsil } from "@cortex-js/compute-engine/epsil";
+
+const ce = new ComputeEngine();
+fixEpsil("And(p, Not(q))", { ce });
+// ➔ { ok: true, text: "p && !q\n", changed: true, fixes: 2 }
+```
+
+A rewrite is kept only when the program, parsed again, gives the same MathJSON
+as before; otherwise the call stays as written. `fixes` counts the calls
+rewritten. The result otherwise has the shape of the result of `formatEpsil()`,
+`warnings` included, and a program with a syntax error gives
+`{ ok: false, diagnostics }`. The statements between `// epsil-format: off`
+and `// epsil-format: on` are left as written.
+
+The options are `margin`, `parseLatex` and `typeNames`, as for
+`formatEpsil()`, and `ce`:
+the engine whose library resolves the names of the program, as when it runs.
+Without `ce`, a call is not rewritten to a lowercase library name:
+`Length(xs)` stays, and `length(xs)` needs the engine to tell that it is the
+same call. The option `pipes` (`false` by default) also writes a chain of
+three or more nested calls as a pipeline, as `epsil fix --pipes` does; the
+guard then reads each stage that has one `_` as the call it stands for. It
+needs `ce`, whose library tells which functions read their operand as
+written; without `ce`, no pipeline is written. The option `loops` (`false` by
+default) also writes a loop that builds a list or counts as a comprehension or
+the length of a comprehension, as `epsil fix --loops` does. The two forms parse to different
+MathJSON, so the rule checks conditions instead (the body and the collection
+call only library functions without effect, the variable is written nowhere else) and the
+program must have no new static error. That check knows the types of `ce`, not
+those of `typeNames`: a program whose annotations name a type of `typeNames`
+keeps its loops as written. `epsilIdioms()` lists these rewrites
+when `ce` is given.
+
+`epsilIdioms(source, options?)` lists the calls that `fixEpsil()` would
+rewrite, each checked alone against the source, with its offsets and its
+replacement. An editor offers each one as a rewrite. Each call costs a parse
+of the whole program, so an editor passes the option `range`, the offsets of
+its selection, and gets only the calls that overlap it:
+
+```js
+epsilIdioms("Mod(a, b) + 1", { ce });
+// ➔ [{ start: 0, end: 9, text: "Mod(a, b)", replacement: "a % b" }]
 ```
 
 ### Syntax highlighting
