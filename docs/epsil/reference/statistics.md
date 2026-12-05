@@ -561,7 +561,7 @@ cdf(fRatioDistribution(2, 3), 1.0)
 
 ### findFit
 
-MathJSON `FindFit` · `(data: any, model: any, params: any, vars: any, options: dictionary?) -> dictionary`
+`(data: any, model: any, params: any, vars: any, options: dictionary?) -> dictionary`
 
 - `data` — The data: a list of (x…, y) tuples, or a plain list of y values at x = 1, 2, 3, …; a list of datasets for a list of models. Sample: `[(0, 1), (1, 3), (2, 5)]`.
 - `model` — The model, an expression in the variables and the parameters, or a list of models that share parameters. Sample: `a * x + b`.
@@ -570,17 +570,68 @@ MathJSON `FindFit` · `(data: any, model: any, params: any, vars: any, options: 
 - `options` — The options of the fit. Sample: `{global -> {a -> [0, 5]}}`.
   - `global` (`dictionary<list<real>>`) — The parameters (at most two) searched over a range [lo, hi] or [lo, hi, step] for the lowest sum of squared residuals, instead of the local minimum nearest the start. Sample: `{a -> [0, 5]}`.
 
-Nonlinear least-squares fit of a model to data. FindFit(data, model, params, vars): fit `model` (an expression in `vars` and the parameters) to `data`, a list of (x…, y) tuples or a plain list of y values. Each parameter spec is a bare symbol, (a, a0), or (a, a0, lo, hi) with box constraints. Returns a record &#123;parameters, converged, residualNorm, iterations&#125;. `converged` is true at a stationary point of the sum of squared residuals (a minimum of the misfit, which is not zero for noisy data), and at an exact fit: every residual within the engine's tolerance of the terms its own row computes. The joint form takes a list of models and matching datasets sharing parameters. An optional fifth argument is a dictionary of options: `{global: {b: [lo, hi]}}` searches the named parameters (at most two) over the given range for the lowest sum of squared residuals instead of returning the local minimum nearest the start; `iterations` is then the total over every solver run. The search samples each parameter on a grid: a parameter that scales the phase of a periodic function of a variable (`b` in `cos(b x + c)`) gets a point in every basin of the residual, about `π / (span of x)` apart; `{global: {b: [lo, hi, step]}}` sets the step of the grid instead (when the model is linear in the other parameters; otherwise the solver runs from each point of a coarse grid of 24 points, or 6 × 6). A step on the phase `c` of `a cos(b x + c)` keeps it on the grid; without a step the phase is solved by least squares. With more than 300 data rows the grid is scanned on a stratified sample of 300 rows, and the best grid points are then solved again and refined on every row. With a kernel pool on the engine (`ce.workers`), `evaluateAsync()` scans the grid on the workers and gives the record of `evaluate()`; the solver runs stay on the calling thread. The record of `evaluateAsync()` also has `route`: "pool" when the workers scanned the grid, or "calling-thread" with a `reason` ("no-pool", "pool-unusable", "no-global-search", "not-separable", "not-compilable", "pool-declined", "no-points-to-ship", "step-budget", "setup-timeout"). On the calling thread `evaluateAsync()` gives the event loop a turn about every 8 ms, and it keeps the limit of a `withTimeLimit` span that encloses the call.
+Nonlinear least-squares fit of a model to data. FindFit(data, model, params, vars): fit `model` (an expression in `vars` and the parameters) to `data`, a list of (x…, y) tuples or a plain list of y values. Each parameter spec is a bare symbol, (a, a0), or (a, a0, lo, hi) with box constraints. Returns a record &#123;parameters, converged, residualNorm, iterations, standardErrors, covariance, rSquared&#125;. `covariance` is the covariance matrix of the parameters, in the order of `params`: `s² (JᵀJ)⁻¹`, with `J` the Jacobian of the residuals at the returned point, `s² = Σr² / (n − p)`, `n` the number of data rows and `p` the number of free parameters. `standardErrors` has the square root of each diagonal entry, keyed by parameter name as `parameters`. `rSquared` is `1 − Σr² / Σ(y − ȳ)²`, with one mean `ȳ` over every row. A parameter held fixed by its bounds (lo = hi) has a standard error of 0; the linear approximation ignores the bounds of the other parameters, also of one at its bound. The values are computed at the returned point when the fit did not converge. The entries of `standardErrors` and `covariance` are NaN when they are not defined: when n ≤ p, when `J` is numerically rank deficient (for example, with a parameter that the model does not mention), when the fit timed out or has no residual. `rSquared` is NaN when the fit has no residual or every y is the same. `converged` is true at a stationary point of the sum of squared residuals (a minimum of the misfit, which is not zero for noisy data), and at an exact fit: every residual within the engine's tolerance of the terms its own row computes. The joint form takes a list of models and matching datasets sharing parameters. An optional fifth argument is a dictionary of options: `{global: {b: [lo, hi]}}` searches the named parameters (at most two) over the given range for the lowest sum of squared residuals instead of returning the local minimum nearest the start; `iterations` is then the total over every solver run. The search samples each parameter on a grid: a parameter that scales the phase of a periodic function of a variable (`b` in `cos(b x + c)`) gets a point in every basin of the residual, about `π / (span of x)` apart; `{global: {b: [lo, hi, step]}}` sets the step of the grid instead (when the model is linear in the other parameters; otherwise the solver runs from each point of a coarse grid of 24 points, or 6 × 6). A step on the phase `c` of `a cos(b x + c)` keeps it on the grid; without a step the phase is solved by least squares. With more than 300 data rows the grid is scanned on a stratified sample of 300 rows, and the best grid points are then solved again and refined on every row. With a kernel pool on the engine (`ce.workers`), `evaluateAsync()` scans the grid on the workers and gives the record of `evaluate()`; the solver runs stay on the calling thread. The record of `evaluateAsync()` also has `route`: "pool" when the workers scanned the grid, or "calling-thread" with a `reason` ("no-pool", "pool-unusable", "no-global-search", "not-separable", "not-compilable", "pool-declined", "no-points-to-ship", "step-budget", "setup-timeout"). On the calling thread `evaluateAsync()` gives the event loop a turn about every 8 ms, and it keeps the limit of a `withTimeLimit` span that encloses the call.
 
 ```epsil
 findFit([(0, 1), (1, 3), (2, 5)], a * x + b, [a, b], [x])
-// ➔ {"parameters" -> {"a" -> 1.9999999983899441, "b" -> 1.0000000020700244}, "converged" -> true, "residualNorm" -> 2.4123168032968065e-9, "iterations" -> 3}
+// ➔ {"parameters" -> {"a" -> 1.9999999983899441, "b" -> 1.0000000020700244}, "converged" -> true, "residualNorm" -> 2.4123168032968065e-9, "iterations" -> 3, "standardErrors" -> {"a" -> 1.7057655699814258e-9, "b" -> 2.202133881690689e-9}, "covariance" -> [[2.9096361797340587e-18,-2.9096361797340587e-18],[-2.9096361797340587e-18,4.849393632890102e-18]], "rSquared" -> 1}
 ```
 
 ```epsil
 findFit([1, 3, 5], a * x + b, [(a, 1), b], [x])
-// ➔ {"parameters" -> {"a" -> 1.9999999999572358, "b" -> -0.9999999999076185}, "converged" -> true, "residualNorm" -> 6.163184317732835e-11, "iterations" -> 4}
+// ➔ {"parameters" -> {"a" -> 1.9999999999572358, "b" -> -0.9999999999076185}, "converged" -> true, "residualNorm" -> 6.163184317732835e-11, "iterations" -> 4, "standardErrors" -> {"a" -> 4.358029424771468e-11, "b" -> 9.414419552658487e-11}, "covariance" -> [[1.8992420467173935e-21,-3.798484093434787e-21],[-3.798484093434787e-21,8.863129551347842e-21]], "rSquared" -> 1}
 ```
+
+The **nonlinear least-squares fit** of a model to data. The result is a
+record:
+
+- `parameters`: the fitted value of each parameter.
+- `converged`: true at a minimum of the sum of squared residuals, or at an
+  exact fit.
+- `residualNorm`: `√(Σr²)`, the norm of the residuals at the fitted values.
+- `iterations`: the number of solver iterations.
+- `standardErrors`: the standard error of each parameter, keyed by parameter
+  name as `parameters`.
+- `covariance`: the covariance matrix of the parameters, a list of lists in
+  the order of the parameter list of the call.
+- `rSquared`: the coefficient of determination, `1 − Σr² / Σ(y − ȳ)²`.
+
+The covariance matrix is `s² (JᵀJ)⁻¹`, with `J` the Jacobian of the residuals
+at the fitted values, `s² = Σr² / (n − p)`, `n` the number of data points and
+`p` the number of free parameters. A standard error is the square root of a
+diagonal entry. This is the linear approximation of the model at the fitted
+values: it ignores the bounds of a parameter, also when the parameter stopped
+at a bound. A parameter held fixed by its bounds, `(a, a0, a0, a0)`, has a
+standard error of 0. When the fit did not converge, the values are computed
+at the parameters that it returns.
+
+A slope with its standard error:
+
+```epsil
+let fit = findFit([(1, 2.1), (2, 3.9), (3, 6.2), (4, 7.8), (5, 10.1)], a * x + b, [a, b], [x])
+[fit.parameters.a, fit.standardErrors.a, fit.rSquared]
+// ➔ [1.9899999999896214,0.059721576223896435,0.9973053289009771]
+```
+
+The slope is `1.99 ± 0.06`.
+
+The entries of `standardErrors` and `covariance` are `NaN` when they are not
+defined: when there are no more data points than free parameters, when `J` is
+numerically rank deficient (for example, with a parameter that the model does
+not mention), and when the fit timed out or has no residual. `rSquared` is
+`NaN` when the fit has no residual or every `y` is the same.
+
+```epsil
+findFit([(1, 2), (2, 5)], a * x + b, [a, b], [x]).standardErrors
+// ➔ {"a" -> NaN, "b" -> NaN}
+```
+
+<MathJson name="FindFit">
+
+`["FindFit", data, model, params, vars]`, with an optional dictionary of
+options.
+
+</MathJson>
 
 ### gammaDistribution
 
@@ -794,7 +845,7 @@ kurtosis([1, 2, 3, 10])
 
 - arguments 1, … — The data, as two collections of x and y values or one collection of (x, y) pairs with at least two points, then optionally the variable of the fitted line. Sample: `[1, 2, 3]`.
 
-Least-squares linear fit b0 + b1·x. Returns Tuple(b0, b1), or the fitted expression if a trailing variable symbol is given.
+Least-squares linear fit b0 + b1·x. Returns Tuple(b0, b1), or the fitted expression if a trailing variable symbol is given. For the standard errors of the coefficients, fit the line with `FindFit(data, a x + b, [a, b], [x])`.
 
 ```epsil
 linearRegression([1, 2, 3], [2, 4, 7])
@@ -817,6 +868,9 @@ linearRegression([1, 2, 3, 4, 5], [2, 4, 5, 4, 5], x)
 // ➔ 3/5 * x + 11/5
 ```
 
+For the standard errors of `b0` and `b1`, fit the line with
+`findFit(data, a * x + b, [a, b], [x])`: see `findFit`.
+
 <MathJson name="LinearRegression">
 
 `["LinearRegression", xs, ys]`, `["LinearRegression", points]`, with an
@@ -826,11 +880,11 @@ optional variable.
 
 ### mean
 
-`((collection<number> | distribution | number)+) -> number`
+`((collection<number> | collection<tuple> | distribution | number)+) -> number | tuple`
 
-- arguments 1, … — The data, as collections or single numbers that form one sample, or a single distribution, whose mean is returned; no data gives `NaN`. Sample: `[1, 2, 3, 4]`.
+- arguments 1, … — The data, as collections or single numbers that form one sample, or a single distribution, whose mean is returned; no data gives `NaN`. Lists of points give the point whose coordinates are the means of the coordinates. Sample: `[1, 2, 3, 4]`.
 
-Arithmetic mean (average) of a collection of numbers.
+Arithmetic mean (average) of a collection of numbers, or of a list of points.
 
 ```epsil
 mean([1, 2, 3, 4])
@@ -840,6 +894,11 @@ mean([1, 2, 3, 4])
 ```epsil
 mean(normalDistribution(3, 2))
 // ➔ 3
+```
+
+```epsil
+mean([(1, 2), (3, 6)])
+// ➔ (2, 4)
 ```
 
 The arithmetic mean, $\bar{x} = \frac{1}{n} \sum_{i=1}^n x_i$. When the

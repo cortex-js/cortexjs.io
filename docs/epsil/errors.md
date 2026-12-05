@@ -123,6 +123,8 @@ A call passed arguments by name, but the called function has no declaration the 
 
 Named arguments are checked against the declaration the call resolves through; with no declaration visible there is nothing to check the names against. For a variable, only its declared type counts, never the function it holds now: that function can change after the call is written. A local of a function body declared with `let` and a lambda, with no type (`let h = (x, y) => x - y`), takes the names of that lambda only when no assignment of the body writes the local. Call it positionally, move the definition before the call, or declare the variable with a signature that names its parameters (`let g: (x: number, y: number) -> number = …`).
 
+A function that calls itself in its own body takes the names of its own parameters: `function pw(x, n) { if n == 0 { 1 } else { x * pw(x, n: n - 1) } }` is accepted. A self-call in a later clause of a function with several clauses (`function f(0) { 1 }`, then `function f(n) { n * f(n: n - 1) }`) has no single list of names to match, and is this error: call it positionally.
+
 The same error covers an OVERLOADED function whose overloads accept the call but disagree about which argument fills which parameter — the names then pick an argument order rather than just an implementation, and the engine will not guess. Call it positionally, or give the overloads distinct parameter types.
 
 ## `argument-names-required`
@@ -137,7 +139,7 @@ A named argument supplied an optional parameter while an optional parameter decl
 
 Arguments are matched to declared positions, and there is no way to leave a hole in the argument list — so an optional parameter can only be named when every optional parameter declared before it is also supplied (by position or by name). Supply the earlier optional too, or omit both.
 
-A parameter with a default value is never the cause: when a named argument skips it, it takes its default. With `function f(x, density: number = 1, factor: number = 2)`, the call `f(3, factor: 5)` is `f(3, 1, 5)`. Only an optional parameter WITHOUT a default (`number?` in a declared signature) leaves a hole.
+A parameter with a default value is never the cause: when a named argument skips it, it takes its default. With `function f(x, density: number = 1, factor: number = 2)`, the call `f(3, factor: 5)` is `f(3, 1, 5)`. Only an optional parameter WITHOUT a default (`number?` in a declared signature) leaves a hole. One exception: a function that calls itself by name in its own body, with named arguments, does not fill a skipped parameter whose default names a constant (`k = weight`), because a local of the body can have the same name. Supply that argument in the self-call.
 
 ## `default-value-invalid`
 
@@ -210,7 +212,7 @@ Use `Floor(a / b)` for the integer quotient.
 
 `break` and `continue`, and their call forms `Break()` and `Continue()`, are only valid directly inside a `while` or `for` body — and the loop context resets at every function and lambda boundary, so a `break` inside a lambda DEFINED in a loop is still outside the loop.
 
-When the program runs anyway, a `Break` or `Continue` that reaches the end of a function body or the top level of the program is the error `control-outside-loop`, and the next statements of the program run.
+A program with this error does not run. In MathJSON, a `Break` or `Continue` that reaches the end of a function body or a statement of a `Block` is the error `control-outside-loop`, and the next statements of the block run.
 
 To stop a pipeline early, restructure with a condition or a Take/Filter stage instead of breaking out of a callback.
 
@@ -231,6 +233,26 @@ In expression position `=` is an equation, and only a statement assigns. So in `
 Write `1 => do { a = 2 }` to assign, or `1 => a == 2` if the comparison was meant. The same applies to `{ a = 2 }` as a body, which is a set that holds an equation. A named `function` statement that writes an outer variable must declare the `scope` effect. An explicit function-type annotation on a variable must admit that effect too: `let f: (number) scope -> nothing = x => do { a = 2 }`. An unannotated function-valued variable keeps type `function`; its value carries its effects.
 
 The warning applies to the whole body of a `match` case, of a branch of a conditional expression and of a function, when the left side is a variable that the program declares, other than a constant, or an element or a field of a declared variable (`a[1] = 2`, `p.x = 2`), and nothing reads the value of the body. The body of a function counts as unread when each read of the function's name is a call whose value is discarded. A body whose value is read (`let r = match k { 1 => a = 2 }`, a lambda passed to `map` or `solve`, the last statement of the program) and an equation of a free name, of a constant, of a parameter or of a pattern variable, or of an element or a field of one, get no warning. It is a warning: the program still runs.
+
+## `unused-variable`
+
+A `let` or `const` of a block, of a loop body or of a function body gives a name a value, and nothing in its scope reads the name. So in `function f(n) { let unused = n * 2; n + 1 }` the product is computed and thrown away. An unused name is often a sign of a mistake: a later line reads another name where it meant this one.
+
+Remove the declaration, or read the name where it was meant. When the value has an effect (`let r = print(x)`), keep it as a statement (`print(x)`). When the value is not needed, start the name with `_` (`let _t = …`), which gets no warning. An assignment to the name is not a read. A binding at the top level of a program gets no warning, because another cell of a notebook, or the host, can read it. It is a warning: the program still runs.
+
+## `overwritten-before-read`
+
+A local variable is given a value, by its `let` or by an assignment statement, and the next statement of the same block that uses the name assigns it again, before anything reads the first value. So in `let s = 0; s = n * n; s` the value `0` is never read.
+
+Remove the first value (`let s = n * n`), or read the name where it was meant. The warning is given only when no path of the program can read the first value: not when the second assignment is in a branch, when a function, a comprehension or a held expression of the scope reads the name, when a `break` or a `continue` is between the two statements, for a `const`, or for a binding at the top level of a program. It is a warning: the program still runs.
+
+## `list-changed-in-place`
+
+A list was changed in place with a method, as in JavaScript or Python: `xs.push(e)` or `xs.append(e)`. An Epsil list is a value and does not change in place, and a list has no `push` or `append` member. Write `xs = append(xs, e)`, which gives a new list and assigns it to `xs`. To build a list in a loop, a comprehension is often shorter: `[e for x in xs]`.
+
+## `add-to-one-element-list`
+
+`xs += [e]` adds `e` to each element of the list `xs`: `+` on two lists adds them element by element, as vectors (`[1, 2] + [10, 20]` is `[11, 22]`), and `+=` is `xs = xs + [e]`. It does not append, as it does in Python. To append, write `xs = append(xs, e)`; to join two lists, `xs = [...xs, ...ys]`. When `xs` is the empty list `[]`, the addition fails, and the diagnostic is an error.
 
 ## `nominal-tuple-comparison`
 
@@ -348,7 +370,7 @@ A string and a tuple are written as `replaceAt` writes them, and give a list: wi
 
 ## `add-to-target`
 
-The target of `+=` is not a variable or an element. `s += e` is `s = s + e`, and `L[i] += e` is `L[i] = L[i] + e`, with the positions that `L[i] = v` accepts: `m[j, i] += e` and `m[j][i] += e` are the same element. The base of an element can be any expression: `p.pixels[i] += e` and `f(x)[i] += e` add to a cell of the array that the field or the call gives.
+The target of `+=` or `-=` is not a variable or an element. `s += e` is `s = s + e`, and `L[i] += e` is `L[i] = L[i] + e`, with the positions that `L[i] = v` accepts: `m[j, i] += e` and `m[j][i] += e` are the same element. The base of an element can be any expression: `p.pixels[i] += e` and `f(x)[i] += e` add to a cell of the array that the field or the call gives.
 
 A field (`p.x += 1`), a call (`f(x) += 1`) and a string position (`d["a"] += 1`) are not accepted. Write the assignment in full, `p.x = p.x + 1`, where that form is valid.
 
@@ -376,7 +398,7 @@ To run the inner clause in parallel instead, make it the first clause, or write 
 
 The body of a `parallel for` loop changes a variable that is declared outside the loop, and the change is not a `+=`. The passes of a parallel loop can run in any order, so a write such as `L[c] = v`, `s = s + 1` or `L = replaceAt(L, c, v)` would give a result that depends on that order.
 
-Write the change as `+=`: `L[c] += 1`, `s += x`. A variable that the body changes with `+=` is an accumulator: each pass adds its contributions, and the final value is the value before the loop plus all the contributions. The body can declare and change its own locals with `let` and `=`.
+Write the change as `+=` (or `-=`): `L[c] += 1`, `s += x`, `s -= x`. A variable that the body changes with `+=` is an accumulator: each pass adds its contributions, and the final value is the value before the loop plus all the contributions. The body can declare and change its own locals with `let` and `=`.
 
 ## `parallel-accumulator-read`
 
@@ -410,6 +432,12 @@ To add to a variable in each pass, use the statement form: `parallel for x in xs
 
 An assignment is a statement, not a value. In `f(a := 2)` and in `x = (a := 2) + 1` the assignment is an operand of another expression. Write the assignment as a statement of its own, then use the name: `a := 2; f(a)`. The compound assignment `+=` is an assignment too: write `s += 1; f(s)`, not `f(s += 1)`.
 
+## `held-argument-writes-caller-local`
+
+The argument of a call of a hold function changes a variable of the calling function: `id(do { q = q + 1; q })` in a function with the local `q`. The body of a hold function evaluates its argument where it reads the parameter, outside the calling function, so the change cannot reach the variable. The call is this error, also when the body does not read the parameter.
+
+Write the change as a statement before the call, and give the variable: `q = q + 1; id(q)`. A variable that the hold function can see, of the top level or of the function where the hold function is defined, is not this error: the body of the hold function changes it. A store into a cell of an array or into a field of an object is not this error either: it changes the array or the object in place, which the calling function has too.
+
 ## `assignment-type-mismatch`
 
 An assignment gives a variable a value outside its binding type, at the top level as in a block. The type is its explicit annotation (`let n: integer = 0`), or else the type of its first value, widened: a number gives `number`, a string gives `string`, a boolean gives `boolean`, and the elements of a list, a set or a tuple widen the same way. So `let s = 0` then `s = s + 0.5` is valid, and `let s = 0` then `s = "x"` is this error. An unannotated function initializer gives the variable type `function`, rather than fixing the initializer’s full signature: another function value is allowed, but a nonfunction is not. Each function value keeps its own annotations and checks its arguments when called. Use another name for a value of another type, or redeclare the name in a later program to establish a new contract.
@@ -423,6 +451,78 @@ A value was assigned to a constant: a name bound by `const`, or a constant of th
 To change the value, declare the name with `let` instead of `const`. To hold a second value, choose another name, or declare a local that shadows the constant: `let c = 2` in a function body or a block makes a new binding, and an assignment to it is valid. An indexed assignment such as `c[1] = 2` of a constant that holds a list is the rebinding `c = replaceAt(c, 1, 2)`, so it is an assignment to `c` too, and gives this error. A constant that holds an array accepts `c[1] = 2`: the store writes a cell of the array, and the binding does not change.
 
 A host that calls `ce.assign()` on a constant gets a thrown error with the same message, whose `code` property is `constant-assignment`.
+
+## `read-only-import`
+
+A name that the program imports was assigned. An `import` makes the name a read-only view of a definition of another program: a read gives the current value of the definition, and a call of an imported function runs in the scope where it was defined. So `scale = 3`, `scale := 3`, `scale += 1` and a `function scale(…)` statement of the program are refused.
+
+`epsil check` reports an assignment to an imported name before anything runs, at the assignment, wherever it is: at the top level, in a block, a loop body or a function body. A `let`, a parameter or a loop variable of the same name in a block or a function makes a new binding that shadows the import, and an assignment to it is valid.
+
+To hold another value, declare another name. To change the value itself, change it in the program that exports it.
+
+## `unresolved-import`
+
+An `import` names a name that no host or source supplies. The program does not run: the imports of a program are resolved before any of its statements runs.
+
+An `import` with no `from` (`import gain`) asks the host that runs the program, such as a notebook, for the name. A host with no names to give, such as the `epsil` command line, gives this error for every such import. With `from "…"`, the host or the loader finds the name in that source.
+
+Check the spelling of the name, and that the program that defines it exports it (`export const gain = 2`). A host that runs Epsil passes the option `resolveImport` to `executeEpsil()` and `checkEpsil()`: it gives the scope that holds each name.
+
+## `import-conflict`
+
+A name of an `import` is declared a second time in the same program: by a second import of the same local name, or by a `let` or a `const` at the top level of the program. The program does not run.
+
+Rename the import with `as`: `import scale as scaleOf`. A `let` in a block or a function body can shadow an imported name: it makes a new local.
+
+## `unsupported-specifier`
+
+The source of this `import` is not supported. The string after `from` goes to the host that runs the program (a notebook, an application), which decides what it names. This program runs with no such host, and a file cannot be imported yet: `from "./shapes.epsil" import area` is reserved for a later version.
+
+## `unsupported-import-all`
+
+`from "…" import all`, which imports every exported name of a source, is reserved for a later version: name each name that the program imports, `from "./shapes.epsil" import area, perimeter`.
+
+## `invalid-export`
+
+An `export` names a name that the program cannot export. An export names a `const` or a function declared at the top level of the program (before or after the `export`), or a name that the program imports (a re-export). A `let` variable is not exported: an importer reads the value of an export as the exporter has it, so the value must not change. The program does not run.
+
+Declare the name with `const` (`export const n = 1`), or export a function that gives the value.
+
+## `duplicate-export`
+
+Two exports of a program have the same public name: `export a as size, b as size`. An importer would not know which one it gets. The program does not run. Rename one of them with `as`.
+
+## `misplaced-import`
+
+An `import` statement is in a block, a function body or a string interpolation. Imports are declarations of a program: the names that it imports are visible in the whole program, and they are resolved before any statement runs. Write the `import` at the top level, before the other statements.
+
+## `misplaced-export`
+
+An `export` statement is in a block, a function body or a string interpolation. Exports are declarations of a program: only a name declared at the top level of the program can be exported. Write the `export` at the top level.
+
+## `import-not-first`
+
+An `import` statement comes after a statement that is not an import. The imports of a program come first (comments and pragmas excepted), so that a reader finds every name that the program takes from outside at its top. Move the `import` above the other statements.
+
+## `import-all-without-from`
+
+`import all` with no `from` would import every name that the host supplies. A program names each name that it takes from the host (`import gain, samples`), so that the host knows on which names the program depends: in a notebook, a cell that imported every name would depend on every other cell. `all` is valid only with a source, `from "./shapes.epsil" import all`.
+
+## `invalid-import-specifier`
+
+The source of a `from "…" import` statement is a string on one line, with no interpolation (`"\(…)"`). The host or the loader reads it before the program runs, so it cannot depend on a value of the program.
+
+## `empty-import-list`
+
+An `import` statement names no name. Write the names after `import`, separated by commas: `import a, b as c`. In parentheses, the list can be on several lines: `import (a, b,)`.
+
+## `empty-export-list`
+
+An `export` statement names no name. Write the names after `export`, separated by commas (`export a, b as c`), or write `export` before a declaration: `export const k = 5`, `export function f(x) { … }`.
+
+## `unsupported-export`
+
+A `type` or a `protocol` declaration has the prefix `export`. Types and protocols are declared for the whole engine: every program sees them without an import. Only a `const` and a function are exported. Remove `export`; the declaration is valid without it.
 
 ## `function-redefinition`
 
@@ -501,6 +601,14 @@ The program used a capability of the host — the quoted name, for example `cons
 Which capabilities a program may use is a decision of the embedding application, not of the program: an application that runs programs it does not trust denies the capabilities they must not reach. There is nothing to fix in the program except to remove the call, or to run the program in a host that allows the capability.
 
 For the author of the host: capabilities are the handlers of `ce.effects`. A handler set to `null` is a denial; `ce.withEffects({ console: null }, () => …)` denies one for the duration of a callback.
+
+## `depends-on-failed`
+
+A statement reads a name whose value comes from an earlier statement that failed. The error of that statement is reported at the statement itself; the run reports the statements that read its result once each, with this code, and not with the `runtime-error` that the failure causes in them again.
+
+The note points at the statement that set the name. Fix its error first: the statements that depend on it are then run with a value. A read through a function of the program counts too: when `f` reads `a`, the statement `let b = f(1)` reads `a`.
+
+The last statement of a program is the exception: its error is the value of the program, and it gets no diagnostic.
 
 ## `static-type-error`
 

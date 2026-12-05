@@ -1321,7 +1321,13 @@ trace.run({ M });
 // and 3 columns
 ```
 
-`Determinant`, `Inverse` and `MatrixPower` compare the number of rows with
+The JavaScript target compiles `Fourier` and `InverseFourier` for vectors and
+rectangular matrices. The default convention and a literal `parameters` pair
+are supported. Results can feed another transform or an element-wise operation
+such as `Abs`. These kernels and `MatrixExp` accept real array inputs and
+complex arrays constructed inside the compiled expression.
+
+`Determinant`, `Inverse`, `MatrixExp` and `MatrixPower` compare the number of rows with
 the number of columns once, and throw a `RangeError` for a matrix that is not
 square. `Shape` and `Rank` compile too. `RowReduce` of a matrix whose size is
 known only at run time declines:

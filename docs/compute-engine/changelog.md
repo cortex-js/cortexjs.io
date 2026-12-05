@@ -107,7 +107,109 @@ import ChangeLog from '@site/src/components/ChangeLog';
   binomial grow with the exponent: `(x+1)^{4095}` is expanded, `(x+1)^{4096}`
   stays a power, as before.
 
+### Breaking Changes
+
+- **`ce.verify()` returns an object, `{ value, counterexample?, example? }`
+  (`VerifyResult`).** Read `.value` for the former result: `ce.verify('x > 0')`
+  was `true` and is now `{ value: true }`. `value` keeps its meaning and its
+  three-valued `And`/`Or`/`Not`.
+
+### New Features
+
+- **`ce.verify()` gives a counterexample and an example when it cannot decide
+  a predicate.** When `value` is `undefined`, the engine tries a fixed list of
+  small exact values of the free variables, each a member of the variable's
+  type and satisfying the assumptions about it. `counterexample` is the first
+  point where the predicate is exactly false, and `example` the first where it
+  is exactly true. A point where the predicate can only be decided with
+  floating-point numbers, or where it is not defined, is neither. With `x`
+  declared `real`, `ce.verify('\\sqrt{x^2} = x')` is
+  `{ value: undefined, counterexample: { x: -1 }, example: { x: 0 } }`, and
+  `ce.verify('\\sin^2 x + \\cos^2 x = 1')` has an example and no
+  counterexample.
+
+- **`MatrixExp(A)` is the matrix exponential e^A of a square matrix**
+  (CE-2364). `Exp` of a matrix stays element-wise. `evaluate()` gives an exact
+  value for a diagonal matrix, for a triangular matrix with equal diagonal
+  entries, and, for a matrix of rational numbers or an expression times one, for
+  a 2×2 matrix, a triangular matrix with distinct diagonal entries and a
+  nilpotent matrix plus a multiple of the identity:
+  `matrixExp([[0, 1], [-1, 0]])` is `[[cos(1), sin(1)], [-sin(1), cos(1)]]`,
+  and `matrixExp(t * [[0, 1], [-1, 0]])` is
+  `[[cos(t), sin(t)], [-sin(t), cos(t)]]`. Any other matrix of exact numbers
+  stays unevaluated, and `N` computes it in machine precision by scaling and
+  squaring with a Padé approximant, for real and complex matrices; a matrix
+  with a float entry gets that value from `evaluate()` too. A matrix that is
+  not square is an `expected-square-matrix` error. The JavaScript target compiles
+  `MatrixExp` for square matrices, including matrices of run-time size.
+
+- **Discrete Fourier transform** (CE-2366). `Fourier(list)` and
+  `InverseFourier(list)` (Epsil `fourier`, `inverseFourier`) compute the
+  discrete Fourier transform of a list of real or complex numbers, and the 2D
+  transform of a matrix, by an FFT in O(n log n) for every length (radix 2,
+  and Bluestein's method for the other lengths). The default convention is
+  Mathematica's (`1/√n`, `e^(+2πi…)`); the option `{parameters -> (a, b)}`
+  selects another one, as `FourierParameters` does: `(1, -1)` is the
+  convention of `numpy.fft.fft`. The transform is computed in machine
+  precision: a list of exact numbers stays unevaluated, and `N` computes it.
+  Both transforms compile to JavaScript for vectors and matrices, including
+  expressions with complex entries and literal Fourier parameters.
+
+- **Associated Legendre functions and spherical harmonics** (CE-2368).
+  `LegendreP(n, m, x)` is the associated Legendre function Pₙᵐ(x) of an
+  integer order, with Mathematica's argument order and the Condon–Shortley
+  phase: `legendreP(2, 1, 0.5)` is −1.299038, and `legendreP(2, 1, x)` is
+  `-3x * sqrt(1 - x^2)`. `LegendreP(n, 0, x)` is `LegendreP(n, x)`, a negative
+  order gives Pₙ⁻ᵐ = (−1)ᵐ (n−m)!/(n+m)! Pₙᵐ, and an order m > n gives 0.
+  `SphericalHarmonicY(l, m, θ, φ)` is the spherical harmonic Yₗᵐ(θ, φ), with θ
+  the polar angle and φ the azimuth, in radians in every angular unit:
+  `sphericalHarmonicY(1, 0, 0.5, 0)` is
+  0.428789, and `sphericalHarmonicY(2, 1, theta, phi)` is
+  `(-sqrt(30) * sin(theta) * cos(theta) * e^(i * phi)) / (4sqrt(pi))`. Both
+  compile to JavaScript and GLSL for real arguments; `SphericalHarmonicY` gives
+  a complex value, so `abs(sphericalHarmonicY(2, 1, theta, phi))^2` plots the
+  angular density of a hydrogen orbital.
+
+- **`FindFit` reports the uncertainty of the fitted parameters** (CE-2370).
+  The record that `FindFit` returns has three more fields: `standardErrors`
+  (one per parameter, keyed as `parameters`), `covariance` (the covariance
+  matrix of the parameters, `s² (JᵀJ)⁻¹`, with `J` the Jacobian of the
+  residuals at the returned point and `s² = Σr² / (n − p)`, as a list of lists
+  in the order of the parameter list) and `rSquared` (`1 − Σr² / Σ(y − ȳ)²`).
+  A field is `NaN` where its value is not defined: no more data points than
+  free parameters, a Jacobian that is numerically rank-deficient, a fit that
+  timed out or has no residual. A parameter held fixed by its bounds has a
+  standard error of 0. The static type of the record has the three fields.
+  The `FindRoot` record is unchanged, and `LinearRegression` still returns the
+  pair `(b0, b1)`: for the standard error of a slope, fit
+  `FindFit(data, a x + b, [a, b], [x])`. For x = [1..5] and
+  y = [2.1, 3.9, 6.2, 7.8, 10.1] the slope is 1.99 ± 0.0597.
+
+### Behavior Changes
+
+- **An integral of a sum whose body ends with the differential inside braces is
+  an `unexpected-differential` error, not a wrong value.**
+  `\int_1^2 \sum_{k=1}^{3} {k\,dx}` gave `9x` and now gives the error; write
+  `\int_1^2 \sum_{k=1}^{3} k\,dx` (value `6`) instead. The same applies to
+  `\int_1^2 \sum_{k=1}^{3} dx`, which gave `9/2 x`, and to a sum in parentheses
+  or in an exponent whose body ends with the differential, when the integral has
+  fewer differentials than integral signs.
+
+- **`Expand` expands a power of a sum of up to 8192 terms** (was 4096), so
+  `(x+y+z+w)^{32}` (6545 terms) is expanded. A power whose term count times its
+  exponent is more than 4096² is left as it is, because the coefficients of a
+  binomial grow with the exponent: `(x+1)^{4095}` is expanded, `(x+1)^{4096}`
+  stays a power, as before.
+
 ### Resolved Issues
+
+- **With the integration rules, an antiderivative found by a substitution is
+  checked for more values of its parameters** (CE-2424). The numeric check
+  that accepts such an answer gave the parameters one set of positive values
+  in one order. It now also checks the values in the reverse order and with
+  the sign of every second parameter changed, wherever the integrand is real.
+  `integrate(sqrt(a + a*sech(c + d*x)), x)` stays unevaluated: its former
+  answer was the negative of an antiderivative where `c + d*x < 0` (CE-2426).
 
 - **The type of an element-wise operator over a variable declared
   `broadcastable<list<integer>>` holds a list with rows of different lengths**
@@ -461,6 +563,13 @@ import ChangeLog from '@site/src/components/ChangeLog';
   350 digits, `HurwitzZeta(1e-330, 2)` now preserves the linear term at zero.
 
 ### Performance
+
+- **High-precision real `Trigamma` evaluates faster for small arguments.**
+  On an ARM64 Mac, a warm evaluation of `Trigamma(7.4)` fell from 232 µs
+  to 79 µs at 200 digits and from 3.78 ms to 2.05 ms at 1,000 digits.
+  For the recurring decimal in `Trigamma(1/3)`, a further improvement
+  reduced a warm evaluation from 230 µs to 174 µs at 200 digits and
+  from 9.94 ms to 8.25 ms at 1,000 digits.
 
 - **`isSame()` compares a node that an expression holds at many places once,
   not once for each path to it.** A loop that reads its variable twice in each
@@ -2227,7 +2336,7 @@ not available for this run, so there is no comparison with it.
 - **Compiled JavaScript gives `N` of a pair of points.** `N(x, 15)` of a tuple
   or a list whose elements are tuples or lists of real numbers, such as
   `N(((-2, -2), (t, 2)), 15)` or `N([(0, 0), (t, 1)], 15)`, declined ("N of a
-  value of type tuple<tuple<integer, integer>, tuple<real, integer>>"), and so
+  value of type tuple\<tuple\<integer, integer>, tuple\<real, integer>>"), and so
   did `N({bounds -> ((-2, -2), (2, 2))}, 15)` in a function that also calls a
   function of the host. So a timer callback that draws a canvas with the option
   `bounds` ran in the interpreter. These now compile.
@@ -2297,7 +2406,7 @@ not available for this run, so there is no comparison with it.
 - **Compiled JavaScript draws a picture at a place.** An animation such as
   `timer(16, t => draw(image(b, ((0, 0), (t / 100 + 1, 4)))))` declined
   ("MatchesType of a value of type any, which neither proves nor excludes
-  tuple<tuple<real, real>, tuple<real, real>>") and ran in the interpreter: the
+  tuple\<tuple\<real, real>, tuple\<real, real>>") and ran in the interpreter: the
   test of the type of the rectangle was decided only where no value of the code
   went to a function of the host. It is now decided there too, by the type of
   the tuple literal. A rectangle whose type does not prove the test, such as
@@ -2774,7 +2883,7 @@ not available for this run, so there is no comparison with it.
   compiles to JavaScript when the argument proves it.** With
   `function rect(b: any) -> real { if b is tuple<tuple<real, real>, tuple<real, real>> { b[2][1] } else { 0 } }`,
   `(t: real) => rect(((0, 0), (t, 1)))` declined ("neither proves nor excludes
-  tuple<tuple<real, real>, tuple<real, real>>"); it now compiles and gives `2`
+  tuple\<tuple\<real, real>, tuple\<real, real>>"); it now compiles and gives `2`
   at `t = 2`, as the interpreter does. `x is list` and `x is tuple` of such an
   argument compile too. An argument whose type does not prove the test, such as
   `((0, 0), (sqrt(t - 5), 1))`, still declines.
@@ -3736,7 +3845,7 @@ not available for this run, so there is no comparison with it.
 - **A protocol member with the default `{}` can be implemented.** An
   implementation that repeated the default of
   `function f(self: Self, opts: dictionary = {}) -> integer` was refused
-  ("argument 2 declares a default value; the requirement declares {}"), and the
+  ("argument 2 declares a default value; the requirement declares \{\}"), and the
   type then implemented no member of the protocol. The implementation now
   matches.
 - **A sum or a product with an `Element` clause and a long range stops at the
@@ -3765,7 +3874,7 @@ not available for this run, so there is no comparison with it.
 
 - **A list local declared with its type that no statement changes compiles.** In
   `(t: real) => do { let b: list<real> = [1]; length(b) + t }`, the declaration
-  declined ("a local of type list<real>"), also for `let b: list<string> = []`.
+  declined ("a local of type list\<real>"), also for `let b: list<string> = []`.
   It now compiles as the same local with no stated type: JavaScript gives the
   interpreter's value, `2` at `t = 1`, and GLSL and the interval mode compile it
   where they compile the local with no stated type. A value that is not of the
@@ -4298,7 +4407,7 @@ not available for this run, so there is no comparison with it.
 
 - **An operand of `Integrate` or `CircularIntegrate` that is not a limit is an
   error** (CE-1384). `integrate(x, (x, 0, 1, 2))`, a limit with a step, and
-  `integrate(x, x in 0..1)`, where `0..1` is the discrete range {0, 1}, gave the
+  `integrate(x, x in 0..1)`, where `0..1` is the discrete range \{0, 1\}, gave the
   indefinite integral `1/2 * x^2`. They now give an `incompatible-type` error,
   as a set or a number in a limit position does.
 
@@ -4965,7 +5074,7 @@ not available for this run, so there is no comparison with it.
 - **Compiled JavaScript reads an input of a matrix type of run-time size.** An
   input declared `matrix`, `matrix<real>` or `matrix<integer>`, a typed
   parameter of a function literal or of `Apply`, and a parameter of a user
-  function of such a type declined with "the input M of type matrix<real>", so
+  function of such a type declined with "the input M of type matrix\<real>", so
   the program fell back to the interpreter. They now compile on JavaScript: the
   host passes an array of arrays, and the compiled code takes the length of the
   first row as the length of every row, as the type states. With
@@ -6386,7 +6495,7 @@ not available for this run, so there is no comparison with it.
   runs compiled: with `let g = map(i => map(j => …, Range(1, n)), Range(1, n))`
   and `step(g: list) = map(i => map(j => …, Range(1, n)), Range(1, n))`, the
   function `(t: real) => do { g = step(g) }` gave the decline "an assignment of
-  g, of type list<list<number>>". One tick of a 32 × 32 grid took about 1.7 s
+  g, of type list\<list\<number>>". One tick of a 32 × 32 grid took about 1.7 s
   interpreted and takes about 1 ms compiled. Each call of `run()` reads the grid
   in the engine and writes the new grid back. Three changes make this compile:
   an input of type `list<list<number>>` is read as a list of lists of reals (not
@@ -6667,7 +6776,7 @@ not available for this run, so there is no comparison with it.
   JavaScript** (CE-1662), so a timer callback that updates a list runs compiled:
   with `let L = [0, 0, 0]`, the function `(t: real) => do { L = L + [1, 2, 3] }`
   (or `do { L[2] = L[2] + 1 }`, or `do { L = Append(L, t) }`) gave the decline
-  "an assignment of L, of type list<number>". Each call of `run()` reads the
+  "an assignment of L, of type list\<number>". Each call of `run()` reads the
   list in the engine and writes its new value back, as for a real variable
   (`assigns`); the length of the list can change at each call. A list of lists
   still declines.
@@ -7046,7 +7155,7 @@ not available for this run, so there is no comparison with it.
 
 - **A tuple input whose parts are strings and numbers compiles on JavaScript.**
   With `T` declared `tuple<string, integer>`, `If(T[1] = "A", 2·T[2], T[2] + 1)`
-  declined ("the input T of type tuple<string, integer>"); it compiles, and
+  declined ("the input T of type tuple\<string, integer>"); it compiles, and
   `run({ T: ['A', 3] })` is `6`. The compiled code reads each part at a constant
   index; a read of the whole tuple, of its length or of a part at a run-time
   index, a function that reads it or takes it as an argument, GLSL, the interval
@@ -7084,7 +7193,7 @@ not available for this run, so there is no comparison with it.
   declared `(list<list<integer>>, integer) -> integer`, compiles, and so does
   the same function `size(v)` that reads the adjacency list `A` as a free input
   (it declined: "the function size reads the input A of type
-  list<list<integer>>"): `size(1)` at `A = [[2, 3], [4], [], []]` is `4`. A
+  list\<list\<integer>>"): `size(1)` at `A = [[2, 3], [4], [], []]` is `4`. A
   tuple input `G: tuple<integer, list<list<integer>>>` (`G[1] + Length(G[2])`)
   or `tuple<list<integer>, list<integer>>`, and a typed parameter of `Apply`
   (`Apply((m: list<list<integer>>) ↦ Length(m), g)`) compile too. The row `g[k]`

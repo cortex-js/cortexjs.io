@@ -18,6 +18,7 @@
     "/epsil/library/": "/library/",
     "/epsil/literals/": "/literals/",
     "/epsil/mcp/": "/mcp/",
+    "/epsil/modules/": "/modules/",
     "/epsil/naming/": "/naming/",
     "/epsil/operators/": "/operators/",
     "/epsil/pragmas/": "/pragmas/",

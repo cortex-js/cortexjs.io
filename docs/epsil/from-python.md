@@ -41,7 +41,7 @@ There is no `print`. A program's value is the value of its **last statement**.
 | `lambda: 42` | `() => 42` |
 | `def f(x: float) -> float:` | `f(x: real) -> real = x^2` |
 | `return` | *(no `return`)* — the last expression is the value |
-| `math.floor(x)`, `np.mean(xs)` | `floor(x)`, `mean(xs)` — no modules, no imports |
+| `math.floor(x)`, `np.mean(xs)` | `floor(x)`, `mean(xs)` — the library needs no import ([`import`](/modules/) takes the names of another program) |
 | `obj.method(a)` | `c.area(a)` only when `area` is a [protocol](/protocols/#dot-call) function; otherwise `f(c, a)` or `c \|> f` — `xs.Sort()` is an error |
 
 Naming convention: library operators are lowercase, as in Python (`sin`,
@@ -232,6 +232,7 @@ bites more often because Epsil's constants are ordinary names.
 | `10 ** 100` (bigint) | `10^100` — same unbounded integers |
 | `complex(2, 3)` | `2 + 3i` |
 | `statistics.mean/median` | `mean`, `median`, `variance`, `standardDeviation` |
+| `numpy.fft.fft(x)`, `numpy.fft.ifft(X)` | `fourier(x, {parameters -> (1, -1)})`, `inverseFourier(X, {parameters -> (1, -1)})`; without the option, the convention is Mathematica's (`1/√n`, `e^(+2πi…)`) |
 | `math.gcd`, `math.factorial` | `gcd`, `lcm`, `n!` |
 | *(SymPy territory)* | `simplify`, `solve`, `D`, `integrate`, `limit`, `series` are built in |
 

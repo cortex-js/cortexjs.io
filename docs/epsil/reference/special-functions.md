@@ -12,7 +12,7 @@ date: Last Modified
 ---
 # Special functions
 
-The 24 definitions of the special functions library, each with its Epsil spelling, its MathJSON name, its signature and its full description.
+The 25 definitions of the special functions library, each with its Epsil spelling, its MathJSON name, its signature and its full description.
 
 ## Infinite and NaN arguments
 
@@ -846,16 +846,27 @@ See also: [Laguerre polynomials](https://en.wikipedia.org/wiki/Laguerre_polynomi
 
 ### legendreP
 
-`(degree: broadcastable<real>, x: broadcastable<complex>) -> number`
+`(degree: broadcastable<real>, broadcastable<complex>, broadcastable<complex>?) -> number`
 
 - `degree` — The degree n; a negative degree gives P₋ₙ = Pₙ₋₁. A non-integer degree stays unevaluated. Sample: `3`.
-- `x` — The point; a number gives the value, a symbol or an expression the expanded polynomial in it. Sample: `1/2`.
+- argument 2 — With two arguments, the point x; with three, the order m of the associated Legendre function Pₙᵐ, an integer. Sample: `1/2`.
+- argument 3 — The point; a number gives the value, a symbol or an expression the expanded polynomial in it. Sample: `1/2`.
 
-Legendre polynomial Pₙ(x), with P₀ = 1, P₁ = x and (n+1)Pₙ₊₁ = (2n+1)x Pₙ − n Pₙ₋₁. P₋ₙ = Pₙ₋₁.
+Legendre polynomial Pₙ(x), with P₀ = 1, P₁ = x and (n+1)Pₙ₊₁ = (2n+1)x Pₙ − n Pₙ₋₁. P₋ₙ = Pₙ₋₁. With three arguments, the associated Legendre function Pₙᵐ(x) = (−1)ᵐ (1 − x²)^(m/2) dᵐPₙ(x)/dxᵐ of an integer order m, with the Condon–Shortley phase (Mathematica's LegendreP[n, m, x]): LegendreP(n, 0, x) = LegendreP(n, x), Pₙ⁻ᵐ = (−1)ᵐ (n−m)!/(n+m)! Pₙᵐ, and Pₙᵐ = 0 for m &gt; n.
 
 ```epsil
 legendreP(2, x)
 // ➔ 3/2 * x^2 - 1/2
+```
+
+```epsil
+legendreP(2, 1, x)
+// ➔ -3x * sqrt(1 - x^2)
+```
+
+```epsil
+legendreP(2, 1, 0.5)
+// ➔ -1.29903810567665797015
 ```
 
 The Legendre polynomial, with the same rules as `chebyshevT`. A negative
@@ -870,16 +881,53 @@ N(legendreP(2, x))
 // ➔ 1.5 * x^2 - 0.5
 ```
 
+#### Associated Legendre functions
+
+With three arguments, `legendreP(n, m, x)` is the associated Legendre
+function $P_n^m(x) = (-1)^m (1 - x^2)^{m/2} \frac{d^m}{dx^m} P_n(x)$ of an
+integer order `m`, with the Condon–Shortley phase $(-1)^m$ and the argument
+order of Mathematica's `LegendreP[n, m, x]`.
+
+- `legendreP(n, 0, x)` is `legendreP(n, x)`.
+- A negative order gives $P_n^{-m} = (-1)^m \frac{(n-m)!}{(n+m)!} P_n^m$.
+- An order $m > n$ gives 0. An order $m < -n$, and an order or a degree
+  that is not an integer, stay unevaluated.
+- With a literal degree and order, a symbolic `x` gives a polynomial in `x`
+  times a power of $\sqrt{1 - x^2}$, and an exact `x` gives an exact value.
+  A float `x` or `N` gives the value of the recurrence in the degree from
+  $P_m^m$.
+- $(1 - x^2)^{m/2}$ takes the principal square root, so a real `x` outside
+  $[-1, 1]$ of an odd order gives an imaginary value, as in Mathematica.
+
+```epsil
+legendreP(2, 1, x)
+// ➔ -3x * sqrt(1 - x^2)
+legendreP(2, 1, 0.5)
+// ➔ -1.29903810567665797015
+legendreP(3, -2, x)
+// ➔ 1/8 * x * (1 - x^2)
+legendreP(1, 1, 2)
+// ➔ -sqrt(3) * i
+```
+
+`legendreP(n, m, x)` compiles to JavaScript and GLSL for a real `x`. The
+compiled value is `NaN` where the value is not real.
+
 See also: [Legendre polynomials](https://en.wikipedia.org/wiki/Legendre_polynomials),
-[DLMF 18.3](http://dlmf.nist.gov/18.3).
+[DLMF 18.3](http://dlmf.nist.gov/18.3),
+[associated Legendre functions](https://en.wikipedia.org/wiki/Associated_Legendre_polynomials),
+[DLMF 14.6](http://dlmf.nist.gov/14.6).
 
 <MathJson name="LegendreP">
 
-`["LegendreP", n, x]`. In LaTeX: `\operatorname{LegendreP}(n, x)`.
+`["LegendreP", n, x]` and `["LegendreP", n, m, x]`. In LaTeX:
+`\operatorname{LegendreP}(n, x)` and `\operatorname{LegendreP}(n, m, x)`.
 
 ```json example
 ["LegendreP", 3, "x"]
 // ➔ ["Add", ["Multiply", ["Rational", 5, 2], ["Power", "x", 3]], ["Multiply", ["Rational", -3, 2], "x"]]
+["LegendreP", 2, 1, "x"]
+// ➔ ["Multiply", -3, "x", ["Sqrt", ["Add", ["Negate", ["Power", "x", 2]], 1]]]
 ```
 
 </MathJson>
@@ -1028,6 +1076,80 @@ N(polyLog(2, 1/2))
 ```
 
 <MathJson name="PolyLog" latex={["\\operatorname{Li}"]} />
+
+### sphericalHarmonicY
+
+`(l: broadcastable<real>, m: broadcastable<real>, theta: broadcastable<complex>, phi: broadcastable<complex>) -> number`
+
+- `l` — The degree l, an integer at least 0. Sample: `2`.
+- `m` — The order m, an integer; |m| &gt; l gives 0. Sample: `1`.
+- `theta` — The polar angle θ. Sample: `1/2`.
+- `phi` — The azimuth φ. Sample: `0`.
+
+Spherical harmonic Yₗᵐ(θ, φ) = √((2l+1)/(4π) · (l−m)!/(l+m)!) Pₗᵐ(cos θ) e^(imφ), with θ the polar angle, φ the azimuth and the Condon–Shortley phase of LegendreP(l, m, x). θ and φ are in radians in every angular unit. Yₗᵐ = 0 for |m| &gt; l. A negative or non-integer degree, or a non-integer order, stays unevaluated.
+
+```epsil
+sphericalHarmonicY(1, 0, theta, phi)
+// ➔ (sqrt(3) * cos(theta)) / (2sqrt(pi))
+```
+
+```epsil
+sphericalHarmonicY(2, 1, theta, phi)
+// ➔ (-sqrt(30) * sin(theta) * cos(theta) * e^(i * phi)) / (4sqrt(pi))
+```
+
+```epsil
+sphericalHarmonicY(1, 0, 0.5, 0)
+// ➔ 0.428789044141835793788
+```
+
+The spherical harmonic
+$Y_l^m(\theta, \varphi) = \sqrt{\frac{2l+1}{4\pi} \frac{(l-m)!}{(l+m)!}}\, P_l^m(\cos\theta)\, e^{im\varphi}$,
+with $\theta$ the polar angle and $\varphi$ the azimuth, the argument order of
+Mathematica's `SphericalHarmonicY[l, m, θ, φ]`, and the Condon–Shortley phase
+of `legendreP(l, m, x)`. The value is complex in general. θ and φ are in
+radians in every angular unit.
+
+- The degree `l` is an integer at least 0, the order `m` an integer. An
+  order $|m| > l$ gives 0. A negative degree, and a degree or an order that
+  is not an integer, stay unevaluated.
+- With a literal degree and order, symbolic angles give the explicit
+  expression in $\cos\theta$, $\sin\theta$ and $e^{im\varphi}$, and exact
+  angles give an exact value. Float angles or `N` give the value of the
+  normalized recurrence in the degree.
+
+```epsil
+sphericalHarmonicY(1, 0, theta, phi)
+// ➔ cos(theta) * sqrt(3 / (4pi))
+sphericalHarmonicY(2, 1, theta, phi)
+// ➔ -3sin(theta) * cos(theta) * e^(i * phi) * sqrt(5 / (24pi))
+sphericalHarmonicY(1, 0, 0.5, 0)
+// ➔ 0.428789044141835793788
+N(sphericalHarmonicY(2, 1, 0.7, 0.3))
+// ➔ (-0.363652472588464597855 - 0.11249089203178195541i)
+abs(sphericalHarmonicY(2, 1, 0.7, 0.3))^2
+// ➔ 0.144897321609810020763
+```
+
+`sphericalHarmonicY` compiles to JavaScript and GLSL for real angles, with a
+complex result, so that a probability density such as
+`abs(sphericalHarmonicY(2, 1, theta, phi))^2` or a real part such as
+`re(sphericalHarmonicY(2, 1, theta, phi))` can be plotted.
+
+See also: [Spherical harmonics](https://en.wikipedia.org/wiki/Spherical_harmonics),
+[DLMF 14.30](http://dlmf.nist.gov/14.30).
+
+<MathJson name="SphericalHarmonicY">
+
+`["SphericalHarmonicY", l, m, theta, phi]`. In LaTeX:
+`\operatorname{SphericalHarmonicY}(l, m, \theta, \phi)`.
+
+```json example
+["SphericalHarmonicY", 1, 0, "theta", "phi"]
+// ➔ ["Multiply", ["Cos", "theta"], ["Sqrt", ["Divide", 3, ["Multiply", 4, "Pi"]]]]
+```
+
+</MathJson>
 
 ### stieltjesGamma
 

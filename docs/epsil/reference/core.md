@@ -1152,7 +1152,7 @@ In LaTeX, this is `\mathrm{circumference} = 2 \cdot \textcolor{blue}{\pi} \cdot 
 `(name: any, arguments: any*) -> unknown`
 
 - `name` — The function: a name or a function literal; another expression is read as a function of its free variables. Sample: `sqrt`.
-- `arguments` — An argument; a function literal with scalar parameters maps over a list argument. Sample: `16`.
+- `arguments` — An argument; a function literal maps over a list argument at a parameter declared broadcastable&lt;T&gt;. Sample: `16`.
 
 Apply a function to a list of arguments
 
@@ -2491,6 +2491,12 @@ which evaluates to `6`.
 
 </MathJson>
 
+### Export
+
+`(any*) -> nothing`
+
+Export names of a program: `Export(item, …)`, where an item is a name or `Tuple(local, public)`. Valid only as a statement of a `program`; each local name is a constant or a function that the program declares at its top level, or an imported name.
+
 ### findRoot
 
 MathJSON `FindRoot` · `(equations: any, params: any, options: dictionary?) -> dictionary`
@@ -2811,6 +2817,12 @@ Return the argument unchanged
 identity(x + 1)
 // ➔ x + 1
 ```
+
+### Import
+
+`(any*) -> nothing`
+
+Import names into a program: `Import(source, item, …)`, where `source` is a string or `nothing` (the host) and an item is a name, `Tuple(name, local)` or `all`. Valid only as a statement of a `program`; each local name is a read-only view of the definition that `ce.importResolver` finds.
 
 ### IndexedSequence
 
@@ -3593,7 +3605,7 @@ MathJSON `Print` · `(any*) console -> nothing`
 
 - arguments 1, … — A value to print; a string prints its content, without the quotes. Sample: `"Hello"`.
 
-Print the operands to the host console, separated by spaces and followed by a newline. String operands print their content (without quotes); other expressions print their text form. Evaluates to `nothing`. On a host without a console, prints nothing. When the host denies console access, evaluates to a `capability-denied` error.
+Print the operands to the host console, separated by spaces and followed by a newline. String operands print their content (without quotes); other expressions print their text form, with the booleans and the absence markers written `true`, `false`, `nothing` and `missing`, also inside a collection. Evaluates to `nothing`. On a host without a console, prints nothing. When the host denies console access, evaluates to a `capability-denied` error.
 
 ```epsil
 print("Hello", 42)
@@ -3879,20 +3891,34 @@ ReplaceAll(expr, rules): apply one or more replacement rules to `expr`, then eva
 
 A rule is `Rule(lhs, rhs)`, or `lhs -> rhs` in LaTeX (parsed as `to`; in Epsil `->` builds a dictionary entry, which is not a rule). Several rules may be given as extra arguments or as a `List`/`set` of rules; they are applied simultaneously in a single pass.
 
+A rule whose left side is a sum or a product, with no term or factor that is a wildcard, also replaces some of the terms of a longer sum, or some of the factors of a longer product, and keeps the others, so `replaceAll(a*b*c, Rule(a*b, z))` is `c*z`. Each call replaces one group of terms or factors of a sum or product. A product that has a matrix factor keeps the order of its factors, so it is replaced whole only.
+
 ```epsil
 replaceAll(x^2 + x, Rule(x, 3))
 // ➔ 12
+```
+
+```epsil
+replaceAll(a*b*c, Rule(a*b, z))
+// ➔ c * z
 ```
 
 ### Rule
 
 `(match: expression, replace: expression, predicate: function?) -> expression`
 
-Pattern replacement rule.
+Rule(match, replace, predicate): a pattern replacement rule.
+
+With a predicate, `replaceAll` replaces a match only when the predicate gives `True`. The predicate receives one argument for each named wildcard of `match`, in the order of their first occurrence; the capture of a sequence wildcard (`__x`) is a list. A predicate that is not decided (`x > 0` for an unknown `x`) does not replace.
 
 ```epsil
 replaceAll(x + y, Rule(x, 2))
 // ➔ y + 2
+```
+
+```epsil
+replaceAll(sin(1) + sin(2) + sin(3), Rule(sin(_x), 0, x => x > 1))
+// ➔ sin(1)
 ```
 
 ### RuntimeError

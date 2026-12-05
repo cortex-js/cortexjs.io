@@ -647,6 +647,23 @@ operator, they become the error `internal-error` of `ArrayFrom`.
 
 <MemberCard>
 
+##### ComputeEngine.importResolver {#importresolver-2}
+
+```ts
+importResolver: ImportResolver | undefined;
+```
+
+The function that an `Import` statement of a `Program` calls to find
+the scope that holds an imported name, or `undefined` when no host
+supplies names: the import is then the error `unresolved-import`.
+
+A host (a notebook) keeps the scope in which it ran a program, and
+answers with that scope for a name that the program exports.
+
+</MemberCard>
+
+<MemberCard>
+
 ##### ComputeEngine.trace {#trace-1}
 
 ```ts
@@ -1840,6 +1857,72 @@ createScope(bindings?, parent?): InspectableScope
   \| [`TaggedOperatorDefinition`](#taggedoperatordefinition)\>
 
 ####### parent?
+
+`Scope`
+
+</MemberCard>
+
+<MemberCard>
+
+##### ComputeEngine.bindImport() {#bindimport-1}
+
+```ts
+bindImport(name, source, scope?): void
+```
+
+Bind `name` in `scope` (by default, the current lexical scope) as a
+read-only VIEW of the definition that `source.scope` holds under
+`source.name` (by default, `name`). The two scopes hold the same
+definition: a read gives the current value of the source binding, and a
+call of a function runs its body in the scope where it was defined.
+
+An `Assign`, an `AddTo`, a `DefineFunction` or a `Declare` of the name
+whose binding, found from the current scope, is the view gives the error
+`read-only-import` and changes nothing. The scope that owns the
+definition still writes it. A declaration in a nested scope shadows the
+view.
+
+Throws when `source.scope` has no own binding of that name, and when
+`scope` has an own binding of `name` that is not a view. A view can be
+bound again, to the same definition or to another one. `unbindImport()`
+removes it.
+
+####### name
+
+`string`
+
+####### source
+
+[`ImportSource`](#importsource)
+
+####### scope?
+
+`Scope`
+
+</MemberCard>
+
+<MemberCard>
+
+##### ComputeEngine.unbindImport() {#unbindimport-1}
+
+```ts
+unbindImport(name, scope?): boolean
+```
+
+Remove the view `name` that `bindImport()` bound in `scope` (by default,
+the current lexical scope). The definition is left as it is, in the
+scope that owns it; the name is then unbound in `scope`, and can be
+declared there. Returns `false`, and changes nothing, when `scope` has
+no view of that name (`ce.undeclare()` refuses a view).
+
+An expression boxed before the call can keep the definition it was
+bound to: box the expression again to read the scope as it is now.
+
+####### name
+
+`string`
+
+####### scope?
 
 `Scope`
 
@@ -4943,6 +5026,7 @@ type OperandStructure =
   local: boolean;
   free: true;
   captured: true;
+  scalarBinder: true;
  }
   | {
   kind: "string";
@@ -5000,6 +5084,7 @@ holding an expression.
   `local`: `boolean`;
   `free`: `true`;
   `captured`: `true`;
+  `scalarBinder`: `true`;
  \}
 
 #### OperandStructure.lookupByName?
@@ -5077,6 +5162,18 @@ literal or a `let` local of the body (`isCapturedValuelessSymbol`).
 When the body is evaluated, the symbol reads the value that an outer
 scope holds at that time. A call of a function literal reads such a
 symbol of type `unknown` as an operand that may hold a list.
+
+#### OperandStructure.scalarBinder?
+
+```ts
+scalarBinder?: true;
+```
+
+Present (`true`) when the symbol is the variable of a scalar binder
+(`D`, `Integrate`, `Limit`, `Series`, the index of a `Sum` or a
+`Product` over a range), which takes one scalar value at a time
+(`isScalarBinderVariable`). The iterator of an `Element(x, L)` clause
+is not one.
 
 \{
   `kind`: `"string"`;
@@ -5498,9 +5595,14 @@ when the partial derivative is a number `c` (the Jacobian is `c·I`). When
 the partial derivative is a point (a gradient) or is not given, the
 derivative of the application stays unevaluated.
 
-When the application is a number and an argument that depends on `v` is
-a list or a point (a function declared `(list<number>) -> number`), the
-partial derivative is a gradient and the product is never correct: the
+When an argument that depends on `v` can be a collection (its type is a
+collection, or a union with a collection member), the product multiplies
+each element. It is correct only when the application is the list of the
+applications of `F` on the elements: its type is a collection, and the
+definition maps the argument to each element (the `broadcastable` flag
+with scalar parameters, or a `broadcastable<T>` parameter of scalar `T`).
+Otherwise (an application that is a number, such as a function declared
+`(list<number>) -> number`, a tuple, or a list that does not map), the
 derivative of the application stays unevaluated, whatever the key gives.
 
 </MemberCard>
@@ -7152,6 +7254,7 @@ type OperatorDefinitionFlags = {
   effectsDeclared: boolean;
   frameProtocol: "seed" | undefined;
   invokes: boolean | {};
+  keeps: boolean | {};
   discharges: {} | undefined;
   holdClass: "evaluate" | "quote" | "release";
   drawsRandom: boolean;
@@ -7769,6 +7872,76 @@ through this accessor (or [invokesNone](#invokesnone)), never the raw field.
 ####### i
 
 `number`
+
+</MemberCard>
+
+<MemberCard>
+
+##### BoxedOperatorDefinition.keepsAt() {#keepsat}
+
+```ts
+keepsAt(i): boolean
+```
+
+True if the operator can apply a function value received at operand
+position `i` after it returned — the per-position reader for the
+`keeps` flag of [OperatorDefinitionFlags](#operatordefinitionflags). Missing map indices
+default to `true`.
+
+####### i
+
+`number`
+
+</MemberCard>
+
+<MemberCard>
+
+### ImportRequest {#importrequest}
+
+```ts
+type ImportRequest = {
+  specifier: string;
+  name: string;
+  whole: true;
+};
+```
+
+The request of an `Import` statement to `ce.importResolver`: the name
+`name`, from the source `specifier`, or from the host when there is no
+specifier. `whole` is `true` for `import "…" as x`, which takes the source
+as a whole: its `name` is `"default"`, so a resolver that answers the
+export `default` serves both `import "…" as x` and
+`from "…" import default as x`.
+
+</MemberCard>
+
+<MemberCard>
+
+### ImportSource {#importsource}
+
+```ts
+type ImportSource = {
+  scope: Scope;
+  name: string;
+};
+```
+
+The answer of `ce.importResolver`: the scope that holds the definition,
+and the name of the definition in that scope (by default, the requested
+name).
+
+</MemberCard>
+
+<MemberCard>
+
+### ImportResolver {#importresolver}
+
+```ts
+type ImportResolver = (request) => ImportSource | undefined;
+```
+
+A function that finds the scope of an imported name, or `undefined` when
+the name does not resolve. See `ce.importResolver`.
 
 </MemberCard>
 
@@ -10226,10 +10399,12 @@ type ResolvedSerializeLatexOptions = Omit<SerializeLatexOptions,
   | "numericSetStyle"
   | "indexStyle"
   | "readsAsPointList"
+  | "readsBackAsPointList"
   | "readsAsCardinality"
   | "readsAsMatrixPowerBase"
   | "readsAsFunctionSymbol"> & {
   readsAsPointList: ((operands) => boolean | undefined) | undefined;
+  readsBackAsPointList: ((operands) => boolean | undefined) | undefined;
   readsAsCardinality: ((operand) => boolean | undefined) | undefined;
   readsAsMatrixPowerBase: ((base) => boolean | undefined) | undefined;
   readsAsFunctionSymbol: ((name) => boolean | undefined) | undefined;
@@ -12290,6 +12465,18 @@ return type.
 If a `type` handler is provided, the return type of the function should
 be a subtype of the return type in the signature.
 
+**How an argument binds.** A parameter declared `broadcastable<T>` maps
+the call over a collection argument, position by position: the
+operator is applied once per element, each element must be a `T`, and
+the results form a collection of the same shape. When `T` cannot hold
+a list, the map goes to the cells at every rank; when it can, one rank
+down. A tuple maps over its components when `T` cannot hold a tuple;
+beside a list, a tuple is repeated whole in each application. A
+parameter of any other type takes its argument whole, and an argument
+that is not of that type is an `incompatible-type` error. With
+`(x: broadcastable<number>, L: list<number>) -> number`, a list at `x`
+gives one application per element, each with the whole `L`.
+
 **Default values.** An optional parameter can have a default value,
 written after its type: `(x: number, factor: number = 2) -> number`.
 A parameter with a default is optional (it is not also marked `?`).
@@ -13148,6 +13335,7 @@ type InferenceCauseContext = {
   operator: string;
   ops: ReadonlyArray<ExpressionInput>;
   expr: Expression;
+  maps: boolean;
 };
 ```
 
@@ -13158,6 +13346,12 @@ canonicalizer received it (possibly raw MathJSON — canonicalization has
 not run yet); `expr` is the non-canonical materialization, built lazily on
 the first write that records it (writes are rare — building an expression
 per canonicalization would not be).
+
+`maps` is true while `validateArguments()` writes the type `T` on a free
+name at a parameter declared `broadcastable<T>`: the call maps over a
+collection at that position, whatever the other positions of the operator
+do, so the write is a use that maps (`inferenceCauseMaps()`,
+`boxed-symbol.ts`).
 
 </MemberCard>
 
@@ -13891,6 +14085,23 @@ The engine does not catch an exception that the function throws: it
 propagates out of the evaluation. A `TypeError`, a `RangeError` and a
 `ReferenceError` are the exception: as from the handler of any
 operator, they become the error `internal-error` of `ArrayFrom`.
+
+</MemberCard>
+
+<MemberCard>
+
+##### IComputeEngine.importResolver {#importresolver-1}
+
+```ts
+importResolver: ImportResolver | undefined;
+```
+
+The function that an `Import` statement of a `Program` calls to find
+the scope that holds an imported name, or `undefined` when no host
+supplies names: the import is then the error `unresolved-import`.
+
+A host (a notebook) keeps the scope in which it ran a program, and
+answers with that scope for a name that the program exports.
 
 </MemberCard>
 
@@ -15089,6 +15300,72 @@ createScope(bindings?, parent?): InspectableScope
   \| [`TaggedOperatorDefinition`](#taggedoperatordefinition)\>
 
 ####### parent?
+
+`Scope`
+
+</MemberCard>
+
+<MemberCard>
+
+##### IComputeEngine.bindImport() {#bindimport}
+
+```ts
+bindImport(name, source, scope?): void
+```
+
+Bind `name` in `scope` (by default, the current lexical scope) as a
+read-only VIEW of the definition that `source.scope` holds under
+`source.name` (by default, `name`). The two scopes hold the same
+definition: a read gives the current value of the source binding, and a
+call of a function runs its body in the scope where it was defined.
+
+An `Assign`, an `AddTo`, a `DefineFunction` or a `Declare` of the name
+whose binding, found from the current scope, is the view gives the error
+`read-only-import` and changes nothing. The scope that owns the
+definition still writes it. A declaration in a nested scope shadows the
+view.
+
+Throws when `source.scope` has no own binding of that name, and when
+`scope` has an own binding of `name` that is not a view. A view can be
+bound again, to the same definition or to another one. `unbindImport()`
+removes it.
+
+####### name
+
+`string`
+
+####### source
+
+[`ImportSource`](#importsource)
+
+####### scope?
+
+`Scope`
+
+</MemberCard>
+
+<MemberCard>
+
+##### IComputeEngine.unbindImport() {#unbindimport}
+
+```ts
+unbindImport(name, scope?): boolean
+```
+
+Remove the view `name` that `bindImport()` bound in `scope` (by default,
+the current lexical scope). The definition is left as it is, in the
+scope that owns it; the name is then unbound in `scope`, and can be
+declared there. Returns `false`, and changes nothing, when `scope` has
+no view of that name (`ce.undeclare()` refuses a view).
+
+An expression boxed before the call can keep the definition it was
+bound to: box the expression again to read the scope as it is now.
+
+####### name
+
+`string`
+
+####### scope?
 
 `Scope`
 
@@ -16392,7 +16669,7 @@ Collection of boxed rules.
 
 <MemberCard>
 
-### Scope {#scope-1}
+### Scope {#scope-2}
 
 ```ts
 type Scope = KernelScope<BoxedDefinition>;
@@ -18581,7 +18858,7 @@ exactly that — `Sum(L)` answering `L`, `Union(L, Set(1))` collapsing `L`
 into a single element, `SetMinus` INVERTING a membership answer,
 `Mean(L)` committing `NaN`, `Which` throwing on a `list<boolean>`
 condition. Pinned in
-`test/compute-engine/valueless-collection-typed-operand.test.ts`, which is
+`test/compute-engine/collections/valueless-collection-typed-operand.test.ts`, which is
 the place to add a case if you touch this.
 
 A third predicate covers a distinct case: `isPossiblyCollectionTyped()`

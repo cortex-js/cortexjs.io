@@ -1064,7 +1064,8 @@ with distinct diagonal entries, and a nilpotent matrix plus a multiple of the
 identity. Any other matrix of exact numbers stays unevaluated, and `.N()`
 computes its value in machine precision by scaling and squaring with a Padé
 approximant. A matrix that is not square gives an `expected-square-matrix`
-error. The [Epsil reference](/reference/linear-algebra/#matrixexp) has more
+error. The JavaScript compiler uses the machine-precision algorithm for square
+matrices of fixed or run-time size. The [Epsil reference](/reference/linear-algebra/#matrixexp) has more
 examples.
 
 ## Hadamard (Element-wise) Product

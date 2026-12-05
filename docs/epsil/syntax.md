@@ -256,8 +256,25 @@ _expression_) _block_
 
 _for-statement_ → **`for`** _symbol_ **`in`** _expression_ _block_
 
+_module-item_ → _symbol_ \[**`as`** _symbol_\]
+
+_import-statement_ → \[**`from`** (_single-line-string_ | _extended-string_)\]
+**`import`**
+((_module-item_)#**`,`** | **`(`** (_module-item_)#**`,`** \[**`,`**\] **`)`** |
+**`all`**)
+&nbsp;&nbsp;&nbsp;&nbsp;— the string has no interpolation; **`all`** needs
+**`from`**; **`from`**, **`as`** and **`all`** are keywords only in an
+_import-statement_ or an _export-statement_
+
+_export-statement_ → **`export`** (_declaration_ | _function-definition_) |
+**`export`** (_module-item_)#**`,`**
+&nbsp;&nbsp;&nbsp;&nbsp;— both statements are valid only at the top level of
+a program, and the imports come before every other statement, see
+[Imports and Exports](/modules/)
+
 _statement_ → _declaration_ | _type-declaration_ | _function-definition_ |
-_while-statement_ | _for-statement_ | _expression_
+_while-statement_ | _for-statement_ | _import-statement_ |
+_export-statement_ | _expression_
 
 _statement-separator_ → **`;`** | _linebreak_
 
@@ -428,7 +445,11 @@ no type, when an assignment of the body writes the local — after
 `let h = (x, y) => x - y` and `h = (y, x) => x - y`, the call
 `h(x: 1, y: 2)` is an error, because the local can hold either
 lambda; declare the type of the local as a signature with parameter
-names to call it by name. A misspelled name gets a "did you mean" pointing at the
+names to call it by name. A function can call itself by name in its
+own body with named arguments (`function pw(x, n) { … pw(x, n: n - 1)
+… }`): the names are those of its own parameters. In a later clause of
+a function with several clauses, such a call is an error: call it
+positionally. A misspelled name gets a "did you mean" pointing at the
 closest declared one.
 
 A call that names any argument is a **complete** call: optional
