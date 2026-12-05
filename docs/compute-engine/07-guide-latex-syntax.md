@@ -1163,6 +1163,7 @@ must be surrounded by curly brackets.
 | `missingSymbol` | A LaTeX string to use when a symbol is missing. Default is `"\placeholder{}"` $ \placeholder{} $. |
 | `dmsFormat` | When `true`, serialize angle quantities in degrees-minutes-seconds format (e.g., `9°30'`). When `false` (default), use decimal degrees. |
 | `angleNormalization` | Normalize angles during serialization. `"none"` (default): no normalization. `"0...360"`: normalize to $[0, 360)$. `"-180...180"`: normalize to $[-180, 180]$. |
+| `tupleStyle` | How to spell a tuple. `"auto"` (default): the parenthesized list `(a,b)`, except for a tuple with an operand that is or can be a list of numbers, which is spelled `\operatorname{Tuple}(…)` because the parenthesized list parses back as a list of points (`PointList`). `"parentheses"`: always the parenthesized list, for a display that is not parsed back. |
 
 ```live
 console.log(parse("3\\frac{1}{4}").toLatex({ 

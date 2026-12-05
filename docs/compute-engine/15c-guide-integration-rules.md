@@ -82,6 +82,36 @@ odd denominator ($(-8)^{1/3}$ is $-2$), and the antiderivative needs the
 principal value there, because the gamma function is a principal value. The
 other powers of the answer keep their form.
 
+### Roots of Negative Bases
+
+The rules compute an antiderivative for the principal value of each power of
+the integrand. The engine evaluates a power whose exponent is a fraction with
+an odd denominator, such as $\sqrt[3]{1-x}$, as the real root when its base is
+negative. These two readings agree only where the base is nonnegative.
+
+Thus an answer that holds an incomplete gamma function, a hypergeometric
+function, an elliptic integral or a root of even index of such a base is an
+antiderivative of the integrand only where each base of the integrand that
+has an exponent with an odd denominator is nonnegative:
+
+```js
+ce.parse("\\int (1-x)^{1/3}\\sqrt{x}\\,dx").evaluate().latex;
+// ➔ "\frac{1}{3}\times2\mathrm{Hypergeometric2F1}(-\frac{1}{3}, \frac{3}{2}, \frac{5}{2}, x)\sqrt{x}^{3}"
+```
+
+For $0 \le x \le 1$, the derivative of this answer is the integrand. For
+$x > 1$, $1-x$ is negative: at $x = 1.4$ the integrand is $-0.8718$, and the
+derivative of the answer is $0.4359 + 0.7550i$, the integrand multiplied by
+$e^{-2i\pi/3}$. A definite integral over an interval where such a base is
+negative has the same limit:
+
+```js
+ce.parse("\\int_1^2 (1-x)^{1/3}\\sqrt{x}\\,dx").evaluate().N().toString();
+// ➔ "(0.468267042058258413582 + 0.811062308354896025586i)"
+```
+
+The value of this integral with the real root is $-0.9365$.
+
 ## Step-by-Step Explanations
 
 With the rules loaded, `expr.explain('Integrate')` traces the integration

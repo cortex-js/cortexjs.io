@@ -338,19 +338,22 @@ This partial canonicalization:
 Unlike the full canonical form, it does **not** evaluate numeric expressions:
 \\(3 \times 2\\) stays as `["Multiply", 2, 3]` rather than being folded to `6`.
 
-You can combine this with `isIdenticallyEqual()` to give differentiated
+You can combine this with `checkIdentity()` to give differentiated
 feedback:
 
 ```js
 const goodAnswer = ce.parse(answerLatex, { form: ['Flatten', 'Order'] });
 const input = ce.parse(inputLatex, { form: ['Flatten', 'Order'] });
 
+const check = goodAnswer.checkIdentity(input);
 if (goodAnswer.isSame(input)) {
   // Correct method — structurally equivalent
-} else if (goodAnswer.isIdenticallyEqual(input)) {
+} else if (check.result === 'identical') {
   // Right answer but wrong method
+} else if (check.result === 'different') {
+  // Incorrect: `check.at`, when present, is a point where the values differ
 } else {
-  // Incorrect
+  // Could not be decided
 }
 ```
 

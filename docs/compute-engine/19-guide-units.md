@@ -93,9 +93,10 @@ and `UnitDimension` accept a string too:
 ["Quantity", 120, "min"]
 ```
 
-In Epsil, a string is the way to write a unit whose name is also the name of
-a function, such as `min` (minute) or `lb` (pound): a bare `min` is the
-function `Min`. Write `unitConvert(quantity(2, h), "min")`.
+In Epsil, a name in a unit operand is the unit also when it is the name of a
+function, such as `min` (minute) or `lb` (pound):
+`unitConvert(quantity(2, h), min)` gives `120 min`. In another place, a bare
+`min` is the function `Min`.
 
 
 ## Parsing LaTeX with Units
@@ -110,6 +111,26 @@ console.log(parse('9.8\\,\\mathrm{m/s^{2}}'));
 
 console.log(parse('3\\,\\text{kg}'));
 ```
+
+A compound unit can also be written in these forms, which give the same
+quantity:
+
+- a spacing command (`\,`, `\:`, `\;`) between two units in one `\mathrm{...}`:
+  `9.8\,\mathrm{m\,s^{-2}}`;
+- a run of units: `9.8\,\mathrm{m}\,\mathrm{s}^{-2}`;
+- a fraction of units: `15.9\,\frac{\mathrm{N}}{\mathrm{m}}`, or
+  `15.9\,\frac{\mathrm N}{\mathrm m}`, where `\mathrm` applies to one letter.
+
+```js example
+ce.parse('9.8\\,\\mathrm{m}\\,\\mathrm{s}^{-2}').json;
+// ➔ ["Quantity", 9.8, ["Divide", "m", ["Power", "s", 2]]]
+
+ce.parse('15.9\\,\\frac{\\mathrm N}{\\mathrm m}').json;
+// ➔ ["Quantity", 15.9, ["Divide", "N", "m"]]
+```
+
+A plain space in `\mathrm{...}` is not a product: TeX does not show it, so
+`\mathrm{m s}` is `\mathrm{ms}`, the millisecond.
 
 A `\text{...}` is a unit only after a number, or as an operand of a product, a
 quotient, a power or a root, as in `2\text{ USD}/\text{lb}` or

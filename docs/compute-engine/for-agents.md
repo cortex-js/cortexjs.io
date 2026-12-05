@@ -158,6 +158,12 @@ ce.parse('x') === ce.parse('x'); // ➔ false
 - `isIdenticallyEqual()` checks an identity for every value of the free
   variables. Use it to check that two formulas are equivalent, for example
   a student's answer.
+- `checkIdentity()` gives `{ result: 'identical' | 'different' | 'undecided' }`.
+  For two expressions that differ at a point, `isIdenticallyEqual()` is
+  `undefined`, and `checkIdentity()` is `'different'` with that point:
+  `ce.parse('x+1').checkIdentity(ce.parse('x+2'))` ➔
+  `{ result: 'different', at: { x: 0 } }`. Use it to tell a wrong answer from
+  one that could not be decided.
 - Never compare expressions with `===` or `==`.
 
 ## Variables, Types and Assumptions
