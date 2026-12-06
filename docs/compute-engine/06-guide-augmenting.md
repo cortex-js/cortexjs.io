@@ -2989,7 +2989,9 @@ written, canonical and bound in the caller's scope but unevaluated; reading a
 parameter in the body evaluates the argument there, and a structural operator
 (`Head`, `Tail`, `Hold`) sees the expression itself. A hold definition is
 installed as a `lazy` operator and is single-clause: a second clause, or a
-value-typed (literal) parameter, is refused.
+value-typed (literal) parameter, is refused. A hold `DefineFunction` that is a
+statement of a `Block` installs the definition in the scope of the block, and
+the later statements of the block call it as a hold function.
 
 ```js
 ce.assign('a', 3);

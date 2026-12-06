@@ -290,6 +290,8 @@ collection counts only the elements that are made: `sum(join(xs, xs))` reads
 the elements one at a time and makes no list. A collection is counted when it
 is made, so one operation can make one collection past the limit before the
 run ends; `arrayFrom` and `stringRepeat` check the limit before they allocate.
+On `executeEpsilAsync()`, the collections that another evaluation on the engine
+makes while the run waits count too.
 The collections that the code of a compiled statement makes (the `compile` and `compile-only` modes) are not
 counted.
 
