@@ -268,7 +268,8 @@ bound: a browser tab can run out of memory in a few seconds. The option
 `allocationLimit` of `executeEpsil()` and `executeEpsilAsync()` is the number
 of elements that the collections made during the run may have in total: the
 operands of a list or of another expression, the code units of a string, the
-cells of an array and the entries of a dictionary. When the run passes it, the
+cells of an array, the entries of a dictionary and the fields of an object.
+When the run passes it, the
 statement that is running gets the error value
 `["Error", message, "allocation-limit"]`, and no later statement runs:
 
@@ -286,8 +287,10 @@ The count is the total of what the run makes, not the size of what is still in
 memory: a collection that the program makes and then drops counts too, so
 `xs = append(xs, i)` repeated `n` times counts about `n²/2` elements. A lazy
 collection counts only the elements that are made: `sum(join(xs, xs))` reads
-the elements one at a time and makes no list. The collections that the code of
-a compiled statement makes (the `compile` and `compile-only` modes) are not
+the elements one at a time and makes no list. A collection is counted when it
+is made, so one operation can make one collection past the limit before the
+run ends; `arrayFrom` and `stringRepeat` check the limit before they allocate.
+The collections that the code of a compiled statement makes (the `compile` and `compile-only` modes) are not
 counted.
 
 ## Asynchronous Evaluation
