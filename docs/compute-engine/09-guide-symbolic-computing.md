@@ -378,7 +378,7 @@ that require evaluation, such as `\sin(\pi)`.
 | `lhs.match(rhs) !== null`                | Pattern match                          |
 | `ce.expr(["Equal", lhs, rhs]).evaluate()` | Synonym for `lhs.isEqual(rhs)`                |
 | `ce.expr(["IdenticallyEqual", lhs, rhs]).evaluate()` | Synonym for `lhs.isIdenticallyEqual(rhs)` |
-| `ce.expr(["IsSame", lhs, rhs]).evaluate()` | Synonym for `lhs.isSame(rhs)`, comparing the operands as written (they are not canonicalized) |
+| `ce.expr(["IsSame", lhs, rhs]).evaluate()` | Synonym for `lhs.isSame(rhs)`, comparing the operands as written (they are not canonicalized). An operand wrapped in `Evaluate` is compared by its value: `["IsSame", ["Evaluate", ["Add", 1, 1]], 2]` is `True` |
 | `ce.expr(["Same", lhs, rhs]).evaluate()`  | Synonym for `lhs.isSame(rhs)` (Epsil `===`). Always decides. In the body of a function literal or a binder (`Sum`, a loop), a parameter or a binder variable is replaced by its argument first, so `["Any", ["List", 1, 2, 3], ["Function", ["Same", "e", 2], "e"]]` is `True`. |
 
 </div>

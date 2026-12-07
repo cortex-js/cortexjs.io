@@ -742,6 +742,34 @@ can branch on the condition without parsing the message. The list is empty when
 parameter of a function literal, an index) is never in the list: when a call of
 such a name declines, only the message names it.
 
+`CompilationResult.diagnostic` gives the parts of the reason as fields, so
+that a host can write its own message:
+
+- `expected` and `actual` — when a value has a type that its place does not
+  accept (a store in a cell of a typed array, an argument of a typed
+  parameter, a write to a typed local), the type that the place requires and
+  the type of the value, each as a type string (`color`, `string`).
+- `expression` — the MathJSON of the expression that declined, for a host
+  that writes it in its own syntax. `value` writes it as `toString()` does.
+
+```javascript
+import { ComputeEngine } from '@cortex-js/compute-engine';
+import { compile } from '@cortex-js/compute-engine/compile';
+import { executeEpsil, serializeEpsil } from '@cortex-js/compute-engine/epsil';
+
+const ce = new ComputeEngine();
+executeEpsil(ce, `let b = arrayFrom(repeat(rgb(0, 0, 0), 4), "color")
+let paint = (i: integer, x: real, y: real) => do {
+  b[i] = if x > y { "red" } else { "blue" }; 0
+}`);
+const { diagnostic } = compile(ce.box('paint').evaluate());
+diagnostic.code;                      // 'lane-mismatch'
+diagnostic.expected;                  // 'color'
+diagnostic.actual;                    // 'string'
+serializeEpsil(diagnostic.expression);
+// ➔ 'b[i] := if y < x {"red"} else {"blue"}'
+```
+
 ### Inputs With No Type and Values With No Settled Shape
 
 Program and Block locals keep the contracts established during preparation.

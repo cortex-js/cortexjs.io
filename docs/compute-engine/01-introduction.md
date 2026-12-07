@@ -147,7 +147,9 @@ The object holds `ComputeEngine` (the class), `version`, `LatexSyntax`,
 `createDocumentEnvironment`, the type guards (`isExpression`, `isNumber`,
 `isSymbol`, `isFunction`, `isString`, `isCharacter`, `isTensor`,
 `isDictionary`, `isObject`, `isMutableArray`, `isCollection`,
-`isIndexedCollection`), and the helpers `numericValue` and `sym`. Its TypeScript type is
+`isIndexedCollection`), the helpers `numericValue` and `sym`, and
+`mapsEveryOperand`, which tells whether an operator definition maps over every
+collection operand. Its TypeScript type is
 `ComputeEngineGlobal`. The type guards test the structure of an expression,
 so they work on an expression made by another copy of the bundle.
 

@@ -65,6 +65,13 @@ The engine writes the number sets with `\mathbb{…}` (`\mathbb{Z}`,
 `\mathbb{R}_{>0}`). The short commands `\Z`, `\R`, `\Q`, `\C` and `\N`, which
 MathLive defines, are read as the same sets.
 
+A relation and a bound in the subscript or the superscript of `\mathbb{R}`,
+`\mathbb{Z}` or `\mathbb{N}` (or of `\R`, `\Z`, `\N`) are read as the matching
+set: `\mathbb{R}_{>0}`, `\mathbb{R}^{>0}` and `\R^{\gt0}` are each
+`PositiveNumbers`, and `\mathbb{Z}^{\geq 0}` is `NonNegativeIntegers`. The
+relation can be `>`, `\gt`, `<`, `\lt`, `\geq`, `\ge`, `\geqslant`, `\leq`,
+`\le` or `\leqslant`.
+
 <div className="symbols-table first-column-header" style={{"--first-col-width":"22ch"}}>
 
 | Symbol     | Notation                                 | &nbsp; | Definition |
