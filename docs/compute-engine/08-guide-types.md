@@ -1907,8 +1907,8 @@ one, never variable syntax.
 
 ### Bounds
 
-A variable can declare an **upper bound** with `T: <type>`. Only argument
-types that are a subtype of the bound are accepted, and the variable still
+A variable can declare an **upper bound** with `T: <type>`. An argument
+whose type is a subtype of the bound is accepted, and the variable still
 binds the argument's type *verbatim* — so a bounded identity preserves the
 argument's kind and its dimensions:
 
@@ -1927,6 +1927,32 @@ ce.box(["rev", ["Set", 1, 2]]).isValid; // ➔ false
 ce.box(["rev", ["Set", 1, 2]]).toString();
 // ➔ rev(Error(ErrorCode("incompatible-type", "indexed_collection",
 //      "set<integer>")))
+```
+
+An argument whose type only overlaps the bound (it can hold a value of the
+bound, and other values) is accepted, as at a parameter of the ground type:
+the call is held, and the value is checked against the bound when the call
+is evaluated. An argument whose type has no value in common with the bound is
+an error when the expression is boxed:
+
+```js
+ce.declare("half", {
+  signature: "(x: T) -> T where T: number",
+  evaluate: ([x]) => x.div(2),
+});
+ce.declare("v", "value");
+const call = ce.box(["half", "v"]);
+call.isValid; // ➔ true
+
+ce.assign("v", 6);
+call.evaluate().toString(); // ➔ 3
+
+ce.assign("v", { str: "six" });
+call.evaluate().toString();
+// ➔ Error(ErrorCode("incompatible-type", "number", "string"), "six")
+
+ce.box(["half", { str: "six" }]).toString();
+// ➔ half(Error(ErrorCode("incompatible-type", "number", "string"), "six"))
 ```
 
 An unbounded variable has no bound: `where T` is shorthand for
