@@ -1213,7 +1213,7 @@ must be surrounded by curly brackets.
 | :--- | :--- |
 | `positiveInfinity` | The LaTeX string used to represent positive infinity. Default is `"\infty"` $ \infty $. |
 | `negativeInfinity` | The LaTeX string used to represent negative infinity. Default is `"-\infty"` $ -\infty $. |
-| `imaginaryUnit` | The LaTeX string used to represent the imaginary unit symbol, in complex numbers too. Default is `"\imaginaryI"` $ \imaginaryI $ |
+| `imaginaryUnit` | The LaTeX string used to represent the imaginary unit symbol, in complex numbers too. Default is `"\imaginaryI"` $ \imaginaryI $. The parser reads `\imaginaryI` and `\imaginaryJ` as the imaginary unit with every parse option, so LaTeX written with `"\imaginaryJ"` reads back when the parse option is `"j"`. |
 | `bareLogBase` | The base of a `\log` with no subscript in the LaTeX that is written, the counterpart of the parse option. With `"e"`, `["Log", "x"]` is written `\log_{10}(x)`; `["Ln", "x"]` is written `\ln(x)` with either value. **Default:** `10` |
 | `exponentialE` | The LaTeX string used to represent `ExponentialE` and the base of `Exp`. With `exponentialE: "e"`, `["Exp", "x"]` is written `e^{x}`. The round trip holds after canonicalization: a non-canonical parse reads `\exponentialE^{x+1}` as `["Power", "ExponentialE", ...]`, and `\exp(x+1)` as `["Exp", ...]`. Default is `"\exponentialE"` $ \exponentialE $ |
 | `notANumber` | The LaTeX string to represent the number NaN. Default value is `"\operatorname{NaN}"` $ \operatorname{NaN} $. |

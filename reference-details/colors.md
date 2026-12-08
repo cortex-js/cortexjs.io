@@ -63,7 +63,7 @@ A string that is not a color is an `incompatible-type` error:
 
 ```epsil
 color("nosuchcolor")
-// ➔ error: Runtime error: expected `color`, got `"nosuchcolor"`
+// ➔ error: Expected `color`, got `"nosuchcolor"`
 ```
 
 #### Named colors
@@ -192,7 +192,7 @@ A shade is not always the color of the same name: `red` is `#d7170b`, about
 
 ```epsil
 color("grey-500")
-// ➔ error: Runtime error: expected `color`, got `"grey-500"`
+// ➔ error: Expected `color`, got `"grey-500"`
 ```
 
 | Scale | 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900 | 950 |

@@ -34,7 +34,7 @@ nor(true, g("a") > 0)
 // ➔ false
 function g(x) { 1/x }
 equivalent(true, g("a") > 0)
-// ➔ error: Runtime error: expected `number`, got `string` at `a`
+// ➔ error: Expected `number`, got `string` at `a`
 ```
 
 An operand that fails does not stop a short-circuit operator, and an operand

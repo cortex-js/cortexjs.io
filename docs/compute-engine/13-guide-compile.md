@@ -2646,9 +2646,10 @@ f.run({ T: ['A', 3] }); // ➔ 6
 f.run({ T: ['B', 3] }); // ➔ 4
 ```
 
-Any other read of such a tuple (`T` as a whole, `Length(T)`, `T[n]` at an index
-known only at run time, an argument of a function) declines, and so does the
-input on GLSL, in the interval mode and in the `bigint` mode.
+`Length(T)` compiles to the number of parts that the type states. Any other
+read of such a tuple (`T` as a whole, `T[n]` at an index known only at run time,
+an argument of a function) declines, and so does the input on GLSL, in the
+interval mode and in the `bigint` mode.
 
 A JavaScript callback can return a captured list of named tuples with empty
 list fields. The declared field type supplies the element type of the empty

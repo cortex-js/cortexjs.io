@@ -33,7 +33,7 @@ also when it is the only element.
 [sum([(1, 2), (3, 4)]), sum([[1, 2], [3, 4]])]
 // ➔ [(4, 6),[4,6]]
 sum([True])
-// ➔ error: Runtime error: expected `number`, got `boolean` at `True`
+// ➔ error: Expected `number`, got `boolean` at `True`
 ```
 
 An argument that is not a collection, with no index, is one term. With no
@@ -382,7 +382,7 @@ can be infinite. All three arguments are required.
 [clamp(4.2, -1, 1), clamp(-5, 0, oo), clamp(100, 0, 11)]
 // ➔ [1,0,11]
 clamp(0.42)
-// ➔ error: Static error: a required argument is missing in `clamp(0.42)`
+// ➔ error: A required argument is missing
 ```
 
 ### MathJSON
@@ -753,7 +753,7 @@ shape. See
 [7, 11] + 3
 // ➔ [10,14]
 [1, 2] + [1, 2, 3]
-// ➔ error: Static error: incompatible dimensions at `2 vs 3` in `[1, 2] + [1, 2, 3]`
+// ➔ error: Incompatible dimensions at `2 vs 3`
 ```
 
 The elements can be symbols, and exact elements, such as rationals and
@@ -773,7 +773,7 @@ A tuple and a list cannot be added:
 (1, 2, 3) + (3, 5, 6)
 // ➔ (4, 7, 9)
 (1, 2) + [3, 4]
-// ➔ error: Type error: expected `tuple`, got `list<number>` in `(1, 2) + [3, 4]`
+// ➔ error: Expected `tuple`, got `list<number>`
 ```
 
 ### MathJSON
@@ -801,13 +801,14 @@ In LaTeX, a vector can be written `(1, 2, 3)` or `[1, 2, 3]`:
 
 ## Factorial
 
-For a non-integer `n`, `n!` is `gamma(n + 1)`. An exact non-integer
-argument stays symbolic, and `N` or a float argument gives the value to the
-engine precision:
+For a non-integer `n`, `n!` is `gamma(n + 1)`. At an exact half-integer,
+`n!` is an exact multiple of `sqrt(pi)`. Another exact non-integer argument
+stays symbolic, and `N` or a float argument gives the value to the engine
+precision:
 
 ```epsil
 [(5/2)!, N((5/2)!), 2.5!]
-// ➔ [(5/2)!,3.32335097044784255118,3.32335097044784255118]
+// ➔ [15/8 * sqrt(pi),3.32335097044784255118,3.32335097044784255118]
 ```
 
 At a negative integer, `n!` is a pole:
@@ -864,7 +865,7 @@ Epsil has no `!!` operator: write `factorial2(n)`.
 
 ```epsil
 5!!
-// ➔ error: Unexpected symbol "!!"
+// ➔ error: Unexpected symbol `!!`
 ```
 
 See also: [Double factorial](https://en.wikipedia.org/wiki/Double_factorial).
@@ -1220,7 +1221,7 @@ integers, a swap is not an error: `lambertW(1, 2)` is $W_2(1)$ and
 
 ```epsil
 lambertW(-1, -0.1)
-// ➔ error: Type error: expected `integer`, got `-0.1` at `-0.1` in `lambertW(-1, -0.1)`
+// ➔ error: Expected `integer`, got `-0.1`
 N(lambertW(1, 2))
 // ➔ (-2.401585104868003 + 10.77629951611507i)
 N(lambertW(2, 1))
@@ -1777,7 +1778,7 @@ unevaluated.
 
 ```epsil
 complexRoots(1, 0)
-// ➔ error: Runtime error: evaluation error: the arguments do not satisfy the precondition of ComplexRoots
+// ➔ error: Evaluation error: the arguments do not satisfy the precondition of ComplexRoots
 complexRoots(i, 2)
 // ➔ [(0.7071067811865476 + 0.7071067811865475i),(-0.7071067811865477 - 0.7071067811865475i)]
 complexRoots(x, 2)

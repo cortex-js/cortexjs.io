@@ -125,7 +125,7 @@ If([true, false], 5)
 If([true, false], (1, 2))
 // ➔ [(1, 2),(NaN, NaN)]
 If([true, false], set(1, 2))
-// ➔ error: Type error: expected `list<number | tuple> | number | tuple`, got `set<integer>` at `set(1, 2)` in `If([True, False], set(1, 2))`
+// ➔ error: Expected `list<number | tuple> | number | tuple`, got `set<integer>` at `set(1, 2)`
 ```
 
 **Different lengths.** When the types give both lengths and they differ,
@@ -135,7 +135,7 @@ shorter of the two operands.
 
 ```epsil
 If([true, false], [10, 20, 30])
-// ➔ error: Static error: incompatible dimensions at `2 vs 3` in `If([True, False], [10, 20, 30])`
+// ➔ error: Incompatible dimensions at `2 vs 3`
 If([true, false, true], filter(1..10, x => x > 8))
 // ➔ [9,NaN]
 ```
@@ -365,7 +365,7 @@ program.
 
 ```epsil
 if true { 5 } else { 1 / "a" }
-// ➔ error: Type error: expected `number`, got `string` at `a` in `1 / "a"`
+// ➔ error: Expected `number`, got `string`
 ```
 
 `if` expressions nest, and `else if` chains them. A function that returns
@@ -511,12 +511,12 @@ position gives the value of that position. The rules:
 ```epsil
 let L = [1, 3, 5]
 Which(L < 2, foo(L), true, 0)
-// ➔ Which([true,false,false], foo([1,3,5]), true, 0)
+// ➔ [foo([1,3,5]),0,0]
 Which([true, false], 1, true, 3)
 // ➔ [1,3]
 let L = [1, 3, 5]
 If(L < 3, [10, 20], 0)
-// ➔ error: Runtime error: incompatible dimensions at `3 vs 2`
+// ➔ error: Incompatible dimensions at `3 vs 2`
 If([true, false], x > 0)
 // ➔ [0 < x,false]
 If([true, false], Rgb(1, 0, 0))
@@ -545,7 +545,7 @@ or `incompatible-dimensions` for two lengths):
 ```epsil
 let L = [1, 3, 5]
 Which(L < 2, (1, 2), true, 5)
-// ➔ error: Type error: expected `list<tuple> | tuple`, got `5` at `5` in `Which(L < 2, (1, 2), True, 5)`
+// ➔ error: Expected `list<tuple> | tuple`, got `5` at `5`
 ```
 
 A relation, such as `x > 0`, is accepted under a list of conditions: it is
@@ -797,7 +797,7 @@ end the program or the block with the name:
 
 ```epsil
 for i in 1..3 { t = i }
-// ➔ error: Static error: `t` is not declared: write `let t = …` in `do {t := i}`
+// ➔ error: `t` is not declared: write `let t = …`
 let s = 0
 for i in 1..4 { s = s + i }
 s
@@ -886,7 +886,7 @@ A write other than `+=` to a variable declared outside the loop, and a
 ```epsil
 let s = 0
 parallel for k in 1..3 { s = s + k }
-// ➔ error: The body of a "parallel for" loop can change "s", which is declared outside the loop, only with "+=": the passes can run in any order
+// ➔ error: The body of a `parallel for` loop can change `s`, which is declared outside the loop, only with `+=`: the passes can run in any order
 ```
 
 The compiled JavaScript gives the values of the interpreter, also for a
@@ -927,7 +927,7 @@ The body changes no variable declared outside it, also with `+=`:
 ```epsil
 let s = 0
 [s += k parallel for k in 1..3]
-// ➔ error: The body of a parallel comprehension cannot change "s", which is declared outside it; use a "parallel for" loop with "+=" to add to a variable
+// ➔ error: The body of a parallel comprehension cannot change `s`, which is declared outside it. To add to a variable, write a `parallel for` loop with `+=`
 ```
 
 ### MathJSON
@@ -1015,7 +1015,7 @@ body is the same error: it does not end a loop of the caller.
 
 ```epsil
 Break()
-// ➔ error: "Break()" is only valid inside a "while" or "for" body; the loop context resets at every function and lambda boundary
+// ➔ error: `Break()` is valid only in the body of a `while` or `for` loop, and not in a function inside that body
 ```
 
 ### MathJSON
@@ -1041,7 +1041,7 @@ The keyword `continue` and the call `Continue()` outside a loop are the
 
 ```epsil
 Continue()
-// ➔ error: "Continue()" is only valid inside a "while" or "for" body; the loop context resets at every function and lambda boundary
+// ➔ error: `Continue()` is valid only in the body of a `while` or `for` loop, and not in a function inside that body
 ```
 
 ### MathJSON

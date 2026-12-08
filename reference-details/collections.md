@@ -37,7 +37,7 @@ itself.
 [..."ab", "c"]
 // ➔ ["a","b","c"]
 [...(1, 2)]
-// ➔ error: Runtime error: spread tuple at `(1, 2)`
+// ➔ error: Spread tuple at `(1, 2)`
 [...5, 6]
 // ➔ [5,6]
 ```
@@ -356,7 +356,7 @@ The other functions that take a spec read it the same way, step included.
 sum(k, (k, 1, 10, 2))
 // ➔ 25
 integrate(x, (x, 0, 1, 2))
-// ➔ error: Type error: incompatible type: tuple<symbol, any, any> at `(x, 0, 1, 2)` in `integrate(x, (x, 0, 1, 2))`
+// ➔ error: Incompatible type: tuple<symbol, any, any>
 ```
 
 ### MathJSON
@@ -556,7 +556,7 @@ Coalesce(["a", "b"][99], "none")
 let ps = [(1, 2)]; [isMissing(ps[5]), Coalesce(ps[9], (0, 0))]
 // ➔ [true,(0, 0)]
 let ps = [(1, 2)]; AssertPresent(ps[5])
-// ➔ error: Runtime error: expected present at `At("ps", 5)`
+// ➔ error: Expected present at `At("ps", 5)`
 let ps = [(1, 2)]; pointX(ps[5])
 // ➔ NaN
 ```
@@ -693,10 +693,10 @@ Circle(2).radius
 // ➔ 2
 type Circle = tuple<radius: number>
 Circle(2).area
-// ➔ error: Runtime error: `area` is not a field at `Circle(2)`
+// ➔ error: `area` is not a field at `Circle(2)`
 type Circle = tuple<radius: number>
 first(Circle(2))
-// ➔ error: Type error: expected `indexed_collection`, got `Circle` at `Circle(2)` in `first(Circle(2))`
+// ➔ error: Expected `indexed_collection`, got `Circle`
 ```
 
 On an operand whose type is unknown, `Field` stays symbolic:
@@ -1083,7 +1083,7 @@ error.
 
 ```epsil
 randomShuffle(1..2000000)
-// ➔ error: Runtime error: out of range: a collection of at most 1000000 elements, 2000000
+// ➔ error: Out of range: a collection of at most 1000000 elements, 2000000
 ```
 
 A permutation of a string is a string, built from the characters of the
@@ -1113,7 +1113,7 @@ and gives a string.
 sort("dcba")
 // ➔ "abcd"
 sort(set(3, 1, 2))
-// ➔ error: Type error: expected `indexed_collection`, got `set<integer>` at `set(1, 2, 3)` in `sort(set(3, 1, 2))`
+// ➔ error: Expected `indexed_collection`, got `set<integer>`
 ```
 
 #### The order function
@@ -1276,7 +1276,7 @@ length(1..oo)
 length(x)
 // ➔ Length(x)
 length(5)
-// ➔ error: Runtime error: expected `collection`, got `5` at `5`
+// ➔ error: Expected `collection`, got `5` at `5`
 ```
 
 The length of `Missing` is `Missing`. A list that holds `Missing` keeps its
@@ -1529,9 +1529,9 @@ rangeOf(xs, [1, 2], last(r) + 1)
 rangeOf([9, 7, 5, 3], [3], 5)
 // ➔ missing
 rangeOf([9, 7, 5, 3], [7], 0)
-// ➔ error: Runtime error: out of range: an index of 1 or more, 0
+// ➔ error: Out of range: an index of 1 or more, 0
 rangeOf([9, 7, 5, 3], [])
-// ➔ error: Runtime error: out of range: a non-empty needle, []
+// ➔ error: Out of range: a non-empty needle, []
 rangeOf(1..oo, [7, 5])
 // ➔ RangeOf(1..oo, [7,5])
 ```
@@ -1883,7 +1883,7 @@ The predicate must return a boolean:
 
 ```epsil
 filter([1, 2, 3], x => x)
-// ➔ error: Type error: expected `(integer) any -> boolean`, got `(x: integer) -> integer` at `Function(do {x}, x)` in `filter([1, 2, 3], Function(x, x))`
+// ➔ error: Expected `(integer) any -> boolean`, got `(x: integer) -> integer` at `Function(do {x}, x)`
 ```
 
 ### MathJSON
@@ -1916,7 +1916,7 @@ parameters cannot match it is a `callback-arity` error before evaluation.
 
 ```epsil
 map((p, q) => p + q, [1, 2, 3])
-// ➔ error: Static error: Map calls its callback with 1 argument (each element of the collection); `(p, q) => p + q` declares 2 parameters in `map(Function(p + q, p, q), [1, 2, 3])`
+// ➔ error: Map calls its callback with 1 argument (each element of the collection); `(p, q) => p + q` declares 2 parameters
 ```
 
 The same rule holds for every function that takes a callback:
@@ -2397,7 +2397,7 @@ replaceAt([[1, 2], [3, 4]], -1, -1, 9)
 replaceAt([[1, 2], [3, 4]], 5, 1, 9)
 // ➔ ReplaceAt([[1,2],[3,4]], 5, 1, 9)
 replaceAt([1, 2, 3], 1, 1, 9)
-// ➔ error: Runtime error: expected `indexed_collection<integer>`, got `1` at `1`
+// ➔ error: Expected `indexed_collection<integer>`, got `1` at `1`
 ```
 
 A replacement does not change the length of a list. When the value fits the
@@ -2584,16 +2584,17 @@ let defaults = {"verbose" -> False, "depth" -> 2}
 {...defaults, "verbose" -> True}
 // ➔ {"verbose" -> true, "depth" -> 2}
 {"a" -> 1, "a" -> 2}
-// ➔ error: duplicate dictionary key: a
+// ➔ error: The key `a` is in this dictionary twice. Remove one of the two entries
 ```
 
 There is no `recordFrom`: a record and a dictionary differ only in their
-type. The type of a `dictionaryFrom` call is `dictionary`; a literal with
-the same entries is a record.
+type. The type of a `dictionaryFrom` call is a `dictionary`, whose values
+have the union of the types of the values; a literal with the same entries
+is a record.
 
 ```epsil
 type(dictionaryFrom([("a", 1), ("b", "x")]))
-// ➔ TypeFrom("dictionary")
+// ➔ TypeFrom("dictionary<integer | string>")
 type({"a" -> 1, "b" -> "x"})
 // ➔ TypeFrom("record{a: integer, b: string}")
 ```

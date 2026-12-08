@@ -83,7 +83,7 @@ an `invalid-algebraic-generator` error.
 
 ```epsil
 algebraicGenerator([-1, 0, 1])
-// ➔ error: Runtime error: invalid algebraic generator
+// ➔ error: Invalid algebraic generator
 algebraicGenerator([-2, 0, 1])
 // ➔ PolynomialRoot(t^2 - 2, t)
 factor(x^2 - 2, x, algebraicGenerator([-2, 0, 1]))

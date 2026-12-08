@@ -63,7 +63,7 @@ leaves the derivative unevaluated.
 [D(x^5, [x, 3]), D(sin(x^2), x)]
 // ➔ [60x^2,2x * cos(x^2)]
 D(x^5, [x, -1])
-// ➔ error: Static error: expected positive integer at `-1` in `D(x ^ 5, [x, -1])`
+// ➔ error: Expected positive integer at `-1`
 ```
 
 The derivative of a call of an **unknown** function stays symbolic: the
@@ -572,7 +572,7 @@ does not converge. A divergent integral is `+oo`, `-oo` or `NaN`.
 [nIntegrate(x^2, 0, 2), nIntegrate(sin, 0, 2), nIntegrate(1/x, 0, 1)]
 // ➔ [2.6666666666666665,1.4161468365471424,+oo]
 nIntegrate(x^2, (0, 2))
-// ➔ error: Type error: expected `number`, got `tuple<integer, integer>` at `(0, 2)` in `nIntegrate(x ^ 2, (0, 2))`
+// ➔ error: Expected `number`, got `tuple<integer, integer>`
 ```
 
 Some convergent integrals cannot be told from divergent ones by quadrature,

@@ -8,17 +8,18 @@ In Epsil, write a unit as a name or as a string: `quantity(3, m)`,
 name is not a variable: it is not declared, and it does not need a value.
 
 The unit arguments of `unitConvert`, `isCompatibleUnit` and
-`unitDimension` are names or strings too. Four unit symbols cannot be
-written as a name: `in` is a reserved word, and `min`, `lb` and `arcsec` are
-the names of library functions. Write them as a string:
+`unitDimension` are names or strings too. In a unit argument, a name is the
+unit, also when it is the name of a library function, such as `min`, `lb` or
+`arcsec`. The unit `in` cannot be written as a name, because `in` is a
+reserved word. Write it as a string, `"in"`:
 
 ```epsil
-unitConvert(quantity(2, "h"), "min")
+unitConvert(quantity(2, h), min)
 // ➔ 120 min
-[isCompatibleUnit("min", s), unitConvert(quantity(1, "lb"), oz)]
+[isCompatibleUnit(min, s), unitConvert(quantity(1, lb), oz)]
 // ➔ [true,16 oz]
 quantity(1, lb)
-// ➔ 1 Lb
+// ➔ 1 lb
 ```
 
 The vector of `unitDimension` has eight exponents: the seven SI base
@@ -220,7 +221,7 @@ such as `percent`:
 [unitConvert(quantity(10, dB), Np), unitConvert(quantity(20, dB), Np)]
 // ➔ [1.151292546497023 Np,2.302585092994046 Np]
 unitConvert(quantity(10, dB), percent)
-// ➔ error: Runtime error: expected `percent`, got `dB`
+// ➔ error: Expected `percent`, got `dB`
 ```
 
 ## Section: Physics constants
@@ -339,7 +340,7 @@ quantity(12, cm) + quantity(1, m)
 quantity(1, km) - quantity(1, m)
 // ➔ 0.999 km
 quantity(5, m) + quantity(3, s)
-// ➔ error: Runtime error: expected `m`, got `s`
+// ➔ error: Expected `m`, got `s`
 ```
 
 A product or a quotient combines the units. A unit symbol that appears in

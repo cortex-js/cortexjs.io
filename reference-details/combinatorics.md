@@ -131,7 +131,7 @@ the elements, and the spread `...` lists them:
 (1, 3) in cartesianProduct(set(1, 2), set(3, 4))
 // ➔ true
 cartesianProduct([1, 2], [3, 4])
-// ➔ error: Type error: expected `set`, got `vector<integer^2>` at `[1, 2]` in `cartesianProduct([1, 2], [3, 4])`
+// ➔ error: Expected `set`, got `vector<integer^2>`
 ```
 
 See also: [Cartesian product](https://en.wikipedia.org/wiki/Cartesian_product).

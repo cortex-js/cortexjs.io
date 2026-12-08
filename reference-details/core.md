@@ -162,19 +162,32 @@ function that its name denotes where the call is written (see
 
 ### Broadcasting over collections
 
-When a function whose parameters have scalar types is applied to a finite
-list or range, the call is **broadcast**: the function is applied to each
-element, and the result is a list. A function with several parameters is
-applied element by element (zip semantics), and a scalar argument is
-repeated for each element.
+The declared type of a parameter decides how it takes a list argument:
+
+- A parameter declared **`broadcastable<T>`** maps: when its argument is a
+  list or a range, the function is applied to each element, and the result
+  is a list. Inside the body the parameter is a `T`.
+- A parameter with **no declared type** binds its argument whole.
+- A parameter with **another declared type**, such as `real`, accepts only
+  a value of that type: a list is an error.
+
+A function with several `broadcastable<T>` parameters is applied element by
+element (zip semantics). Their lists must have the same length, and a
+scalar argument is repeated for each element.
+
+```epsil
+h(x: broadcastable<number>, y: broadcastable<number>) = x + y
+[h([1, 2, 3], 10), h([1, 2, 3], [10, 20, 30])]
+// ➔ [[11,12,13],[11,22,33]]
+```
+
+A function whose parameter has no declared type still gives a list when its
+body works element by element, as arithmetic does:
 
 ```epsil
 f(x) = x^2 + 1
 [f([1, 2, 3]), f(1..3)]
 // ➔ [[2,5,10],[2,5,10]]
-h(x, y) = x + y
-[h([1, 2, 3], 10), h([1, 2, 3], [10, 20, 30])]
-// ➔ [[11,12,13],[11,22,33]]
 ```
 
 Broadcasting is decided by the **evaluated** argument, not by its written
@@ -183,41 +196,43 @@ that returns a list, broadcasts too.
 
 ```epsil
 lst(n) = [n, -n]
-k(x) = 1 if x > 0 else -1
+k(x: broadcastable<real>) = 1 if x > 0 else -1
 k(lst(3))
 // ➔ [1,-1]
 ```
 
-The type of an application follows the same rule: applied to a list, the
-result is a list of the result type; applied to an argument that may be a
-list, such as a call whose result type is not known, it is
-`broadcastable<R>`. For a function literal, `R` is the type of the body,
-with each parameter typed as the element that the call maps over:
+The type of an application follows the same rule: when a list maps at a
+`broadcastable<T>` parameter, the result is a list of the result type `R`.
+For a function literal, `R` is the type of the body, with each parameter
+typed as `T`:
 
 ```epsil
-f(x, y, z) = (-y, z, x)
+f(x: broadcastable<integer>, y: broadcastable<integer>, z: broadcastable<integer>) = (-y, z, x)
 type(f([1, 2], [3, 4], [5, 6]))
 // ➔ TypeFrom("list<tuple<integer, integer, integer>>")
 ```
 
 For a function with a declared signature, `R` is the declared result type.
+Without the `broadcastable<integer>` types, each list binds whole, and
+`f([1, 2], [3, 4], [5, 6])` is the tuple of the three lists,
+`([-3,-4], [5,6], [1,2])`.
 
 ### Tuple arguments
 
-A function whose parameter has a **scalar** type (a number type or
-`boolean`) is also applied to each component of a tuple argument, as
-`sin((a, b))` is `(sin(a), sin(b))`. The result is a tuple, with one
-component type for each component. A component that does not have the
-parameter type is an error in its own component.
+A parameter declared `broadcastable<T>`, where `T` cannot hold a tuple
+(a number type or `boolean`), is also applied to each component of a tuple
+argument, as `sin((a, b))` is `(sin(a), sin(b))`. The result is a tuple,
+with one component type for each component.
 
 ```epsil
-g(u: real) = 2 * u
+g(u: broadcastable<real>) = 2 * u
 [g((a, b)), g([(1, 2), (3, 4)])]
 // ➔ [(2a, 2b),[(2, 4),(6, 8)]]
 ```
 
-A list of tuples is mapped over the list, then over each tuple. A parameter
-with no type, or of type `string`, takes the tuple whole:
+A list of tuples is mapped over the list, then over each tuple. With
+`g(u: real)`, both calls are errors: a strict type accepts no tuple and no
+list. A parameter with no type takes the tuple whole:
 
 ```epsil
 ((u) => 7)((a, b))
@@ -227,29 +242,12 @@ with no type, or of type `string`, takes the tuple whole:
 Compiled code gives the same tuple: an array on the `javascript` target,
 and a `vecN` on the GLSL target.
 
-### Opting out
+### Taking a list whole
 
-To write a function that takes a list whole instead of each element,
-declare the type of its parameter as `list<…>` or another collection type:
-
-```epsil
-len(L: list<number>) = length(L)
-len([1, 2, 3])
-// ➔ 3
-```
-
-The parameter of a function literal with no type annotation has the type
-`unknown`, which is read as a scalar, so the function broadcasts unless its
-body shows that the parameter is a collection.
-
-The body shows it when it passes the parameter to an operator that takes a
-whole collection: `mean`, `median`, `variance`, `standardDeviation`,
-`mode`, `quartiles`, `max`, `min`, `sum`, `product`, `gcd`, `lcm`,
-`flatten`, `listFrom`, `setFrom` or `tupleFrom`. A list argument then binds
-whole. The parameter is followed through element-wise operators
-(`mean(v^2)`, `sin(v)`), and through a call of another function whose
-parameter binds whole, also a function assigned to a local of the body. A
-scalar argument gives the scalar result.
+A parameter with no declared type takes a list whole, so a function that
+passes its parameter to an operator on a whole collection, such as `mean`,
+`sum` or `max`, gets the whole list. A scalar argument gives the scalar
+result:
 
 ```epsil
 h(v) = mean(v^2)
@@ -257,31 +255,18 @@ h(v) = mean(v^2)
 // ➔ [14/3,4]
 [((v) => sum(v^2))([1, 2, 3]), ((v) => max(v))([1, 2, 3])]
 // ➔ [14,3]
-function w(v) { let m = (t) => mean(t); m(v) }
+function w(v) { let u = v; mean(u) }
 w([1, 2, 3])
 // ➔ 2
 ```
 
-Only a use of the parameter itself counts. A local assigned from the
-parameter is not followed, and the function is applied to each element:
+A collection type, such as `list<number>`, also takes the list whole, and
+accepts only a list:
 
 ```epsil
-function w(v) { let u = v; mean(u) }
-w([1, 2, 3])
-// ➔ [1,2,3]
-```
-
-Declare the parameter as a collection to take the list whole. Compiled
-JavaScript follows the same rule.
-
-A function that passes a collection to itself at the position of a
-parameter also takes that parameter whole, and the parameter is inferred as
-`list<any>`:
-
-```epsil
-f(n, s) = s if n == 0 else f(n - 1, [1, 2])
-f(1, [0])
-// ➔ [1,2]
+len(L: list<number>) = length(L)
+len([1, 2, 3])
+// ➔ 3
 ```
 
 ## WithRandomSeed
@@ -296,7 +281,7 @@ starts.
 withRandomSeed(42, [random(), random()])
 // ➔ [0.7367300395263549,0.4498528692283148]
 withRandomSeed(oo, random())
-// ➔ error: Runtime error: out of range: a finite real number or a string, +oo
+// ➔ error: Out of range: a finite real number or a string, +oo
 ```
 
 Blocks nest, and the innermost wins. Each block counts its own draws, so a
@@ -376,7 +361,7 @@ infinite range or collection, and an empty collection are errors.
 
 ```epsil
 random([])
-// ➔ error: Runtime error: out of range: a non-empty collection, []
+// ➔ error: Out of range: a non-empty collection, []
 random([[1, 2], [3, 4]])
 random(interval(-1, 1))
 random([5, 2, 10, 18])
@@ -407,7 +392,7 @@ empty list. Only the `k` drawn elements are built, not the domain, so
 withRandomSeed(7, randomChoice(interval(0, 1), 4))
 // ➔ [0.08483070468009213,0.19562714896013578,0.24148300073452322,0.750274109006007]
 randomChoice(1..6, -1)
-// ➔ error: Runtime error: out of range: a count in 0..1000000, -1
+// ➔ error: Out of range: a count in 0..1000000, -1
 ```
 
 ### MathJSON
@@ -428,7 +413,7 @@ gives an `incompatible-type` error for it:
 [2, nothing, 3]
 // ➔ [2,nothing,3]
 1 + nothing
-// ➔ error: Type error: expected `number`, got `nothing` at `nothing` in `1 + nothing`
+// ➔ error: Expected `number`, got `nothing`
 ```
 
 ### MathJSON
@@ -459,13 +444,13 @@ x + 1
 // ➔ 5
 let x: integer
 x = 2.5
-// ➔ error: Static error: `x` has the type `integer`, and the value has the type `2.5` in `x := 2.5`
+// ➔ error: `x` has the type `integer`, and the value has the type `2.5`
 let x
 x
-// ➔ error: Runtime error: `x` is read before it has been given a value
+// ➔ error: `x` is read before it has been given a value
 const c = 299792458
 c = 3
-// ➔ error: Static error: cannot assign a value to the constant `c` in `c := 3`
+// ➔ error: Cannot assign a value to the constant `c`
 ```
 
 ### MathJSON
@@ -534,7 +519,7 @@ Running a program again replaces its own type declarations.
 
 ```epsil
 function f() { type t = integer; 1 }
-// ➔ error: The type "t" is declared inside a block: types are global, so type declarations are only allowed at the top level of a program
+// ➔ error: The type `t` is declared inside a block. Declare a type at the top level of the program
 ```
 
 ### MathJSON
@@ -566,7 +551,7 @@ b
 // ➔ 1
 let x: integer = 1
 x = 2.5
-// ➔ error: Static error: `x` has the type `integer`, and the value has the type `2.5` in `x := 2.5`
+// ➔ error: `x` has the type `integer`, and the value has the type `2.5`
 ```
 
 A function is assigned like any other value, `let double = x => 2 * x`, or
@@ -1128,7 +1113,7 @@ let pi = 3
 std::pi + pi
 // ➔ 3 + pi
 Module(Floo)
-// ➔ error: not a library name: Floo
+// ➔ error: The standard library has no `Floo`
 ```
 
 ### MathJSON
@@ -1229,7 +1214,7 @@ character conforms where a string is declared.
 Typed(2 + 3, integer)
 // ➔ 5
 Typed("s", integer)
-// ➔ error: Runtime error: expected `integer`, got `string` at `s`
+// ➔ error: Expected `integer`, got `string` at `s`
 ```
 
 ### MathJSON
@@ -1398,7 +1383,7 @@ point is an error:
 
 ```epsil
 unicodeScalars("\u{D800}")
-// ➔ error: invalid unicode codepoint value: U+D800
+// ➔ error: `U+D800` is not a Unicode code point
 ```
 
 ### The `character` type
@@ -1435,11 +1420,11 @@ let c: character = "a"
 type(c)
 // ➔ TypeFrom("character")
 let d: character = "ab"
-// ➔ error: Type error: The value "ab" of type "string" is not compatible with the declared type "character" in `let d: character = "ab"`
+// ➔ error: The value `"ab"` of type `string` is not compatible with the declared type `character`
 function f(c: character) { c }
 let s = "a"
 f(s)
-// ➔ error: Type error: expected `character`, got `string` at `s` in `f(s)`
+// ➔ error: Expected `character`, got `string`
 function f(c: character) { c }
 let s = "a"
 f(characterFrom(s))
@@ -1698,7 +1683,7 @@ it:
 parse(#"\textcolor{blue}{\pi}"#)
 // ➔ pi
 Latex(Hold(Annotated(pi, {"color" -> "blue"})))
-// ➔ "\mathrm{Hold}(\textcolor{blue}{\pi})"
+// ➔ "\operatorname{Hold}(\textcolor{blue}{\pi})"
 ```
 
 When `\textcolor` (or `\color`) wraps an operator alone, such as `=` in
@@ -1721,7 +1706,7 @@ formatting.
 
 ```epsil
 Latex(Hold(Text("Hello ", Annotated("world", {"color" -> "blue"}))))
-// ➔ "\mathrm{Hold}(\text{Hello }\textcolor{blue}{\text{world}})"
+// ➔ "\operatorname{Hold}(\text{Hello }\textcolor{blue}{\text{world}})"
 ```
 
 A `String` converts each of its arguments to text and joins them, so the
@@ -1755,9 +1740,9 @@ characterFrom("👨‍👩‍👧")
 characterFrom("e\u{301}") == characterFrom("é")
 // ➔ true
 characterFrom("ab")
-// ➔ error: Type error: expected `character`, got `string` at `"ab"` in `characterFrom("ab")`
+// ➔ error: Expected `character`, got `string` at `"ab"`
 characterFrom("")
-// ➔ error: Type error: expected `character`, got `string` at `""` in `characterFrom("")`
+// ➔ error: Expected `character`, got `string` at `""`
 ```
 
 One cluster always segments to itself, so `characterFrom(String(c)) == c`
@@ -1821,7 +1806,7 @@ use `String`.
 stringJoin("abc", "-")
 // ➔ "a-b-c"
 stringJoin(characterFrom("a"))
-// ➔ error: Type error: expected `collection<character | string>`, got `character` at `characterFrom("a")` in `stringJoin(characterFrom("a"))`
+// ➔ error: Expected `collection<character | string>`, got `character`
 ```
 
 #### Migrating from the variadic stringJoin
@@ -1909,7 +1894,7 @@ stringFrom([72, 101, 108, 108, 111], "utf-8")
 stringFrom([55357, 56607], "utf-16")
 // ➔ "🔟"
 stringFrom("abc", "utf-8")
-// ➔ error: Runtime error: expected `indexed_collection<integer>`, got `string`
+// ➔ error: Expected `indexed_collection<integer>`, got `string`
 ```
 
 ### MathJSON
@@ -2144,9 +2129,9 @@ expression stays unevaluated.
 stringReplace("a-b-c", "-", "+", 1)
 // ➔ "a+b-c"
 stringReplace("abc", "", "x")
-// ➔ error: Runtime error: unexpected argument
+// ➔ error: Unexpected argument
 stringReplace("abc", "a", "x", 0)
-// ➔ error: Runtime error: unexpected argument
+// ➔ error: Unexpected argument
 stringReplace(x, "a", "b")
 // ➔ StringReplace(x, "a", "b")
 ```
@@ -2217,7 +2202,7 @@ multiply the number of characters.
 stringRepeat("ab", 0)
 // ➔ ""
 stringRepeat("ab", -1)
-// ➔ error: Runtime error: unexpected argument
+// ➔ error: Unexpected argument
 length(stringRepeat("\u{301}", 3))
 // ➔ 1
 ```
@@ -2263,7 +2248,7 @@ the mistake.
 
 ```epsil
 padStart("ab", 4, "")
-// ➔ error: Runtime error: unexpected argument
+// ➔ error: Unexpected argument
 ```
 
 Padding counts characters, not display columns: it does not align text in a
@@ -2414,7 +2399,7 @@ integerString(-42)
 integerString(30!)
 // ➔ "265252859812191058636308480000000"
 integerString(5, 37)
-// ➔ error: Runtime error: out of range: 2, 36, 37 at `37`
+// ➔ error: Out of range: 2, 36, 37 at `37`
 [integerString(x), integerString(5, b)]
 // ➔ [IntegerString(x),IntegerString(5, b)]
 ```
@@ -2466,7 +2451,7 @@ only when it is the prefix of that base: in base 10, `0b101` is an
 [digitsFrom("0b1", 16), digitsFrom("0x1F", 16)]
 // ➔ [177,31]
 digitsFrom("0b101", 10)
-// ➔ error: Runtime error: unexpected digit: b at `b101`
+// ➔ error: Unexpected digit: b at `b101`
 digitsFrom("z", 36)
 // ➔ 35
 digitsFrom("123456789012345678901234567890")
@@ -2478,9 +2463,9 @@ base outside 2 to 36 an `unexpected-base` error.
 
 ```epsil
 digitsFrom("12", 2)
-// ➔ error: Runtime error: unexpected digit: 2 at `2`
+// ➔ error: Unexpected digit: 2 at `2`
 digitsFrom("12", 37)
-// ➔ error: Runtime error: unexpected base: 37 at `37`
+// ➔ error: Unexpected base: 37 at `37`
 ```
 
 See also [`integerString`](#integerstring), [`baseForm`](#baseform) and
@@ -2528,9 +2513,9 @@ or `E` exponent) or one of the spellings `oo`, `+oo`, `-oo`, `NaN`,
 [numberFrom("oo"), numberFrom("-oo"), numberFrom("NaN")]
 // ➔ [+oo,-oo,NaN]
 numberFrom("5.")
-// ➔ error: Runtime error: invalid number: 5. at `"5."`
+// ➔ error: Invalid number: 5. at `"5."`
 numberFrom("٣")
-// ➔ error: Runtime error: invalid number: ٣ at `"٣"`
+// ➔ error: Invalid number: ٣ at `"٣"`
 ```
 
 A failure is always an error value, never `NaN`: `NaN` is the result of
@@ -2551,9 +2536,9 @@ With a base (2 to 36), as for `digitsFrom`, only integer numerals are read:
 numberFrom("1010", 2)
 // ➔ 10
 numberFrom("1.5", 16)
-// ➔ error: Runtime error: invalid number: 1.5 at `"1.5"`
+// ➔ error: Invalid number: 1.5 at `"1.5"`
 numberFrom("11", 37)
-// ➔ error: Runtime error: unexpected base: 37 at `37`
+// ➔ error: Unexpected base: 37 at `37`
 ```
 
 See also [`digitsFrom`](#digitsfrom), [`integerString`](#integerstring) and
@@ -2722,7 +2707,7 @@ function g(x) { x + 1 }
 // ➔ 3
 h(2)
 let h = x => x + 1
-// ➔ error: Static error: `h` is used before the statement that declares it in this block in `h(2)`
+// ➔ error: `h` is used before the statement that declares it in this block
 ```
 
 A declaration sets the contract of its variable. Without an annotation, a
@@ -2743,10 +2728,10 @@ f(3)
 // ➔ 6
 let f = x => x + 1
 f = 3
-// ➔ error: Static error: `f` has the type `function`, and the value has the type `3` in `f := 3`
+// ➔ error: `f` has the type `function`, and the value has the type `3`
 const c = 1
 c = 2
-// ➔ error: Static error: cannot assign a value to the constant `c` in `c := 2`
+// ➔ error: Cannot assign a value to the constant `c`
 ```
 
 Two declarations of one name in one program are an error. A declaration
@@ -2756,7 +2741,7 @@ earlier declaration and give the name a new type.
 ```epsil
 let a = 1
 let a = 2
-// ➔ error: Static error: variable redeclaration: a in `let a = 2`
+// ➔ error: `a` is already declared in this scope. Choose another name. To change the value of a variable, write `a = …`
 ```
 
 The value of a program is the value of its last statement, or `nothing`
@@ -2770,7 +2755,7 @@ An assignment to a name that the program does not declare is an error:
 ```epsil
 c = 5
 c
-// ➔ error: Static error: `c` is not declared: write `let c = …` in `c := 5`
+// ➔ error: `c` is not declared: write `let c = …`
 ```
 
 ### MathJSON
@@ -2832,7 +2817,7 @@ of a binder.
 
 ```epsil
 do { c = 5; c * 2 }
-// ➔ error: Static error: `c` is not declared: write `let c = …` in `do {c := 5; c * 2}`
+// ➔ error: `c` is not declared: write `let c = …`
 let c = 1
 do { c = 5; c * 2 }
 // ➔ 10
@@ -2846,9 +2831,9 @@ block runs, also when the assignment is in a branch that is not taken:
 do { let x; x = 3; x * 2 }
 // ➔ 6
 do { let x; x }
-// ➔ error: Runtime error: `x` is read before it has been given a value
+// ➔ error: `x` is read before it has been given a value
 do { let t; if false { t = 1 }; t }
-// ➔ error: Runtime error: `t` is read before it has been given a value
+// ➔ error: `t` is read before it has been given a value
 ```
 
 A local is not read before its declaration. The initial value of a
@@ -2856,7 +2841,7 @@ declaration reads the name outside the block:
 
 ```epsil
 do { y; let y = 1 }
-// ➔ error: Static error: `y` is used before the statement that declares it in this block in `do {y; let y = 1}`
+// ➔ error: `y` is used before the statement that declares it in this block
 let z = 9
 do { let z = z + 1; z }
 // ➔ 10
@@ -2866,7 +2851,7 @@ A second declaration of a name in one block is an error.
 
 ```epsil
 do { let a = 1; let a = 2; a }
-// ➔ error: Static error: variable redeclaration: a in `do {let a = 1; let a = 2; a}`
+// ➔ error: `a` is already declared in this scope. Choose another name. To change the value of a variable, write `a = …`
 ```
 
 An assignment is a statement, never an operand: assignments do not chain.
@@ -2874,7 +2859,7 @@ An assignment is a statement, never an operand: assignments do not chain.
 ```epsil
 let a = 1
 a = a = 2
-// ➔ error: An assignment is a statement, not a value, so assignments do not chain; write two statements, "b := 5; a := b", or "a := (b == 5)" if the comparison was meant
+// ➔ error: Two assignments cannot be chained. Write two statements, `b := 5; a := b`, or `a := (b == 5)` to compare
 ```
 
 A later assignment keeps the type of the local: its declared type, or the
@@ -2884,22 +2869,23 @@ its number of components, whose types are widened. An empty list has
 elements of an unknown type. Another type is an error.
 
 ```epsil
-do { let x = 1; x = "a" }
-// ➔ error: Static error: `x` has the type `number`, and the value has the type `string` in `do {let x = 1; x := "a"}`
+let x = 1
+x = "a"
+// ➔ error: `x` has the type `number`, and the value has the type `string`
 let L = [1, 2]
 L = [1, 2, 3]
 L
 // ➔ [1,2,3]
 let L = [1, 2]
 L = ["a"]
-// ➔ error: Static error: `L` has the type `list<number>`, and the value has the type `list<string^1>` in `L := ["a"]`
+// ➔ error: `L` has the type `list<number>`, and the value has the type `list<string^1>`
 let p = (1, 2)
 p = (3, 4.5)
 p
 // ➔ (3, 4.5)
 let p = (1, 2)
 p = (1, 2, 3)
-// ➔ error: Static error: `p` has the type `tuple<number, number>`, and the value has the type `tuple<integer, integer, integer>` in `p := (1, 2, 3)`
+// ➔ error: `p` has the type `tuple<number, number>`, and the value has the type `tuple<integer, integer, integer>`
 let L = []
 L = ["a"]
 L
@@ -2919,7 +2905,7 @@ function outer() { function inner(x) { x * 3 }; inner(2) }
 outer()
 // ➔ 6
 do { g(2); function g(x) { x + 1 } }
-// ➔ error: Static error: `g` is used before the statement that declares it in this block in `do {g(2); function g(x) {x + 1}}`
+// ➔ error: `g` is used before the statement that declares it in this block
 type(do { function g(x: integer) -> integer { x + 1 }; g })
 // ➔ TypeFrom("(x: integer) -> integer")
 ```
@@ -3016,7 +3002,7 @@ function is applied.
 type((x: integer) => x + 1)
 // ➔ TypeFrom("(x: integer) -> integer")
 ((x: integer) => x + 1)(2.5)
-// ➔ error: Type error: expected `integer`, got `2.5` at `2.5` in `apply((x: integer) => x + 1, 2.5)`
+// ➔ error: Expected `integer`, got `2.5`
 ```
 
 An argument with no value, whose type does not show that it fits, leaves
@@ -3056,7 +3042,7 @@ the float. Compiled code does not make this check.
 ```epsil
 function g(n: integer) -> integer { n / 2 }
 g(5)
-// ➔ error: Runtime error: expected `integer`, got `rational<2.5..2.5>` at `5 / 2`
+// ➔ error: Expected `integer`, got `rational<2.5..2.5>` at `5 / 2`
 function g(n: integer) -> integer { n / 2 }
 N(g(5))
 // ➔ 2.5
@@ -3180,7 +3166,7 @@ A function applied to more arguments than it declares is an
 
 ```epsil
 ((x) => x)(1, 2)
-// ➔ error: Runtime error: unexpected argument
+// ➔ error: Unexpected argument
 ```
 
 Compiled code does not build a function value: a partial application or a
@@ -3231,7 +3217,7 @@ reads a value that is not a function as a constant function.
 
 ```epsil
 5 |> 3
-// ➔ error: Type error: expected `function`, got `3` at `3` in `5 |> 3`
+// ➔ error: Expected `function`, got `3` at `3`
 x |> f
 // ➔ f(x)
 ```

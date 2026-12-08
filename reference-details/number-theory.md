@@ -10,9 +10,9 @@ a non-finite argument is a type error, not a symbolic or an infinite result:
 
 ```epsil
 nthPrime(+oo)
-// ➔ error: Type error: expected `integer`, got `+oo` at `positiveInfinity` in `nthPrime(Infinity)`
+// ➔ error: Expected `integer`, got `+oo`
 integerSqrt(NaN)
-// ➔ error: Type error: expected `integer`, got `NaN` at ``NaN`` in `integerSqrt(NaN)`
+// ➔ error: Expected `integer`, got `NaN`
 ```
 
 This is the check that rejects a non-integer, and it reports the same error.
@@ -21,7 +21,7 @@ applied.
 
 ```epsil
 integerSqrt(2.5)
-// ➔ error: Type error: expected `integer`, got `2.5` at `2.5` in `integerSqrt(2.5)`
+// ➔ error: Expected `integer`, got `2.5`
 ```
 
 ## Section: Congruences
@@ -318,7 +318,7 @@ integer is a type error.
 divides(a, b)
 // ➔ Divides(a, b)
 divides(2.5, 5)
-// ➔ error: Type error: expected `integer`, got `2.5` at `2.5` in `divides(2.5, 5)`
+// ➔ error: Expected `integer`, got `2.5`
 ```
 
 ### MathJSON
@@ -626,13 +626,15 @@ See also: [Modular multiplicative inverse](https://en.wikipedia.org/wiki/Modular
 
 ## ExtendedGCD
 
-240 · (-9) + 46 · 47 is 2, the GCD of 240 and 46:
+`extendedGCD(a₁, …, aₙ)` is `(g, [x₁, …, xₙ])`, where `g` is the GCD of
+the arguments and a₁·x₁ + … + aₙ·xₙ = g. 240 · (-9) + 46 · 47 is 2, the GCD
+of 240 and 46:
 
 ```epsil
 extendedGCD(240, 46)
-// ➔ (2, -9, 47)
+// ➔ (2, [-9,47])
 extendedGCD(-12, 18)
-// ➔ (6, 1, 1)
+// ➔ (6, [1,1])
 ```
 
 See also: [Extended Euclidean algorithm](https://en.wikipedia.org/wiki/Extended_Euclidean_algorithm).
@@ -1535,14 +1537,13 @@ everywhere: `root(-2, 3)` is the real cube root and `root(-2, 6)` the
 principal sixth root. Several numbered roots of one irreducible polynomial
 are read in its splitting field.
 
-Anything else stays unevaluated, with its argument as written: two radicals
-of different bases (`sqrt(2) + sqrt(3)`), a transcendental number, a float,
-a field of degree above 12, or a polynomial whose irreducibility the
-factorization does not prove.
+Anything else stays unevaluated, with its argument as written: a
+transcendental number, a float, a field of degree above 12, or a polynomial
+whose irreducibility the factorization does not prove.
 
 ```epsil
 minimalPolynomial(sqrt(2) + sqrt(3), x)
-// ➔ MinimalPolynomial(sqrt(2) + sqrt(3), x)
+// ➔ x^4 - 10x^2 + 1
 minimalPolynomial(pi, x)
 // ➔ MinimalPolynomial(pi, x)
 ```
@@ -1592,7 +1593,7 @@ polynomialRoot(t^3 - t - 1, t)^3
 N(polynomialRoot(t^2 - 2, t))
 // ➔ PolynomialRoot(t^2 - 2, t)
 polynomialRoot(t^2 - 1, t)
-// ➔ error: Runtime error: invalid algebraic generator
+// ➔ error: Invalid algebraic generator
 ```
 
 ### MathJSON

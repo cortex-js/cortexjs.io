@@ -314,7 +314,7 @@ matrix:
 trace([[[1, 2], [3, 4]], [[5, 6], [7, 8]]])
 // ➔ [5,13]
 determinant([[[1, 2], [3, 4]], [[5, 6], [7, 8]]])
-// ➔ error: Type error: expected `matrix`, got `tensor<integer^(2x2x2)>` at `[[[1, 2], [3, 4]], [[5, 6], [7, 8]]]` in `determinant([[[1, 2], [3, 4]], [[5, 6], [7, 8]]])`
+// ➔ error: Expected `matrix`, got `tensor<integer^(2x2x2)>`
 ```
 
 The engine stores a tensor in a format that is more compact than nested
@@ -457,9 +457,9 @@ eigenvalues are positive.
 
 ```epsil
 choleskyDecomposition([[1, 2], [3, 1]])
-// ➔ error: Runtime error: expected symmetric matrix at `[[1,2],[3,1]]`
+// ➔ error: Expected symmetric matrix at `[[1,2],[3,1]]`
 choleskyDecomposition([[1, 2], [2, 1]])
-// ➔ error: Runtime error: expected positive definite matrix at `[[1,2],[2,1]]`
+// ➔ error: Expected positive definite matrix at `[[1,2],[2,1]]`
 ```
 
 The Cholesky decomposition solves a symmetric positive definite system with
@@ -545,7 +545,7 @@ for two vectors of length 3, lists or tuples. Its elements can be symbols.
 cross([1, 2, 3], [4, 5, 6])
 // ➔ [-3,6,-3]
 cross([1, 2], [3, 4])
-// ➔ error: Runtime error: incompatible dimensions at `cross product requires two 3-vectors`
+// ➔ error: Incompatible dimensions at `cross product requires two 3-vectors`
 ```
 
 <MathJson name="Cross">
@@ -630,16 +630,16 @@ vector, a scalar, or a tensor of more than two axes is not a matrix:
 
 ```epsil
 determinant([[1, 2, 3], [4, 5, 6]])
-// ➔ error: Runtime error: expected square matrix at `[[1,2,3],[4,5,6]]`
+// ➔ error: Expected square matrix at `[[1,2,3],[4,5,6]]`
 determinant(5)
-// ➔ error: Type error: expected `matrix`, got `5` at `5` in `determinant(5)`
+// ➔ error: Expected `matrix`, got `5`
 ```
 
 `det` is another name for `determinant`. Both take one argument:
 
 ```epsil
 det([[1, 2], [3, 4]], 2)
-// ➔ error: Static error: unexpected argument in `det([[1, 2], [3, 4]], 2)`
+// ➔ error: Unexpected argument
 ```
 
 <MathJson name="Determinant" latex={["\\det"]}>
@@ -689,7 +689,7 @@ A tensor of more than two axes is an error:
 
 ```epsil
 diagonal([[[1]]])
-// ➔ error: Runtime error: expected square matrix at `[[[1]]]`
+// ➔ error: Expected square matrix at `[[[1]]]`
 ```
 
 <MathJson name="Diagonal">
@@ -779,7 +779,7 @@ product, as with
 dot([[1, 2], [3, 4]], [[5, 6], [7, 8]])
 // ➔ [[19,22],[43,50]]
 dot([1, 2], [3, 4, 5])
-// ➔ error: Runtime error: incompatible dimensions at `2 vs 3`
+// ➔ error: Incompatible dimensions at `2 vs 3`
 ```
 
 <MathJson name="Dot">
@@ -880,7 +880,7 @@ The elements can be symbols. A closed form that cannot be found leaves
 eigenvalues([[a, 0], [0, b]])
 // ➔ [a,b]
 eigenvalues([[1, 2, 3], [4, 5, 6]])
-// ➔ error: Runtime error: expected square matrix at `[[1,2,3],[4,5,6]]`
+// ➔ error: Expected square matrix at `[[1,2,3],[4,5,6]]`
 ```
 
 <MathJson name="Eigenvalues">
@@ -994,7 +994,7 @@ Up to version 0.184.0, `fill(f, (m, n))` built an `m × n` matrix of
 
 ```epsil
 fill((i, j) => i + j, (2, 3))
-// ➔ error: Type error: expected `integer`, got `tuple<integer, integer>` at `(2, 3)` in `fill(Function(i + j, i, j), (2, 3))`
+// ➔ error: Expected `integer`, got `tuple<integer, integer>`
 ```
 
 <MathJson name="Fill">
@@ -1176,9 +1176,9 @@ different lengths and an unknown option are errors.
 
 ```epsil
 fourier([])
-// ➔ error: Runtime error: unexpected argument
+// ➔ error: Unexpected argument
 fourier([1.0, 2], {parameters -> (0, 2)})
-// ➔ error: Runtime error: unexpected argument
+// ➔ error: Unexpected argument
 ```
 
 <MathJson name="Fourier">
@@ -1215,7 +1215,7 @@ same shape.
 hadamardProduct([[1, 2], [3, 4]], [[a, b], [c, d]])
 // ➔ [[a,2b],[3c,4d]]
 hadamardProduct([1, 2, 3], [4, 5])
-// ➔ error: Runtime error: incompatible dimensions at `3 vs 2`
+// ➔ error: Incompatible dimensions at `3 vs 2`
 ```
 
 It is not the [matrix product](/reference/linear-algebra/#matrixmultiply),
@@ -1290,7 +1290,7 @@ integer. A symbolic size leaves it unevaluated.
 
 ```epsil
 identityMatrix(0)
-// ➔ error: Runtime error: expected positive integer at `0`
+// ➔ error: Expected positive integer at `0`
 identityMatrix(n)
 // ➔ IdentityMatrix(n)
 ```
@@ -1336,9 +1336,9 @@ more than two axes is not a matrix:
 
 ```epsil
 inverse([[1, 2, 3], [4, 5, 6]])
-// ➔ error: Runtime error: expected square matrix at `[[1,2,3],[4,5,6]]`
+// ➔ error: Expected square matrix at `[[1,2,3],[4,5,6]]`
 inverse(4)
-// ➔ error: Type error: expected `matrix`, got `4` at `4` in `inverse(4)`
+// ➔ error: Expected `matrix`, got `4`
 ```
 
 For the reciprocal of a number, write `1/x` or `x^(-1)`.
@@ -1538,7 +1538,7 @@ unevaluated. A tensor of more than two axes is an error.
 kernel([[a, b], [c, d]])
 // ➔ Kernel([[a,b],[c,d]])
 kernel([[[1]]])
-// ➔ error: Runtime error: expected matrix at `[[[1]]]`
+// ➔ error: Expected matrix at `[[[1]]]`
 ```
 
 <MathJson name="Kernel" latex={["\\ker"]}>
@@ -1591,7 +1591,7 @@ A matrix that is not square is an error, and a matrix of symbols leaves
 
 ```epsil
 luDecomposition([[1, 2, 3], [4, 5, 6]])
-// ➔ error: Runtime error: expected square matrix at `[[1,2,3],[4,5,6]]`
+// ➔ error: Expected square matrix at `[[1,2,3],[4,5,6]]`
 luDecomposition([[a, b], [c, d]])
 // ➔ LUDecomposition([[a,b],[c,d]])
 ```
@@ -1640,7 +1640,7 @@ dot(inverse([[2, 1], [1, 3]]), [1, 2])
 linearSolve([[1, 2], [2, 4]], [1, 2])
 // ➔ LinearSolve([[1,2],[2,4]], [1,2])
 linearSolve([[1, 2], [3, 4]], [5, 6, 7])
-// ➔ error: Runtime error: incompatible dimensions at `2 vs 3`
+// ➔ error: Incompatible dimensions at `2 vs 3`
 ```
 
 <MathJson name="LinearSolve">
@@ -1808,7 +1808,7 @@ matrixExp([[1, 2, 0], [0, 1, 1], [1, 0, 1]])
 N(matrixExp([[1, 2, 0], [0, 1, 1], [1, 0, 1]]))
 // ➔ [[3.6395373547052547,5.8939373607358645,2.8094316549509672],[1.4047158274754838,3.6395373547052547,2.9469686803679322],[2.9469686803679327,2.8094316549509677,3.639537354705255]]
 matrixExp([[1, 2, 3], [4, 5, 6]])
-// ➔ error: Runtime error: expected square matrix at `[[1,2,3],[4,5,6]]`
+// ➔ error: Expected square matrix at `[[1,2,3],[4,5,6]]`
 ```
 
 <MathJson name="MatrixExp">
@@ -1859,7 +1859,7 @@ second:
 
 ```epsil
 matrixMultiply([[1, 2], [3, 4]], [1, 2, 3])
-// ➔ error: Runtime error: incompatible dimensions at `2 vs 3`
+// ➔ error: Incompatible dimensions at `2 vs 3`
 ```
 
 With two matrices, `*` is the same product. With two vectors, `*` multiplies
@@ -1919,7 +1919,7 @@ matrixPower([[1, 2], [3, 4]], -2)
 matrixPower([[1, 2], [2, 4]], -1)
 // ➔ Inverse([[1,2],[2,4]])
 matrixPower([[1, 2, 3], [4, 5, 6]], 2)
-// ➔ error: Runtime error: expected square matrix at `[[1,2,3],[4,5,6]]`
+// ➔ error: Expected square matrix at `[[1,2,3],[4,5,6]]`
 ```
 
 A half-integer power of an exact 2×2 positive-semidefinite matrix uses its
@@ -2145,7 +2145,7 @@ square. Both sizes must be positive integers.
 onesMatrix(3)
 // ➔ [[1,1,1],[1,1,1],[1,1,1]]
 onesMatrix(0, 2)
-// ➔ error: Runtime error: expected positive integer at `0`
+// ➔ error: Expected positive integer at `0`
 ```
 
 <MathJson name="OnesMatrix">
@@ -2335,7 +2335,7 @@ The shape must be a tuple, also for one axis:
 
 ```epsil
 reshape([1, 2], 2)
-// ➔ error: Type error: expected `tuple`, got `2` at `2` in `reshape([1, 2], 2)`
+// ➔ error: Expected `tuple`, got `2`
 ```
 
 `reshape` is the APL reshape `⍴` and
@@ -2434,7 +2434,7 @@ to write `N`:
 
 ```epsil
 let (U, S, V) = svd([[4, 0], [3, -5]])
-// ➔ error: Runtime error: `SVD([[4,0],[3,-5]])` did not evaluate to a tuple, so it cannot be destructured; if `SVD` needs numeric input, write `N(…)`
+// ➔ error: `SVD([[4,0],[3,-5]])` did not evaluate to a tuple, so it cannot be destructured; if `SVD` needs numeric input, write `N(…)`
 ```
 
 Multiply the factors to get the matrix back:
@@ -2577,7 +2577,7 @@ as a 1×1 matrix. A vector is an error.
 [trace([[a, b], [c, d]]), trace(5)]
 // ➔ [a + d,5]
 trace([1, 2])
-// ➔ error: Runtime error: expected matrix or tensor at `[1,2]`
+// ➔ error: Expected matrix or tensor at `[1,2]`
 ```
 
 For a tensor of more than two axes, `trace` gives the tensor of the traces
@@ -2736,7 +2736,7 @@ matrix, but `zeros(m)` is a list:
 zeroMatrix(3)
 // ➔ [[0,0,0],[0,0,0],[0,0,0]]
 zeroMatrix(0)
-// ➔ error: Runtime error: expected positive integer at `0`
+// ➔ error: Expected positive integer at `0`
 ```
 
 <MathJson name="ZeroMatrix">
