@@ -147,7 +147,7 @@ the engine that compiled the expression. The array check still runs with
 ce.declare('L', 'list<number>');
 const f = compile(ce.box(['Sum', 'L']));
 f.run({ L: 'abc' });
-// ➔ throws TypeError: "L" is compiled as a JavaScript array, and compiled
+// ➔ throws TypeError: `L` is compiled as a JavaScript array, and compiled
 //   code does not accept a string for it: it would read the string as UTF-16
 //   code units, not as characters. Pass an array, or declare the binding
 //   `string` to compile text.
@@ -3808,7 +3808,7 @@ with an argument of another type declines:
 canCompile(ce.box(['Add', ['sq', 'x'], ['Real', ['sq', 'z']]]), { to: 'glsl' })
   .diagnostic;
 // ➔ { code: 'lane-mismatch', kind: 'correctness',
-//     message: "Could not compile: z: an argument of sq that is not real",
+//     message: "Could not compile: z: an argument of `sq` that is not `real`",
 //     value: 'z' }
 ```
 

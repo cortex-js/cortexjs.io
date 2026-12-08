@@ -655,7 +655,7 @@ Modifiers include:
 | `_operator`     | `\operatorname{}` | \\( \operatorname\{x\} \\) |
 | `_upright`      | `\mathrm{}`       | \\( \mathrm\{x\} \\)       |
 | `_italic`       | `\mathit{}`       | \\( \mathit\{x\} \\)       |
-| `_bold`         | `\mathbf{}`       | \\( \mathbf\{x\} \\)       |
+| `_bold`         | `\boldsymbol{}`  | \\( \boldsymbol\{x\} \\)   |
 | `_doublestruck` | `\mathbb{}`       | \\( \mathbb\{x\} \\)       |
 | `_fraktur`      | `\mathfrak{}`     | \\( \mathfrak\{x\} \\)     |
 | `_script`       | `\mathscr{}`      | \\( \mathscr\{x\} \\)       |

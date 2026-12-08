@@ -42,6 +42,15 @@ Learn more about **types**.<Icon name="chevron-right-bold" />
 To provide a more explicit definition for the symbol, you can [define it
 using a LaTeX](#definitions-using-latex) expression, or an [explicit declaration](#explicit-declarations) using the `ce.declare()` method.
 
+### Redefining the Name of a Library Function
+
+A function that you define with the name of a library function, such as
+`Sqrt` or `Sin`, replaces it in its scope. The rules of `D` and `Integrate`
+build their results by name, so in that scope a derivative or an integral of
+another library function can contain your function: with your own `Sqrt`
+defined as `y ↦ y + 100`, the derivative of `Arcsin(x)` is `1/(101 − x²)`.
+Give your functions names that the library does not use.
+
 ### Declarations are Scoped
 
 The declaration of a symbol is done within a **lexical scope**. A scope 
@@ -432,7 +441,7 @@ nested call starts a new evaluation of `node`, which calls the handler again,
 without end.
 
 **A name is declared once per scope.** Declaring it again throws
-`The symbol "double" is already declared in this scope`. This also applies
+``The symbol `double` is already declared in this scope``. This also applies
 when the first declaration had no `signature`: an `evaluate` handler alone, a
 flag such as `lazy`, or a description is enough to make the name taken. To
 change an existing definition, pass a patch with only the fields to change and
@@ -442,7 +451,7 @@ the option `{ extend: true }`:
 // On a new engine, the first declaration of the name
 ce.declare("double", { evaluate: ([x]) => x.mul(2) });
 
-// Throws: The symbol "double" is already declared in this scope
+// Throws: The symbol `double` is already declared in this scope
 ce.declare("double", { evaluate: ([x]) => x.mul(3) });
 
 // Replaces the definition with one that has the new handler
@@ -578,10 +587,27 @@ ce.box(["scale", ["List", 1, 2, 3], ["List", 1, 2]]).evaluate();
 // ➔ an incompatible-type error: `factor` is a number
 ```
 
-The `broadcastable: true` flag of a definition, which maps every parameter,
-is deprecated: declare `broadcastable<T>` at each parameter that maps
-instead. The flag still works, and the engine warns once for each operator
-that sets it.
+The signature alone says which parameters map. A definition that gives the
+key `broadcastable`, with `true` or with `false`, throws an error: declare
+`broadcastable<T>` at each parameter that maps instead.
+
+To ask whether an operator maps every collection operand element by element,
+call `mapsEveryOperand()` with its definition:
+
+```js
+import { mapsEveryOperand } from "@cortex-js/compute-engine";
+mapsEveryOperand(ce.lookupDefinition("Sin").operator);
+// ➔ true
+mapsEveryOperand(ce.lookupDefinition("Max").operator);
+// ➔ false
+mapsEveryOperand(ce.lookupDefinition("scale").operator);
+// ➔ false: `factor` takes its argument whole
+```
+
+It is `true` for a library operator whose every parameter is declared
+`broadcastable<T>`, and for an operator with an `evaluate` handler whose every
+parameter is declared `broadcastable<T>` with a `T` that holds neither a list
+nor a tuple.
 
 The optional `description` and `keywords` properties make a definition easier
 to discover with `ce.searchDefinitions()`. The search includes definition
@@ -1452,7 +1478,7 @@ expression that may hold a number or a value of a kind (a parameter typed
 ce.declare("g", "gf8");
 const f = compile(ce.parse("g + \\operatorname{GF8}(2)"));
 f.success;  // ➔ false
-f.error;    // ➔ "Could not compile: g: the input g of type gf8"
+f.error;    // ➔ "Could not compile: g: the input `g` of type `gf8`"
 ```
 
 Of the library kinds, only `Enclosure` compiles, on the `interval-js` target
@@ -1705,8 +1731,8 @@ f.run({ x: { lo: 0, hi: 1 } });
 ce.box(["Add", ["Sin", ["Enclosure", 0, 1]], 1]).N();
 // ➔ Enclosure(1, 1.841470984807897)
 compile(ce.parse("x + 1"), { to: "javascript", fallback: false });
-// ➔ throws a CompileDeclineError: Could not compile: x: the input x of
-//   type enclosure
+// ➔ throws a CompileDeclineError: Could not compile: x: the input `x` of
+//   type `enclosure`
 ```
 
 The runner checks the value of each input whose type can hold an
@@ -2825,8 +2851,31 @@ operator for differentiation and compilation: after
 `D(sqrt(sin(x)), x)` is `cos(x) / (2sqrt(sin(x)))`. The rule: a definition of
 a library name is the library operator when its `evaluate`, `canonical`,
 `compile`, `derivative` and `evaluateAsync` handlers are the same function
-objects as the library's, and its `lazy` and `broadcastable` flags have the
-same values.
+objects as the library's, its `lazy` flag has the same value, and it maps
+every operand when the library operator does (`mapsEveryOperand()`).
+
+A copy maps over a list as the original does while the types of its
+parameters are the same. A copy with other parameter types is decided by its
+own signature: after
+`ce.declare('S', { ...ce.lookupDefinition('Sin').operator, name: 'S', signature: '(number) -> number' })`,
+`S([1, 2])` is an `incompatible-type` error.
+
+An extension that adds an overload with `addSignature` keeps the mapping when
+no parameter of the added overload takes a list or a tuple whole
+(`'(string) -> number'`). An added overload that takes one whole
+(`'(list<real>) -> real'`) ends the mapping: the handler receives each
+collection argument whole.
+
+To add trailing options to an operator and keep the mapping of its first
+operand, declare that parameter `broadcastable<T>` in the added overload:
+after
+`ce.declare('IsPrime', { addSignature: '(broadcastable<number>, any*) -> boolean' }, { extend: true })`,
+`IsPrime([5, 7])` is `[True, True]` and `IsPrime([5, 8], x)` is
+`[True, False]`: the first operand maps, and the trailing operands are taken
+whole. A position maps when an overload declares it `broadcastable<T>` and no
+other overload can take a list there whole. With
+`'(number, any*) -> boolean'`, `any*` takes a list whole, so the mapping ends
+and `IsPrime([5, 7])` is an `incompatible-type` error.
 
 A copy declared under another name keeps that name. After
 `const { name, ...sin } = ce.lookupDefinition('Sin').operator; ce.declare('MySin', sin)`,

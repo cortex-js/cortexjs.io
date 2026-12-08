@@ -37,7 +37,7 @@ ce.parse("\\int \\frac{x^2}{\\sqrt{a+b x^3}}\\,dx").evaluate().latex;
 // ➔ "\frac{2\sqrt{bx^3+a}}{3b}"
 
 ce.parse("\\int \\frac{\\sqrt{1+x}}{x}\\,dx").evaluate().latex;
-// ➔ "2\sqrt{x+1}-2\mathrm{artanh}(\sqrt{x+1})"
+// ➔ "2\sqrt{x+1}-2\operatorname{artanh}(\sqrt{x+1})"
 ```
 
 The current corpus is Rubi's **Chapter 1** (algebraic functions): polynomial
@@ -70,10 +70,10 @@ as an exponential of a logarithm:
 
 ```js
 ce.parse("\\int x^m e^x\\,dx").evaluate().latex;
-// ➔ "\frac{\Gamma(m+1, -x)x^{m}}{\exp(m\ln(-x))}"
+// ➔ "\frac{\Gamma(m+1, -x)x^{m}}{\exponentialE^{m\ln(-x)}}"
 
 ce.parse("\\int \\sqrt[3]{x} e^x\\,dx").evaluate().latex;
-// ➔ "\frac{\Gamma(\frac{4}{3}, -x)\sqrt[3]{x}}{\exp(\frac{\ln(-x)}{3})}"
+// ➔ "\frac{\Gamma(\frac{4}{3}, -x)\sqrt[3]{x}}{\exponentialE^{\frac{\ln(-x)}{3}}}"
 ```
 
 $\exp(m\ln(-x))$ is the principal value of $(-x)^m$. The engine evaluates
@@ -93,7 +93,7 @@ stable machine id and an English description:
 const expr = ce.parse("\\int x\\sqrt{1+x}\\,dx");
 for (const step of expr.explain("Integrate").steps)
   console.log(step.value.latex, "—", step.description);
-// ➔ \int\!\sqrt{x+1}^{3}-\sqrt{x+1}\,\mathrm{d}x — Apply integration rule 1.1.1.2#19 (Rubi)
+// ➔ \int\!\sqrt{x+1}^{3}-\sqrt{x+1}\, \differentialD x — Apply integration rule 1.1.1.2#19 (Rubi)
 // ➔ … — Integrate term by term: ∫(u+v) dx = ∫u dx + ∫v dx
 // ➔ … — Move the constant factor out of the integral
 // ➔ \frac{1}{5}(2\sqrt{x+1}^{5})-\frac{1}{3}(2\sqrt{x+1}^{3}) — Apply integration rule 1.1.1.1#17 (Rubi)

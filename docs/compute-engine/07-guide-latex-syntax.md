@@ -214,6 +214,61 @@ the normalized LaTeX input. Explicit application decisions are encoded in raw
 MathJSON and survive later canonicalization or JSON transport; they do not
 declare the symbol. Both handlers can be set per parse or on `ce.latexOptions`.
 
+### Notations Read by the Type of Their Operand
+
+Some notations have two common meanings. The parser picks one from the
+declared type of the operand, and keeps the other reading for every other
+operand:
+
+| LaTeX | Operand | MathJSON |
+| :--- | :--- | :--- |
+| `\bar{z}` | not a list | `["Conjugate", "z"]`, as `\overline{z}` |
+| `\bar{L}`, `\bar{[1, 2, 3]}` | a list, a vector or a tuple; a list literal | `["Mean", "L"]` |
+| `\mathbb{P}(A)` | | `["P_doublestruck", "A"]`, a function application |
+| `\mathbb{P}` | | `"Primes"`, the set of prime numbers |
+| `\mathbb{E}[X]` | | `["E_doublestruck", "X"]`, as `\mathbb{E}(X)` |
+| `S^c`, `S^{c}`, `\overline{S}` | a set | `["Complement", "S"]` |
+| `B^c`, `\overline{B}` | not a set | `["Power", "B", "c"]`, `["Conjugate", "B"]` |
+| `\text{Var}(X)` | | `["Var", "X"]`, as `\operatorname{Var}(X)` |
+| `\mathbf{u} \cdot \mathbf{v}` | two bold symbols declared as vectors | `["Dot", "u_bold", "v_bold"]` |
+| `\mathbf{u} \cdot \mathbf{v}` | other symbols | `["Multiply", "u_bold", "v_bold"]` |
+
+A set is a symbol declared as a set, a number set such as `\mathbb{Q}`, or a
+set expression such as `(A \cup B)^c`. A braced number set that has a closure,
+`\overline{\mathbb{R}}`, keeps the conjugate reading. A word in `\text{…}`
+is the name of a function only when it starts with an uppercase letter
+(`\text{Var}`, `\text{Area}`) and the `(` follows it directly. It keeps the
+text reading when it starts with a lowercase letter (`\text{when}`,
+`\text{sin}`), when it is a keyword, when the parser reads it as a function of
+its own, when it names an operator of the library (`\text{If}`, `\text{Hold}`),
+when it is declared as a value that is not a function, or when any space
+comes before the `(` (`\text{Var} (X)`, `\text{Speed}\ (\mathrm{m/s})`,
+`\text{Area}~(x)`). The call reading needs a ComputeEngine: a `LatexSyntax`
+parser with no engine cannot tell a library operator from a function of
+yours, and keeps the text reading for every word.
+
+The type is the one known when the LaTeX is parsed. A list bound earlier in
+the same parse, as in `x \coloneq [1, 2, 3]; \bar{x}`, has no type yet, so
+`\bar{x}` reads as `["Conjugate", "x"]`. Declare `x` before the parse, or write
+`\operatorname{mean}(x)`.
+
+```js
+ce.declare('L', 'list<real>');
+ce.declare('S', 'set<real>');
+ce.declare('u_bold', 'vector');
+ce.declare('v_bold', 'vector');
+
+ce.parse('\\bar{z}').json;     // ["Conjugate", "z"]
+ce.parse('\\bar{L}').json;     // ["Mean", "L"]
+ce.parse('S^c').json;          // ["Complement", "S"]
+ce.parse('\\mathbb{P}(A)').json; // ["P_doublestruck", "A"]
+ce.parse('\\mathbf{u} \\cdot \\mathbf{v}').json; // ["Dot", "u_bold", "v_bold"]
+```
+
+A `\log` with no subscript is the common logarithm, `["Log", "x"]`. The parse
+option `bareLogBase: "e"` reads it as the natural logarithm, as `\ln`; see
+[Other Parsing Options](#other-parsing-options).
+
 ### Geometry Notation
 
 Geometry commands parse to **inert structural heads**: they capture the notation
@@ -382,7 +437,7 @@ themselves.
 | `Superdagger` | $$ x^\dagger$$ |                                                                |
 | `Superminus`  | $$ x^-$$       |                                                                |
 | `Superplus`   | $$ x^+$$       |                                                                |
-| `Superstar`   | $$ x^*$$       | When the argument is a complex number, indicate the conjugate. |
+| `Superstar`   | $$ \mathbb{Z}^*$$ | A `*` superscript on a number set. On any other operand, `x^*` is `ConjugateTranspose(x)`, as `x^\ast` is. |
 
 </div>
 
@@ -403,6 +458,10 @@ part of the symbol name:
 | `A_{max}` | `A_max` | Multi-letter subscript becomes part of symbol name |
 | `x_{ij}` | `x_ij` | Common for matrix indices |
 | `T_{max}` | `T_max` | Common for named subscripts |
+
+When it writes such a symbol, the Compute Engine writes a subscript that is a
+word of three or more letters upright: `T_max` is written `T_{\mathrm{max}}`,
+and `x_ij` is written `x_{ij}`.
 
 Complex subscripts (containing operators, commas, or parentheses) create
 `Subscript` expressions that can be used in arithmetic:
@@ -942,6 +1001,7 @@ parsing as for serialization.
 | `preserveLatex` | If `true`, the expression will be decorated with the LaTeX fragments corresponding to each element of the expression. The top-level expression, that is the one returned by `parse()`, will include the verbatim LaTeX input that was parsed. The sub-expressions may contain a slightly different LaTeX, for example with consecutive spaces replaced by one, with comments removed, and with some low-level LaTeX commands replaced, for example `\egroup` and `\bgroup`. **Default:** `false` |
 | `diagnostics` | When `true` and `strict` is `false`, the result has a `parseDiagnostics` array. Each entry reports a reading choice that has a second common reading, with a code that starts with `ambiguous-`, the source span (`start`, `end`) and a `detail` object. The reading does not change. Codes include `ambiguous-digit-groups` (`2 3` is read as `23`), `ambiguous-letter-run` (`eps` is read as `e·p·s`), `ambiguous-denominator` (`1/2x` is read as `1/(2x)`), `ambiguous-exponent-end` (`x^2y` is read as `x^2·y`), `ambiguous-implicit-subscript` (`x2` is read as `x_2`), `ambiguous-function-argument` (`sin x y` is read as `sin(x·y)`), `ambiguous-constant-name` (`e = 1.6e-19`), `ambiguous-log-base` (`log(x, 2)`) and `ambiguous-sign` (`x = ±1`). For example, `ce.parse('y = 2 3', { strict: false, diagnostics: true }).parseDiagnostics` is `[{ code: "ambiguous-digit-groups", start: 4, end: 7, detail: { digits: "23" } }]`. In strict mode the array is empty. **Default:** `false` |
 | `onAmbiguity` | `"report"` keeps the reading and reports the diagnostic when `diagnostics` is `true`. `"error"` replaces the smallest expression that holds the source span of each `ambiguous-*` diagnostic by an `Error` node whose code is the diagnostic code and whose argument is the source text: `ce.parse('y = 2 3', { strict: false, onAmbiguity: 'error' }).json` is `["Equal", "y", ["Error", "'ambiguous-digit-groups'", ["LatexString", "'2 3'"]]]`. It works without `diagnostics: true`. In strict mode the option has no effect. **Default:** `"report"` |
+| `bareLogBase` | The base of a `\log` with no subscript: `10` reads `\log x` as `["Log", "x"]`, the common logarithm; `"e"` reads it as `["Ln", "x"]`, as `\ln x`. A subscript gives the base in both cases (`\log_2 x`). `ce.parse('\\log x', { bareLogBase: "e" }).json` is `["Ln", "x"]`. A host that parses the LaTeX it stores again passes the same value to the serialize option `bareLogBase`: with `"e"`, `ce.box(["Log", "x"]).toLatex({ bareLogBase: "e" })` is `\log_{10}(x)`, which reads back as `["Log", "x"]`, and `["Ln", "x"]` is written `\ln(x)`. **Default:** `10` |
 
 ```js
 ce.parse('x + 0.5', { parseNumbers: "rational" }).print();
@@ -1154,7 +1214,8 @@ must be surrounded by curly brackets.
 | `positiveInfinity` | The LaTeX string used to represent positive infinity. Default is `"\infty"` $ \infty $. |
 | `negativeInfinity` | The LaTeX string used to represent negative infinity. Default is `"-\infty"` $ -\infty $. |
 | `imaginaryUnit` | The LaTeX string used to represent the imaginary unit symbol, in complex numbers too. Default is `"\imaginaryI"` $ \imaginaryI $ |
-| `exponentialE` | The LaTeX string used to represent `ExponentialE` and the base of `Exp`. With `exponentialE: "e"`, `["Exp", "x"]` is written `e^{x}`. Default is `"\exponentialE"` $ \exponentialE $ |
+| `bareLogBase` | The base of a `\log` with no subscript in the LaTeX that is written, the counterpart of the parse option. With `"e"`, `["Log", "x"]` is written `\log_{10}(x)`; `["Ln", "x"]` is written `\ln(x)` with either value. **Default:** `10` |
+| `exponentialE` | The LaTeX string used to represent `ExponentialE` and the base of `Exp`. With `exponentialE: "e"`, `["Exp", "x"]` is written `e^{x}`. The round trip holds after canonicalization: a non-canonical parse reads `\exponentialE^{x+1}` as `["Power", "ExponentialE", ...]`, and `\exp(x+1)` as `["Exp", ...]`. Default is `"\exponentialE"` $ \exponentialE $ |
 | `notANumber` | The LaTeX string to represent the number NaN. Default value is `"\operatorname{NaN}"` $ \operatorname{NaN} $. |
 | `prettify` | If `true`, the output will be formatted to be more human-readable. Default is `false`. |
 | `invisibleMultiply` | A LaTeX string to use as an invisible multiply operator between expressions. Use `"\cdot"` to use a $ \cdot $. Default is `""`. |
@@ -1173,7 +1234,9 @@ console.log(parse("3\\frac{1}{4}").toLatex({
 ### Customizing the Serialization Style
 
 In addition, the keys `applyFunctionStyle`, `groupStyle`, `powerStyle`, 
-`rootStyle`, `fractionStyle`, `logicStyle` and `numericSetStyle` 
+`rootStyle`, `fractionStyle`, `logicStyle`, `numericSetStyle`,
+`absoluteValueStyle`, `differentialSpaceStyle`, `openIntervalStyle`,
+`inequalityStyle`, `emptySetStyle` and `impliesStyle`
 can be used to customize the serialization of specific types of expressions.
 
 
@@ -1358,6 +1421,88 @@ console.log(parse("x \\in \\Z").toLatex({
 | `"regular"`     |     |     |
 | `"interval"`    |     |     |
 | `"set-builder"` |     |     |
+
+#### Absolute Value
+
+**To customize the bars of an absolute value**, use the `absoluteValueStyle`
+style option handler.
+
+```live
+console.log(parse("|-x|").toLatex({
+  absoluteValueStyle: () => "lvert"
+}));
+```
+
+| Value                    |                   |
+| :----------------------- | :---------------- |
+| `"left-right"` (default) | `\left\|-x\right\|` |
+| `"lvert"`                | `\lvert-x\rvert`    |
+| `"bar"`                  | `\|-x\|`            |
+
+With `"bar"`, an absolute value whose body holds a bar of its own (a nested
+absolute value) is written with `\left|{…}\right|`, so that it reads back as
+written: `\left|{|x||y|}\right|`.
+
+#### Differential
+
+**To remove the thin space before the differential of an integral**, use the
+`differentialSpaceStyle` style option handler.
+
+```live
+console.log(parse("\\int \\sin x\\,dx").toLatex({
+  differentialSpaceStyle: () => "none"
+}));
+```
+
+| Value                    |                                     |
+| :----------------------- | :---------------------------------- |
+| `"thin-space"` (default) | `\int\!\sin(x)\, \differentialD x` |
+| `"none"`                 | `\int\!\sin(x) \differentialD x`    |
+
+#### Open Interval
+
+**To write an open interval with reversed brackets** (the ISO 80000-2
+notation), use the `openIntervalStyle` style option handler.
+
+```live
+console.log(parse("x \\in (a, b)").toLatex({
+  openIntervalStyle: () => "reversed-brackets"
+}));
+```
+
+| Value                     |                           |
+| :------------------------ | :------------------------ |
+| `"parentheses"` (default) | `x\in\lparen a, b\rparen` |
+| `"reversed-brackets"`     | `x\in\rbrack a, b\lbrack` |
+
+A half-open interval keeps a parenthesis with either value: `(a, b]` is
+written `\lparen a, b\rbrack`. The forms `\rbrack a, b\lbrack` and `]a, b[`
+are read as an open interval. The half-open forms `]a, b]` and `[a, b[` are not
+read as intervals: they would be confused with a list.
+
+#### Inequality, Empty Set and Implication
+
+The `inequalityStyle`, `emptySetStyle` and `impliesStyle` style option
+handlers choose the command of `LessEqual` and `GreaterEqual`, of `EmptySet`
+and of `Implies`.
+
+```live
+console.log(parse("x \\le y").toLatex({
+  inequalityStyle: () => "leqslant"
+}));
+console.log(parse("A \\cap B = \\emptyset").toLatex({
+  emptySetStyle: () => "varnothing"
+}));
+console.log(parse("p \\implies q").toLatex({
+  impliesStyle: () => "Rightarrow"
+}));
+```
+
+| Option            | Default                 | Other                       |
+| :---------------- | :---------------------- | :-------------------------- |
+| `inequalityStyle` | `"le"`: `x\le y`        | `"leqslant"`: `x\leqslant y` |
+| `emptySetStyle`   | `"emptyset"`: `\emptyset` | `"varnothing"`: `\varnothing` |
+| `impliesStyle`    | `"implies"`: `p\implies q` | `"Rightarrow"`: `p\Rightarrow q` |
 
 ## Customizing the LaTeX Dictionary
 
@@ -2051,7 +2196,7 @@ operator used as a value, such as the `Sin` in `["Map", "xs", "Sin"]`.
 
 The reason is that most entries describe a notation that needs operands. With
 no operands, the entry for `Factorial` gives `!` and the entry for `Abs` gives
-`\vert\vert`, and these do not read back as the symbol. So the default is the
+`\left|\right|`, and these do not read back as the symbol. So the default is the
 spelling that always reads back: `\mathrm{Name}`.
 
 ```js
@@ -2109,7 +2254,7 @@ the entries apply to all of them.
 ```js
 ce.declare("Sq", "(number) -> number");
 ce.box(["Sq", 3]).latex;
-// ➔ \mathrm{Sq}(3)
+// ➔ \operatorname{Sq}(3)
 
 ce.latexSyntax.addEntries([
   { name: "Sq", kind: "function", latexTrigger: "\\operatorname{sq}" },

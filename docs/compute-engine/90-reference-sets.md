@@ -118,7 +118,7 @@ New sets can be defined using one of the following operators.
 | Function              | Operation                                           |                                                                                                                                                                                                                     |
 | :-------------------- | :-------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `CartesianProduct`    | $$ \operatorname{A} \times \operatorname{B} $$    | A.k.a the product set, the set direct product or cross product. [Q173740](https://www.wikidata.org/wiki/Q173740)                                                                                                    |
-| `Complement`          | $$ \operatorname{A}^\complement $$                | The set of elements that are not in $$ \operatorname{A} $$. If $$\operatorname{A}$$ is a numeric type, the universe is assumed to be the set of all numbers. [Q242767](https://www.wikidata.org/wiki/Q242767) |
+| `Complement`          | $$ \operatorname{A}^\complement $$                | The set of elements that are not in $$ \operatorname{A} $$. If $$\operatorname{A}$$ is a numeric type, the universe is assumed to be the set of all numbers. `A^c`, `A^{c}` and `\overline{A}` also read as `Complement(A)` when `A` is a set (a symbol declared as a set, a number set, or a set expression); otherwise they are a power and a conjugate. [Q242767](https://www.wikidata.org/wiki/Q242767) |
 | `Intersection`        | $$ \operatorname{A} \cap \operatorname{B} $$      | The set of elements that are in $$\operatorname{A}$$ and in $$\operatorname{B}$$ [Q185837](https://www.wikidata.org/wiki/Q185837)                                                                               |
 | `Union`               | $$ \operatorname{A} \cup \operatorname{B} $$      | The set of elements that are in $$\operatorname{A}$$ or in $$\operatorname{B}$$ [Q173740](https://www.wikidata.org/wiki/Q173740)                                                                                |
 | `Set`                 | $$\lbrace 1, 2, 3 \rbrace $$                      | Set builder notation                                                                                                                                                                                                |
@@ -239,6 +239,125 @@ ce.parse("\\Z_n").type;            // ➔ set<value>
 With a symbolic, zero or negative modulus, or a base other than `Integers`,
 the quotient ring stays symbolic, with no count and no membership test.
 
+## Matrix Spaces
+
+`MatrixSpace(F, m, n)` is the set of the matrices with `m` rows and `n`
+columns whose entries are elements of the number set `F` (`RealNumbers`,
+`ComplexNumbers`, `Integers`, `RationalNumbers`, …). A dimension is a positive
+integer or a symbol; a zero, negative or non-integer dimension is an
+`incompatible-type` error.
+
+In LaTeX it is a number set with the superscript `m \times n`. The dimensions
+are kept as written, and the `\times` is written back:
+
+```js
+ce.parse("\\mathbb{R}^{2\\times 3}");
+// ➔ ["MatrixSpace", "RealNumbers", 2, 3]
+
+ce.parse("\\R^{m\\times n}");
+// ➔ ["MatrixSpace", "RealNumbers", "m", "n"]
+
+ce.box(["MatrixSpace", "ComplexNumbers", 2, 2]).latex;
+// ➔ "\mathbb{C}^{2\times 2}"
+
+ce.parse("\\mathbb{R}^{2\\times 3}").type;
+// ➔ set<matrix<real^(2x3)>>
+```
+
+Only one `\times` between the two dimensions gives a matrix space. A single
+dimension gives a vector space (see [Vector Spaces](#vector-spaces)):
+`\mathbb{R}^{n}` is `["VectorSpace", "RealNumbers", "n"]`.
+
+`Element` decides the membership of a matrix from its shape and its entries.
+A symbol is decided from its declared type when the type settles the answer;
+with a symbolic dimension, only a matrix that cannot be a member gives `False`:
+
+```js
+ce.parse("\\begin{pmatrix}1 & 2\\\\ 3 & 4\\end{pmatrix} \\in \\mathbb{R}^{2\\times 2}").evaluate();
+// ➔ True
+
+ce.parse("\\begin{pmatrix}1 & 2 & 3\\\\ 4 & 5 & 6\\end{pmatrix} \\in \\mathbb{R}^{2\\times 2}").evaluate();
+// ➔ False
+
+ce.parse("\\begin{pmatrix}1 & i\\\\ 3 & 4\\end{pmatrix} \\in \\mathbb{R}^{2\\times 2}").evaluate();
+// ➔ False
+
+ce.declare("A", "matrix<real^2x2>");
+ce.parse("A \\in \\mathbb{R}^{2\\times 2}").evaluate();
+// ➔ True
+```
+
+`MatrixSpace` has no evaluate handler and does not compile.
+
+## Vector Spaces
+
+`VectorSpace(F, n)` is the set of the vectors of `n` entries that are elements
+of the number set `F`. A dimension is a positive integer or a symbol; a zero,
+negative or non-integer dimension is an `incompatible-type` error.
+
+In LaTeX it is a number set with the dimension as a superscript. The exponent
+is a positive integer, a symbol, or a sum, a difference or a product of those:
+
+```js
+ce.parse("\\mathbb{R}^3");
+// ➔ ["VectorSpace", "RealNumbers", 3]
+
+ce.parse("\\R^n");
+// ➔ ["VectorSpace", "RealNumbers", "n"]
+
+ce.parse("\\mathbb{C}^{n+1}");
+// ➔ ["VectorSpace", "ComplexNumbers", ["Add", "n", 1]]
+
+ce.box(["VectorSpace", "RealNumbers", "n"]).latex;
+// ➔ "\mathbb{R}^{n}"
+
+ce.parse("\\mathbb{R}^3").type;
+// ➔ set<tuple<real, real, real> | vector<real^3>>
+
+ce.parse("\\R^n").type;
+// ➔ set<tuple | vector<real>>
+```
+
+`\mathbb{R}^1` is `RealNumbers`. A dimension that would read back as something
+else is written as a call: `1`, `c`, a constant such as `e` or `i`, and an
+operation other than a sum, a difference, a product or a power
+(`\operatorname{VectorSpace}(\mathbb{R}, \binom{n}{2})`).
+
+The other superscripts of a set keep their reading: `\mathbb{R}^+` is
+`PositiveNumbers`, `\mathbb{Z}^*` is `["Superstar", "Integers"]`, `\R^c` is
+the complement of `RealNumbers`, and `\mathbb{R}^{2\times 3}` is a matrix
+space.
+
+`Element` decides the membership of a list or a tuple from its length and its
+entries. A tuple is a point: `(1, 2)` is an element of `\mathbb{R}^2`, as the
+list `[1, 2]` is. A matrix with one column or one row of `n` entries (a column
+vector) is not decided; another matrix is not an element. A symbol is decided from its declared type (a `vector` or a `tuple`)
+when the type settles the answer; with a symbolic dimension, only a value that
+cannot be a member gives `False`:
+
+```js
+ce.parse("[1, 2, 3] \\in \\mathbb{R}^3").evaluate();
+// ➔ True
+
+ce.parse("(1, 2) \\in \\mathbb{R}^2").evaluate();
+// ➔ True
+
+ce.parse("[1, 2, 3] \\in \\mathbb{R}^2").evaluate();
+// ➔ False
+
+ce.parse("[1, i] \\in \\mathbb{R}^2").evaluate();
+// ➔ False
+
+ce.parse("\\begin{pmatrix}1\\\\ 2\\end{pmatrix} \\in \\mathbb{R}^2").evaluate();
+// ➔ ["Element", ["List", ["List", 1], ["List", 2]], ["VectorSpace", "RealNumbers", 2]]
+
+ce.declare("v", "vector<real^3>");
+ce.parse("v \\in \\mathbb{R}^3").evaluate();
+// ➔ True
+```
+
+`VectorSpace` has no evaluate handler and does not compile.
+
 ## Relations
 
 To check the membership of an element in a set or the relationship between two sets using the following operators.
@@ -251,9 +370,9 @@ To check the membership of an element in a set or the relationship between two s
 | `NotElement`    | $$ x \not\in \operatorname{A} $$                                                                                                                                        | `x \not\in \operatorname{A}`                                                                               |
 | `NotSubset`     | $$ \operatorname{A} \nsubset \operatorname{B} $$                                                                                                                                       | `\operatorname{A} \nsubset \operatorname{B}`                                                                              |
 | `NotSuperset`   | $$ \operatorname{A} \nsupset \operatorname{B} $$                                                                                                                                       | `\operatorname{A} \nsupset \operatorname{B}`                                                                              |
-| `Subset`        | $$ \operatorname{A} \subset \operatorname{B} $$ <br/> $$ \operatorname{A} \subsetneq \operatorname{B} $$ <br/> $$ \operatorname{A} \varsubsetneqq \operatorname{B} $$ | `\operatorname{A} \subset \operatorname{B}` <br/> `\operatorname{A} \subsetneq \operatorname{B}` <br/> `\operatorname{A} \varsubsetneqq \operatorname{B}` |
+| `Subset`        | $$ \operatorname{A} \subset \operatorname{B} $$ <br/> $$ \operatorname{A} \subsetneq \operatorname{B} $$ <br/> $$ \operatorname{A} \varsubsetneqq \operatorname{B} $$ | `\operatorname{A} \subset \operatorname{B}` <br/> `\operatorname{A} \subsetneq \operatorname{B}` <br/> `\operatorname{A} \varsubsetneqq \operatorname{B}` <br/> `\subsetneqq`, `\varsubsetneq` |
 | `SubsetEqual`   | $$ \operatorname{A} \subseteq \operatorname{B} $$                                                                                                                       | `\operatorname{A} \subseteq \operatorname{B}`                                                              |
-| `Superset`      | $$ \operatorname{A} \supset \operatorname{B} $$<br/> $$ \operatorname{A} \supsetneq \operatorname{B} $$<br/>$$ \operatorname{A} \varsupsetneq \operatorname{B} $$     | `\operatorname{A} \supset \operatorname{B}`<br/> `\operatorname{A} \supsetneq \operatorname{B}`<br/>`\operatorname{A} \varsupsetneq \operatorname{B}` |
+| `Superset`      | $$ \operatorname{A} \supset \operatorname{B} $$<br/> $$ \operatorname{A} \supsetneq \operatorname{B} $$<br/>$$ \operatorname{A} \varsupsetneq \operatorname{B} $$     | `\operatorname{A} \supset \operatorname{B}`<br/> `\operatorname{A} \supsetneq \operatorname{B}`<br/>`\operatorname{A} \varsupsetneq \operatorname{B}` <br/> `\supsetneqq`, `\varsupsetneqq` |
 | `SupersetEqual` | $$ \operatorname{A} \supseteq \operatorname{B} $$                                                                                                                       | `\operatorname{A} \supseteq \operatorname{B}`                                                              |
 
 </div>

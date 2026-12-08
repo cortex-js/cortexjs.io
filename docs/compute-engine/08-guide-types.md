@@ -872,9 +872,8 @@ with a list selects a clause for each element.
 An operator defined with a JavaScript `evaluate` handler follows the same
 rule: its handler is called once per element at each parameter that the
 signature declares `broadcastable<T>`, and receives the argument whole at
-every other parameter. The `broadcastable: true` flag of a definition is
-deprecated: it maps every parameter, and the engine warns once for each
-operator that sets it.
+every other parameter. A definition that gives the key `broadcastable`
+throws an error: the signature alone says which parameters map.
 
 Note that a bare undeclared symbol does **not** type as broadcastable: in
 `2x`, the symbol `x` is inferred to be a number by the arithmetic itself.
@@ -1523,7 +1522,7 @@ ce.assign("g", ce.box(["Function", ["h", "n"], "n"]));
 
 // Refused: `g` calls `h`, and the new body of `h` draws from the random stream.
 ce.assign("h", ce.box(["Function", ["Add", ["Random"], "n"], "n"]));
-// ➔ throws: Operator Definition "g": the body infers the effects `random`,
+// ➔ throws: Operator Definition `g`: the body infers the effects `random`,
 //   which the declared effects `pure` do not cover
 ce.box(["g", 2]).evaluate().print();
 // ➔ 4
@@ -2093,7 +2092,7 @@ type annotation naming a type variable is an unknown-type error:
 
 ```plaintext
 function f<T>(x: T) -> T { let y: T = x; y }
-// ➔ Unknown type "T"
+// ➔ Unknown type `T`
 ```
 
 **The result is a trusted ascription.** Nothing verifies that the body
@@ -3001,8 +3000,8 @@ ce.box("P").evaluate();
 
 ce.declare("s", "string");
 ce.assign("s", ce.parse("a + 1"));
-// ➔ throws: The value "a + 1" of type "real" is not compatible with the
-//   type "string"
+// ➔ throws: The value `a + 1` of type `integer` is not compatible with the
+//   type `string`
 ```
 
 Compiled code does not test the value: it reads the symbol as a value of its
@@ -3390,7 +3389,7 @@ ce.type("value").matches("gf8");      // ➔ false
 ```js
 ce.declare("t", "gf8");
 ce.assign("t", 2);
-// ➔ throws: The value "2" of type "2" is not compatible with the type "gf8"
+// ➔ throws: The value `2` of type `2` is not compatible with the type `gf8`
 ce.type("gf8 | integer").matches("number"); // ➔ false
 ```
 
@@ -3406,8 +3405,8 @@ ce.box(["Quantity", 2, "m"]).type;            // ➔ quantity
 ce.type("measurement").matches("real");       // ➔ false
 ce.declare("s", "real");
 ce.assign("s", ce.box(["Measurement", 2, 0.1]));
-// ➔ throws: The value "2.00 ± 0.10" of type "measurement" is not compatible
-//   with the type "real"
+// ➔ throws: The value `2.00 ± 0.10` of type `measurement` is not compatible
+//   with the type `real`
 ```
 
 The library kinds differ in where their values are accepted:

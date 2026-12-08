@@ -297,6 +297,19 @@ working precision, so `["Add", ["N", "Pi", 30], 1]` evaluates to
 [`N`](/compute-engine/reference/core/#n) describes the precision and accuracy
 goals `["N", expr, ["List", p, a]]`.
 
+Near a positive or negative zero, real `Digamma` uses extra working digits
+to recover precision lost when subtracting nearly equal values. For negative
+arguments, it estimates that loss from the two terms of the reflection formula.
+For an exact rational argument it recomputes the quotient at the higher
+precision. If the precision limit is reached before the requested digits
+can be resolved, the call stays unevaluated.
+
+A special function of a complex argument (`Digamma`, `Gamma`, `Zeta`,
+`HurwitzZeta`) is computed in machine floating point. Its value has about 16
+correct digits at every precision, and so does an expression that uses it:
+with `ce.precision = 50`, `Digamma(2 + i) + π` displays 50 digits in its real
+part, of which about 16 are correct.
+
 :::info[Each engine has its own precision]
 The precision of an engine applies to the computations of that engine only.
 Engines with different precisions can be used in the same program:
