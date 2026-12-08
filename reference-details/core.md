@@ -124,7 +124,7 @@ The name of a library function is also a function value:
 A function that is not bound to a name is an **anonymous function**. It is
 often the argument of another function: `map(x => 2 * x, xs)`, or with a
 wildcard, `map(_ * 2, xs)`. See
-[Anonymous functions](/control-flow/#anonymous-functions).
+[Function literals](/operators/#anonymous-functions).
 
 ### Evaluating a function literal
 
