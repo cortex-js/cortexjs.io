@@ -534,7 +534,11 @@ For a function literal, `R` is the type of the body, with each parameter
 typed as `T`:
 
 ```epsil
-f(x: broadcastable<integer>, y: broadcastable<integer>, z: broadcastable<integer>) = (-y, z, x)
+f(
+  x: broadcastable<integer>,
+  y: broadcastable<integer>,
+  z: broadcastable<integer>
+) = (-y, z, x)
 type(f([1, 2], [3, 4], [5, 6]))
 // ➔ TypeFrom("list<tuple<integer, integer, integer>>")
 ```
