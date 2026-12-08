@@ -637,7 +637,7 @@ dirichletL(1009, 2, 2)
 - argument 1 — The divisor; 0 divides only 0. Sample: `3`.
 - argument 2 — The integer to test for divisibility. Sample: `12`.
 
-`divides(a, b)` returns `True` if `a` divides `b` (i.e. `b` is an integer multiple of `a`), corresponding to the notation `a ∣ b`. Both operands are integers; a symbolic operand keeps the relation unevaluated.
+`divides(a, b)` returns `True` if `a` divides `b` (i.e. `b` is an integer multiple of `a`), corresponding to the notation `a ∣ b`. Both operands are integers. A symbolic operand keeps the relation unevaluated, unless the form of `b` shows a multiple of `a`: `divides(a, a·b)` is `True` for integers `a` and `b`.
 
 ```epsil
 divides(3, 12)
@@ -888,22 +888,26 @@ See also: [Eulerian number](https://en.wikipedia.org/wiki/Eulerian_number).
 
 ### extendedGCD
 
-`(broadcastable<integer>, broadcastable<integer>, broadcastable<integer>*) -> tuple`
+`(broadcastable<integer>, broadcastable<integer>*) -> tuple`
 
-- argument 1 — The first integer; its Bézout coefficient is the second entry of the result. Sample: `12`.
-- argument 2 — The second integer; its Bézout coefficient is the third entry of the result. Sample: `18`.
-- arguments 3, … — A further integer; its Bézout coefficient follows those of the integers before it. Sample: `27`.
+- argument 1 — The first integer; its Bézout coefficient is the first entry of the coefficient list. Sample: `12`.
+- arguments 2, … — A further integer; its Bézout coefficient follows those of the integers before it in the coefficient list. Sample: `18`.
 
-Return the extended GCD of `a` and `b` as a tuple `(g, x, y)` where `g = gcd(a, b)` is non-negative and `a·x + b·y = g` (Bézout coefficients). With more operands, `ExtendedGCD(a₁, …, aₙ)` is the tuple `(g, x₁, …, xₙ)` with `g = gcd(a₁, …, aₙ)` and `Σ aᵢ·xᵢ = g`.
+Return the extended GCD of integers `a₁, …, aₙ` as a tuple `(g, [x₁, …, xₙ])`: `g = gcd(a₁, …, aₙ)` is non-negative and the list holds the Bézout coefficients, with `Σ aᵢ·xᵢ = g`. For one integer the result is `(|a|, [sign a])`, and `(0, [0])` for zero.
 
 ```epsil
 extendedGCD(12, 18)
-// ➔ (6, -1, 1)
+// ➔ (6, [-1,1])
 ```
 
 ```epsil
 extendedGCD(12, 18, 27)
-// ➔ (3, 4, -4, 1)
+// ➔ (3, [4,-4,1])
+```
+
+```epsil
+extendedGCD(-12)
+// ➔ (12, [-1])
 ```
 
 240 · (-9) + 46 · 47 is 2, the GCD of 240 and 46:
@@ -1639,7 +1643,7 @@ See also: [Lucas number](https://en.wikipedia.org/wiki/Lucas_number).
 
 `(a: number, variable: any) -> expression`
 
-- `a` — The algebraic number, a polynomial in one generator (a radical of a rational, `i`, the golden ratio or a `PolynomialRoot`); another value stays unevaluated. Sample: `sqrt(2)`.
+- `a` — The algebraic number: a polynomial in one generator (a radical of a rational, `i`, the golden ratio or a `PolynomialRoot`), or a sum, product, quotient or rational power of such numbers; another value stays unevaluated. Sample: `sqrt(2)`.
 - `variable` — The variable of the polynomial. Sample: `x`.
 
 The minimal polynomial of the algebraic number a in x: primitive over ℤ, positive leading coefficient.
@@ -1652,6 +1656,11 @@ minimalPolynomial(sqrt(2), x)
 ```epsil
 minimalPolynomial(1 + root(2, 3), x)
 // ➔ x^3 - 3x^2 + 3x - 3
+```
+
+```epsil
+minimalPolynomial(sqrt(2) + sqrt(3), x)
+// ➔ x^4 - 10x^2 + 1
 ```
 
 `minimalPolynomial(a, x)` is the minimal polynomial of the algebraic number

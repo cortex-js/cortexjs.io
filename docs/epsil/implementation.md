@@ -308,7 +308,35 @@ When the budget expires the program stops: `result.value` is the
 See [Evaluation](/evaluation/#interruptibility) for the rest of the
 cancellation model. The option `timeLimitMs` does the same without the span:
 `executeEpsil(ce, source, { timeLimitMs: 500 })`. It bounds the whole run,
-beside `statementTimeLimitMs`, which bounds each statement.
+beside `statementTimeLimitMs`, which bounds each statement. The option
+`allocationLimit` bounds the number of elements that the collections made
+during the run may have in total; over it, the run ends the same way, with
+`Error(message, "allocation-limit")`.
+
+A host that runs a program it did not write (an answer check, a tool of an
+assistant) can keep the writes of the run in a scope of its own with the
+option `containWrites`. The program reads the names of the scopes around it,
+and a write to them is refused:
+
+```ts
+ce.pushScope();
+const result = executeEpsil(ce, source, { containWrites: true });
+ce.popScope();
+```
+
+With `let x = 1` in the global scope, `x = 3`, `x += 1` and
+`Evaluate(Parse("x := 3"))` each give the error value
+`["Error", ["ErrorCode", "write-outside-run", "x"]]` and change nothing, also
+when the write is in a function of an outer scope that the program calls. With
+`let L = [1, 2, 3]`, `L[1] = 9` is refused the same way. A closure made before
+the run that changes a local it keeps (a counter) is refused when the run calls
+it. A
+`type`, `protocol` or conformance statement is refused too, because it changes
+the types of the whole engine, and so is a store into a cell of an array or a
+field of an object that existed before the run (the payload is `array` or
+`object`). The program can declare its own names (`let x = 3` shadows the outer
+`x`) and change the arrays and objects that it makes. The option requires the
+`interpret` mode: with `compile` or `compile-only` it throws an `Error`.
 
 ### What a run reports
 
@@ -1421,7 +1449,7 @@ const c = 6.28
 A **named literal function-type annotation binds the initializer's
 parameters** (the "lambda lift" — see
 [Declarations](/declarations/#function-type-annotations-bind-their-parameter-names)):
-before lowering, the parser wraps a non-lambda initializer in a `Function`
+before lowering, the parser wraps an initializer that is not a function literal in a `Function`
 whose parameters come from the annotation, so the declared value is exactly
 what the explicit `=>` spelling produces:
 
@@ -1659,7 +1687,7 @@ gives `{"str": "oo"}`, and `f(-oo) = …` gives `{"str": "-oo"}`. The `Infinity`
 spelling is normalized to `oo` on the way in — `f(Infinity) = …` also lowers to
 `{"str": "oo"}` — so the two spellings produce the same clause.
 
-### Anonymous functions
+### Function literals
 
 ```epsil
 x => x + 1
@@ -1689,7 +1717,7 @@ f = x => x + 1
 ["Assign", "f", ["Function", ["Add", "x", 1], "x"]]
 ```
 
-A zero-parameter lambda is a `Function` with only a body:
+A zero-parameter function literal is a `Function` with only a body:
 
 ```epsil
 () => 42
@@ -2002,9 +2030,9 @@ for x in a in b { x }
 
 `break` and `continue` lower to the engine's `Break()` / `Continue()`
 primitives, and serialize back in that call form. The rule that a `break` may
-not cross a function or lambda boundary is not a style choice: the engine's
+not cross a function or function literal boundary is not a style choice: the engine's
 `Block` short-circuits on `Break`/`Continue` structurally, so a `Break`
-returned out of a lambda body would otherwise transfer control to whatever loop
+returned out of a function literal body would otherwise transfer control to whatever loop
 happened to be running. The engine's `Break(v)` — which makes the loop evaluate
 to `v` — has no Epsil spelling yet.
 

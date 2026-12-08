@@ -1421,7 +1421,7 @@ standardDeviation(normalDistribution(mu, sigma))
 // ➔ sigma
 ```
 
-<MathJson name="StandardDeviation">
+<MathJson name="StandardDeviation" latex={["stddev"]}>
 
 `["StandardDeviation", collection]`, `["StandardDeviation", distribution]`.
 

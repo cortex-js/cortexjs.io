@@ -247,7 +247,7 @@ such as a list, a tuple, a range or a string.
 
 Many operations take a function: a predicate for `filter`, `any` or
 `countIf`, a key for `sort` or `groupBy`, a reducer for `reduce`. You can
-write it as an anonymous function, `x => x > 5`, or as an expression with the
+write it as a function literal, `x => x > 5`, or as an expression with the
 placeholder `_`, `_ > 5`:
 
 ```epsil
@@ -2736,6 +2736,30 @@ map((x: integer) => x > 0, [1, Missing])
 
 </MathJson>
 
+### matrixSpace
+
+MathJSON `MatrixSpace` · `(set<number>, integer<1..>, integer<1..>) -> set`
+
+- argument 1 — The set of the entries. Sample: `realNumbers`.
+- argument 2 — The number of rows. Sample: `2`.
+- argument 3 — The number of columns. Sample: `3`.
+
+The set of the matrices with `m` rows and `n` columns whose entries are elements of a number set.
+
+`matrixSpace(realNumbers, m, n)` is ℝ^&#123;m×n&#125;, written `\mathbb{R}^{m\times n}`.
+
+A dimension is a positive integer or a symbol. `Element(A, matrixSpace(F, m, n))` is `True` for a matrix of that shape whose entries are in `F`, and `False` for a matrix of another shape, or with an entry that is not in `F`. A symbol is decided from its type when the type settles the answer.
+
+```epsil
+matrixSpace(realNumbers, 2, 3)
+// ➔ MatrixSpace(realNumbers, 2, 3)
+```
+
+```epsil
+Element([[1, 2], [3, 4]], matrixSpace(realNumbers, 2, 2))
+// ➔ true
+```
+
 ### maxBy
 
 `(xs: collection<T>, key: (T) any -> unknown) -> value where T`
@@ -3721,17 +3745,20 @@ take(repeat(7), 3) == take(cycle([7]), 3)
 
 ### replaceAt
 
-`((xs: indexed_collection<T>, index: integer, element: T) -> list<T> where T: any) & ((xs: indexed_collection<any>, index: integer, integer, any+) -> list<any>)`
+`((xs: indexed_collection<T>, index: integer, element: T) -> list<T> where T: any) & ((xs: indexed_collection<any>, index: integer, integer, any+) -> list<any>) & ((xs: dictionary<any>, key: string, element: any) -> dictionary<any>)`
 
-- `xs` — The collection; a string gives a list of its characters. Sample: `[1, 2, 3]`.
+- `xs` — The collection; a string gives a list of its characters. A dictionary or a record gives a dictionary. Sample: `[1, 2, 3]`.
 - `index` — The 1-based position of the element to replace; a negative index counts from the end. With more positions, the position in the outermost level. Sample: `2`.
 - `element` — The new element. Sample: `20`.
+- `key` — The key of the entry to write in a dictionary or a record; an entry is added when there is none. Sample: `"b"`.
 
 Return a copy of the indexed collection with the element at the 1-based `index` replaced by `element`.
 
 A negative index counts from the end. An out-of-range, zero, or non-integer index leaves the expression unevaluated.
 
 With more than one position, as `At` takes them, the last operand is the value, and each position selects one level of a nested collection (e.g., a matrix).
+
+On a dictionary or a record, `replaceAt(d, key, value)` returns a copy with the entry `key -> value`: the entry is added when `d` has no entry of the string `key`, and its value is replaced otherwise; `d` does not change.
 
 ```epsil
 replaceAt([1, 2, 3], 2, 20)
@@ -3741,6 +3768,11 @@ replaceAt([1, 2, 3], 2, 20)
 ```epsil
 replaceAt([[1, 2], [3, 4]], 2, 1, 9)
 // ➔ [[1,2],[9,4]]
+```
+
+```epsil
+replaceAt({a -> 1}, "b", 2)
+// ➔ {"a" -> 1, "b" -> 2}
 ```
 
 The collection is not changed. An index out of range, or a symbol, at any
@@ -4943,6 +4975,29 @@ The values are in the iteration order of the dictionary, the order of the
 ```
 
 </MathJson>
+
+### vectorSpace
+
+MathJSON `VectorSpace` · `(set<number>, integer<1..>) -> set`
+
+- argument 1 — The set of the entries. Sample: `realNumbers`.
+- argument 2 — The number of entries. Sample: `3`.
+
+The set of the vectors with `n` entries that are elements of a number set.
+
+`vectorSpace(realNumbers, n)` is ℝ^n, written `\mathbb{R}^n`.
+
+The dimension is a positive integer or a symbol. `Element(v, vectorSpace(F, n))` is `True` for a list or a tuple of `n` entries in `F`: the point `(1, 2)` is an element of ℝ^2. It is `False` for another length, a matrix, or an entry that is not in `F`. A symbol is decided from its type when the type settles the answer.
+
+```epsil
+vectorSpace(realNumbers, 3)
+// ➔ VectorSpace(realNumbers, 3)
+```
+
+```epsil
+Element([1, 2, 3], vectorSpace(realNumbers, 3))
+// ➔ true
+```
 
 ### zip
 

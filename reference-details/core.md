@@ -56,10 +56,11 @@ as `(real, integer) -> boolean`.
 
 ### Function literals
 
-A **function literal** is written with `=>`: `x => 2 * x`,
-`(x, y) => 2 * x + y`. Its parameters can have a type, a default value, a
-rest parameter or a tuple pattern: see
-[Anonymous functions](/operators/#anonymous-functions) and
+A **function literal** is a function that is not bound to a name, written
+with `=>`: `x => 2 * x`, `(x, y) => 2 * x + y`. It is often the argument of
+another function, as in `map(x => 2 * x, xs)`. Its parameters can have a
+type, a default value, a rest parameter or a tuple pattern: see
+[Function literals](/operators/#anonymous-functions) and
 [Functions](/control-flow/#functions). The body can be a `do` block, with
 locals, loops and conditionals.
 
@@ -118,13 +119,6 @@ The name of a library function is also a function value:
 [map(sin, [0, pi]), apply(max, 2, 3)]
 // ➔ [[0,0],3]
 ```
-
-### Anonymous functions
-
-A function that is not bound to a name is an **anonymous function**. It is
-often the argument of another function: `map(x => 2 * x, xs)`, or with a
-wildcard, `map(_ * 2, xs)`. See
-[Function literals](/operators/#anonymous-functions).
 
 ### Evaluating a function literal
 

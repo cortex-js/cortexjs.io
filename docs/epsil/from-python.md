@@ -13,7 +13,7 @@ the documentation test suite and its `// ➔` output verified, so nothing here
 can drift from the implementation.
 
 **What carries over.** The shape of a program: sequential statements,
-lexically scoped functions, closures, first-class lambdas, `map`/`filter`, a
+lexically scoped functions, closures, first-class function literals, `map`/`filter`, a
 `for x in collection` loop, the conditional expression `a if c else b`,
 arbitrary-precision integers, `%` with Python's sign convention, negative
 indices, chained comparisons, and `**` for exponentiation.
@@ -83,6 +83,7 @@ let double = x => 2x
 | `xs + ys`, `xs.append(v)` | `join(xs, ys)`, `append(xs, v)` — both return a **new** collection |
 | `xs[2] = 9` | `xs[2] = 9` — a rebinding, `xs = replaceAt(xs, 2, 9)`: another name that holds the old list keeps it |
 | `bytearray(n)`, `array.array("d", xs)` | `arrayFrom(repeat(0, n), "integer<0..255>")`, `arrayFrom(xs, "real")` — an array, whose cells `a[i] = v` changes in place |
+| `d["k"] = 9` | `d["k"] = 9` — a rebinding, `d = replaceAt(d, "k", 9)`: another name that holds the old dictionary keeps it |
 | `d.keys()`, `d.values()` | `keys(d)`, `values(d)` |
 | `dict(zip(ks, vs))` | `dictionaryFrom(zip(ks, vs))` |
 | `collections.Counter(xs)` | `tally(xs)` → a `(values, counts)` pair |
