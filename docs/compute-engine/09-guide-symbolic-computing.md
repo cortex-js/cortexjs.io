@@ -300,6 +300,45 @@ therefore a very strong indication, not a formal proof. This is the only tier
 that can answer from sampling; `isSame()` and `isEqual()` never do.
 :::
 
+**To tell two expressions that differ from two that could not be decided**,
+use `lhs.checkIdentity(rhs)`, for example to check the answer of a reader. It
+gives `{ result: 'identical' }` when `isIdenticallyEqual()` is `true`, and
+`{ result: 'different', at }` when the two expressions have finite values that
+differ at the point `at`, which gives a number to each free variable.
+Otherwise, it gives `{ result: 'undecided' }`.
+
+```live show-line-numbers
+const r = ce.parse('x+1').checkIdentity(ce.parse('x+2'));
+console.log(r.result);          // "different"
+console.log(r.at.x.toString()); // "0"
+console.log(ce.parse('(x+1)^2').checkIdentity(ce.parse('x^2+2x+1')).result);
+```
+
+A point is in the type of each free variable: after `ce.declare('n', 'integer')`,
+`(-1)^{2n}` against `1` is `'undecided'`, since the two are equal for each
+integer. When an assumption names a free variable, no point is used and the
+result is `'identical'` or `'undecided'`.
+
+**The identity is on the domain of the free variables**: the assumptions about
+them and their types. The proof simplifies each side with these facts, so a
+question with a domain, such as "with \\( x > 0 \\), simplify
+\\( \\sqrt{x^2} \\)", can check the answer of a reader.
+
+```live show-line-numbers
+ce.declare('x', 'real');
+ce.assume(ce.parse('x > 0'));
+console.log(ce.parse('\\sqrt{x^2}').isIdenticallyEqual(ce.parse('x')));  // true
+console.log(ce.parse('|x|').checkIdentity(ce.parse('x')).result);        // "identical"
+console.log(ce.parse('\\sqrt{x^2}').isIdenticallyEqual(ce.parse('-x'))); // undefined
+```
+
+A type such as `real<0..>` gives the same result. The domain is used only when
+each free variable is known to be non-negative, because some rules of
+`simplify()` are wrong at a negative number: with \\( x \\ne 0 \\),
+\\( x > -1/2 \\) or \\( x > y \\), the result stays `undefined`. A form that
+`simplify()` does not reduce stays undecided too: with \\( x > 0 \\),
+\\( \\sqrt{x^2}+1 \\) against \\( x+1 \\) is `undefined`.
+
 
 ### Smart Comparison: `is()`
 
@@ -335,10 +374,11 @@ that require evaluation, such as `\sin(\pi)`.
 | `lhs.is(rhs)`                            | Smart check: structural first, then numeric evaluation fallback for constant expressions (within `engine.tolerance`). For literal numbers, same as `isSame()`. |
 | `lhs.isEqual(rhs)`                       | Arithmetic equality (evaluation, then an exact compare of the values, with no tolerance). May return `undefined`. |
 | `lhs.isIdenticallyEqual(rhs)`            | Identity in all free variables (expansion, simplification, sampling). May return `undefined`. |
+| `lhs.checkIdentity(rhs)`                 | Identity in all free variables, with a point at which two different expressions have different values: `'identical'`, `'different'` or `'undecided'`. |
 | `lhs.match(rhs) !== null`                | Pattern match                          |
 | `ce.expr(["Equal", lhs, rhs]).evaluate()` | Synonym for `lhs.isEqual(rhs)`                |
 | `ce.expr(["IdenticallyEqual", lhs, rhs]).evaluate()` | Synonym for `lhs.isIdenticallyEqual(rhs)` |
-| `ce.expr(["IsSame", lhs, rhs]).evaluate()` | Synonym for `lhs.isSame(rhs)`, comparing the operands as written (they are not canonicalized) |
+| `ce.expr(["IsSame", lhs, rhs]).evaluate()` | Synonym for `lhs.isSame(rhs)`, comparing the operands as written (they are not canonicalized). An operand wrapped in `Evaluate` is compared by its value: `["IsSame", ["Evaluate", ["Add", 1, 1]], 2]` is `True` |
 | `ce.expr(["Same", lhs, rhs]).evaluate()`  | Synonym for `lhs.isSame(rhs)` (Epsil `===`). Always decides. In the body of a function literal or a binder (`Sum`, a loop), a parameter or a binder variable is replaced by its argument first, so `["Any", ["List", 1, 2, 3], ["Function", ["Same", "e", 2], "e"]]` is `True`. |
 
 </div>

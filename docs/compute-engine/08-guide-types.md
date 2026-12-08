@@ -1443,6 +1443,11 @@ ce.assign("fib", ce.box(["Function",
 // ➔ throws: the body writes outside the function ... which requires
 //   declaring the `scope` effect
 
+// The `Assign` operator gives the refusal as an error value.
+ce.box(["Assign", "fib", ["Function",
+  ["Block", ["Assign", "counter", ["Add", "counter", 1]], "n"], "n"]]).evaluate();
+// ➔ Error(ErrorCode("scope-not-declared", "fib"))
+
 // Accepted: `scope` opts in.
 ce.declare("bump", { type: "(number) scope -> number" });
 ce.assign("bump", ce.box(["Function",
@@ -2584,7 +2589,14 @@ ce.type("tuple<number, number>").couldMatch("list<tuple<number, number>>");
 // ➔ false  (a point is not a list of points)
 
 ce.type("list<integer>").couldMatch("list<string>");
+// ➔ true  (witness: the empty list)
+
+ce.type("list<integer>").couldMatch("list<string>", { nonEmpty: true });
 // ➔ false
+
+// A range is a non-empty list of integers
+ce.type("range").couldMatch("list<integer^3>");
+// ➔ true  (witness: `Range(1, 3)`; `matches()` is `false`)
 ```
 
 The `never` type has no values, so nothing could be one — the one place 

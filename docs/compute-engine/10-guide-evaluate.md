@@ -795,6 +795,14 @@ flowchart TD
       being evaluated. Conversely, the `ReleaseHold` function will force an
       evaluation.
 
+      `IsSame` compares its arguments as written, so
+      `["IsSame", ["Add", 1, 1], 2]` is `False`. An argument of `IsSame`
+      wrapped in `ReleaseHold` or `Evaluate` is evaluated before the
+      comparison: `["IsSame", ["Evaluate", ["Add", 1, 1]], 2]` is `True`.
+      Another lazy function, such as `Block` or `Sum`, evaluates such an
+      argument itself, when it evaluates its other arguments: after the
+      statements before it, or for each value of the index.
+
    2. If an argument is a `["Sequence"]` expression, treat each argument of the
       sequence expression as if it was an argument of the function. If the
       sequence is empty, ignore the argument.

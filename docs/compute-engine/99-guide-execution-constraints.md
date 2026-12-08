@@ -126,10 +126,76 @@ engine versions: tune the budget by measuring, and keep a `withTimeLimit` span
 outside it. A spent budget throws a `CancellationError` with
 `cause: "step-budget"` and the span's `label` as its `attribution`.
 
+### Derivative budgets
+
+The search for the closed form of a derivative takes time in proportion to
+the number of nodes of the expressions it builds, and the closed form of a
+deeply nested expression is large. A closed form is worth its search only
+when you evaluate it often enough: a compiled closed form is faster than a
+numeric derivative at each point, but the search is paid once. You know how
+often an expression is evaluated; the engine does not.
+
+`ce.withDerivativeBudget({ nodes, label }, fn)` runs `fn` with a budget of
+`nodes` nodes for the symbolic differentiations it makes: the evaluation of
+`D` and `Derivative`, and the closed form that a compilation looks for. The
+differentiations that another computation makes for itself (an integral, a
+limit, a series) are not limited and take nothing from the budget.
+
+```js
+const f = ce.parse("\\sqrt{x+\\sqrt{x+\\sqrt{x+\\sqrt{x}}}}");
+
+ce.withDerivativeBudget({ nodes: 50, label: "my-app:row" }, () => {
+  const d = ce.expr(["D", f, "x"]).evaluate();
+  console.log(d.operator);               // ➔ "D"  (not differentiated)
+  console.log(ce.derivativeBudgetSpent); // ➔ true
+});
+
+ce.withDerivativeBudget({ nodes: 500, label: "my-app:row" }, () => {
+  const d = ce.expr(["D", f, "x"]).evaluate();
+  console.log(d.operator);                   // ➔ "Add"  (the closed form)
+  console.log(ce.derivativeBudgetSpent);     // ➔ false
+  console.log(500 - ce.derivativeNodesLeft); // ➔ 97
+});
+```
+
+A differentiation that needs more nodes than the budget has left **declines**:
+`D(…)` stays unevaluated, as when the engine finds no closed form, and a
+compilation to JavaScript uses a numeric derivative. Nothing is thrown.
+`ce.derivativeBudgetSpent` tells this decline from "no closed form".
+
+- A differentiation takes from the budget the nodes of the expressions it
+  builds, each node once, or the number of nodes of its largest result when
+  that is more. For one derivative this is usually the number of nodes of the
+  closed form (97 above). It is not a bound on the size of the evaluated
+  result: when the derivative calls functions that you defined, the
+  evaluation writes out their bodies after the differentiation, and the
+  result can have more nodes than the budget was charged. Size a budget from
+  `nodes - ce.derivativeNodesLeft`, not from the size of a result.
+- The budget is one total for the span. Once a differentiation has declined
+  because of it, the budget has 0 left and every later differentiation of
+  the span declines at once.
+- Spans nest: a differentiation is limited by the smallest remaining budget
+  of the enclosing spans and counts against each of them. It can therefore
+  decline because of an enclosing span while `ce.derivativeNodesLeft`, which
+  reads the innermost budget, is above 0. Use one span around each
+  derivative when one large derivative must not take the budget of the
+  others.
+- The engine has its own limit of 25,000 nodes for one differentiation. A
+  larger budget does not raise it, and a decline at that limit does not set
+  `ce.derivativeBudgetSpent`.
+- A derivative that the engine already computed is served from its memo and
+  takes nothing from the budget. A decline that the budget caused is not
+  kept: the same derivative is differentiated again, and closes, outside the
+  span.
+- The count is the same on every machine for one differentiation on one
+  engine state. Like a step, a node is an opaque unit that is not comparable
+  across engine versions: size the budget again on a new version, by reading
+  `nodes - ce.derivativeNodesLeft` in a span with a large budget.
+
 ### Reading the state of the current span
 
 The engine checks its deadline only inside its own work (evaluation,
-canonicalization). Two read-only properties tell your own code where the
+canonicalization). These read-only properties tell your own code where the
 current span stands:
 
 <div className="symbols-table">
@@ -139,13 +205,15 @@ current span stands:
 | `ce.timeRemaining` | Milliseconds left before the earliest deadline of the active spans, `0` or less once it has passed. `Infinity` when no active span has a time limit (outside any span, or in a step budget with no time limit around it). A spent step budget does not change it. |
 | `ce.stepBudgetSpent` | `true` when a step budget of the current span, or of an enclosing one, is spent. Always `false` outside any span. |
 | `ce.stepsLeft` | The steps left in the budget of the innermost `withStepBudget` span, negative once it is spent; `undefined` when no step budget is active. Inside the span, `steps - ce.stepsLeft` is the number of steps used, and `ce.stepsLeft < 0` tells that this span's budget, not an enclosing one, is spent. |
+| `ce.derivativeBudgetSpent` | `true` when a differentiation declined because of the derivative budget of the current span, or of an enclosing one. Always `false` outside any span. |
+| `ce.derivativeNodesLeft` | The nodes left in the budget of the innermost `withDerivativeBudget` span, never negative; `undefined` when no derivative budget is active. Inside the span, `nodes - ce.derivativeNodesLeft` is what the differentiations of the span took. |
 
 </div>
 
-Both properties describe the span that is active in the current synchronous
+These properties describe the span that is active in the current synchronous
 code. Code that runs after an `await` is outside the span, even when the
-`await` is inside the `withTimeLimit` callback: it reads `Infinity` and
-`false`.
+`await` is inside the `withTimeLimit` callback: it reads `Infinity`, `false`
+and `undefined`.
 
 A loop of your own that runs inside a span, and does work the engine does not
 see (walking expressions, building a list), reads `ce.timeRemaining` to stop
@@ -262,6 +330,38 @@ const result = executeEpsil(ce, 'let n = 0\nwhile true { n += 1 }', {
 result.value.op2.string;
 // ➔ "timeout"
 ```
+
+A time limit does not protect the host from a program that allocates without
+bound: a browser tab can run out of memory in a few seconds. The option
+`allocationLimit` of `executeEpsil()` and `executeEpsilAsync()` is the number
+of elements that the collections made during the run may have in total: the
+operands of a list or of another expression, the code units of a string, the
+cells of an array, the entries of a dictionary and the fields of an object.
+When the run passes it, the
+statement that is running gets the error value
+`["Error", message, "allocation-limit"]`, and no later statement runs:
+
+```js
+const result = executeEpsil(
+  ce,
+  'let xs = [1, 2, 3, 4]\nfor i in 1..30 { xs = sort(join(xs, xs)) }',
+  { allocationLimit: 1_000_000 }
+);
+result.value.op2.string;
+// ➔ "allocation-limit"
+```
+
+The count is the total of what the run makes, not the size of what is still in
+memory: a collection that the program makes and then drops counts too, so
+`xs = append(xs, i)` repeated `n` times counts about `n²/2` elements. A lazy
+collection counts only the elements that are made: `sum(join(xs, xs))` reads
+the elements one at a time and makes no list. A collection is counted when it
+is made, so one operation can make one collection past the limit before the
+run ends; `arrayFrom` and `stringRepeat` check the limit before they allocate.
+On `executeEpsilAsync()`, the collections that another evaluation on the engine
+makes while the run waits count too.
+The collections that the code of a compiled statement makes (the `compile` and `compile-only` modes) are not
+counted.
 
 ## Asynchronous Evaluation
 

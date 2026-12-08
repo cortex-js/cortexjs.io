@@ -1224,6 +1224,7 @@ must be surrounded by curly brackets.
 | `missingSymbol` | A LaTeX string to use when a symbol is missing. Default is `"\placeholder{}"` $ \placeholder{} $. |
 | `dmsFormat` | When `true`, serialize angle quantities in degrees-minutes-seconds format (e.g., `9°30'`). When `false` (default), use decimal degrees. |
 | `angleNormalization` | Normalize angles during serialization. `"none"` (default): no normalization. `"0...360"`: normalize to $[0, 360)$. `"-180...180"`: normalize to $[-180, 180]$. |
+| `tupleStyle` | How to spell a tuple. `"auto"` (default): the parenthesized list `(a,b)`, except for a tuple with an operand that is or can be a list of numbers, which is spelled `\operatorname{Tuple}(…)` because the parenthesized list parses back as a list of points (`PointList`). `"parentheses"`: always the parenthesized list, for a display that is not parsed back. |
 
 ```live
 console.log(parse("3\\frac{1}{4}").toLatex({ 
@@ -1697,6 +1698,14 @@ Each entry in the LaTeX dictionary is an object with the following properties:
   
   For example, if `symbolTrigger` is `floor`, the LaTeX
   command `\mathrm{floor}` or `\operatorname{floor}` will trigger the entry.
+
+  A function or expression entry yields to a declaration of its word, when
+  the entry reads the word as another name: the entry
+  `{ symbolTrigger: "gcd", parse: "GCD" }` reads `\operatorname{gcd}(x, y)`
+  as `GCD`, and as a call of `gcd` after `ce.declare("gcd", "function")`. An
+  entry whose `name`, or whose `parse` when it is a name, is the word itself
+  is always used. See
+  [Using `max`, `gcd` or `mean` as a Name](/compute-engine/guides/symbols/#using-max-gcd-or-mean-as-a-name).
 
   Only one of `latexTrigger` or `symbolTrigger` should be provided. 
   

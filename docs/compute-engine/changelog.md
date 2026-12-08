@@ -11,7 +11,101 @@ description: "Release notes for the Compute Engine: new features, behavior chang
 import ChangeLog from '@site/src/components/ChangeLog';
 
 <ChangeLog>
-## Coming Soon
+## [Unreleased]
+
+### Breaking Changes
+
+- **`ce.verify()` returns an object, `{ value, counterexample?, example? }`
+  (`VerifyResult`).** Read `.value` for the former result: `ce.verify('x > 0')`
+  was `true` and is now `{ value: true }`. `value` keeps its meaning and its
+  three-valued `And`/`Or`/`Not`.
+
+### New Features
+
+- **`ce.verify()` gives a counterexample and an example when it cannot decide
+  a predicate.** When `value` is `undefined`, the engine tries a fixed list of
+  small exact values of the free variables, each a member of the variable's
+  type and satisfying the assumptions about it. `counterexample` is the first
+  point where the predicate is exactly false, and `example` the first where it
+  is exactly true. A point where the predicate can only be decided with
+  floating-point numbers, or where it is not defined, is neither. With `x`
+  declared `real`, `ce.verify('\\sqrt{x^2} = x')` is
+  `{ value: undefined, counterexample: { x: -1 }, example: { x: 0 } }`, and
+  `ce.verify('\\sin^2 x + \\cos^2 x = 1')` has an example and no
+  counterexample.
+
+- **`MatrixExp(A)` is the matrix exponential e^A of a square matrix**
+  (CE-2364). `Exp` of a matrix stays element-wise. `evaluate()` gives an exact
+  value for a diagonal matrix, for a triangular matrix with equal diagonal
+  entries, and, for a matrix of rational numbers or an expression times one, for
+  a 2×2 matrix, a triangular matrix with distinct diagonal entries and a
+  nilpotent matrix plus a multiple of the identity:
+  `matrixExp([[0, 1], [-1, 0]])` is `[[cos(1), sin(1)], [-sin(1), cos(1)]]`,
+  and `matrixExp(t * [[0, 1], [-1, 0]])` is
+  `[[cos(t), sin(t)], [-sin(t), cos(t)]]`. Any other matrix of exact numbers
+  stays unevaluated, and `N` computes it in machine precision by scaling and
+  squaring with a Padé approximant, for real and complex matrices; a matrix
+  with a float entry gets that value from `evaluate()` too. A matrix that is
+  not square is an `expected-square-matrix` error. The JavaScript target compiles
+  `MatrixExp` for square matrices, including matrices of run-time size.
+
+- **Discrete Fourier transform** (CE-2366). `Fourier(list)` and
+  `InverseFourier(list)` (Epsil `fourier`, `inverseFourier`) compute the
+  discrete Fourier transform of a list of real or complex numbers, and the 2D
+  transform of a matrix, by an FFT in O(n log n) for every length (radix 2,
+  and Bluestein's method for the other lengths). The default convention is
+  Mathematica's (`1/√n`, `e^(+2πi…)`); the option `{parameters -> (a, b)}`
+  selects another one, as `FourierParameters` does: `(1, -1)` is the
+  convention of `numpy.fft.fft`. The transform is computed in machine
+  precision: a list of exact numbers stays unevaluated, and `N` computes it.
+  Both transforms compile to JavaScript for vectors and matrices, including
+  expressions with complex entries and literal Fourier parameters.
+
+- **Associated Legendre functions and spherical harmonics** (CE-2368).
+  `LegendreP(n, m, x)` is the associated Legendre function Pₙᵐ(x) of an
+  integer order, with Mathematica's argument order and the Condon–Shortley
+  phase: `legendreP(2, 1, 0.5)` is −1.299038, and `legendreP(2, 1, x)` is
+  `-3x * sqrt(1 - x^2)`. `LegendreP(n, 0, x)` is `LegendreP(n, x)`, a negative
+  order gives Pₙ⁻ᵐ = (−1)ᵐ (n−m)!/(n+m)! Pₙᵐ, and an order m > n gives 0.
+  `SphericalHarmonicY(l, m, θ, φ)` is the spherical harmonic Yₗᵐ(θ, φ), with θ
+  the polar angle and φ the azimuth, in radians in every angular unit:
+  `sphericalHarmonicY(1, 0, 0.5, 0)` is
+  0.428789, and `sphericalHarmonicY(2, 1, theta, phi)` is
+  `(-sqrt(30) * sin(theta) * cos(theta) * e^(i * phi)) / (4sqrt(pi))`. Both
+  compile to JavaScript and GLSL for real arguments; `SphericalHarmonicY` gives
+  a complex value, so `abs(sphericalHarmonicY(2, 1, theta, phi))^2` plots the
+  angular density of a hydrogen orbital.
+
+- **`FindFit` reports the uncertainty of the fitted parameters** (CE-2370).
+  The record that `FindFit` returns has three more fields: `standardErrors`
+  (one per parameter, keyed as `parameters`), `covariance` (the covariance
+  matrix of the parameters, `s² (JᵀJ)⁻¹`, with `J` the Jacobian of the
+  residuals at the returned point and `s² = Σr² / (n − p)`, as a list of lists
+  in the order of the parameter list) and `rSquared` (`1 − Σr² / Σ(y − ȳ)²`).
+  A field is `NaN` where its value is not defined: no more data points than
+  free parameters, a Jacobian that is numerically rank-deficient, a fit that
+  timed out or has no residual. A parameter held fixed by its bounds has a
+  standard error of 0. The static type of the record has the three fields.
+  The `FindRoot` record is unchanged, and `LinearRegression` still returns the
+  pair `(b0, b1)`: for the standard error of a slope, fit
+  `FindFit(data, a x + b, [a, b], [x])`. For x = [1..5] and
+  y = [2.1, 3.9, 6.2, 7.8, 10.1] the slope is 1.99 ± 0.0597.
+
+### Behavior Changes
+
+- **An integral of a sum whose body ends with the differential inside braces is
+  an `unexpected-differential` error, not a wrong value.**
+  `\int_1^2 \sum_{k=1}^{3} {k\,dx}` gave `9x` and now gives the error; write
+  `\int_1^2 \sum_{k=1}^{3} k\,dx` (value `6`) instead. The same applies to
+  `\int_1^2 \sum_{k=1}^{3} dx`, which gave `9/2 x`, and to a sum in parentheses
+  or in an exponent whose body ends with the differential, when the integral has
+  fewer differentials than integral signs.
+
+- **`Expand` expands a power of a sum of up to 8192 terms** (was 4096), so
+  `(x+y+z+w)^{32}` (6545 terms) is expanded. A power whose term count times its
+  exponent is more than 4096² is left as it is, because the coefficients of a
+  binomial grow with the exponent: `(x+1)^{4095}` is expanded, `(x+1)^{4096}`
+  stays a power, as before.
 
 ### Breaking Changes
 
@@ -2846,7 +2940,7 @@ not available for this run, so there is no comparison with it.
   when the argument proves it.** With
   `function tested(b: any) -> real { if b is tuple<real, real> { b[1] } else { 0 } }`,
   `(t: real) => tested((t, 1))` declined ("neither proves nor excludes
-  tuple\<real, real>"); it now compiles and gives `2` at `t = 2`, as the
+  tuple<real, real>"); it now compiles and gives `2` at `t = 2`, as the
   interpreter does. An argument whose type does not prove the test, such as
   `(t, sqrt(t - 5))`, still declines.
 - **A boolean given to a parameter of type `any` compiles to JavaScript.** With
@@ -9291,7 +9385,7 @@ not available for this run, so there is no comparison with it.
   `function isNewCircle(p, c) { 1 / c[1] >= 0.008 && touches(c, p) }`, the
   parameter `c` was typed `tuple<number>` from the read `c[1]`, and compiling a
   call of `isNewCircle` declined ("c: an argument of touches that is not
-  tuple\<real, real, real>"). With the call written before the read, `c` was
+  tuple<real, real, real>"). With the call written before the read, `c` was
   typed `tuple<number, number, number>`. `c` is now that tuple in either order.
   As for every type that index reads give, the length is not a contract: the
   interpreter still accepts a longer tuple or a list. The circles of the
@@ -9423,7 +9517,7 @@ not available for this run, so there is no comparison with it.
 - **`compile()` binds a list of reals at a parameter `list<integer>` of a
   function literal or of a named function** (CE-1483).
   `Apply((H: list<integer>) ↦ H[1], L)` declined since 0.194.0 with "an argument
-  of Apply that is not list\<integer>" when `L` is a list of reals, also of the
+  of Apply that is not list<integer>" when `L` is a list of reals, also of the
   type `list<nan | real | signed_infinity>` of a Tycho row, so the action of the
   buddhabrot showcase ran on the interpreter and passed its deadline. The
   interpreter binds the list whole and checks no element: at `L = [2.5, 3, 4]`
@@ -9431,7 +9525,7 @@ not available for this run, so there is no comparison with it.
   after 5,000 samples). A named function does the same: with
   `function g(H: list<integer>) -> real { H[1] }`, `g(L)` and `f(n) = g([n, 1])`
   at `n = 2.5` give `2.5`, as in the interpreter (they declined with "an
-  argument of g that is not list\<integer>"); a call with a list of reals and a
+  argument of g that is not list<integer>"); a call with a list of reals and a
   call with a list of integers call two versions of `g`. A tuple whose type does
   not prove the parameter's, and a real at a parameter `integer`, still decline:
   the interpreter gives an `incompatible-type` error. So does a function whose
@@ -10543,7 +10637,7 @@ not available for this run, so there is no comparison with it.
   of 4 or more, τ is now first moved into the fundamental domain, and a weight
   of 20 or more is computed by the lattice sum. A value too large for a double
   stays unevaluated, and so does a value whose rounding error, multiplied by the
-  factor (cτ + d)^\{−s\} of the reduction, is more than 10⁻⁸ of it: this happens
+  factor (cτ + d)^{−s} of the reduction, is more than 10⁻⁸ of it: this happens
   near a zero of `EisensteinE`, as at `EisensteinE(102, 0.5 + 0.5i)`, whose
   value is 0.
 - **A function returned by another function no longer gets a `scope` effect in
@@ -12576,7 +12670,7 @@ This is the content first numbered 0.191.0, a version that was not published.
 - **The `numeric-kernel` profile compiles lists of the type `list<number>` in
   the `strict` mode.** An input or a parameter of the type `list<number>`,
   `vector<n>` or `vector` declined (`outside-profile`: "the input L has the type
-  list\<number>"). In the `strict` mode, the default, it is now a list of real
+  list<number>"). In the `strict` mode, the default, it is now a list of real
   numbers, as without the profile: `At`, `Length`, the folds, element-wise
   arithmetic and the functions of lists read it, with the values of the
   compilation without the profile. In the `complex` mode it still declines.
@@ -13643,7 +13737,12 @@ This is the content first numbered 0.191.0, a version that was not published.
   it, and `ce.withValues()` refuses a value for a name that only collected
   bodies applied until the garbage collector has run.
 - **A compiled loop that updates the elements of a local list tests nothing at
-  each update.** In `let L = H; for k in 1..n { L = replaceAt(L, c, L[c] - 1. }`, each update tested that `L` still held the copy the block had made, and kept a call to make that copy in the loop. When the local is declared with a value and every other write of it is such an update, the declaration now copies the list (`let L = _SYS.ownedCopy(_.H)`) and each update writes it directly (`L = _SYS.replaceAtInPlace(L, c, …)`). The input list is never changed, as before. A loop of 1,000,000 passes with two updates each takes 1.15 to 1.25 times as long as the same loop written by hand with `L[c - 1] += 1`, against 1.32 to 1.44 before (CE-1098). A list that is updated
+  each update.** In `let L = H; for k in 1..n { L = replaceAt(L, c, L[c]
+  - 1. }`, each update tested that `L` still held the copy the block had made, and kept a call to make that copy in the loop. When the local is declared with a value and every other write of it is such an update, the declaration now copies the list (`let
+       L = _SYS.ownedCopy(_.H)`) and each update writes it directly (`L =
+       _SYS.replaceAtInPlace(L, c,
+       …)`). The input list is never changed, as before. A loop of 1,000,000 passes with two updates each takes 1.15 to 1.25 times as long as the same loop written by hand with `L[c -
+       1] += 1`, against 1.32 to 1.44 before (CE-1098). A list that is updated
        only outside loops keeps the copy at its first update, so a block that
        does not update it does not copy it.
 - **On the `interval-js` target, a conditional writes the code of its second
@@ -20413,7 +20512,10 @@ before they update.
   the built-in outputs of its stage: `gl_Position` and `gl_PointSize` in a
   vertex shader, `gl_FragDepth` in a fragment shader. The value must have the
   type of the target: for example, a body statement `fragColor = 1.0` with
-  `out vec4 fragColor` now throws `the value has the type \`float\`, and the target "fragColor" has the type \`vec4\``, and `output.c = input.uv`with a`vec2f`input and an`f32`output is refused in the same way. Neither GLSL ES nor WGSL converts one type to the other in an assignment; desktop GLSL (a`version`such as`330`) converts an integer value to a float, and that is accepted. The type of the value is checked only when it is certain: a declared input, uniform or output, a GLSL built-in variable, a literal, a comparison, a matrix or an array, or arithmetic on scalars. A vector expression such as `s * uv`is checked by its number of components only:`2·uv`with a`vec3`input is refused for a`vec2`target. A float value into an integer output is refused, because the shader computes float values. A body statement in a WGSL compute shader is refused, because such a shader has no outputs: use`compile()`or`WGSLTarget.compileFieldFunction()`to compute values on the GPU. The GLSL`compileShader()`refuses a`type`other than`'vertex'`and`'fragment'`: GLSL ES 3.00 has no compute stage. Before, each of these shaders was emitted and failed only when the GPU compiled it (`gl_FragColor`,
+  `out vec4 fragColor` now throws `the value has the type \`float\`, and the
+  target "fragColor" has the type \`vec4\``, and `output.c =
+  input.uv`with a`vec2f`input and an`f32`output is refused in the same way. Neither GLSL ES nor WGSL converts one type to the other in an assignment; desktop GLSL (a`version`such as`330`) converts an integer value to a float, and that is accepted. The type of the value is checked only when it is certain: a declared input, uniform or output, a GLSL built-in variable, a literal, a comparison, a matrix or an array, or arithmetic on scalars. A vector expression such as `s *
+  uv`is checked by its number of components only:`2·uv`with a`vec3`input is refused for a`vec2`target. A float value into an integer output is refused, because the shader computes float values. A body statement in a WGSL compute shader is refused, because such a shader has no outputs: use`compile()`or`WGSLTarget.compileFieldFunction()`to compute values on the GPU. The GLSL`compileShader()`refuses a`type`other than`'vertex'`and`'fragment'`: GLSL ES 3.00 has no compute stage. Before, each of these shaders was emitted and failed only when the GPU compiled it (`gl_FragColor`,
   which GLSL ES 3.00 does not have, was accepted too). (CE-580)
 
 - **`compileShader()` refuses a body that reads an undeclared name.** On the
@@ -26899,7 +27001,7 @@ they are given expanded, also with a negative leading coefficient
   every target, as it evaluates: `x^{\frac{1}{2.2}}` (5/11) at x = −1 is −1 on
   `javascript`, `interval-js` (`_IA.powRational(x, 5, 11)`; it answered an empty
   interval), `glsl`, `wgsl` and `python`, and `\sqrt[2.2]{x}` gives the same (it
-  compiled to `Math.pow`, NaN for a negative x), and `\sqrt[2.5]{x}` (x^\{2/5\},
+  compiled to `Math.pow`, NaN for a negative x), and `\sqrt[2.5]{x}` (x^{2/5},
   an even numerator) compiles to the positive real `|x|^{0.4}`. The compiled
   code uses the exponent reading of the interpreter, so an exponent such as
   `0.3` keeps its complex value. On `interval-js` the rational power is used
@@ -33471,7 +33573,8 @@ Mathematica** (up to 3672×) — in the browser, not a proprietary kernel.
 · published `0.100.0` · SymPy `1.14.0` · math.js `15.2.0` · Mathematica
 `14.3.0 for Mac OS X ARM` · Node `v22.13.1`. Correctness is verified numerically
 against an independent `mpmath` reference, never another tool. Reproduce with
-`npm run build production && ./venv/bin/python3 benchmarks/gen_cases.py && node benchmarks/report.mjs && node benchmarks/report_changelog.mjs`.</sub>
+`npm run build production && ./venv/bin/python3 benchmarks/gen_cases.py && node benchmarks/report.mjs && node benchmarks/report_changelog.mjs`.
+</sub>
 
 ## 0.115.0 _2026-08-17_
 
@@ -34868,7 +34971,9 @@ against an independent `mpmath` reference, never another tool. Reproduce with
   lift"). A parameter name now binds wherever it appears: when a declaration's
   annotation is a literal function type with named parameters and the
   initializer is not a lambda, the annotation's names become the parameters of
-  an automatically built lambda — `const f : (x: number) -> number = x^2 + 2x - 1`now means`= (x) |-> x^2 + 2x + 1`. When the initializer is an explicit lambda, the two parameter lists must agree positionally; a disagreement is the new `parameter-name-mismatch`diagnostic, with a fixit that renames the annotation to the lambda's names. Alias annotations stay opaque (names bind only where they are written), only the outermost arrow of a nested signature lifts, and zero-parameter, generic, effectful, optional/variadic, and partially named signatures never lift. See`docs/plans/2026-08-08-annotation-lambda-lift.md`.
+  an automatically built lambda — `const f : (x: number) -> number = x^2 + 2x
+  - 1`now means`= (x) |-> x^2 + 2x +
+    1`. When the initializer is an explicit lambda, the two parameter lists must agree positionally; a disagreement is the new `parameter-name-mismatch`diagnostic, with a fixit that renames the annotation to the lambda's names. Alias annotations stay opaque (names bind only where they are written), only the outermost arrow of a nested signature lifts, and zero-parameter, generic, effectful, optional/variadic, and partially named signatures never lift. See`docs/plans/2026-08-08-annotation-lambda-lift.md`.
 
 - **The `->`-for-`|->` typo is now diagnosed and recovered in Epsil.** A
   `KeyValuePair` arrow whose left side is shaped like a parameter list — a typed
@@ -37152,7 +37257,8 @@ against an independent `mpmath` reference, never another tool. Reproduce with
   an _unscoped_ block, and an **empty** `Block` body threw the same TypeError
   (it now follows the annotated branch's convention: an empty body is
   `Nothing`). The two recovery catch sites in `applyOperatorDefinition` now
-  attribute anything they print (`ComputeEngine: error canonicalizing \`op\`: …`) instead of emitting a bare message.
+  attribute anything they print (`ComputeEngine: error canonicalizing \`op\`:
+  …`) instead of emitting a bare message.
 
 - **Machine-precision `.N()` of a negative base to a rational power took the
   wrong branch.** At machine precision, `(-2)^{100/3}` numericized to `-1.08e10`
@@ -38139,7 +38245,8 @@ Mathematica** (up to 18356×) — in the browser, not a proprietary kernel.
 · published `0.99.0` · SymPy `1.14.0` · math.js `15.2.0` · Mathematica
 `14.3.0 for Mac OS X ARM` · Node `v22.13.1`. Correctness is verified numerically
 against an independent `mpmath` reference, never another tool. Reproduce with
-`npm run build production && ./venv/bin/python3 benchmarks/gen_cases.py && node benchmarks/report.mjs && node benchmarks/report_changelog.mjs`.</sub>
+`npm run build production && ./venv/bin/python3 benchmarks/gen_cases.py && node benchmarks/report.mjs && node benchmarks/report_changelog.mjs`.
+</sub>
 
 ## 0.99.0 _2026-07-30_
 
@@ -38355,7 +38462,13 @@ against an independent `mpmath` reference, never another tool. Reproduce with
   `Loop` and `Block` still fail closed as sub-expressions on these targets.
 
 - **A compile decline now names its actual cause.**
-  `Unknown operator \`X\`` was reported for three different situations, so a failing compile band could not be triaged by message. They are now distinct: an operator whose compile handler declined a particular _operand shape_ says which operand and why (`PointList: cannot compile — component 1 is collection-valued …`); a head the engine knows but the target cannot lower says so (`Integrate: cannot compile — the operator is known to the engine but target 'glsl' has no lowering for it.`); and `Unknown operator`is now reserved for a head with no operator definition at all. The reason reaches callers as`CompilationResult.error`on the`success: false` paths, and as the thrown message on the direct-target path.
+  `Unknown operator \`X\`` was reported for three different situations, so a failing compile band could not be triaged by message. They are now distinct: an operator whose compile handler declined a particular _operand shape_ says which operand and why (`PointList:
+  cannot compile — component 1 is collection-valued
+  …`); a head the engine knows but the target cannot lower says so (`Integrate:
+  cannot compile — the operator is known to the engine but target 'glsl' has no
+  lowering for it.`); and `Unknown
+  operator`is now reserved for a head with no operator definition at all. The reason reaches callers as`CompilationResult.error`on the`success:
+  false` paths, and as the thrown message on the direct-target path.
 
 ### Benchmarks
 
@@ -38416,7 +38529,8 @@ Mathematica** (up to 4458×) — in the browser, not a proprietary kernel.
 · published `0.98.0` · SymPy `1.14.0` · math.js `15.2.0` · Mathematica
 `14.3.0 for Mac OS X ARM` · Node `v22.13.1`. Correctness is verified numerically
 against an independent `mpmath` reference, never another tool. Reproduce with
-`npm run build production && ./venv/bin/python3 benchmarks/gen_cases.py && node benchmarks/report.mjs && node benchmarks/report_changelog.mjs`.</sub>
+`npm run build production && ./venv/bin/python3 benchmarks/gen_cases.py && node benchmarks/report.mjs && node benchmarks/report_changelog.mjs`.
+</sub>
 
 ## 0.98.0 _2026-07-28_
 
@@ -38544,7 +38658,8 @@ Mathematica** (up to 5778×) — in the browser, not a proprietary kernel.
 · published `0.97.0` · SymPy `1.14.0` · math.js `15.2.0` · Mathematica
 `14.3.0 for Mac OS X ARM` · Node `v22.13.1`. Correctness is verified numerically
 against an independent `mpmath` reference, never another tool. Reproduce with
-`npm run build production && ./venv/bin/python3 benchmarks/gen_cases.py && node benchmarks/report.mjs && node benchmarks/report_changelog.mjs`.</sub>
+`npm run build production && ./venv/bin/python3 benchmarks/gen_cases.py && node benchmarks/report.mjs && node benchmarks/report_changelog.mjs`.
+</sub>
 
 ## 0.97.0 _2026-07-27_
 
@@ -38816,7 +38931,8 @@ Mathematica** (up to 4819×) — in the browser, not a proprietary kernel.
 · published `0.96.0` · SymPy `1.14.0` · math.js `15.2.0` · Mathematica
 `14.3.0 for Mac OS X ARM` · Node `v22.13.1`. Correctness is verified numerically
 against an independent `mpmath` reference, never another tool. Reproduce with
-`npm run build production && ./venv/bin/python3 benchmarks/gen_cases.py && node benchmarks/report.mjs && node benchmarks/report_changelog.mjs`.</sub>
+`npm run build production && ./venv/bin/python3 benchmarks/gen_cases.py && node benchmarks/report.mjs && node benchmarks/report_changelog.mjs`.
+</sub>
 
 ## 0.96.0 _2026-07-26_
 
@@ -39597,7 +39713,8 @@ Mathematica** (up to 6294×) — in the browser, not a proprietary kernel.
 · published `0.92.1` · SymPy `1.14.0` · math.js `15.2.0` · Mathematica
 `14.3.0 for Mac OS X ARM` · Node `v22.13.1`. Correctness is verified numerically
 against an independent `mpmath` reference, never another tool. Reproduce with
-`npm run build production && ./venv/bin/python3 benchmarks/gen_cases.py && node benchmarks/report.mjs && node benchmarks/report_changelog.mjs`.</sub>
+`npm run build production && ./venv/bin/python3 benchmarks/gen_cases.py && node benchmarks/report.mjs && node benchmarks/report_changelog.mjs`.
+</sub>
 
 ## 0.94.0 _2026-07-24_
 
@@ -45161,7 +45278,8 @@ from 95.3% to 97.1%:
   classical first-order classes:
   - **Separable** equations return an implicit solution when no explicit form is
     available: $y' = x/y$ gives $\frac12 y(x)^2 = \frac12 x^2 + c_1$.
-  - **Bernoulli** equations $y' = p(x)\,y + q(x)\,y^n$ reduce via the $v = y^{1-n}$ substitution and return explicit solutions.
+  - **Bernoulli** equations $y' = p(x)\,y + q(x)\,y^n$ reduce via the $v =
+    y^{1-n}$ substitution and return explicit solutions.
   - **Homogeneous** equations of the form $y' = F(y/x)$ solve by the $v = y/x$
     substitution: $y' = 1 + y/x$ gives $y(x)/x = \ln x + c_1$.
   - **Exact** equations $M(x,y) + N(x,y)\,y' = 0$ return the implicit potential:
@@ -45175,7 +45293,8 @@ from 95.3% to 97.1%:
   `DSolve([y'' = -y, y(0) = 0, y'(0) = 1], y, x)` returns $y(x) = \sin x$.
   Derivative conditions are recognized in both the `Apply(Derivative(y, 1), x0)`
   and flat `D(y(x0), x)` forms. Conditions also apply to supported implicit
-  solutions ($y' = x/y$ with $y(0) = 1$ gives $\frac12 y(x)^2 = \frac12 x^2 + \frac12$), and free parameters survive: $y' = kx/y$ with $y(0) = 2$ gives
+  solutions ($y' = x/y$ with $y(0) = 1$ gives $\frac12 y(x)^2 = \frac12 x^2 +
+  \frac12$), and free parameters survive: $y' = kx/y$ with $y(0) = 2$ gives
   $\frac12 y(x)^2 = \frac12 k x^2 + 2$ with $k$ untouched. If the conditions
   cannot be applied to the solution class, the equation stays inert rather than
   silently dropping them.
@@ -45206,9 +45325,11 @@ from 95.3% to 97.1%:
   [KingArth0r](https://github.com/KingArth0r)) `RSolve(equation, a, n)` solves
   **linear homogeneous constant-coefficient** recurrences via the characteristic
   polynomial: geometric ($a_{n+1} = 2a_n$ gives $a(n) = c_1\,2^n$),
-  Fibonacci-style, repeated roots with $n^k r^n$ modes ($a_{n+2} + a_n = 2a_{n+1}$ gives $a(n) = c_1 + c_2\,n$), and complex roots ($a_{n+2} = -a_n$
+  Fibonacci-style, repeated roots with $n^k r^n$ modes ($a_{n+2} + a_n =
+  2a_{n+1}$ gives $a(n) = c_1 + c_2\,n$), and complex roots ($a_{n+2} = -a_n$
   gives $a(n) = c_1\,i^n + c_2\,(-i)^n$). Initial conditions can be given in
-  list form: `RSolve([a(n+1) = 2a(n), a(0) = 3], a, n)` gives $a(n) = 3 \cdot 2^n$. Nonhomogeneous and variable-coefficient recurrences stay inert.
+  list form: `RSolve([a(n+1) = 2a(n), a(0) = 3], a, n)` gives $a(n) = 3 \cdot
+  2^n$. Nonhomogeneous and variable-coefficient recurrences stay inert.
 
 ## 0.70.0 _2026-07-08_
 
@@ -45669,14 +45790,19 @@ against an independent `mpmath` reference, never another tool. Reproduce with
   powers of `1/x`.
   - `Series(\sin x, x)` → $x - \tfrac{x^3}{6} + \tfrac{x^5}{120} + O(x^7)$;
     `Series(\ln(\cos x), x)` → $-\tfrac{x^2}{2} - \tfrac{x^4}{12} + O(x^6)$;
-    `Series(\arctan x, x, +\infty)` → $\tfrac{\pi}{2} - \tfrac{1}{x} + \tfrac{1}{3x^3} - \dots$. Coefficients are exact
+    `Series(\arctan x, x, +\infty)` → $\tfrac{\pi}{2} - \tfrac{1}{x} +
+    \tfrac{1}{3x^3} - \dots$. Coefficients are exact
     (`Series(\sin x, x, \frac{\pi}{6})` gives $\tfrac12$, $\tfrac{\sqrt 3}{2}$,
     …), and an undeclared `f` yields the textbook form $f(0) + f'(0)x + \dots$.
   - At a **pole** the result is a Laurent expansion with a finite principal
-    part: `Series(\frac{1}{\sin x}, x)` → $\tfrac{1}{x} + \tfrac{x}{6} + \tfrac{7x^3}{360} + O(x^7)$, `Series(\cot x, x)` → $\tfrac{1}{x} - \tfrac{x}{3} - \tfrac{x^3}{45} + \dots$, and the special functions expand at
+    part: `Series(\frac{1}{\sin x}, x)` → $\tfrac{1}{x} + \tfrac{x}{6} +
+    \tfrac{7x^3}{360} + O(x^7)$, `Series(\cot x, x)` → $\tfrac{1}{x} -
+    \tfrac{x}{3} - \tfrac{x^3}{45} + \dots$, and the special functions expand at
     their poles with exact coefficients — `Series(\Gamma(x), x)` →
-    $\tfrac{1}{x} - \gamma + (\tfrac{\gamma^2}{2} + \tfrac{\pi^2}{12})x + \dots$, `Series(\zeta(x), x, 1)` → $\tfrac{1}{x-1} + \gamma + O(x-1)$. Poles
-    at `±∞` are handled too (`Series(\frac{x^2}{x-1}, x, +\infty)` → $x + 1 + \tfrac1x + \tfrac1{x^2} + \dots$). An essential singularity or branch point
+    $\tfrac{1}{x} - \gamma + (\tfrac{\gamma^2}{2} + \tfrac{\pi^2}{12})x +
+    \dots$, `Series(\zeta(x), x, 1)` → $\tfrac{1}{x-1} + \gamma + O(x-1)$. Poles
+    at `±∞` are handled too (`Series(\frac{x^2}{x-1}, x, +\infty)` → $x + 1 +
+    \tfrac1x + \tfrac1{x^2} + \dots$). An essential singularity or branch point
     (e.g. `Series(e^{1/x}, x)`, `Series(\ln x, x)`) is still left unevaluated
     rather than expanded incorrectly.
   - `BigO(u)` is the inert Landau remainder, serialized `O\left(u\right)` and
@@ -45684,7 +45810,8 @@ against an independent `mpmath` reference, never another tool. Reproduce with
     `evaluate`/`simplify`; a numeric approximation (`.N()`) of any expression
     containing it is `NaN`.
   - `Normal(expr)` strips the `BigO` terms, yielding the compilable/plottable
-    truncated polynomial: `Normal(Series(\sin x, x))` → $x - \tfrac{x^3}{6} + \tfrac{x^5}{120}$.
+    truncated polynomial: `Normal(Series(\sin x, x))` → $x - \tfrac{x^3}{6} +
+    \tfrac{x^5}{120}$.
 
 - **`TrigExpand`, `TrigToExp`, and `TrigReduce` rewrite trigonometric and
   hyperbolic expressions.** These are transformation verbs in the spirit of
@@ -45695,16 +45822,19 @@ against an independent `mpmath` reference, never another tool. Reproduce with
     `\sec`/`\csc`/`\cot` as reciprocals of the expanded `\cos`/`\sin`, are also
     handled).
   - `TrigToExp` rewrites trigonometric and hyperbolic functions in terms of the
-    complex exponential, exactly: `TrigToExp(\sin x)` → $-\tfrac{i}{2}e^{ix} + \tfrac{i}{2}e^{-ix}$.
+    complex exponential, exactly: `TrigToExp(\sin x)` → $-\tfrac{i}{2}e^{ix} +
+    \tfrac{i}{2}e^{-ix}$.
   - `TrigReduce` is the inverse of `TrigExpand`, rewriting products and integer
-    powers as functions of multiple angles: `TrigReduce(\sin^2 x)` → $\tfrac{1 - \cos 2x}{2}$ and `TrigReduce(\sin x\cos x)` → $\tfrac{\sin 2x}{2}$.
+    powers as functions of multiple angles: `TrigReduce(\sin^2 x)` → $\tfrac{1 -
+    \cos 2x}{2}$ and `TrigReduce(\sin x\cos x)` → $\tfrac{\sin 2x}{2}$.
 
 - **Probability distributions: `NormalDistribution`, `BinomialDistribution`,
   `PoissonDistribution`, `UniformDistribution`, `ExponentialDistribution`,
   consumed by the generic `PDF`, `CDF`, and `Quantile` operators.** A
   distribution is a first-class value — assign it, pass it around, query it:
   - `PDF(dist, x)`, `CDF(dist, x)` and `Quantile(dist, p)` evaluate to **exact
-    closed forms**: `CDF(NormalDistribution(0, 1), x)` → $\tfrac12\left(1 + \operatorname{erf}\tfrac{x}{\sqrt2}\right)$, an ordinary expression that can
+    closed forms**: `CDF(NormalDistribution(0, 1), x)` → $\tfrac12\left(1 +
+    \operatorname{erf}\tfrac{x}{\sqrt2}\right)$, an ordinary expression that can
     be simplified, differentiated, compiled and plotted. Exact arguments give
     exact results — `PDF(BinomialDistribution(4, \tfrac12), 2)` → $\tfrac38$ —
     and `.N()` numericizes at machine or arbitrary precision.
@@ -45719,13 +45849,15 @@ against an independent `mpmath` reference, never another tool. Reproduce with
     and scipy conventions.
 
 - **`GammaRegularized` and `BetaRegularized` — the regularized incomplete gamma
-  and beta functions.** `GammaRegularized(a, z)` is $Q(a, z) = \Gamma(a, z)/\Gamma(a)$ and `BetaRegularized(x, a, b)` is $I_x(a, b)$. They follow the
+  and beta functions.** `GammaRegularized(a, z)` is $Q(a, z) = \Gamma(a,
+  z)/\Gamma(a)$ and `BetaRegularized(x, a, b)` is $I_x(a, b)$. They follow the
   exactness contract (special values fold — `GammaRegularized(1, z)` → $e^{-z}$
   — and exact arguments stay symbolic), evaluate numerically at machine and
   arbitrary precision, and compile to JavaScript and Python
   (`scipy.special.gammaincc`/`betainc`). The discrete distribution CDFs evaluate
   to closed forms in these functions, e.g.
-  `CDF(PoissonDistribution(\lambda), k)` → $\operatorname{GammaRegularized}(k+1, \lambda)$.
+  `CDF(PoissonDistribution(\lambda), k)` → $\operatorname{GammaRegularized}(k+1,
+  \lambda)$.
 
 - **`Covariance`, `PopulationCovariance` and `Correlation` measure the
   relationship between two data sets.** Each accepts either two equal-length
@@ -45849,7 +45981,8 @@ against an independent `mpmath` reference, never another tool. Reproduce with
   fresh parameter `t` ranging over ℤ, and Pell equations yield their exact
   closed forms $\bigl(\tfrac{(3+2\sqrt2)^t + (3-2\sqrt2)^t}{2}, \dots\bigr)$,
   and **Pythagorean triples** return the complete classical parametrization:
-  `Solve(x^2+y^2=z^2, x, y, z)` → $\bigl(t(t_1^2-t_2^2),\; 2t\,t_1 t_2,\; t(t_1^2+t_2^2)\bigr)$ and its leg-swap — every integer triple, including all
+  `Solve(x^2+y^2=z^2, x, y, z)` → $\bigl(t(t_1^2-t_2^2),\; 2t\,t_1 t_2,\;
+  t(t_1^2+t_2^2)\bigr)$ and its leg-swap — every integer triple, including all
   signs, lies in one of the two families. Every concrete solution is
   exact-confirmed by substitution; half-bounded domains (e.g. $n \ge 1$ alone)
   are left unevaluated, and forms whose textbook parametrizations are provably
@@ -45859,7 +45992,8 @@ against an independent `mpmath` reference, never another tool. Reproduce with
 - **Periodic equations expand their root families over a bounded domain.**
   `Solve(\sin x = \tfrac12,\; x \in [0, 4\pi])` returns all four exact solutions
   $\tfrac{\pi}{6}, \tfrac{5\pi}{6}, \tfrac{13\pi}{6}, \tfrac{17\pi}{6}$ — not
-  just the principal values. Scaled arguments work too (`\sin 2x = 1` over $[0, 2\pi]$ → $\tfrac{\pi}{4}, \tfrac{5\pi}{4}$). Expansion applies when the
+  just the principal values. Scaled arguments work too (`\sin 2x = 1` over $[0,
+  2\pi]$ → $\tfrac{\pi}{4}, \tfrac{5\pi}{4}$). Expansion applies when the
   unknown appears only inside trigonometric functions of linear arguments; each
   family member is verified by exact substitution, and unreasonably large
   expansions degrade gracefully to the principal roots.
@@ -45955,7 +46089,8 @@ corpus went from 85% to ~96%, and the one crash it exposed is fixed. See
   `sin^-1 x` now means $\arcsin x$ (the inverse function), not $1/\sin x$
   (matching strict `\sin^{-1}`); `sin^-2 x` stays $1/\sin^2 x$. `atan2(1, 2)`
   parses as `Arctan2(1, 2)`, and `acot`/`asec`/`acsc` are recognized. A
-  multi-letter run with an embedded Greek constant is segmented (`2pix` → $2\pi x$, `xpi` → $x\pi$) instead of injecting a spurious imaginary unit, and an
+  multi-letter run with an embedded Greek constant is segmented (`2pix` → $2\pi
+  x$, `xpi` → $x\pi$) instead of injecting a spurious imaginary unit, and an
   implicit subscript is accepted on a constant base (`alpha2` → $\alpha_2$).
 
 ### Differential Equations
@@ -45963,7 +46098,8 @@ corpus went from 85% to ~96%, and the one crash it exposed is fixed. See
 - **Repeated roots produce correct general solutions.** `DSolve` now clusters
   numeric characteristic roots by multiplicity: $y'''' + 2y'' + y = 0$ gives
   $(c_1 + c_2 x)\cos x + (c_3 + c_4 x)\sin x$ instead of a degenerate basis with
-  spurious $e^{\varepsilon x}$ factors, and repeated real roots keep their $x e^{x}$ modes. A structural self-check returns the equation unevaluated rather
+  spurious $e^{\varepsilon x}$ factors, and repeated real roots keep their $x
+  e^{x}$ modes. A structural self-check returns the equation unevaluated rather
   than emit a basis with fewer independent solutions than the order.
 
 - **No more corrupted solutions.** Equations with variable coefficients on
@@ -45975,7 +46111,8 @@ corpus went from 85% to ~96%, and the one crash it exposed is fixed. See
 
 - **Exponential forcing terms solve.** Variation of parameters was silently
   disabled for exponential bases (an internal Wronskian stayed unsimplified):
-  $y'' - y = e^x$ now returns $c_1 e^x + c_2 e^{-x} + \frac12 x e^x - \frac14 e^x$, and $y'' + y = e^x$ returns $c_1 \cos x + c_2 \sin x + \frac12 e^x$,
+  $y'' - y = e^x$ now returns $c_1 e^x + c_2 e^{-x} + \frac12 x e^x - \frac14
+  e^x$, and $y'' + y = e^x$ returns $c_1 \cos x + c_2 \sin x + \frac12 e^x$,
   instead of the equation unevaluated. Solutions are returned in collected form
   (no $e^a \cdot e^b$ products or $A\sin^2 u + A\cos^2 u$ pairs).
 
@@ -45989,7 +46126,8 @@ corpus went from 85% to ~96%, and the one crash it exposed is fixed. See
 ### Evaluation
 
 - **`Beta` is exact and pole-aware.** $\mathrm{B}(a, m)$ with a positive integer
-  argument reduces exactly ($\mathrm{B}(2,3) = \frac{1}{12}$, $\mathrm{B}(-2,2) = \frac12$), and arguments at gamma-function poles return $\tilde\infty$
+  argument reduces exactly ($\mathrm{B}(2,3) = \frac{1}{12}$, $\mathrm{B}(-2,2)
+  = \frac12$), and arguments at gamma-function poles return $\tilde\infty$
   instead of a silently wrong finite value ($\mathrm{B}(-1,2)$ previously
   returned $-2.97\times10^{49}$).
 
@@ -46033,9 +46171,11 @@ corpus went from 85% to ~96%, and the one crash it exposed is fixed. See
   projection. It now types as `finite_complex`, prints its full digits, and
   `bignumIm` is exact.
 
-- **Perfect-power radicands reduce.** $(997^3)^{1/6} = \sqrt{997}$, $8^{1/6} = \sqrt2$, $8^{1/4} = 2^{3/4}$: when canonicalization folds a power into an
+- **Perfect-power radicands reduce.** $(997^3)^{1/6} = \sqrt{997}$, $8^{1/6} =
+  \sqrt2$, $8^{1/4} = 2^{3/4}$: when canonicalization folds a power into an
   opaque integer, the root now recovers the structure by perfect-power
-  decomposition. In particular the zero-equivalence test $\sqrt{997} - (997^3)^{1/6}$ evaluates to exact $0$ (it previously leaked a float residue).
+  decomposition. In particular the zero-equivalence test $\sqrt{997} -
+  (997^3)^{1/6}$ evaluates to exact $0$ (it previously leaked a float residue).
 
 - **Logarithms reduce when the argument and base are powers of a common base.**
   $\log_8 32768 = 5$, $\log_8 2 = \tfrac13$, $\log_4 8 = \tfrac32$ — exactly,
@@ -46166,7 +46306,8 @@ answer, lose exactness, hang, or silently accept invalid input.
   identities that require real arguments no longer apply to symbols declared as
   complex.
 
-- **Some unsafe rewrites were removed.** `simplify()` no longer rewrites $|\sin x|$ as $\sin|x|$, `Arctan2` preserves the correct quadrant, rule conditions
+- **Some unsafe rewrites were removed.** `simplify()` no longer rewrites $|\sin
+  x|$ as $\sin|x|$, `Arctan2` preserves the correct quadrant, rule conditions
   such as $x \ne 0$ require proof rather than assuming unknown symbols satisfy
   them, and alternating-binomial sum simplifications now check their validity
   bounds.
@@ -48473,7 +48614,7 @@ GPU compile).
   `@cortex-js/compute-engine/numerics`, and `@cortex-js/compute-engine/interval`
   (with existing sub-paths still available, including `math-json`).
 - New standalone `LatexSyntax` API (class + `parse()`/`serialize()` helpers) for
-  LaTeX ↔ MathJSON without a `ComputeEngine` instance.
+  LaTeX <-> MathJSON without a `ComputeEngine` instance.
 - New `ILatexSyntax` interface exposed via `IComputeEngine.latexSyntax` to allow
   custom LaTeX parser/serializer implementations.
 - All 16 LaTeX domain dictionaries are now exported individually, plus the
@@ -49709,7 +49850,8 @@ ce.simplificationRules.push({
 
 - **Monte Carlo improper integrals**: Fixed two bugs in `monteCarloEstimate()`
   that produced incorrect results (typically `NaN` or `Infinity`) for improper
-  integrals. The change-of-variables estimator was inverted ($f(x) / \mathrm{jacobian}$ instead of $f(x) * \mathrm{jacobian}$), and the
+  integrals. The change-of-variables estimator was inverted ($f(x) /
+  \mathrm{jacobian}$ instead of $f(x) * \mathrm{jacobian}$), and the
   finite-interval scale factor $b - a$ was applied to transformed domains where
   it is infinite. Affects `NIntegrate` and compiled `integrate` for any integral
   with infinite bounds.

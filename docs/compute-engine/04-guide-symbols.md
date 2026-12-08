@@ -166,6 +166,63 @@ To limit either declaration to part of a computation, declare it inside a
 scope (see [Scope](#scope)); the constant is restored when the scope is
 exited.
 
+## Using `max`, `gcd` or `mean` as a Name
+
+In LaTeX, some upright words are the names of library functions:
+`\operatorname{gcd}` and `\mathrm{gcd}` are `GCD`, `\mathrm{max}` is `Max`,
+`\operatorname{mean}` is `Mean`. The same is true for `min`, `lcm`, `rank`,
+`sign`, `round`, `floor`, `exp`, `log`, `det`, `sin` and the other
+trigonometric names. A variable or a function of yours with one of these
+names is written with the same word, so without a declaration it is read as
+the library function:
+
+```js
+console.log(ce.parse("\\mathrm{max}+1").json);
+// ➔ ["Max", 1]
+```
+
+**To use one of these names, declare it before parsing anything that mentions
+it.** A declaration shadows the library function for that scope:
+
+```js
+ce.declare("max", "real");
+console.log(ce.parse("\\mathrm{max}+1").json);
+// ➔ ["Add", "max", 1]
+
+ce.declare("gcd", "function");
+console.log(ce.parse("\\operatorname{gcd}(x, y)").json);
+// ➔ ["gcd", "x", "y"]
+```
+
+Five things are worth knowing before you do this:
+
+- **The command is still the library function.** `\max(a, b)` is `Max` and
+  `\gcd(x, y)` is `GCD` in every scope. Only the upright word
+  (`\mathrm{max}`, `\operatorname{max}`) is read as your name.
+- **A variable does not take the call form.** When the name is declared with
+  a type that is not a function, the word directly before an opening
+  parenthesis (`(`, `\left(`, `\bigl(`, `\lparen`) is still the library
+  function: with `max` declared as a number, `\mathrm{max}(a, b)` is
+  `["Max", "a", "b"]`. To multiply such a variable by a parenthesized factor,
+  write the product with `\cdot`, `\times` or a space command (`\,`). A
+  subscript belongs to the variable: with `log` declared as a number,
+  `\operatorname{log}_2(x)` is not a logarithm; write `\log_2(x)`. A name
+  declared as a function takes the call form: `\operatorname{gcd}(x, y)`
+  above is your `gcd`.
+- **Only an explicit declaration counts**: `ce.declare()`, `ce.assign()`, or
+  a fact of the `resolveSymbol` handler of `ce.parse()`. A name that an
+  earlier expression only used does not change how LaTeX is read.
+- **Declare before parsing.** A name that only the LaTeX introduces is read
+  before anything declares it: without `ce.declare("max", …)`, the parameter
+  of `f(\mathrm{max}) := \mathrm{max} + 1` is read as `Max`.
+- **A library function without a command is written with its word.** `Mean`
+  is written `\operatorname{mean}(x)`. In a scope that declares `mean` as a
+  function, this LaTeX is read as a call of your `mean`, so the library
+  function does not survive a serialize-and-reparse round trip there. A
+  variable named `mean` does not have this effect. MathJSON is not affected:
+  `["Mean", "x"]` and `["mean", "x"]` are different names. If you need both
+  functions in LaTeX, choose another name for yours.
+
 ## Undeclared Symbols
 
 Parsing or boxing an expression does not declare its symbols. A symbol with

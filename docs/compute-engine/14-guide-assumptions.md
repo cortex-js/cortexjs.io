@@ -309,6 +309,26 @@ ce.parse("\\sum_{k=-3}^{3} |k|").evaluate().print();
 // ➔ 12
 ```
 
+A symbol declared again in a nested scope is another variable too. The
+assumptions about the symbol of the enclosing scope do not apply to it, and
+apply again after `popScope()`:
+
+```js
+ce.assume(ce.parse("x > 0"));
+
+ce.pushScope();
+ce.declare("x", "real");
+ce.parse("x").isPositive;
+// ➔ undefined
+
+ce.parse("\\sqrt{x^2}").simplify().print();
+// ➔ |x|
+
+ce.popScope();
+ce.parse("x").isPositive;
+// ➔ true
+```
+
 A symbol that is free in the body keeps its assumptions:
 
 ```js

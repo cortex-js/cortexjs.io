@@ -3038,7 +3038,9 @@ written, canonical and bound in the caller's scope but unevaluated; reading a
 parameter in the body evaluates the argument there, and a structural operator
 (`Head`, `Tail`, `Hold`) sees the expression itself. A hold definition is
 installed as a `lazy` operator and is single-clause: a second clause, or a
-value-typed (literal) parameter, is refused.
+value-typed (literal) parameter, is refused. A hold `DefineFunction` that is a
+statement of a `Block` installs the definition in the scope of the block, and
+the later statements of the block call it as a hold function.
 
 ```js
 ce.assign('a', 3);
@@ -3051,6 +3053,15 @@ console.log(ce.box(['f', ['Add', 'a', 1]]).evaluate().toString());
 
 The same attributes dictionary carries the other definition attributes:
 
+- `hold: ["e"]` — in place of `hold: True`, a list of parameter names: only
+  the arguments of these parameters are held (in Epsil, a `hold` marker on a
+  parameter: `f(hold e, n) = …`). The other arguments are evaluated before
+  the body runs and are checked against the types of their parameters, when
+  the call is canonicalized and when it is evaluated, as in a function
+  without `hold`. Such a definition is not `lazy`: a held operand has the
+  operand role `held`. With `a` assigned `3` and the function
+  `["Function", ["List", ["Head", "e"], "n"], "e", "n"]`, the call
+  `f(a + 1, a + 1)` is `["List", "Add", 4]`.
 - `bind: ["i"]` — with `hold`, the named parameters are **bound variables**:
   the call must pass a symbol there, and the parameter is substituted by that
   symbol in the body (`hold mySum(body, bind i, n) = Sum(body, i, 1, n)`),

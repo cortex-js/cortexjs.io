@@ -742,6 +742,34 @@ can branch on the condition without parsing the message. The list is empty when
 parameter of a function literal, an index) is never in the list: when a call of
 such a name declines, only the message names it.
 
+`CompilationResult.diagnostic` gives the parts of the reason as fields, so
+that a host can write its own message:
+
+- `expected` and `actual` — when a value has a type that its place does not
+  accept (a store in a cell of a typed array, an argument of a typed
+  parameter, a write to a typed local), the type that the place requires and
+  the type of the value, each as a type string (`color`, `string`).
+- `expression` — the MathJSON of the expression that declined, for a host
+  that writes it in its own syntax. `value` writes it as `toString()` does.
+
+```javascript
+import { ComputeEngine } from '@cortex-js/compute-engine';
+import { compile } from '@cortex-js/compute-engine/compile';
+import { executeEpsil, serializeEpsil } from '@cortex-js/compute-engine/epsil';
+
+const ce = new ComputeEngine();
+executeEpsil(ce, `let b = arrayFrom(repeat(rgb(0, 0, 0), 4), "color")
+let paint = (i: integer, x: real, y: real) => do {
+  b[i] = if x > y { "red" } else { "blue" }; 0
+}`);
+const { diagnostic } = compile(ce.box('paint').evaluate());
+diagnostic.code;                      // 'lane-mismatch'
+diagnostic.expected;                  // 'color'
+diagnostic.actual;                    // 'string'
+serializeEpsil(diagnostic.expression);
+// ➔ 'b[i] := if y < x {"red"} else {"blue"}'
+```
+
 ### Inputs With No Type and Values With No Settled Shape
 
 Program and Block locals keep the contracts established during preparation.
@@ -837,7 +865,9 @@ declines, and compiles after `ce.declare('N', 'real')`.
 `'unsettled-shape'`, and `unsupported` holds the sub-expression:
 
 - A conditional whose branches have different shapes. With `x: real`,
-  `If(x > 0, [1, 2], 3)` declines.
+  `If(x > 0, [1, 2], 3)` declines. Branches that are a number, a boolean or
+  a string compile to JavaScript when the program only moves or tests the
+  value (see below).
 - A name that gets values of different shapes in one scope. A local has the
   type of its first value, and an assignment of a value of another type is the
   static error `assignment-type-mismatch`: `Block(p ≔ 0; p ≔ [1, 2]; p)` is
@@ -845,9 +875,8 @@ declines, and compiles after `ce.declare('N', 'real')`.
   when the declared type admits both, and a declared `any` does:
   `Block(Declare(p, "any", 0), Assign(p, [1, 2]), p)` declines. The order of
   the assignments is not examined, and the length of a list is not part of its
-  shape: `Block(p ≔ [1, 2]; p ≔ [1, 2, 3]; p)` compiles. A declared type that
-  is a union of shapes (`real | list<real>`) compiles with one body per
-  member.
+  shape: `Block(p ≔ [1, 2]; p ≔ [1, 2, 3]; p)` compiles. A local declared
+  with a union of shapes (`real | list<real>`) declines too.
 - Arithmetic over a symbol declared `any` or `value`, on the `javascript` and
   `interval-js` targets. Such a symbol can hold a number or a list.
   `(t: any) ↦ 2t` declines, and `unsupported` holds `t`. With the fallback, the
@@ -883,11 +912,22 @@ declines, and compiles after `ce.declare('N', 'real')`.
 argument.** With `f := t ↦ 2t`, `f(L)` with `L: list<real>` compiles to a map
 of the scalar variant over the list, and `f(p)` with `p: tuple<real, real>`
 calls a variant compiled for a point. No test of the shape runs. An input
-declared with a union of shapes gets one test, where it is bound, and one
-body per member. With `y: real | tuple<real, real>`, `f(y)` compiles to
-`Array.isArray(y) ? f_point(y) : f(y)`, and gives `6` for `y = 3` and
-`[2, 4]` for `y = [1, 2]`. To avoid the test, declare one shape, or compile
+declared with a union of shapes declines (`outside-profile`): with
+`y: real | tuple<real, real>`, `f(y)` declines. Declare one shape, or compile
 one function for each shape.
+
+A parameter of a function declared with a union type compiles to JavaScript,
+because the argument of each call settles its type. The function is compiled
+once for the type of the argument of each call, as for a parameter of type
+`any`, and a test of the type of the parameter is decided in each copy: no
+test of a type runs. With the Epsil function
+`function r(w: real, radius: real | dictionary = 0) { if radius is dictionary { w } else { w + radius } }`
+and `t: real`, `r(t, 2) + r(t, {a -> 1})` compiles to two copies of `r` and
+gives `4` for `t = 1`. The static type of each argument must prove the
+union: an argument that can be outside it (`sqrt(t - 5)` at `real | string`,
+which is imaginary for `t < 5`) declines, and an argument of another type
+(`r(t, "round")`) is a static error. The `interval-js` and GLSL targets and
+the `bigint` mode decline such a parameter.
 
 A parameter declared `broadcastable<A | B>` takes the shape of the argument
 of each call, when the static type of the argument is an arm of the union:
@@ -901,6 +941,28 @@ the interpreter. With
 `f(P)` gives `[[1, 4], [9, 16]]` for `P = [[1, 2], [3, 4]]`. A point that is
 not an arm of the union (two numbers at `number | tuple<real, real, real>`)
 declines.
+
+**A conditional whose branches are a number, a boolean or a string compiles
+to JavaScript** when the program moves its value or tests its type. The value
+in the code is the value of the branch taken. With `n: integer`,
+`If(n < 0, False, If(n < 3, 0, True))` gives `false`, `0` and `true` for
+`n = -1`, `1` and `5`. With the Epsil function
+`function g(x: real) { if x > 0 { 1 } else { true } }` and `x: real`, `g(x)`
+gives `1` for `x = 2` and `true` for `x = -2`. The value can be the result,
+the value of a local (`let v = g(x)`), the result of a function, and an
+argument of a parameter of no stated type, of type `any` or of a union type.
+
+An operator cannot read such a value: `g(x) + 1`, `[g(x), 2]` and `sin(g(x))`
+decline, and the diagnostic says to test the type first. A test of the type
+compiles to one `typeof` test, and each branch then reads the value with the
+type that the test leaves:
+`function h(x: real) { let v = g(x); if v is boolean { 0 } else { v + 1 } }`
+gives `2` for `x = 2` and `0` for `x = -2`. The test must be the condition of
+the `if` (or its negation, or a part of an `&&`); a test stored in a local
+does not count. A branch that is a list, a tuple, a record or `Nothing`
+still declines, and so do the `interval-js` and GLSL targets and the
+`bigint` mode. `broadcast()` refuses code with such a result, as it refuses
+a string result.
 
 ### Which Definitions the Compiled Code Reads
 
@@ -1055,9 +1117,8 @@ and does not test it. So:
   `|k|` returns `-2` for `k = -2`. An assumption (`ce.assume(...)`) does not
   change a type, so the compiler does not read it.
 - **When an input can have two shapes**, compile one function for each
-  shape, or declare the union (`real | tuple<real, real>`). One function for
-  each shape has no run-time test. The union costs one test on each call,
-  where the input is bound.
+  shape. An input declared with the union (`real | tuple<real, real>`)
+  declines.
 - **Supply every input** that `CompilationResult.freeSymbols` lists, with a
   value of its declared type. `freeSymbolTypes` gives the type of each one.
   The compiled code does not test for an input that is left out, so when a
@@ -1101,8 +1162,8 @@ r.run({ b: 3 });       // ➔ 7
 r.run({ b: [1, 2] });  // ➔ [3, 5]
 ```
 
-Declare one shape (`real` or `list<real>`), or a union of shapes
-(`real | list<real>`), to compile it.
+Declare one shape (`real` or `list<real>`) to compile it. An input declared
+with a union of shapes (`real | list<real>`) declines too.
 
 ### Two Lists of Run-Time Length
 
@@ -2686,7 +2747,8 @@ declared by the host with `evaluate` receives the dictionary of the engine,
 with each value that is a `List` or a `Tuple` literal
 (`{"p" -> (t, 1)}`); a value that can be a lazy collection, such as a
 `Range`, does not compile there. A parameter of no stated type, of type
-`any` or of a `dictionary` type holds a dictionary literal, also as the
+`any`, of a `dictionary` type or of a union type that admits a dictionary
+(`radius: real | dictionary`) holds a dictionary literal, also as the
 default of an optional parameter, such as `opts: dictionary = {->}` in
 Epsil.
 

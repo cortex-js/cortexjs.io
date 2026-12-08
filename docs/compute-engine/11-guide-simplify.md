@@ -205,6 +205,54 @@ The field can be given by a root of a rational number (`\sqrt{2}`,
 engine cannot answer stays unevaluated; it is never factored over the
 rationals instead.
 
+### Testing the Written Form
+
+`IsExpanded`, `IsCollected`, `IsFactored` and `IsLowestTerms` test the form of
+an expression as it is written, for example the answer to a question that
+asks to expand, to factorise or to reduce a fraction. Parse the expression
+with `form: "raw"` and wrap it in `Hold`, because the canonical form already
+changes it: it reduces $ \frac{2}{4} $ to $ \frac{1}{2} $.
+
+```javascript
+const isForm = (op, latex) =>
+  ce.box([op, ['Hold', ce.parse(latex, { form: 'raw' }).json]]).evaluate().json;
+
+isForm('IsLowestTerms', '\\frac{2}{4}');
+// ➔ "False"
+
+isForm('IsExpanded', '(a+b)^2');
+// ➔ "False"
+
+isForm('IsExpanded', 'a^2+2ab+b^2');
+// ➔ "True"
+
+isForm('IsCollected', 'a^2+ab+ba+b^2');
+// ➔ "False"
+
+isForm('IsFactored', '(x-1)(x+1)');
+// ➔ "True"
+
+isForm('IsFactored', '6x+4');
+// ➔ "False"
+```
+
+- `IsCollected`: no two terms of a sum have the same monomial part (`2x+3x`),
+  no term repeats a factor (`x\cdot x`) or has two number factors
+  (`2\cdot 3x`), and there is no term `0`, factor `1` or exponent `1`.
+- `IsExpanded`: the expression is collected, no product has a sum as a factor,
+  and no sum is raised to an integer power other than $ -1 $. A denominator can
+  be a sum ($ \frac{1}{x+1} $).
+- `IsFactored`: each factor is irreducible over the rationals, as `Factor`
+  finds it, no factor has an integer content greater than 1 (`6x+4`), and like
+  factors are written as one power (not `(x+1)(x+1)`).
+- `IsLowestTerms`: no fraction has a numerator and a denominator whose integer
+  coefficients have a common factor ($ \frac{2}{4} $, $ \frac{2x}{4} $). A
+  common factor that is not a number, as in $ \frac{x^2-1}{x-1} $, is not looked
+  for.
+
+An operand that is not in a `Hold` is read in its canonical form:
+`\operatorname{IsLowestTerms}(\frac{2}{4})` is `True`.
+
 ### Partial Fraction Decomposition
 
 For decomposing rational expressions into simpler fractions, use `PartialFraction`:
