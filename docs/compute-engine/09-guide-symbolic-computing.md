@@ -147,7 +147,7 @@ By default, when parsing or boxing an expression, they are put in canonical
 form. For example, fractions are automatically reduced to their simplest form,
 and arguments are sorted in a standard way.
 
-The expressions \\( \\frac{1}{10} \\) and \\( \\frac{2}{20} \\) are
+The expressions \\( \\frac\{1\}\{10\} \\) and \\( \\frac\{2\}\{20\} \\) are
 structurally equal because they get put into a canonical form when parsed,
 in which the fractions are reduced.
 
@@ -322,7 +322,7 @@ result is `'identical'` or `'undecided'`.
 **The identity is on the domain of the free variables**: the assumptions about
 them and their types. The proof simplifies each side with these facts, so a
 question with a domain, such as "with \\( x > 0 \\), simplify
-\\( \\sqrt{x^2} \\)", can check the answer of a reader.
+\\( \\sqrt\{x^2\} \\)", can check the answer of a reader.
 
 ```live show-line-numbers
 ce.declare('x', 'real');
@@ -337,7 +337,7 @@ each free variable is known to be non-negative, because some rules of
 `simplify()` are wrong at a negative number: with \\( x \\ne 0 \\),
 \\( x > -1/2 \\) or \\( x > y \\), the result stays `undefined`. A form that
 `simplify()` does not reduce stays undecided too: with \\( x > 0 \\),
-\\( \\sqrt{x^2}+1 \\) against \\( x+1 \\) is `undefined`.
+\\( \\sqrt\{x^2\}+1 \\) against \\( x+1 \\) is `undefined`.
 
 
 ### Smart Comparison: `is()`
