@@ -1554,6 +1554,14 @@ Each entry in the LaTeX dictionary is an object with the following properties:
   For example, if `symbolTrigger` is `floor`, the LaTeX
   command `\mathrm{floor}` or `\operatorname{floor}` will trigger the entry.
 
+  A function or expression entry yields to a declaration of its word, when
+  the entry reads the word as another name: the entry
+  `{ symbolTrigger: "gcd", parse: "GCD" }` reads `\operatorname{gcd}(x, y)`
+  as `GCD`, and as a call of `gcd` after `ce.declare("gcd", "function")`. An
+  entry whose `name`, or whose `parse` when it is a name, is the word itself
+  is always used. See
+  [Using `max`, `gcd` or `mean` as a Name](/compute-engine/guides/symbols/#using-max-gcd-or-mean-as-a-name).
+
   Only one of `latexTrigger` or `symbolTrigger` should be provided. 
   
   If `kind`  is `"environment"`, only `symbolTrigger` is valid, and it 
