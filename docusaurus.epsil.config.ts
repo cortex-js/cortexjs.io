@@ -235,7 +235,9 @@ const config: Config = {
 
   // Several Epsil pages use `$…$` math, rendered by MathLive after each route
   // change — same mechanism as mathlive.io.
-  clientModules: ['./modules/route-update.js'],
+  // The WebMCP tools of epsil.dev (src/epsil-webmcp) are registered once, on
+  // page load, in a browser that has the API.
+  clientModules: ['./modules/route-update.js', './src/epsil-webmcp/index.js'],
 
   plugins: [
     separateWebpackCache,

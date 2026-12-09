@@ -181,6 +181,21 @@ To try a change without the full build, run
 and serve `build-epsil/`. A query that lands in the wrong place is usually
 fixed with an alias, or with `keywords` on the definition upstream.
 
+### WebMCP tools on epsil.dev
+
+`src/epsil-webmcp/index.js`, a client module of the epsil.dev build only,
+registers WebMCP tools for an agent in the visitor's browser: `search_docs`
+and `lookup_symbol` (the search files above), `get_page_markdown` and
+`open_page`, and `check_epsil`, `format_epsil`, `fix_epsil` and
+`evaluate_epsil`, which load the engine from the playground's URL at their
+first call. The Epsil tools return what the MCP tools of the `epsil` command
+line return (`src/cli/mcp.ts` in compute-engine), diagnostics with their
+fixits and notes included. A browser without
+`document.modelContext` or `navigator.modelContext` skips it. The dev server
+does not serve the `.md` copies, so test the tools against a build served by
+`npx wrangler pages dev`, with a stand-in `navigator.modelContext` that
+records each `registerTool` call.
+
 The knowledge-base bundles (`kb-epsil.md`, `kb-cortex.md`, `llms-epsil.txt`,
 `llms-cortex.txt`) are still published on mathlive.io, copied from
 `build-epsil/llms-full.txt`: an agent fetching one wants text, not a redirect.
