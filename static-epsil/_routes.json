@@ -10,6 +10,7 @@
     "/js/*",
     "/pagefind/*",
     "/search/*",
+    "/.well-known/*",
     "/404.html",
     "/sitemap.xml",
     "/robots.txt",

@@ -258,6 +258,22 @@ const config: Config = {
         // an agent than three per-section ones, and `scripts/build.sh` copies
         // it to the legacy kb-epsil.md / llms-cortex.txt names on mathlive.io.
         fullBundle: 'llms-full.txt',
+        // The two cards written for coding agents, also published as Agent
+        // Skills under /.well-known/agent-skills/.
+        agentSkills: [
+          {
+            name: 'epsil',
+            permalink: '/for-agents/',
+            description:
+              'Write, check and run programs in Epsil, the programming language for scientific computing of the Compute Engine: exact and symbolic math (algebra, calculus, linear algebra, number theory, statistics) with the `epsil` command line or its MCP server. Use when a task asks for Epsil code, or for a computation whose result should be exact or symbolic rather than a floating-point approximation.',
+          },
+          {
+            name: 'compute-engine',
+            permalink: '/compute-engine/for-agents/',
+            description:
+              'Write JavaScript or TypeScript code that uses the Compute Engine library (`@cortex-js/compute-engine`): parse LaTeX into MathJSON, simplify, evaluate, solve and compile mathematical expressions. Use when writing code that imports the library; to compute an answer without writing code, use the epsil skill.',
+          },
+        ],
       },
     ],
   ],

@@ -181,6 +181,16 @@ To try a change without the full build, run
 and serve `build-epsil/`. A query that lands in the wrong place is usually
 fixed with an alias, or with `keywords` on the definition upstream.
 
+### Agent Skills on epsil.dev
+
+The `agentSkills` option of `plugins/llms-txt` in `docusaurus.epsil.config.ts`
+publishes the two agent cards (`/for-agents/`, `/compute-engine/for-agents/`)
+as `/.well-known/agent-skills/<name>/SKILL.md`, with an `index.json` that
+carries the SHA-256 of each file (Agent Skills Discovery RFC v0.2.0). Both are
+written at build time from the page's Markdown, so a change to a card needs
+no change here; the skill's `description` in the config is what an agent
+reads before it decides to load the card.
+
 ### WebMCP tools on epsil.dev
 
 `src/epsil-webmcp/index.js`, a client module of the epsil.dev build only,
