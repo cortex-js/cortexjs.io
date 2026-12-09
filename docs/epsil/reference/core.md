@@ -3879,6 +3879,8 @@ A rule is `Rule(lhs, rhs)`, or `lhs -> rhs` in LaTeX (parsed as `to`; in Epsil `
 
 A rule whose left side is a sum or a product, with no term or factor that is a wildcard, also replaces some of the terms of a longer sum, or some of the factors of a longer product, and keeps the others, so `replaceAll(a*b*c, Rule(a*b, z))` is `c*z`. Each call replaces one group of terms or factors of a sum or product. A product that has a matrix factor keeps the order of its factors, so it is replaced whole only.
 
+An argument that is a variable with a value is read as its value: after `let e = x + f(x)`, `replaceAll(e, Rule(x, 5))` is `5 + f(5)`, and a variable can hold a rule or a list of rules. A symbol with no value, a mathematical constant such as `pi` and the name of a function stay the symbol.
+
 ```epsil
 replaceAll(x^2 + x, Rule(x, 3))
 // ➔ 12
@@ -4396,14 +4398,14 @@ stringFrom("abc", "utf-8")
 
 ### stringJoin
 
-`(collection<character | string>, separator: (character | string)?) -> string`
+`(list<character | string>, separator: (character | string)?) -> string`
 
-- argument 1 — The finite collection of strings or characters to join; an empty collection gives `""`. Sample: `["a", "b", "c"]`.
+- argument 1 — The finite list of strings or characters to join; an empty list gives `""`. Sample: `["a", "b", "c"]`.
 - `separator` — The text placed between consecutive elements; by default, none. Sample: `"-"`.
 
-StringJoin(xs): join the elements of the finite collection `xs` (strings or characters) into a string.
+StringJoin(xs): join the elements of the finite list `xs` (strings or characters), in order, into a string. A string, a set or a tuple is an `incompatible-type` error: to join the characters of a string `s`, write StringJoin(Characters(s), sep).
 
-StringJoin(xs, sep): the same, with `sep` between consecutive elements. The inverse of StringSplit. An empty collection joins to "", a one-element collection to that element. A non-text element, or a non-finite collection, leaves the expression unevaluated. For variadic concatenation use Join(a, b, …) or string interpolation.
+StringJoin(xs, sep): the same, with `sep` between consecutive elements. The inverse of StringSplit. An empty list joins to "", a one-element list to that element. An element that cannot be text, such as a number, is an `incompatible-type` error; an element that may still be text, or a non-finite list, leaves the expression unevaluated. For variadic concatenation use Join(a, b, …) or string interpolation.
 
 ```epsil
 stringJoin(["a", "b", "c"], "-")

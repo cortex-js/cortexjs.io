@@ -353,6 +353,54 @@ This first version resolves **simple named types** only: a compound type
 (`!error`, `integer | string`, `list<integer>`) parses but reports
 `type-pattern-unsupported`, exactly as the equivalent typed pattern does.
 
+In the branches of `if x is T`, a parameter `x` declared with a union type
+has a narrower type: in the first branch, the part of its type that is `T`;
+in the `else` branch, the other types of the union. So a call in a branch
+checks the argument against that type:
+
+```epsil
+function shape(a: real, opts: dictionary) -> real { a }
+function f(w: real, radius: real | dictionary) -> real {
+  if radius is dictionary { shape(w, radius) } else { w + radius }
+}
+```
+
+Here `radius` is a `dictionary` in the call of `shape` and a `real` in
+`w + radius`. Without the test, `shape(w, radius)` is a static error. The
+narrowing applies only to a parameter that the body of the function never
+assigns, also in a local function, and never uses as the index of a loop.
+
+A `const`, and a `let` that its block never assigns again, also in a local
+function, are narrowed in the same way:
+
+```epsil
+function g(w: real, x: real | dictionary) -> real {
+  let r = x
+  if r is dictionary { shape(w, r) } else { w }
+}
+```
+
+A `let` at the top level of a program is not narrowed: the host or a later
+statement can change its value.
+
+The test narrows in the same way after `&&` and `||`, and in the cases of a
+`match`:
+
+```epsil
+function h(w: real, radius: real | dictionary) -> real {
+  match radius {
+    d: dictionary => shape(w, radius)
+    _ => w + radius
+  }
+}
+```
+
+In `radius is dictionary && shape(w, radius) > 0`, `radius` is a `dictionary`
+in the call. After `||`, it has the other types: in
+`radius is real || shape(w, radius) > 0`, it is a `dictionary`. In a `match`,
+the case `d: dictionary` (or `_ if radius is dictionary`) reads `radius` as a
+`dictionary`, and the cases after it read it with the types that are left.
+
 `is` is a **contextual** word, not a reserved one — it is recognized only
 between an operand and a type name, so `let is = 5` and `f(is)` remain legal.
 

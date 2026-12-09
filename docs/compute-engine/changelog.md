@@ -15,6 +15,536 @@ import ChangeLog from '@site/src/components/ChangeLog';
 
 ### New Features
 
+- **Epsil editor: a library name found by what it does, common names
+  first, inferred types and LaTeX commands** (CE-1664).
+  `epsilCompletions()` finds a standard-library name by a keyword of its
+  definition or a word of its description, after the name matches:
+  `adjoint` gives `adjugateMatrix` and `conjugateTranspose`, `rref` gives
+  `rowReduce`, `antid` gives `integrate`. Such an item has the new field
+  `matchedTerm`, the word it matched, by which an editor that filters the
+  items itself keeps it (the VS Code extension sets it as `filterText`).
+  In one rank, the library names that Tycho's notebooks use most come
+  first: `let a = s` lists `sin`, `sqrt` and `sum` before `sec`, which came
+  first by label before. In a `$…$` LaTeX island, `$\fr` gives the LaTeX
+  commands that the engine's parser reads (`\frac`), as items of the new
+  kind `"latex-command"`; a host that maps each kind must add it. The new
+  function `epsilInlayHints(ce, source)` gives the types of the `let` and
+  `const` declarations that write none (`const another = 5` is `integer`),
+  and the VS Code extension shows them as inlay hints. A value made by a
+  call of a library function written with its Epsil spelling
+  (`let r = sqrt(2)`) now has the result type of the function, as one
+  written with its MathJSON name had.
+
+- **New collection handlers `asyncIterator`, `atAsync` and
+  `containsAsync`**: a collection operator that the host declares with
+  `ce.declare()` can give its elements asynchronously, and `evaluateAsync()`
+  reads it with them. With `S` declared with an `asyncIterator` that fetches
+  each element, `Sum(S())` awaits the fetches, and `First(S())` calls
+  `next()` once and then `return()`. A symbol declared with collection
+  handlers is read synchronously; without `atAsync`, a read by position walks
+  the iterator from the start.
+
+- **The parse option `plusMinus: 'branches'` reads `p \pm q` as the two
+  values `p − q` and `p + q`** (CE-2402). By default `\pm` is a value with an
+  uncertainty: `x=\frac{-b\pm\sqrt{b^2-4c}}{2}` is
+  `["Equal", "x", ["Divide", ["Measurement", ["Negate", "b"], …], 2]]`. With
+  `ce.parse(latex, { plusMinus: 'branches' })` it is
+  `["Equal", "x", ["Divide", ["PlusMinus", ["Negate", "b"], …], 2]]`, and
+  `3 \pm 2` evaluates to the tuple `(1, 5)`. The option applies to every
+  spelling of `±` and `∓`, also with no left operand: `\pm 2` is
+  `["PlusMinus", 0, 2]`. `3 \mp 2` is `["Negate", ["PlusMinus", -3, 2]]`,
+  the tuple `(5, 1)`, so that the upper signs of `±` and `∓` in one formula
+  go together. A term added after the sign goes to the left operand, so that
+  the expression has a value: `y = \pm\sqrt{x} + 1` is
+  `["Equal", "y", ["PlusMinus", 1, ["Sqrt", "x"]]]`.
+
+### Improvements
+
+- **More integer and string operators compile to JavaScript.**
+  `IntegerDigits`, `FromDigits`, `DigitSum`, `Divisors`, `PrimeFactors`,
+  `Sigma0`, `IsOdd`, `IsEven`, `PowerMod`, `IntegerString`, `StringSplit`
+  and `UnicodeScalars` compiled only through the interpreter fallback, and
+  now compile: `compile(ce.parse("\\operatorname{IntegerDigits}(n)"))`
+  gives `[1, 2, 3, 4]` at `n = 1234`, and `StringSplit(s, ",")` gives
+  `["a", "b", "", "c"]` at `s = "a,b,,c"`. An operand that is not a safe
+  integer (beyond ±2^53) throws a `RangeError`, as for `Totient`; a literal
+  operand out of the domain (`Divisors(0)`, `IntegerString(5, 37)`)
+  declines. GLSL, `interval-js` and the `bigint` mode decline these
+  operators.
+
+- **Other work can run on an engine while `executeEpsilAsync()` waits**
+  (CE-314.1). A run waits for the evaluation of its statements, and for its
+  debugger during a pause. The state of the run (its batch, the hooks that
+  report its statements, its debug hooks, its import resolver, the seals of
+  `containWrites`) stayed on the engine during the wait, so the
+  documentation said to run nothing else until the promise settled: a
+  program run during a pause called the debug hooks of the paused run, and a
+  write made by other work during the wait of a contained run was refused.
+  Now the engine holds that state only while a part of the run executes, and
+  an evaluation, a declaration or a second program that runs during the wait
+  does not see it. The same holds for `applyEpsilAsync()`. The program still
+  runs in the engine's current scope, so other work sees a name as soon as
+  the program defines it, and an `allocationLimit` of the run also counts
+  the collections made during the wait by work that has no allocation limit
+  of its own.
+
+- **`isIdenticallyEqual()`, `checkIdentity()` and `\equiv` use the domain of
+  the free variables when each one is known to be non-negative** (CE-2400).
+  After `ce.assume(ce.parse('x > 0'))`, `\sqrt{x^2}` against `x` and `|x|`
+  against `x` are `true` (`'identical'`), and, with `y > 0` too, so is
+  `\ln(xy)` against `\ln x + \ln y`. They were `undefined`, because the two
+  sides differ at a negative `x`. A type such as `real<0..>` is a domain
+  too. When the two sides differ at a sample point, they are sampled again
+  at non-negative points that are in the type of each variable and at which
+  each assumption about the variables is `True`; agreement at 20 or more of
+  these points gives a `true` of the same strength as the sampling on the
+  whole line. A domain that is not known to be non-negative (`x \ne 0`,
+  `x > -1`, `x > y`) stays `undefined`. The random points are in [0, 1000],
+  so a domain that holds few of them (`real<0..2>`, `0 < x < 1`, `x > 2000`)
+  stays `undefined` too. With `x > 0`, `\ln((x-1)^3)` against `3\ln(x-1)`
+  stays `undefined`: the two differ at `x = 1/2`.
+
+- **The arguments that a `lazy` host operator reads from an Epsil `hold`
+  function are now a documented contract.** In
+  `hold function plot(...args) { Draw(args) }`, a `Draw` declared
+  `lazy: true` reads `operand.canonical.value`: for a rest parameter, a
+  `Tuple` of the arguments as written (`plot(histogram(rolls, 1), 5)` gives
+  `["Tuple", ["Histogram", "rolls", 1], 5]`), each item evaluated with the
+  caller's names. The `lazy` flag of `OperatorDefinition`, the "Hold
+  functions" section of the Epsil guide and the card for AI agents describe
+  it. The behavior is unchanged.
+
+- **New option `elementLimit` of `executeEpsil()` and `executeEpsilAsync()`**
+  (CE-2300). After each top-level statement, the run counts the elements of
+  the value of each top-level name that the statement writes, over nested
+  lists and tuples (`[(1, 2), (3, 4)]` has 6 elements). Over the limit, the
+  statement gets the error value `["Error", message, "element-limit"]` and
+  the statements after it do not run. So `let L = [1, 2, 3, 4, 5, 6]`
+  followed by `L = [1]` now stops at the first statement with a limit of 5;
+  a host that checked only the final values let it pass. In the `compile`
+  mode, the check counts the arrays of compiled code with no conversion,
+  and does not make the run slower as an `onStatement` hook does.
+
+### Behavior Changes
+
+- **`\vec{AB}` is the vector from `A` to `B`, `["OverVector", "A", "B"]`**
+  (CE-305). It was `["OverVector", ["Multiply", "A", "B"]]`, a vector over
+  the product of `A` and `B`. A run of symbols in the argument of `\vec`,
+  `\overrightarrow`, `\overleftarrow` and `\overleftrightarrow` gives one
+  operand for each symbol, as `\widehat{ABC}` gives `["Arc", "A", "B", "C"]`.
+  Only symbols spread: `\vec{2x}` is still
+  `["OverVector", ["Multiply", 2, "x"]]`, and `\vec{x}` is
+  `["OverVector", "x"]`. `["OverVector", ["Multiply", "a", "b"]]` now
+  serializes as `\vec{(ab)}`.
+
+- **Scripts on the left of a base are the new inert operator `Prescript`**
+  (CE-305). `{}^{14}_{6}C` is `["Prescript", "C", 6, 14]` (it was
+  `["Superscript", ["Error", "missing"], 14]`), and `{}_nC_k` is
+  `["Prescript", "C_k", "n", "Nothing"]` (it was the product
+  `["Multiply", "C_k", "_", "n"]`). A missing script is `Nothing`. The base
+  keeps its own scripts: `_p^qx_r^s` is
+  `["Prescript", ["Power", "x_r", "s"], "p", "q"]`. `Prescript` is not
+  evaluated, and serializes as `{{}_{6}^{14}C}`. The scripts start the
+  input or a group, or follow an opening bracket, a separator (`,`, `;`,
+  `&`, `\\`) or `{}`: after an
+  operator they are scripts of the operator (`M\otimes_R N` is unchanged),
+  so write `a+{}_nC_k`. A `_` with no base after its script (`_1 + x`)
+  keeps its reading as the symbol `_`, and after an operand, `{}_n` is
+  still a subscript of that operand (`a{}_nx` is `a_n x`).
+
+- **`ce.declare(…, { extend: true })` refuses an `addSignature` that takes a
+  list whole where an overload declares `broadcastable<T>`** (CE-2596). With
+  `H` declared `(list<number>) -> number`, the extension
+  `{ addSignature: '(broadcastable<number>, string) -> number' }` was
+  accepted, and `H([5, 7], 'a')` gave the list whole to the handler instead
+  of `[H(5, 'a'), H(7, 'a')]`. Such an extension now throws, and the old
+  definition stays. The same holds when two overloads declare different
+  element types at that position, and when the overloads have different
+  result types.
+
+- **`PlusMinus(p, q)` is written `p\pm q`** (CE-2402). It was written
+  `\operatorname{PlusMinus}(p, q)`. The default parse reads `p\pm q` as
+  `["Measurement", p, q]`: parse it with the option `plusMinus: 'branches'`
+  to read it back as `PlusMinus`.
+
+- **The canonical form of `PlusMinus(p, q)` keeps `q` as written** (CE-2402).
+  It replaced `q` by `|q|`. `PlusMinus(p, q)` is now the tuple
+  `(p − q, p + q)` for every `q`: `["PlusMinus", 5, -3]` stays
+  `PlusMinus(5, -3)` and evaluates to `(8, 2)`; it was `(2, 8)`. Two signs in
+  one formula then pair their values in order also when a symbolic `q` is
+  negative: `\sin(a\pm b) - (\sin a\cos b\pm\cos a\sin b)` is `(0, 0)` for
+  every `a` and `b`.
+
+- **`ReplaceAll` reads a variable that holds the expression or the rules**
+  (CE-2058). An argument, or a member of a list of rules, that is a variable
+  with a value (a `let` or a `const` of Epsil, or a value that the host
+  assigned) now reads as its value: `let e = x + f(x); replaceAll(e, Rule(x, 5))` gave `x + f(x)` and now gives `5 + f(5)`, and
+  `let r1 = Rule(f(_x), _x^2); replaceAll(f(3), r1)` stayed unevaluated and
+  now gives `9`. A symbol with no value, a mathematical constant such as `Pi`
+  and the name of a function stay the symbol. A target that is a variable
+  with a value is replaced in its value, not as a name:
+  `let x = 2; replaceAll(x, Rule(x, 5))` gave `5` and now gives `2`.
+
+- **`StringJoin` joins a list; a string, a set or a tuple is an
+  `incompatible-type` error.** The signature is now `(list<string | character>, separator: (string | character)?) -> string`. A string subject meant its
+  characters, so `StringJoin("ab", "cd")`, the old variadic form, silently gave
+  `"acdb"`; it is now an error. A set has no order, so joining it gave an order
+  that the user did not write (`Set("b", "a", "c")` joined as `"c-b-a"`). To
+  migrate: `StringJoin(Characters(s), sep)` for the characters of `s` with a
+  separator (`StringJoin("abc", "-")` was `"a-b-c"`), `Join(a, b)` or
+  `"\(a)\(b)"` to concatenate, `StringJoin(Sort(ListFrom(s)), sep)` for a
+  set `s` in sorted order, and `StringJoin(ListFrom(t), sep)` for a tuple `t`.
+  A symbol of a wider
+  declared type that holds a string, a set or a tuple gives the error when the
+  call is evaluated.
+- **`evaluateAsync()` with no `materialization` option lists a small lazy view
+  that applies a function** (CE-111.4). When the result is a `Map`,
+  `Filter`, `Tabulate` or another view that applies a function when it is
+  read, or a view over one, and it has at most 100 elements, the result is
+  now a `List` (a `Set` or a `Dictionary` for a view of that kind), with the
+  elements computed on the asynchronous route. This applies to a view that
+  applies no operator that has only an `evaluateAsync` handler, and to a
+  view that computes its elements with such an operator awaited (in this
+  release, a `Map`, a `Filter`, a `Tabulate`, a `Scan`, a `TakeWhile`, a
+  `DropWhile` or a `ChunkBy` view, and a view over a source such as `Take`,
+  `Reverse` or `Join`; see the entry on these views). With `AsyncOnly` an
+  operator that has only an `evaluateAsync` handler and returns `x + 5`,
+  `Map(AsyncOnly, [1, 2]).evaluateAsync()` gave the view, which printed
+  `[AsyncOnly(1), AsyncOnly(2)]`; it now gives the list `[6, 7]`. A view that
+  applies no such operator is listed too: `Map(y ↦ y + 1, [1, 2])` gives the
+  list `[2, 3]`. A view whose elements are still computed synchronously (see
+  the entry on `Filter` and `Tabulate` under Resolved Issues), or a view over
+  one, stays a view: with `above8` the predicate `y ↦ AsyncOnly(y) > 8`,
+  `Reverse(Filter(Range(1, 5), above8))` is a view. A view
+  that is an element of a tuple, a list or a set result is listed the same
+  way: `Tuple(Map(AsyncOnly, [1, 2]), 3)` gives `([6, 7], 3)`. The value of
+  a symbol is listed the same way: with `v` assigned
+  `Map(AsyncOnly, [1, 2])`, `v.evaluateAsync()` gives `[6, 7]`. Only the
+  result is listed, not an operand: `Take(Map(f, Range(1, 100)), 1)` gives a
+  list of one element and applies `f` once. A view with more than 100
+  elements, or with no known bound, stays a view, and a view whose value is
+  a string is not listed (see the entry on the readers of such a view);
+  `materialization: false` keeps the view. `evaluate()` is
+  unchanged.
+
+- **Two readers of one lazy view under `evaluateAsync()` see the same random
+  draws, also when the view awaits an operator that has only an
+  `evaluateAsync` handler.** With `AsyncPure` such an operator, declared
+  `pure: true`, and `v` assigned `Map(u ↦ Random() + AsyncPure(u), [1, 2])`,
+  two evaluations of `Sum(v)` with `evaluateAsync()`, or
+  `List(Sum(v), Sum(v))`, drew new numbers for each read; they now give the
+  same sum, and `At(v, 1)` and `Max(v)` read the same elements. The view
+  keeps the elements of its last complete asynchronous read, as it already
+  kept those of a synchronous read. The two routes keep separate elements:
+  `Sum(v).evaluate()` gives held calls `r + AsyncPure(1) + …` with draws of
+  its own. The elements are not kept when the read was cut short (an abort,
+  a reader such as `Any` that stops early), when the view calls host code
+  that does not state its purity, or when, while the read waited for an
+  operator, the state of the engine changed (another evaluation assigned a
+  value, made an assumption or read a field of an object): the next read
+  then computes the elements again. An engine that has made a mutable
+  object keeps no such elements. A view that applies no such operator is
+  unchanged: it reads the same elements on both routes.
+
+- **`EllipticPi(n, φ, m)` takes the side `+ i0⁺` of its branch cut when `1 − n·sin²φ` has a negative real part and an imaginary part smaller than about
+  `8ε·(|Re n·Im sin²φ| + |Im n|·|sin²φ|)`** (CE-2396). Such an imaginary part
+  is taken as rounding noise. A true imaginary part this small now gives the
+  value of the other side: `EllipticPi(i, π/4 − 20i, 0.5)` was `2.0871369 − 0.4336100i` and is now `−0.3790189 − 0.8338120i`.
+
+- **The option `allocationLimit` of `executeEpsil()` and `executeEpsilAsync()`
+  counts the elements of a lazy `join`, and requires the `interpret` mode**
+  (CE-2490). Past `maxCollectionSize` elements, a `join` (and a list literal
+  with a spread, `[...xs, ...xs]`) keeps its operands in a lazy view and copies
+  nothing, so the views of `let xs = [1]` and then
+  `for i in 1..22 { xs = join(xs, xs) }` stand for 4,194,304 elements, and the
+  limit did not count them: the first reader that listed them could exhaust the
+  memory of the host. Such a view now counts its elements as if it copied them,
+  and with `{ allocationLimit: 1_000_000 }` that program ends with the error
+  value `["Error", message, "allocation-limit"]`. Compiled code does not count
+  what it makes, so the option with the `compile` or `compile-only` mode now
+  throws an `Error`; a limit of `Infinity` is accepted in each mode.
+
+### Resolved Issues
+
+- **A type test narrows a parameter of a union type in its branches**
+  (CE-2604). With `function shape(a: real, opts: dictionary) -> real { a }`,
+  the function `function f(w: real, radius: real | dictionary) -> real { if radius is dictionary { shape(w, radius) } else { w + radius } }` was refused
+  with ``expected `dictionary`, got `dictionary | real` `` and was not
+  defined. Now `radius` is a `dictionary` in the first branch and a `real` in
+  the `else` branch, so `f` is defined and `f(1, {->}) + f(1, 2)` is `4`.
+  `!(x is T)` exchanges the branches. A parameter that the body assigns, also
+  in a local function, or uses as the index of a loop is not narrowed. A
+  union argument with no test is still a static error.
+
+- **A type test narrows a `const`, and a `let` that is never assigned again**
+  (CE-2634), as it narrows a parameter. With the same `shape`,
+  `function f(w: real, x: real | dictionary) -> real { let r = x; if r is dictionary { shape(w, r) } else { w } }` was refused with ``expected
+  `dictionary`, got `dictionary | number` at `r` ``; now `f(1, {->})` is `1`.
+  The same holds for `const g: real | dictionary = {->}; if g is dictionary { shape(1, g) } else { 0 }` at the top level of a program. A `let` that its
+  block assigns anywhere, also in a local function, is not narrowed, and
+  neither is a `let` at the top level of a program, which the host or a later
+  statement can write.
+
+- **A type test narrows in `&&`, `||` and `match` as it does in `if`**
+  (CE-2632). With the same `shape`, `function f(w: real, radius: real | dictionary) -> boolean { radius is dictionary && shape(w, radius) > 0 }`
+  was refused with ``expected `dictionary`, got `dictionary | real` `` and was
+  not defined; now `f(1, {->})` is `True`. After `||`, the operands have the
+  type of the `else` branch (`radius is real || shape(w, radius) > 0`). In a
+  `match`, the body of a case `d: dictionary => shape(w, radius)` or
+  `_ if radius is dictionary => …` reads `radius` as a `dictionary`, and a
+  later case reads it with the types left: `match radius { d: dictionary => shape(w, radius); _ => w + radius }` gave an `incompatible-type` error when
+  it ran, and now `f(1, {->})` is `1` and `f(1, 2)` is `3`.
+
+- **A white space in the script of a signed number set does not stop it**
+  (CE-2555). `\mathbb{R}_{> 0}` and `\mathbb{R}^{> 0}` gave an
+  `expected-closing-delimiter` error, and `\mathbb{R} ^{>0}` too, although
+  `\mathbb{R}_{>0}` and `\mathbb{R} _{>0}` are `PositiveNumbers`. A white
+  space before a `^`, between a `_` or a `^` and its `{`, or inside its
+  braces now does not change which LaTeX dictionary entry matches, as a
+  white space before a `_` already did: `\mathbb{R}_{> 0}` and
+  `\mathbb{R} ^ {> 0}` are `PositiveNumbers` and `\mathbb{N} ^{\geq 1}` is
+  `PositiveIntegers`, as without the spaces.
+
+- **A method that takes a function accepts a function literal with no
+  parameter type and a library function** (CE-1965). With a protocol member
+  `function eased(self: Self, ease: (real) -> real) -> Self`,
+  `u.eased((t) => t + 1)` and `u.eased(cos)` gave the error ``expected
+  `(real) -> real`, got `(t: unknown) -> number` ``. The arguments of a member
+  call are now checked as the arguments of a function call: a function is
+  accepted when it is compatible with the parameter type, and a function with
+  too many parameters gets the `callback-arity` error.
+
+- **An infinite multiple of a sum is kept whole** (CE-2602). The product of
+  `−∞` and `x + 1` was distributed to `−∞·x − ∞`, so adding `+∞` gave `NaN`,
+  although the value is `+∞` for each `x < −1`. Now
+  `ce.expr(['Add', 'x', 1]).mul(ce.NegativeInfinity)` is `−∞·(x + 1)`, and
+  its sum with `+∞` stays `−∞·(x + 1) + ∞`. A finite factor is still
+  distributed: `2·(x + 1)` from `mul()` is `2x + 2`.
+
+- **`simplify()` of a quotient in two unknowns is fast again**
+  ([#705](https://github.com/cortex-js/compute-engine/issues/705), CE-2630).
+  Since 0.212.0, `\frac{3xy^2+6+2x}{9x+3x^2}` took about 30 s to simplify
+  (50 ms in 0.211.0); it now takes under 100 ms, with the same result
+  `\frac{3xy^2+2x+6}{3(x^2+3x)}`. `Together` of
+  `\frac{xy^2}{x^2+3x}+\frac{2x}{3(x^2+3x)}+\frac{2}{x^2+3x}` now cancels
+  the whole common factor: its result is `\frac{3xy^2+2x+6}{3(x^2+3x)}`, not
+  a quotient with a denominator of degree 4.
+
+- **`Histogram` and `BinCounts` with a number of bins count the largest value**
+  (CE-2616). The last bin edge was a rounded sum that could fall below the
+  largest value, so that value was in no bin. Now `BinCounts` of 20 values
+  from 2.4 to 15.2 with 5 bins is `[7, 7, 3, 1, 2]`, not `[7, 7, 3, 1, 1]`.
+
+- **A substitution keeps the target of an assignment** (CE-1029). `subs()`
+  replaced the target of an `Assign` with its replacement, which is not a
+  valid target: `["If", ["Greater", "z", 0], ["Assign", "z", 5], 0]` with
+  `z` replaced by `7` gave an `incompatible-type` error in place of the
+  assignment. It now gives `["If", ["Greater", 7, 0], ["Assign", "z", 5], 0]`. A replacement that is the name of a variable still renames the target,
+  and a wildcard target (`_x`) of a rule is still replaced.
+
+- **The derivative of a call of `Expand`, `Simplify`, `Factor` or another
+  expression transformer is computed** (CE-1640). `D` differentiates the
+  transformed expression: `["D", ["Expand", ["Power", ["Add", "x", 1], 2]], "x"]` was returned unevaluated and is now `2x + 2`. The variable of
+  differentiation stays a symbol when it has a value, as in `Integrate` and
+  `Limit`.
+
+- **A loop that writes the elements of a variable that holds a long range no
+  longer ends with the error "Maximum call stack size exceeded"** (CE-1832).
+  With `let xs: list<integer> = 1..20000`, the loop
+  `for k in 1..3000 { xs[k] = 0 }` gave this error. A range with more than
+  `maxCollectionSize` elements is not listed, so each write was one more view
+  over the last one, and a read went through every view. Now, after 32 writes,
+  the writes over a range of integers go into one `Join` of ranges and of
+  lists: each write lists the 64 elements of the range around its position.
+
+- **`\max_{1 \le i \le n} a_i` is the largest of `a_1` to `a_n`** (CE-2126).
+  In the subscript of `\max`, `\min`, `\sup` and `\inf`, an inequality
+  `a \le i \le b` gave an `expected-set-membership` error. It is now the
+  integer range from `a` to `b`, as `i=a` with the superscript `b` is, when the
+  index is named `i`, `j`, `k`, `m` or `n`: `\max_{1 \le i \le 3} i` is
+  `Max(Map(i ↦ i, Range(1, 3, 1)))` and evaluates to `3`. With another index
+  name it is still an error, because `\sup_{0 \le x \le 1} x(1-x)` is usually
+  over the real interval, and the integers 0 and 1 would give a wrong value.
+  The index name alone decides: `\sup_{0 \le n \le 1} n(1-n)` is over the
+  integers 0 and 1, and is `0`. An inequality with one bound
+  (`\min_{i \le n}`) is still an error.
+
+- **`EllipticPi(n, φ, m)` with a complex `n` and `φ` for which `1 − n·sin²φ` is
+  a negative real number no longer jumps between the two sides of a branch cut**
+  (CE-2396). The computed imaginary part of `1 − n·sin²φ` was rounding noise,
+  and its sign chose the side, so the value changed by a constant from one
+  argument to the next. An antiderivative from the integration rules, such as
+  the one of `√(a + b·x² + c·x⁴)/√(d + e·x²)`, had an imaginary part that
+  jumped between two values, and a definite integral computed from it had a
+  wrong imaginary part. Such an argument now always takes the side `+ i0⁺`. A
+  value of `1 − n·sin²φ` with a true imaginary part smaller than the rounding
+  error of the product also takes this side.
+
+- **`StringJoin` of a list that holds a number is an `incompatible-type` error
+  again** (CE-2598). `StringJoin(["a", 1])` gave the call back unevaluated:
+  since 0.212.0 the list, typed `list<integer | string>`, is admitted when it is
+  boxed, because a value of that type may hold only strings, and the handler
+  left the call unevaluated for an element that is not text. It now gives the
+  error that `StringJoin([1, 2])` gives, when it is evaluated. The same holds
+  for the characters to strip of `Trim`, `TrimStart` and `TrimEnd`:
+  `Trim("xax", ["x", 1])` is an error. An element that may still be text, such
+  as a symbol with no value, leaves the call unevaluated.
+- **`evaluateAsync()` awaits the elements of a `Map` whose function or source
+  applies an operator that has only an `evaluateAsync` handler** (CE-111.4,
+  stage 1). With
+  `AsyncOnly` such an operator that returns `x + 5`,
+  `Map(y ↦ String(AsyncOnly(y)), [1, 2]).evaluateAsync({ materialization: true })`
+  gave `["AsyncOnly(1)", "AsyncOnly(2)"]`: each element was computed
+  synchronously, and only evaluated again afterwards. It now gives
+  `["6", "7"]`. A `Map` that applies no such operator, in its function or
+  its source, is read as before, with its compiled path and its element memo. Stage 2 (the
+  entry on `Filter` and `Tabulate` below) extends this to more views and
+  lists what is still computed synchronously.
+- **`evaluateAsync()` awaits the predicate of a `Filter` and the function of a
+  `Tabulate`** (CE-111.4), when it applies an operator that has only
+  an `evaluateAsync` handler. With `AsyncOnly` as above,
+  `Filter([1, 2, 3], y ↦ AsyncOnly(y) > 7).evaluateAsync()` stayed
+  unevaluated; it now gives `[3]`.
+  `Tabulate(i ↦ String(AsyncOnly(i)), 2)` gave
+  `["AsyncOnly(1)", "AsyncOnly(2)"]` with the `materialization` option; it
+  now gives `["6", "7"]`. A `Map` reads such a `Filter` with its predicate
+  awaited: `Map(y ↦ String(AsyncOnly(y)), Filter([1, 2, 3], y ↦ AsyncOnly(y) > 7))`
+  gives `["8"]`. With the `materialization` option, the emptiness and the
+  count of such a view are read from the same walk as its elements, so each
+  predicate is applied once (`Filter([1, 2, 3], y ↦ AsyncOnly(y) > 0)` calls
+  `AsyncOnly` three times); this also lists a `Map` whose source has no known
+  count or no known emptiness, which stage 1 left with the synchronous
+  elements. A `Map` over such a `Filter` is listed with
+  `materialization: true` only: asked for a head and a tail, it stays a
+  view, as its count is not known without applying its function to every
+  element. A function call that returns such a view is listed as asked:
+  with `g` declared `(integer) -> list<number>` and assigned
+  `k ↦ Map(y ↦ AsyncOnly(y + k), [1, 2])`,
+  `g(10).evaluateAsync({ materialization: true })` gave the view, which
+  printed `[AsyncOnly(11), AsyncOnly(12)]`; it now gives `[16, 17]`. Still
+  computed synchronously: a comprehension
+  (the next entries cover the other views that apply a function, the
+  views over a source, such as `Take`, a `Filter` over a string, and the
+  readers, such as `Sum`, `Length` and `At`); and a `Map` that gives a set.
+- **`evaluateAsync()` awaits the function of a `Scan`, a `TakeWhile`, a
+  `DropWhile`, a `FlatMap`, an `Iterate` and a `ChunkBy` view** (CE-111.4,
+  stage 3), when it applies an operator that has only an `evaluateAsync`
+  handler. With `AsyncOnly` as above,
+  `Scan([1, 2, 3], (a, b) ↦ a + AsyncOnly(b)).evaluateAsync()` gave the view,
+  which printed `[1, 1 + AsyncOnly(2), 1 + AsyncOnly(2) + AsyncOnly(3)]`; it
+  now gives `[1, 8, 16]`. `TakeWhile([1, 2, 3, 1], y ↦ AsyncOnly(y) < 8)`
+  stayed unevaluated; it now gives `[1, 2]`, and
+  `DropWhile([1, 2, 3, 1], y ↦ AsyncOnly(y) < 7)` gives `[2, 3, 1]`.
+  `Iterate(x ↦ AsyncOnly(x), 0)` with `materialization: 3` gave
+  `[5, 10, 15, ...]` by evaluating the nested held calls again (six calls);
+  each element is now computed once from the awaited one before it (four
+  calls). A `ChunkBy` over more than 100 elements, which stays a view, gives
+  its runs with the key function awaited. Each function is applied at the
+  positions that `evaluate()` reads, and at no other: `TakeWhile` stops at
+  the first element for which the predicate is not `True`, and `DropWhile`
+  does not apply its predicate after it (2 calls for the example above). The
+  walk of `FlatMap` reads its source and each inner result with their own
+  walk, and so does the listing of its `evaluateAsync` handler: a `FlatMap`
+  whose source or inner result is such a view is listed, where it stayed a
+  view. `Sum(FlatMap([1, 2], x ↦ Map(AsyncOnly, Range(1, x))))` stayed
+  unevaluated; it is now `19`, and `Count`, `Mean`, `MaxBy`, `ArgMin`,
+  `Sort`, `ListFrom` and `IsEmpty` of such a view give their value too. An
+  inner result whose elements would still be computed synchronously (a
+  `Reverse` of a `Filter` whose predicate applies such an operator) keeps the view. The display head of a `FlatMap`
+  reads one element after the head, to know that the view goes on, as
+  `evaluate()` does; that element is now computed with the function
+  awaited: `FlatMap(Range(1, 3), slowF)` with `materialization: 1` and
+  `maxCollectionSize` 2 calls `slowF` for 1 and 2, where it called it for 1.
+  Still computed synchronously: a comprehension, whose index values are
+  written in its scope, which an awaited body would need across the
+  `await`.
+- **`evaluateAsync()` reads the source of `Take`, `Drop`, `Rest`, `Most`,
+  `Slice`, `Reverse`, `RotateLeft`, `RotateRight`, `Join`, `ListJoin`,
+  `Partition`, `SlidingWindow`, `Differences`, `Cycle` and `Zip` with its
+  callbacks awaited** (CE-111.4), when the source applies an operator that
+  has only an `evaluateAsync` handler. With `AsyncOnly` as above,
+  `Take(Map(y ↦ String(AsyncOnly(y)), Range(1, 100)), 2).evaluateAsync()`
+  stayed a view; it now gives `["6", "7"]`, and so does
+  `Map(s ↦ s, Take(Map(y ↦ String(AsyncOnly(y)), Range(1, 100)), 2))`.
+  `Take(Apply((y: broadcastable<real>) ↦ String(AsyncOnly(y)), Range(1, 100000)), 2)`
+  gave `["AsyncOnly(1)", "AsyncOnly(2)"]` with the `materialization` option;
+  it now gives `["6", "7"]`. `Reverse(Map(AsyncOnly, [1, 2, 3]))` gives
+  `[8, 7, 6]`, `Join(Map(AsyncOnly, [1, 2]), [0])` gives `[6, 7, 0]` and
+  `Zip(Map(AsyncOnly, [1, 2]), [7, 8])` gives `[(6, 7), (7, 8)]`. Each
+  function is applied at the positions that `evaluate()` reads, and at no
+  other: `Take(Reverse(Map(AsyncOnly, Range(1, 100000))), 1)` calls
+  `AsyncOnly` once, and a head and a tail of two elements each, of a `Take`,
+  a `Reverse` or a `Join` of such a `Map`, call it four times. A `Take` or
+  a `Drop` whose count is a non-negative integer literal, or a `Join`, of a
+  `Filter`, a `TakeWhile` or another view whose count applies such an
+  operator reads that view in order, without its count: with `above8` the predicate `y ↦ AsyncOnly(y) > 8`,
+  `Take(Filter(Range(1, 5), above8), 2)` stayed unevaluated; it now gives
+  `[4, 5]`. The other views over such a source stay views:
+  `Reverse(Filter(Range(1, 5), above8))` is a view. A view over a symbol
+  whose value is such a view reads it with its callbacks awaited (see the
+  entry on the readers of such a view). Still
+  computed synchronously: `Insert`, `Append`, `DeleteAt`, `ReplaceAt`,
+  `Dedup`, `DictionaryFrom`, the restriction view of `When`, the set
+  operations, `CartesianProduct`, `Permutations`, `Combinations` and
+  `PowerSet` of such a view; a `Join` or a `ListJoin` that gives a set or a
+  dictionary; a `Partition` or a `SlidingWindow` whose size or step is not
+  a positive integer literal; a view over a source of 2^53
+  elements or more
+  (`Take(Map(y ↦ String(AsyncOnly(y)), Range(1, 10^20)), 2)`); and a view
+  over a source that draws when it is evaluated (`RandomShuffle`).
+  `evaluate()` is unchanged.
+- **`evaluateAsync()` reads the elements of a view with its callbacks
+  awaited in `Sum`, `Mean`, `At`, `First`, `Length`, `Any`, `Sort` and the
+  other readers** (CE-111.4, CE-2622), when the view applies an operator
+  that has only an `evaluateAsync` handler. With `AsyncOnly` as above,
+  `Sum(Map(AsyncOnly, [1, 2, 3])).evaluateAsync()` gave
+  `AsyncOnly(1) + AsyncOnly(2) + AsyncOnly(3)`; it now gives `21`, and
+  `Mean` of that view gives `7`. `At(Map(AsyncOnly, [1, 2, 3]), 2)` gave
+  `AsyncOnly(2)`; it now gives `7` and applies `AsyncOnly` once. With
+  `above8` as above, `First(Filter(Range(1, 5), above8))` stayed
+  unevaluated; it now gives `4`, and `Length` of that view gives `2`. The
+  same holds for `Second`, `Third`, `Last`, `Count`, `IsEmpty`, `All`,
+  `Find`, `CountIf`, `IndexWhere`, `Reduce`, `Ordering`, `MaxBy`, `ArgMax`,
+  `GroupBy`, `Position`, `ChunkBy`, `Partition`, `SlidingWindow`, `Unique`,
+  `ListFrom`, `Product`, `Max`, `Median` and `Variance`. A reader that
+  returns or keeps an element returns the awaited element: `Find` and `Sort`
+  give the values, not the calls. Each function is applied at the positions
+  that `evaluate()` reads, and at no other: `First(Filter(Range(1, 5), above8))` calls `AsyncOnly` 4 times, and `Mean` of a view whose second
+  element is an error stops after that element, as `evaluate()` does. A
+  reader that reads every element, such as `Sum` or `Mean`, receives the
+  list of the awaited elements of a view of at most `maxCollectionSize`
+  elements, so each function of the view is applied before the reader
+  starts; a larger view is read as before
+  (`Mean(Map(AsyncOnly, Range(1, 10^6)))` stays unevaluated). A count that
+  applies no such operator is read with no call:
+  `Length(Map(AsyncOnly, Range(1, ∞)))` is `+∞`. A read past the end of
+  the view gives what `evaluate()` gives: `First` of a `Filter` that keeps
+  no element of `Range(1, 5)` is `NaN`, and `First` of it with the default
+  `0` is `0`. A read that cannot be completed stays unevaluated: a position
+  past the end of a view whose elements are not known to be numbers, or
+  that a local declared `any` holds, or of a `Map` over a `Filter`, and a `Sort` or an `Ordering` of a `Filter`-like view of
+  more than `maxCollectionSize` elements. A symbol whose value is such a
+  view, also a parameter of a function or a local of a `Block`, is read the
+  same way (CE-2622): with `v` assigned
+  `Map(y ↦ String(AsyncOnly(y)), [1, 2, 3])`, `First(v)` gave
+  `"AsyncOnly(1)"` and now gives `"6"`, and `Map(s ↦ s, v)` gives
+  `["6", "7", "8"]`, with or without the `materialization` option (it gave
+  the strings `"AsyncOnly(1)"`, …, or the view). A view whose value is a
+  string gives its string from the awaited walk:
+  `Filter("hello", y ↦ AsyncOnly(1) > 5)` stayed a view; it now gives
+  `"hello"`. `Contains(Map(AsyncOnly, [1, 2, 3]), 7)` gave `False` and
+  `IndexOf` gave `0`; they now stay unevaluated. Still read synchronously:
+  `Dedup`, `StringJoin`, `Dot` and `IsSame` of such a view; the count and
+  the emptiness of a view over a `Filter`-like view other than a `Take` or
+  a `Drop` (`Length(Map(Negate, Filter(Range(1, 5), above8)))` stays
+  unevaluated); and a `Partition` or a `SlidingWindow` of at most 100
+  elements over a `Filter`-like view, which stays unevaluated.
+  `evaluate()` is unchanged.
+
+## 0.215.0 _2026-12-08_
+
+### New Features
+
 - **`ce.declare(name, { evaluate, calculus: 'inherit' }, { extend: true })`
   keeps the library calculus of the operator.** An extension that replaces
   `evaluate` is a user definition for `D`, `Series` and `Integrate`, which read
@@ -37,6 +567,21 @@ import ChangeLog from '@site/src/components/ChangeLog';
 
 ### Behavior Changes
 
+- **A function declared with a bounded type variable takes an argument whose
+  type overlaps the bound, and checks the value when it is evaluated**
+  (CE-2590). With `g` declared `(T, T) -> T where T: integer` and `r: real`,
+  `g(n, r)` was an `incompatible-type` error when it was boxed; it is now a
+  valid call, as with `(integer, integer) -> integer`. When such a call is
+  evaluated, an argument whose value is outside the bound gives an
+  `incompatible-type` error before the `evaluate` handler runs: with `h`
+  declared `(x: T) -> T where T: number`, `h(u)` with `u` assigned `"hello"`
+  gives `Error(ErrorCode("incompatible-type", "number", "string"), "hello")`,
+  where the handler got the string before. The `NaN` policy derived from such a
+  signature reads the result at the bound, as the ground signature does:
+  `(x: T) -> T where T: real` propagates a `NaN` argument, as
+  `(x: real) -> real` does: a function `fT` declared so gives `NaN` for
+  `fT(NaN)`, where it was an `incompatible-type` error.
+
 - **The LaTeX of `Triangle`, the color heads, `ColorDelta`, `Distance`,
   `Apply` and `Chop` is written under the head's own name,** as a head with no
   entry is (#670, contributed by [enumeratio](https://github.com/enumeratio)).
@@ -56,6 +601,92 @@ import ChangeLog from '@site/src/components/ChangeLog';
   pass it to `new LatexSyntax({ dictionary })`.
 
 ### Resolved Issues
+
+- **In the JavaScript `bigint` compile mode, an exact quotient whose dividend is
+  itself a number minus its remainder compiles** (CE-2575, #638). With `n` and
+  `m` declared `integer`, `Divide((n - Mod(n, m)) - Mod(n - Mod(n, m), m), m)`
+  declined with "`Divide` of `integer`, `integer`, whose value is not an integer
+  (the bigint mode)": the canonical form flattens the dividend into a sum with
+  two terms `-Mod(…)`, and only a sum with one such term was read as
+  `a - Mod(a, m)`. It now compiles to the floor division of `n - Mod(n, m)` by
+  `m`, as `Divide(n - Mod(n, m), m)` compiles to the floor division of `n` by
+  `m`.
+
+- **`Chop` and `Conjugate` of a product of matrices keep the expression** (#685,
+  CE-2590). `Chop(Dot(q, Transpose(q)))` for an undeclared `q` gave
+  `Chop(Error(ErrorCode("incompatible-type", "number", "value"), …))`, where
+  `Floor`, `Abs` and `Sqrt` of the same operand kept it. A parameter whose type
+  is a type variable with a bound (`(x: T) -> T where T: number`) now admits an
+  operand whose type overlaps the bound, as a parameter `number` does, and the
+  value is checked against the bound when the call is evaluated: with `M`
+  assigned a matrix, `Chop(Dot(M, M))` evaluates. An operand whose type has no
+  value in common with the bound (`Chop("abc")`) is still an error, and so is a
+  list whose cells can be tuples (`list<real | tuple<real, real>>`). This holds
+  for every operator and function declared with such a signature.
+
+- **A function with a parameter declared as a list of lists compiles on
+  JavaScript when it is called with an empty list** (CE-2571, #638).
+  `Apply((d: list<list<integer>>) ↦ Length(d), [])` declined ("not a list of
+  lists of run-time length") and ran in the interpreter; so did
+  `function g(d: list<list<integer>>) -> integer { Length(d) }` called as
+  `g([])`, and a `Fold` whose seed is such a parameter. The empty list is now a
+  list of no row: the first gives `0`. At a parameter of a matrix type the
+  interpreter gives an error, and the compilation still declines.
+
+- **A conditional that gives an empty list in one case and a list of lists in
+  the other compiles on JavaScript** (CE-2569, #638). With `n: integer`,
+  `If(n < 0, [], [[1], [2]])` declined ("arms of two types") and ran in the
+  interpreter; so did the same form with the arms exchanged, with an input
+  `L: list<list<integer>>` in the other arm, and under `Length`. It now
+  compiles: at `n = 1` it gives `[[1], [2]]`, and at `n = -1` it gives `[]`.
+  The value is a list of lists of run-time length, so an operation that reads
+  it as a matrix (`If(…) + 1`) still declines. A function with such a body and
+  a literal in the other arm compiles when its result type is declared
+  (`-> list<list<integer>>`).
+
+- **The derivative of a function declared with a `broadcastable<number>`
+  parameter is found from its body** (#699, CE-2588). With `RA` declared
+  `(broadcastable<number>) -> number` and an `evaluate` handler that returns
+  `|x|`, `D(RA(x), x)` stayed unevaluated, where the same function declared
+  `(number) -> number` gave `Sign(x)`. The variable then has the type of the
+  parameter, and `Abs` of an operand of type `broadcastable<number>` was read
+  as the norm of a vector. It is now read as a number or a list of numbers,
+  over which `Abs` maps, and `D(RA(x), x)` is `Sign(x)`.
+
+- **A value typed `dictionary` compiles on JavaScript as the same value typed
+  `any` does** (CE-2580). `N(o, 15)` of a parameter `o: dictionary` declined
+  ("`N` of a value of type `dictionary`"), and so did a local
+  `let o: dictionary = x` ("a local of type `dictionary`"). A function such
+  as `canvas(shapes, options: dictionary)` that calls `N(options, 15)` then ran
+  in the interpreter. Both now compile, also with `dictionary<T>`: `N` gives
+  the dictionary when each value is its own `N`, and the local holds the
+  record of its value.
+
+- **The printed partial derivative of a polylogarithm parses back to
+  `PolyLog`.** `\frac{\partial\operatorname{Li}_{n}(z)}{\partial z}`, which is
+  how `D(PolyLog(n, z), z)` is written, read as the derivative of an unknown
+  function `Li_n`. After a bare `\partial`, a name that an entry of the LaTeX
+  dictionary reads as a function (`\operatorname{Li}_{n}`,
+  `\operatorname{erf}`, an entry that a host adds) is now read by that entry,
+  as after `\mathrm{d}`: the result is `D(PolyLog(n, z), z)`, and
+  `\frac{\partial\operatorname{erf}(z)}{\partial z}` is `D(Erf(z), z)` (#702,
+  CE-2582).
+
+- **`EllipticPi` with the characteristic 0 is the integral of the first kind**
+  (#701). `EllipticPi(0, φ, m)` and `EllipticPi(0, m)` stayed as written, so
+  `EllipticPi(0, ∞, 0)` and `EllipticPi(0, x, 0)` did not give `∞` and `x` as
+  `EllipticF(∞, 0)` and `EllipticF(x, 0)` do. They now evaluate as
+  `EllipticF(φ, m)` and `EllipticK(m)` (DLMF 19.6.1): `EllipticPi(0, x, 0)` is
+  `x`, `EllipticPi(0, 0)` is `π/2`, and `EllipticPi(0, x, m)` is
+  `EllipticF(x, m)`. The compiled JavaScript of `EllipticPi(0, x, m)` gives
+  the value of `EllipticF(x, m)`, also `±∞` at an infinite `x` with `m = 0`,
+  where it gave `NaN`.
+
+- **Adding `−∞` to a sum that holds `∞·c`, with `c` of unknown sign, no
+  longer gives `−∞`.** `(∞·c + x).add(−∞)` was `−∞`, and `(∞·c + ∞).add(−∞)`
+  was `−∞`. They now give what the same terms give in one sum: `∞·c + x − ∞`
+  and `NaN`. The same holds for a multiple of such a sum: `2(∞·c + x) − ∞` is
+  `∞·c + 2x − ∞` (CE-2579).
 
 - **`Length` of a tuple input whose parts have different types compiles on
   JavaScript.** With `T` declared `tuple<string, integer>` or
@@ -95,6 +726,18 @@ import ChangeLog from '@site/src/components/ChangeLog';
   factors can't be told apart there, when the engine's value of the argument
   isn't the number built (a branch of a root), or past a degree of 24. The sum
   of two roots of one quartic with group S₄ (`PolynomialRoot(x⁴ + x + 1, x, 1) + PolynomialRoot(x⁴ + x + 1, x, 3)`) was unevaluated and is `x⁶ − 4x² − 1`.
+
+- **A list type and the negation of a list type with a fixed length share the
+  lists of another length** (CE-2557). `BoxedType.couldMatch()` said that
+  `list<integer>` and `!list<integer^3>` share no value, and the narrowest
+  common type of the two was `never`, although `[1, 2]` is in both. The two now
+  share a value, and their common type is `list<integer> & !vector<integer^3>`,
+  as the intersection of the two types reduces to. The same holds for `range`,
+  for two lengths (`list<integer^3>` and `!list<integer^4>`), for two matrix
+  shapes, and for two lists whose elements differ (`list<integer>` and
+  `!list<string>` share `[1]`). The common type of a type and a negation, or of
+  two negations (`!integer` and `!string`), is their intersection when they
+  share a value; it was `never`.
 
 ### Performance
 
@@ -9585,6 +10228,17 @@ not available for this run, so there is no comparison with it.
   // ➔ cell-1 k + 1
   ```
 
+- **The fixit of an unclosed Epsil string can close it at the caret** (CE-1520).
+  A `Fixit` has an optional fourth element, a caret range `[start, end]` (both
+  ends included). The fixit of `string-literal-closing-delimiter-expected` for a
+  single-line string or a LaTeX island has one: the text after the opening
+  delimiter and after the last `\(…)` hole. An editor whose caret is in that
+  range inserts the delimiter at the caret: with the caret after `Buzz` in
+  `{ "Buzz| }`, the fix gives `{ "Buzz" }`, and with the caret at the end of
+  `{ "Buzz }|` it gives `{ "Buzz }"`. Outside the range, or in a host without a
+  caret, the fixit inserts at its range as before. A multiline string has no
+  caret range.
+
 ### Improvements
 
 - **Each signature that `epsilSignatureHelp()` returns has its own
@@ -9631,6 +10285,17 @@ not available for this run, so there is no comparison with it.
   with a function (`Min(Map(f, L))`), for a result of more than 10,000 nodes,
   and where `ArgMin`, `ArgMax` or `At` has a user definition.
 
+### Behavior Changes
+
+- **Epsil completion offers only what the grammar admits there**.
+  `epsilCompletions()` reads the tokens before the offset: a name being declared
+  (`let ▮`, `for ▮`) and the place after a declared name or a type (`let a ▮`,
+  `let a: integer ▮`) get no items; `for i ▮` gets `in`, `if x { 1 } ▮` gets
+  `else`, and a complete expression on its line (`f(1) ▮`) gets `if`, `in` and
+  `is`, not the names and the statement keywords. `x is ▮` gets the types,
+  `type T is ▮` and `protocol P extends ▮` get the protocols, and a case pattern
+  of `match` gets no keyword other than `true` and `false`.
+
 ### Resolved Issues
 
 - **An expression that reads a seeded random list whose length is a variable
@@ -9668,7 +10333,7 @@ not available for this run, so there is no comparison with it.
   ce.declare('P', 'tuple<real, real>');
   ce.declare('Q', 'tuple<real, real>');
   const same = compile(ce.box(['Equal', 'P', 'Q']));
-  same.success; // ➔ true (0.195.2: false)
+  same.success; // ➔ true (0.195.1: false)
   same.run({ P: [1, 2], Q: [1, 2] }); // ➔ true
   same.run({ P: [1, 2], Q: [1, 3] }); // ➔ false
   ```
@@ -9697,7 +10362,7 @@ not available for this run, so there is no comparison with it.
   ce.declare('x', 'real');
   const curves = ['If', ['LessEqual', 0, 'x', 6], ['Add', 'x', ['List', 0, 4, 2]]];
   const f = compile(ce.box(['At', curves, 1]));
-  f.success;          // ➔ true (0.195.2: false)
+  f.success;          // ➔ true (0.195.1: false)
   f.run({ x: 1.5 });  // ➔ 1.5
   f.run({ x: 7 });    // ➔ NaN
   compile(ce.box(['Length', curves])).success; // ➔ false
@@ -9714,11 +10379,11 @@ not available for this run, so there is no comparison with it.
   ```js
   ce.assign('y', ce.parse('(x+1)^2'));
   ce.assign('f', ce.parse('x \\mapsto \\mathrm{Expand}(y)'));
-  ce.parse('f(2)').evaluate(); // ➔ x^2 + 2x + 1 (0.195.2: 9)
+  ce.parse('f(2)').evaluate(); // ➔ x^2 + 2x + 1 (0.195.1: 9)
 
   ce.assign('a', ce.parse('n + 1'));
   ce.parse('\\sum_{n=1}^{3} \\mathrm{Expand}(n a)').evaluate();
-  // ➔ 6n + 6, as without Expand (0.195.2: 20)
+  // ➔ 6n + 6, as without Expand (0.195.1: 20)
   ```
 
   A parameter, a local or an index that the operand itself names is still
@@ -9743,8 +10408,8 @@ not available for this run, so there is no comparison with it.
 
   ```ts
   const { value } = executeEpsil(ce, 'map(u => u + 1, [5, 6])');
-  value.json;  // ➔ ["List", 6, 7] (0.195.2: ["Map", ["Function", …], ["List", 5, 6]])
-  value.latex; // ➔ \bigl\lbrack6, 7\bigr\rbrack (0.195.2: \mathrm{Map}(u\mapsto u+1, …))
+  value.json;  // ➔ ["List", 6, 7] (0.195.1: ["Map", ["Function", …], ["List", 5, 6]])
+  value.latex; // ➔ \bigl\lbrack6, 7\bigr\rbrack (0.195.1: \mathrm{Map}(u\mapsto u+1, …))
   ```
 
   A range (`1..4`), a collection with no last element (`map(f, 1..oo)`) and a
@@ -9771,7 +10436,7 @@ not available for this run, so there is no comparison with it.
   ce.declare('x', 'real');
   ce.declare('y', 'real');
   compile(ce.box(['GCD', 'x', 'y']), { to: 'glsl' }).code;
-  // ➔ "_gpu_ir_rgcd(x, y)" (0.195.2: declined)
+  // ➔ "_gpu_ir_rgcd(x, y)" (0.195.1: declined)
   ```
 
   For operands with no such divisor (`GCD(3.14159, 2.71828)`), `evaluate()`
@@ -9926,32 +10591,6 @@ not available for this run, so there is no comparison with it.
   takes about 7% less time, and boxing `x ↦ x^2 + 1` about 5% less. The values
   are the same: a function made in an iteration still keeps the value of the
   index in that iteration.
-
-## 0.195.2 _2026-11-20_
-
-### New Features
-
-- **The fixit of an unclosed Epsil string can close it at the caret** (CE-1520).
-  A `Fixit` has an optional fourth element, a caret range `[start, end]` (both
-  ends included). The fixit of `string-literal-closing-delimiter-expected` for a
-  single-line string or a LaTeX island has one: the text after the opening
-  delimiter and after the last `\(…)` hole. An editor whose caret is in that
-  range inserts the delimiter at the caret: with the caret after `Buzz` in
-  `{ "Buzz| }`, the fix gives `{ "Buzz" }`, and with the caret at the end of
-  `{ "Buzz }|` it gives `{ "Buzz }"`. Outside the range, or in a host without a
-  caret, the fixit inserts at its range as before. A multiline string has no
-  caret range.
-
-### Behavior Changes
-
-- **Epsil completion offers only what the grammar admits there**.
-  `epsilCompletions()` reads the tokens before the offset: a name being declared
-  (`let ▮`, `for ▮`) and the place after a declared name or a type (`let a ▮`,
-  `let a: integer ▮`) get no items; `for i ▮` gets `in`, `if x { 1 } ▮` gets
-  `else`, and a complete expression on its line (`f(1) ▮`) gets `if`, `in` and
-  `is`, not the names and the statement keywords. `x is ▮` gets the types,
-  `type T is ▮` and `protocol P extends ▮` get the protocols, and a case pattern
-  of `match` gets no keyword other than `true` and `false`.
 
 ## 0.195.1 _2026-11-20_
 
