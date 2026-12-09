@@ -1509,8 +1509,9 @@ A string compiles to `javascript` as a JavaScript string: an input declared
 `ToUpperCase`, `ToLowerCase`, `CaseFold`, `Trim`, `TrimStart`, `TrimEnd`,
 `StringRepeat`, `PadStart`, `PadEnd`, `StringReplace` (also with a literal
 `RegExp`), `StartsWith`, `EndsWith`, `StringCompare`, `String` of strings
-and of some numbers (see below), `IntegerString`, and `Equal`, `NotEqual`
-and `KroneckerDelta` of two strings. The compiled value is the interpreter's: the
+and of some numbers (see below), `IntegerString`, `NumberFrom` (a double,
+where the interpreter keeps an exact integer or decimal), and `Equal`,
+`NotEqual` and `KroneckerDelta` of two strings. The compiled value is the interpreter's: the
 operators count characters (grapheme clusters), and a string input is read
 as the engine reads one (NFC, a lone surrogate replaced with U+FFFD).
 

@@ -2971,7 +2971,9 @@ preparation but initializes the slot only when the assignment executes. Branches
 loops and called functions are not searched for initialization. Without an explicit
 annotation or such an initialization, the type stays `unknown` even after a runtime
 write. Reading an uninitialized slot reports `read-before-initialization`.
-Assignments check the fixed contract; evaluation and `N()` never revise it.
+A slot declared with a value is uninitialized until its declaration runs: in
+`let a = g(); let c = 2; function g() { c^2 }`, the call `g()` reads `c` before
+`let c = 2` and reports the same error. Assignments check the fixed contract; evaluation and `N()` never revise it.
 
 Deferred initialization inference also stops at a runtime application, either
 between the declaration and the proposed initialization or inside its right side.
