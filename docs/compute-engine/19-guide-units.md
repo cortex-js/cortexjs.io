@@ -479,6 +479,15 @@ console.log(ce.parse("5.1 \\pm 0.2").json);
 // ➔ ["Measurement", 5.1, 0.2]
 ```
 
+To read `\pm` as two values instead, as in the quadratic formula, parse with
+the option `plusMinus: "branches"`. Then `p \pm q` is `["PlusMinus", p, q]`,
+which evaluates to the tuple `(p - q, p + q)`:
+
+```live
+console.log(ce.parse("3 \\pm 2", { plusMinus: "branches" }).evaluate().toString());
+// ➔ (1, 5)
+```
+
 The uncertainty **propagates through arithmetic** using standard independent,
 first-order (quadrature) error propagation:
 

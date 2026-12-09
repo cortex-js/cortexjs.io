@@ -319,8 +319,10 @@ A point is in the type of each free variable: after `ce.declare('n', 'integer')`
 integer. When an assumption names a free variable, no point is used and the
 result is `'identical'` or `'undecided'`.
 
-**The identity is on the domain of the free variables**: the assumptions about
-them and their types. The proof simplifies each side with these facts, so a
+**When each free variable is known to be non-negative, the identity is on its
+domain**: the assumptions about the variables and their types. Two expressions
+that differ at a sample point are sampled again at non-negative points that are
+in the type of each variable and at which each assumption is `True`. So a
 question with a domain, such as "with \\( x > 0 \\), simplify
 \\( \\sqrt\{x^2\} \\)", can check the answer of a reader.
 
@@ -330,14 +332,19 @@ ce.assume(ce.parse('x > 0'));
 console.log(ce.parse('\\sqrt{x^2}').isIdenticallyEqual(ce.parse('x')));  // true
 console.log(ce.parse('|x|').checkIdentity(ce.parse('x')).result);        // "identical"
 console.log(ce.parse('\\sqrt{x^2}').isIdenticallyEqual(ce.parse('-x'))); // undefined
+console.log(ce.parse('\\ln((x-1)^3)').isIdenticallyEqual(ce.parse('3\\ln(x-1)'))); // undefined
 ```
 
-A type such as `real<0..>` gives the same result. The domain is used only when
-each free variable is known to be non-negative, because some rules of
-`simplify()` are wrong at a negative number: with \\( x \\ne 0 \\),
-\\( x > -1/2 \\) or \\( x > y \\), the result stays `undefined`. A form that
-`simplify()` does not reduce stays undecided too: with \\( x > 0 \\),
-\\( \\sqrt\{x^2\}+1 \\) against \\( x+1 \\) is `undefined`.
+The last two pairs differ in the domain: \\( \\ln((x-1)^3) \\) and
+\\( 3\\ln(x-1) \\) differ at \\( x = 1/2 \\). A type such as `real<0..>` gives
+the same results. Another domain is not used: with \\( x \\ne 0 \\),
+\\( x > -1/2 \\) or \\( x > y \\), \\( \\sqrt\{x^2\} \\) against \\( x \\) stays
+`undefined`. A `true` needs agreement at 20 or more points of the domain, and
+the random points are in \\( [0, 1000] \\): a domain that holds few of them,
+such as `real<0..2>`, \\( 0 < x < 1 \\) or \\( x > 2000 \\), gives `undefined`
+too. As for the sampling on the whole line, a `true` is a very strong
+indication, not a proof: a difference on a small part of the domain can be
+missed.
 
 
 ### Smart Comparison: `is()`

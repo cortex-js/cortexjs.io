@@ -355,13 +355,43 @@ The count is the total of what the run makes, not the size of what is still in
 memory: a collection that the program makes and then drops counts too, so
 `xs = append(xs, i)` repeated `n` times counts about `n²/2` elements. A lazy
 collection counts only the elements that are made: `sum(join(xs, xs))` reads
-the elements one at a time and makes no list. A collection is counted when it
+the elements one at a time and makes no list. But a `join` that is evaluated,
+as in `ys = join(xs, xs)`, counts the elements of its operands, also when it
+keeps them in a lazy view and copies none: such views can share their
+operands, so `xs = join(xs, xs)` repeated `n` times counts about `2ⁿ⁺¹`
+elements. A collection is counted when it
 is made, so one operation can make one collection past the limit before the
 run ends; `arrayFrom` and `stringRepeat` check the limit before they allocate.
 On `executeEpsilAsync()`, the collections that another evaluation on the engine
 makes while the run waits count too.
-The collections that the code of a compiled statement makes (the `compile` and `compile-only` modes) are not
-counted.
+
+Only the `interpret` mode counts: compiled code does not count the collections
+that it makes, so `allocationLimit` with the `compile` or `compile-only` mode
+throws an `Error`. A limit of `Infinity` sets no limit and is accepted in each
+mode.
+
+The option `elementLimit` bounds the size of each value that the program
+keeps, not the total that it makes. After each top-level statement, the run
+counts the elements of the value of each top-level name that the statement
+declares or assigns, or the value of the statement when it writes no name. An
+operand of a list or a tuple is one element, and the operands of a nested list
+or tuple count too: `[(1, 2), (3, 4)]` has 6 elements. Another collection
+counts its number of elements. Over the limit, the statement gets the error
+value `["Error", message, "element-limit"]` and no later statement runs, so a
+program cannot make a large list and then make it small again:
+
+```js
+const result = executeEpsil(ce, 'let L = [1, 2, 3, 4, 5, 6]\nL = [1]\nL', {
+  mode: 'compile',
+  elementLimit: 5,
+});
+result.value.op2.string;
+// ➔ "element-limit"
+```
+
+The check is in each mode. In the `compile` and `compile-only` modes, it counts
+the JavaScript arrays that compiled code made, with no conversion. It runs
+between statements: it does not stop a statement while it makes a large list.
 
 ## Asynchronous Evaluation
 

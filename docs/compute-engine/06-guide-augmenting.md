@@ -2877,6 +2877,15 @@ other overload can take a list there whole. With
 `'(number, any*) -> boolean'`, `any*` takes a list whole, so the mapping ends
 and `IsPrime([5, 7])` is an `incompatible-type` error.
 
+An extension is refused when an overload declares a position
+`broadcastable<T>` and the extended operator would take a list whole there:
+another overload takes a list at that position, two overloads declare
+different element types there, or the overloads have different result types.
+A call that resolves to that overload would otherwise give the list whole to
+the handler. With `H` declared `(list<number>) -> number`,
+`ce.declare('H', { addSignature: '(broadcastable<number>, string) -> number' }, { extend: true })`
+throws, and the old definition stays.
+
 A copy declared under another name keeps that name. After
 `const { name, ...sin } = ce.lookupDefinition('Sin').operator; ce.declare('MySin', sin)`,
 `ce.box(['MySin', 'x']).evaluate()` is `MySin(x)`, and `MySin(π)` is `0`.
@@ -3050,6 +3059,19 @@ ce.box(['DefineFunction', 'f',
 console.log(ce.box(['f', ['Add', 'a', 1]]).evaluate().toString());
 // ➔ Add            (without the attribute: Integer — f receives 4)
 ```
+
+**A `lazy` operator of the host reads the held arguments.** When the body of
+a hold function passes one of its parameters to an operator declared with
+`lazy: true`, the handler receives the parameter's symbol. It reads the held
+argument with `operand.canonical.value`. A rest parameter holds a `Tuple` of
+the arguments as written: with the Epsil function
+`hold function plot(...args) { Draw(args) }`, the call
+`plot(histogram(rolls, 1), 5)` gives `Draw` the tuple
+`["Tuple", ["Histogram", "rolls", 1], 5]`. Each item evaluates with the
+caller's names; a local of a calling function is replaced by its value. An
+operator that is not `lazy` receives the evaluated tuple instead, with the
+counts of the histogram. The `lazy` flag of `OperatorDefinition` in the API
+reference states this contract.
 
 The same attributes dictionary carries the other definition attributes:
 

@@ -379,6 +379,20 @@ Every **other** symbol in the expression is **free**: its value always applies
 under evaluation. So with `a := 3` as well, `\frac{d}{dx}(a\,x^2)` is `6x` —
 the free `a` resolves, the bound `x` does not.
 
+An integral with no limits and no written variable is the exception. Its
+variables are the symbols of the integrand that have **no** value, so a symbol
+with an assigned value is not one of them. Write the variable to integrate in
+such a symbol:
+
+```js
+ce.assign('x', 5);
+ce.box(['Integrate', ['Power', 'x', 2]]).evaluate().print();
+// ➔ int(x^2)  (no variable: x has a value)
+
+ce.box(['Integrate', ['Power', 'x', 2], 'x']).evaluate().print();
+// ➔ 1/3 * x^3
+```
+
 `D`, `Integrate`, `Limit` and `Series` work on a formula, and their variable is
 a variable of that formula. When a free symbol holds a formula in that
 variable, they work on its value, and the variable's name in the value denotes

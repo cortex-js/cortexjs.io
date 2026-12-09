@@ -282,6 +282,30 @@ without prescribing a computation, so they evaluate to themselves.
 | `\varangle ABC`   | `["Angle", "A", "B", "C"]` |
 | `\triangle ABC`   | `["Triangle", "A", "B", "C"]` |
 | `\widehat{AB}`    | `["Arc", "A", "B"]` |
+| `\vec{AB}`        | `["OverVector", "A", "B"]` |
+| `\overrightarrow{AB}` | `["OverRightArrow", "A", "B"]` |
+
+A run of symbols under `\vec`, `\overrightarrow`, `\overleftarrow` or
+`\overleftrightarrow` gives one operand for each point. Only symbols spread:
+`\vec{2x}` is `["OverVector", ["Multiply", 2, "x"]]`.
+
+### Scripts on the Left of a Base
+
+Scripts before a base parse to the inert head `Prescript(base, sub, sup)`,
+with `Nothing` for a missing script. The base keeps its own scripts.
+
+| LaTeX | MathJSON |
+| :--- | :--- |
+| `{}^{14}_{6}C` | `["Prescript", "C", 6, 14]` |
+| `{}_nC_k`      | `["Prescript", "C_k", "n", "Nothing"]` |
+| `_p^qx_r^s`    | `["Prescript", ["Power", "x_r", "s"], "p", "q"]` |
+
+The scripts start the input or a group, or follow an opening bracket, a
+separator (`,`, `;`, `&`, `\\`) or an empty group `{}`. After an operator, a script belongs to the
+operator, as in TeX (`M \otimes_R N`), so write `a+{}_nC_k`. After an
+operand, `{}_n` is a subscript of that operand: `a{}_nx` is
+`["Multiply", "a_n", "x"]`. Write `a\cdot{}_nx` for the product of `a` and
+`Prescript(x, n, Nothing)`.
 
 ### Notation Changes
 
@@ -391,6 +415,36 @@ ellipsis). To turn elliptical notation into a formal `Sum` or `Product`, use the
 [`Interpret`](/compute-engine/reference/arithmetic/#interpret) operator. A
 sequence written with braces, `\{a_n\}_{n=1}^{\infty}`, parses to the inert
 [`IndexedSequence`](/compute-engine/reference/collections/#indexedsequence) head.
+
+### Extremum over a Set or a Range
+
+A subscript under `\max`, `\min`, `\sup` or `\inf` gives the values the
+extremum is taken over. The body is a function of the index, applied to each
+element with `Map`:
+
+| LaTeX | Set |
+| :--- | :--- |
+| `\max_{x \in S} f` | `S` |
+| `\max_{x \in S, x > 1} f` | `["Filter", "S", ["Function", ["Greater", "x", 1], "x"]]` |
+| `\max_{i=1}^{n} f`, `\max_{i=1..n} f` | `["Range", 1, "n", 1]` |
+| `\max_{1 \le i \le n} f` | `["Range", 1, "n", 1]`, for the index names `i`, `j`, `k`, `m` and `n` only |
+
+```javascript
+ce.parse("\\max_{1 \\le i \\le 3} i").json;
+// ➔ ["Max", ["Map", ["Function", "i", "i"], ["Range", 1, 3, 1]]]
+
+ce.parse("\\max_{1 \\le i \\le 3} i").evaluate().json;
+// ➔ 3
+```
+
+An inequality is a range of integers only when the index is named `i`, `j`,
+`k`, `m` or `n`. With another name it is an `expected-set-membership` error,
+because `\sup_{0 \le x \le 1} x(1-x)` is usually over the real interval, and
+the integers 0 and 1 would give a wrong value. The name alone decides:
+`\sup_{0 \le n \le 1} n(1-n)` is over the integers 0 and 1, and evaluates to
+`0`, not to the supremum `1/4` over the real interval. An inequality with one
+bound, such as `\min_{i \le n} a_i`, is an error too: write `\min_{i=1}^{n}
+a_i`.
 
 ### Notation Recoveries
 
@@ -1002,6 +1056,7 @@ parsing as for serialization.
 | `diagnostics` | When `true` and `strict` is `false`, the result has a `parseDiagnostics` array. Each entry reports a reading choice that has a second common reading, with a code that starts with `ambiguous-`, the source span (`start`, `end`) and a `detail` object. The reading does not change. Codes include `ambiguous-digit-groups` (`2 3` is read as `23`), `ambiguous-letter-run` (`eps` is read as `e·p·s`), `ambiguous-denominator` (`1/2x` is read as `1/(2x)`), `ambiguous-exponent-end` (`x^2y` is read as `x^2·y`), `ambiguous-implicit-subscript` (`x2` is read as `x_2`), `ambiguous-function-argument` (`sin x y` is read as `sin(x·y)`), `ambiguous-constant-name` (`e = 1.6e-19`), `ambiguous-log-base` (`log(x, 2)`) and `ambiguous-sign` (`x = ±1`). For example, `ce.parse('y = 2 3', { strict: false, diagnostics: true }).parseDiagnostics` is `[{ code: "ambiguous-digit-groups", start: 4, end: 7, detail: { digits: "23" } }]`. In strict mode the array is empty. **Default:** `false` |
 | `onAmbiguity` | `"report"` keeps the reading and reports the diagnostic when `diagnostics` is `true`. `"error"` replaces the smallest expression that holds the source span of each `ambiguous-*` diagnostic by an `Error` node whose code is the diagnostic code and whose argument is the source text: `ce.parse('y = 2 3', { strict: false, onAmbiguity: 'error' }).json` is `["Equal", "y", ["Error", "'ambiguous-digit-groups'", ["LatexString", "'2 3'"]]]`. It works without `diagnostics: true`. In strict mode the option has no effect. **Default:** `"report"` |
 | `bareLogBase` | The base of a `\log` with no subscript: `10` reads `\log x` as `["Log", "x"]`, the common logarithm; `"e"` reads it as `["Ln", "x"]`, as `\ln x`. A subscript gives the base in both cases (`\log_2 x`). `ce.parse('\\log x', { bareLogBase: "e" }).json` is `["Ln", "x"]`. A host that parses the LaTeX it stores again passes the same value to the serialize option `bareLogBase`: with `"e"`, `ce.box(["Log", "x"]).toLatex({ bareLogBase: "e" })` is `\log_{10}(x)`, which reads back as `["Log", "x"]`, and `["Ln", "x"]` is written `\ln(x)`. **Default:** `10` |
+| `plusMinus` | How `p \pm q` and `p \mp q` are read (also `±`, `\plusmn`, `∓`). `"measurement"` reads `3 \pm 0.1` as `["Measurement", 3, 0.1]`, a value with an uncertainty. `"branches"` reads `p \pm q` as `["PlusMinus", p, q]`, the two values `p - q` and `p + q`: `3 \pm 2` evaluates to the tuple `(1, 5)`, and `x=\frac{-b\pm\sqrt{b^2-4c}}{2}` with `b = -6` and `c = 5` evaluates to `x == (1, 5)`. With `"branches"`, `p \mp q` gives the values `p + q` and `p - q`, so the upper signs of `±` and `∓` in one formula go together. **Default:** `"measurement"`. |
 
 ```js
 ce.parse('x + 0.5', { parseNumbers: "rational" }).print();
