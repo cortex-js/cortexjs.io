@@ -4,6 +4,27 @@
 # The whole site is documentation meant to be read, by people and by agents.
 # The plain-text bundles for agents are listed in /llms.txt.
 
+# One policy for every crawler. The AI crawlers are named so that the policy
+# toward them is explicit; they are in this group, not in groups of their own,
+# because a crawler that finds a group naming it ignores the `*` group.
+
+# AI search crawlers
+User-agent: OAI-SearchBot
+User-agent: Claude-SearchBot
+User-agent: PerplexityBot
+# AI training crawlers
+User-agent: GPTBot
+User-agent: ClaudeBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: CCBot
+User-agent: Bytespider
+User-agent: Amazonbot
+# Fetchers acting for a user
+User-agent: ChatGPT-User
+User-agent: Claude-User
+User-agent: Perplexity-User
+# Everyone else
 User-agent: *
 Content-Signal: search=yes, ai-input=yes, ai-train=yes
 Allow: /

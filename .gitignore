@@ -9,3 +9,4 @@ node_modules
 .playwright-mcp
 .tgz
 .node_repl_history
+.wrangler

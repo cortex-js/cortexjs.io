@@ -68,7 +68,13 @@ differ. See "The two-site split" below.
   submodule of the `cortex-js.github.io` repository), which GitHub Pages serves.
   `scripts/stage.sh` writes the `CNAME`; `scripts/deploy.sh` commits and pushes.
 - epsil.dev: `build-epsil/` is uploaded directly to a Cloudflare Pages project
-  by `scripts/deploy-epsil.sh` (wrangler). Nothing is committed.
+  by `scripts/deploy-epsil.sh` (wrangler). Nothing is committed. Wrangler
+  also uploads `functions/` from the repo root as a Pages Function:
+  `functions/_middleware.js` answers a page request that prefers
+  `Accept: text/markdown` with the page's `.md` copy (`/` gets `/llms.txt`).
+  Each request it handles is a Workers request, so `static-epsil/_routes.json`
+  excludes the static files; a new top-level static file or directory belongs
+  in its `exclude` list. Test it with `npx wrangler pages dev build-epsil`.
 
 A release is `npm run stage && npm run deploy`. `stage` builds both sites and
 `deploy` publishes both — epsil.dev first, because that is the step that fails

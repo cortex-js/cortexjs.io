@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "include": [
+    "/*"
+  ],
+  "exclude": [
+    "/assets/*",
+    "/fonts/*",
+    "/img/*",
+    "/js/*",
+    "/pagefind/*",
+    "/search/*",
+    "/404.html",
+    "/sitemap.xml",
+    "/robots.txt",
+    "/llms.txt",
+    "/llms-compute-engine.txt",
+    "/llms-full.txt",
+    "/llms-guide.txt",
+    "/llms-reference.txt",
+    "/llms-tools.txt",
+    "/icons.svg",
+    "/farsight-logo.png",
+    "/farsight-logo.svg",
+    "/farisght-logo-text.png"
+  ]
+}
