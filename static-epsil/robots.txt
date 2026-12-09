@@ -5,6 +5,7 @@
 # The plain-text bundles for agents are listed in /llms.txt.
 
 User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
 Allow: /
 
 Sitemap: https://epsil.dev/sitemap.xml
