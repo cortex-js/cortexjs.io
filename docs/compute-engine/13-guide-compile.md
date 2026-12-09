@@ -1509,14 +1509,16 @@ A string compiles to `javascript` as a JavaScript string: an input declared
 `ToUpperCase`, `ToLowerCase`, `CaseFold`, `Trim`, `TrimStart`, `TrimEnd`,
 `StringRepeat`, `PadStart`, `PadEnd`, `StringReplace` (also with a literal
 `RegExp`), `StartsWith`, `EndsWith`, `StringCompare`, `String` of strings
-and of some numbers (see below), and `Equal`, `NotEqual` and
-`KroneckerDelta` of two strings. The compiled value is the interpreter's: the
+and of some numbers (see below), `IntegerString`, and `Equal`, `NotEqual`
+and `KroneckerDelta` of two strings. The compiled value is the interpreter's: the
 operators count characters (grapheme clusters), and a string input is read
 as the engine reads one (NFC, a lone surrogate replaced with U+FFFD).
 
 A list of strings compiles as an input declared `list<string>`, a list
-literal, `Characters(s)` (also `GraphemeClusters(s)`) or the result of a list
-operator: `Characters(s)` gives an array of strings, `StringJoin(L)` and
+literal, `Characters(s)` (also `GraphemeClusters(s)`), `StringSplit(s)`,
+`StringSplit(s, sep)` (a `RegExp` separator does not compile) or the result
+of a list operator: `Characters(s)` gives an array of strings,
+`UnicodeScalars(s)` an array of code points, `StringJoin(L)` and
 `StringJoin(L, sep)` join a list, `Length(Characters(s))` is the number of
 characters, and `Map`, `Filter`, `Count`, `Any`, `All`, `Reverse`, `Take`,
 `Drop`, `Rest`, `Most` and the rotations read its elements. Each element is
@@ -1536,6 +1538,8 @@ ce.declare('L', 'list<string>');
 ce.declare('i', 'integer');
 compile(ce.box(['Characters', 's'])).run({ s: 'he\u0301llo' });
 // ➔ ["h", "é", "l", "l", "o"]
+compile(ce.box(['StringSplit', 's', { str: ',' }])).run({ s: 'a,b,,c' });
+// ➔ ["a", "b", "", "c"]
 compile(ce.box(['StringJoin', 'L', { str: '-' }])).run({ L: ['a', 'b', 'c'] });
 // ➔ "a-b-c"
 compile(
@@ -1604,7 +1608,24 @@ compile(ce.box(['PadStart', 's', 'n', { str: '0' }])).run({ s: '7', n: -1 });
 ```
 
 The integer operations `Mod` and `GCD` compile, and compute with doubles: an
-operand beyond the safe integer range (±2^53) is not checked.
+operand beyond the safe integer range (±2^53) is not checked. `IntegerDigits`,
+`FromDigits`, `DigitSum`, `Divisors`, `PrimeFactors`, `Sigma0`, `IsOdd`,
+`IsEven` and `PowerMod` compile to `javascript`. Those that read the digits
+or the factors of an operand throw a `RangeError` for an operand beyond the
+safe integer range, where the double may stand for another integer:
+
+```javascript
+ce.declare('n', 'integer');
+compile(ce.box(['IntegerDigits', 'n'])).run({ n: 1234 });
+// ➔ [1, 2, 3, 4]
+compile(ce.box(['Divisors', 'n'])).run({ n: 12 });
+// ➔ [1, 2, 3, 4, 6, 12]
+compile(ce.box(['PowerMod', 2, 'n', 1000])).run({ n: 10 });
+// ➔ 24
+compile(ce.box(['IntegerDigits', 'n'])).run({ n: 2 ** 60 });
+// ➔ throws RangeError: `IntegerDigits`: 1152921504606847000 is beyond the
+//   safe integer range of compiled code
+```
 
 ### Colors
 
