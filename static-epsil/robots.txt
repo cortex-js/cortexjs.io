@@ -1,0 +1,10 @@
+# robots.txt for epsil.dev (RFC 9309).
+# Cloudflare's managed robots.txt, if turned on, is prepended to this file.
+#
+# The whole site is documentation meant to be read, by people and by agents.
+# The plain-text bundles for agents are listed in /llms.txt.
+
+User-agent: *
+Allow: /
+
+Sitemap: https://epsil.dev/sitemap.xml
