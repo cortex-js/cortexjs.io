@@ -62,15 +62,17 @@ import ChangeLog from '@site/src/components/ChangeLog';
 
 - **More integer and string operators compile to JavaScript.**
   `IntegerDigits`, `FromDigits`, `DigitSum`, `Divisors`, `PrimeFactors`,
-  `Sigma0`, `IsOdd`, `IsEven`, `PowerMod`, `IntegerString`, `StringSplit`
-  and `UnicodeScalars` compiled only through the interpreter fallback, and
-  now compile: `compile(ce.parse("\\operatorname{IntegerDigits}(n)"))`
-  gives `[1, 2, 3, 4]` at `n = 1234`, and `StringSplit(s, ",")` gives
+  `Sigma0`, `IsOdd`, `IsEven`, `PowerMod`, `IntegerString`, `NumberFrom`,
+  `StringSplit` and `UnicodeScalars` compiled only through the interpreter
+  fallback, and now compile:
+  `compile(ce.parse("\\operatorname{IntegerDigits}(n)"))` gives
+  `[1, 2, 3, 4]` at `n = 1234`, and `StringSplit(s, ",")` gives
   `["a", "b", "", "c"]` at `s = "a,b,,c"`. An operand that is not a safe
   integer (beyond ±2^53) throws a `RangeError`, as for `Totient`; a literal
-  operand out of the domain (`Divisors(0)`, `IntegerString(5, 37)`)
-  declines. GLSL, `interval-js` and the `bigint` mode decline these
-  operators.
+  operand out of the domain (`Divisors(0)`, `IntegerString(5, 37)`,
+  `NumberFrom("abc")`) declines. `NumberFrom` gives the double of the
+  numeral, where the interpreter keeps an exact integer or decimal. GLSL,
+  `interval-js` and the `bigint` mode decline these operators.
 
 - **Other work can run on an engine while `executeEpsilAsync()` waits**
   (CE-314.1). A run waits for the evaluation of its statements, and for its
@@ -126,6 +128,36 @@ import ChangeLog from '@site/src/components/ChangeLog';
   and does not make the run slower as an `onStatement` hook does.
 
 ### Behavior Changes
+
+- **A variable of a program or a block has no value until its `let` or
+  `const` runs** (CE-1007). These inputs give a different result:
+  - a read of a variable whose declaration was refused or did not run is
+    the error `read-before-initialization`. After `let a = c^2; let c = 2`
+    (the static error `read-before-declaration`), `[a, c]` gave `a` as
+    the symbol `a`;
+  - an element of a pattern declaration that names an earlier target of
+    the same pattern reads the name around the declaration, as the
+    initializer of every declaration does: `let (t, w) = (1, t); w` gave
+    `1`, and gives the symbol `t`;
+  - a function literal that the initializer calls, and that reads the
+    declared name when no scope around the declaration has that name,
+    reads the variable, which has no value yet:
+    `do { let n = Map((v) => v + n, [1, 2]); n }` gave `[n + 1, n + 2]`,
+    and gives `read-before-initialization` for `n`. With an `n` around the
+    block, the literal reads that `n`, as before.
+
+- **`Expand`, `Factor`, `Together` and the other expression transformers
+  refuse an absent argument** (CE-70), as the other operators refuse it at
+  a `value` parameter. `Expand(At(["a", "b"], 5))` gave `At(["a", "b"], 5)`
+  and `TrigExpand(Missing)` gave `Missing`; each is now the error
+  `incompatible-type` that names the operator and the position of the
+  argument. The same applies to `ExpandAll`, `PiecewiseExpand`,
+  `Distribute`, `Cancel`, `PartialFraction`, `Apart`, `TrigToExp` and
+  `TrigReduce`, and to both expression arguments of `Factor`. An argument
+  is absent when its type is `missing` after the values of its symbols are
+  read; the argument is not evaluated for this test. An element out of
+  range of a list of numbers is not refused: its value is `NaN`, which is
+  data, and `Expand(At([1, 2], 5))` still gives `At([1, 2], 5)`.
 
 - **`\vec{AB}` is the vector from `A` to `B`, `["OverVector", "A", "B"]`**
   (CE-305). It was `["OverVector", ["Multiply", "A", "B"]]`, a vector over
@@ -265,6 +297,77 @@ import ChangeLog from '@site/src/components/ChangeLog';
   throws an `Error`; a limit of `Infinity` is accepted in each mode.
 
 ### Resolved Issues
+
+- **The elements of `PlusMinus(p, q)` have the types of `p - q` and
+  `p + q`** (CE-2628). The type of `PlusMinus(3, 0.5)` was
+  `tuple<integer, real>`, the types of the operands, so
+  `At(PlusMinus(3, 0.5), 1)` had the type `integer` and `isInteger` true,
+  but its value is 2.5. Now the type is `tuple<real, real>`. The declared
+  signature of `PlusMinus` is `(value, value) -> tuple<value, value>`.
+
+- **A lazy collection that reads another lazy collection is computed again
+  after a store to an object field that the inner collection read**
+  (CE-2624). With `w` the value of
+  `Map(x ↦ x + k, Map(u ↦ Random() + u + Who(u).age, [1, 2]))`, where the
+  pure host function `Who` returns the object `p`, `Sum(w)` kept the old
+  ages after `p.age` changed, when `k` had changed after the inner
+  collection was walked. Now the sum uses the new ages.
+
+- **A dot product of an operand that holds `Nothing` gives an
+  `incompatible-type` error** (CE-1101). `Dot([1, Nothing], [1, 2])` stayed
+  unevaluated as `MatrixMultiply([1, Nothing], [1, 2])`. Now it gives the
+  error of `Add(1, Nothing)`, `incompatible-type` with the expected type
+  `number` and the actual type `nothing`, as do a point `(1, Nothing)`, a
+  matrix or a list of points with a `Nothing` cell, and `MatrixMultiply`.
+
+- **A function called before the `let` of a variable that it reads gives
+  the error `read-before-initialization`** (CE-1007). In
+  `let a = String(g()); let c = 2; function g() { c^2 }`, `a` was the
+  string `"c^2"`: the body of `g` read `c` as a symbol with no value. Now
+  the call gives `read-before-initialization` for `c`, in a program, in a
+  `do` block and in a `Block` that the host evaluates, as a read of a
+  `let` with no value already did. A `let` or a `const` with a value gives
+  its variable no value until its statement runs. A read in the statement
+  itself (`let a = c^2; let c = 2`) is still the static error
+  `read-before-declaration`. The initializer of a declaration does not give
+  this error: `do { let t = t + 1; t }` is still `t + 1`, and
+  `let fs = [(n) => n + 1, (n) => fs[1](n)]; fs[2](3)` is still `4`. A value
+  shield applies to a call: in a block that declares
+  `let y: real` and assigns `y = 3`, `HoldValues(g(y), y)` with
+  `g = x ↦ x + 0.5` gave `read-before-initialization` for `y`; it now gives
+  `y + 0.5`.
+
+- **A field read with a dot through a key that is not there has the same
+  value as the read with brackets** (CE-1104). With `d` declared
+  `dictionary<record{b: integer}>`, `d.zz.b` was `Missing` and `d["zz"]["b"]`
+  was `NaN`. Now a read with a dot on an absent value gives the absent value
+  of the field's type, as the read with brackets does: `NaN` for a numeric
+  field or a color channel (`d.zz.c.r`), a point of `NaN` coordinates for a
+  point field, and `Missing` for a field of another type. A coordinate of
+  such a point (`d.zz.p.x`) is `NaN`; it was `Missing`, and an
+  `incompatible-type` error after a read with brackets (`d["zz"]["p"].x`).
+
+- **`evaluate({ materialization: true })` lists the lazy result of a call to
+  a user function with a declared signature** (CE-2618). With `g` declared
+  `(integer) -> list<number>` and assigned `k ↦ Map([1, 2], y ↦ y + k)`,
+  `g(10)` gave the `Map` view, while the same call of an undeclared function,
+  and `evaluateAsync({ materialization: true })`, gave the list `[11, 12]`.
+  Now the call gives the list `[11, 12]` on each route.
+
+- **`simplify()` of a divergent geometric series with no limit stays as it
+  is** (CE-142). `\sum_{k=0}^{\infty} (-2)^k` simplified to `ComplexInfinity`
+  and `\sum_{k=1}^{\infty} (-1)^k` to `NaN`, although the partial sums are
+  real and oscillate. Now `simplify()` leaves such a sum unevaluated, as
+  `evaluate()` does. The same holds for a ratio `r` with `|r| ≥ 1` other than
+  a real `r ≥ 1`, such as `i` or `2i`. `\sum_{k=1}^{\infty} 2^k` is still
+  `+∞`.
+
+- **A protocol can have one conformance for lists of lists of strings and
+  another for lists of lists of integers** (CE-306). `type list<list<integer>> is Sizer` after `type list<list<string>> is Sizer` was
+  refused with `protocol-conformance-overlap`, because the two types share
+  `[[]]`. Such a value holds no element other than empty lists, so it now
+  counts as the empty list does: both conformances are accepted, and a call
+  on `[[]]` is `protocol-call-ambiguous`, as a call on `[]` is.
 
 - **A type test narrows a parameter of a union type in its branches**
   (CE-2604). With `function shape(a: real, opts: dictionary) -> real { a }`,
@@ -540,6 +643,16 @@ import ChangeLog from '@site/src/components/ChangeLog';
   unevaluated); and a `Partition` or a `SlidingWindow` of at most 100
   elements over a `Filter`-like view, which stays unevaluated.
   `evaluate()` is unchanged.
+
+### Performance
+
+- **Reading the elements of an `Iterate` in order applies its function once
+  per element** (CE-2620). The element `k` of `Iterate(f, x0)`, read by
+  position, applied `f` `k` times, and `Take`, `Drop`, `Rest` and `Slice`
+  read their source by position: reading `Take(Iterate(x ↦ x + 1, 0), 2000)`
+  element by element took 1.3 s, and now takes about 25 ms. The read of an
+  element now starts from the element before it when the engine kept it,
+  which it does when the function is pure.
 
 ## 0.215.0 _2026-12-08_
 
