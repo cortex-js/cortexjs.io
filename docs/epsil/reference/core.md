@@ -540,7 +540,7 @@ f(
   z: broadcastable<integer>
 ) = (-y, z, x)
 type(f([1, 2], [3, 4], [5, 6]))
-// ➔ TypeFrom("list<tuple<integer, integer, integer>>")
+// ➔ TypeFrom("list<tuple<integer, integer, integer>^2>")
 ```
 
 For a function with a declared signature, `R` is the declared result type.
@@ -2110,7 +2110,7 @@ type string is Copyable
 
 `(string | symbol, members: dictionary<any>?, parents: any?, attributes: dictionary<any>?) scope -> nothing`
 
-Declare a PROTOCOL: a set of function and property requirements a type may declare itself to satisfy. Protocols are engine-global (not lexically scoped) and are NOT types, so this is only valid at the top level of a program. The name is a symbol (or a string); the optional members ride as a dictionary of `member -> ["Pair", "function"|"readonly"|"readwrite", signature]`, with the signature as a type-expression string. A `function` member's first parameter must be typed `Self`, the substitution token standing for the conforming type. A protocol with no members is a SEMANTIC protocol (a marker). An optional third operand `["List", parent, …]` names the protocols this one EXTENDS: a type that conforms to it conforms to each of them, and its implementation block may implement their members. The members operand is then required (`["Dictionary"]` when there are none). An optional fourth operand documents the protocol: `["Dictionary", description: string, members: ["Dictionary", member: string]]` (the `///` comments of an Epsil `protocol` statement); the two operands before it are then required. Evaluates to `nothing`.
+Declare a PROTOCOL: a set of function and property requirements a type may declare itself to satisfy. A protocol is declared in the scope that the program runs in, once per scope, like a type (a program run in an inner scope shadows it there), but it is NOT a type. This is only valid at the top level of a program. The name is a symbol (or a string); the optional members ride as a dictionary of `member -> ["Pair", "function"|"readonly"|"readwrite", signature]`, with the signature as a type-expression string. A `function` member's first parameter must be typed `Self`, the substitution token standing for the conforming type. A protocol with no members is a SEMANTIC protocol (a marker). An optional third operand `["List", parent, …]` names the protocols this one EXTENDS: a type that conforms to it conforms to each of them, and its implementation block may implement their members. The members operand is then required (`["Dictionary"]` when there are none). An optional fourth operand documents the protocol: `["Dictionary", description: string, members: ["Dictionary", member: string]]` (the `///` comments of an Epsil `protocol` statement); the two operands before it are then required. Evaluates to `nothing`.
 
 ```epsil
 protocol Area { function area(self: Self) -> number }
@@ -2124,7 +2124,7 @@ area(square(3))
 
 `(string | symbol, any*) scope -> nothing`
 
-Declare a SUM TYPE: N nominal variants plus the transparent union that names them, in one statement — the lowering of the Epsil sugar `type node = lit(num: number) | plus(op1: node, op2: node)`. The name is a symbol (or a string); each variant is a `["Tuple", name, payload]` pair whose payload is a type string (`"nothing"` for a nullary variant). An optional attributes dictionary at operand 1 — ahead of the variants — carries `typeParams -> "T"` for a generic sum, whose parameters are distributed to each variant by usage. The sum name is forward-registered before the variants are declared, so a payload may name it bare. A variant name that already names a type, is reserved, or is a builtin is rejected and NOTHING is declared. Types are engine-global, so this is only valid at the top level of a program. Evaluates to `nothing`.
+Declare a SUM TYPE: N nominal variants plus the transparent union that names them, in one statement — the lowering of the Epsil sugar `type node = lit(num: number) | plus(op1: node, op2: node)`. The name is a symbol (or a string); each variant is a `["Tuple", name, payload]` pair whose payload is a type string (`"nothing"` for a nullary variant). An optional attributes dictionary at operand 1 — ahead of the variants — carries `typeParams -> "T"` for a generic sum, whose parameters are distributed to each variant by usage. The sum name is forward-registered before the variants are declared, so a payload may name it bare. A variant name that already names a type, is reserved, or is a builtin is rejected and NOTHING is declared. Like `DeclareType`, it declares in the scope that the program runs in, once per scope, and is only valid at the top level of a program. Evaluates to `nothing`.
 
 ```epsil
 type shape = circle(r: number) | square(s: number)
@@ -2138,7 +2138,7 @@ match square(3) {
 
 `(string | symbol, type: string | symbol | type, attributes: dictionary<any>?) scope -> nothing`
 
-Declare a type. Types are engine-global (not lexically scoped), so this is only valid at the top level of a program — inside a block or function body it is an error. The name is a symbol (or a string) and the type a string holding a type expression, e.g. `"tuple<x: integer, y: integer>"`. The type is nominal by default; an optional trailing attributes dictionary with `alias -> True` makes it a structural alias instead, and an additional `typeParams -> "T, U: number"` entry makes it a GENERIC alias whose uses must be applied (`Pair<integer>`). The declaration also mints a value constructor of the same name — `["point", 1, 2]`, an inert tagged value for a nominal type, a checked identity for an alias — except for a `record` body, which mints none. Evaluates to `nothing`.
+Declare a type. The type belongs to the scope that the program runs in, and a name is declared once per scope; a program run in an inner scope may declare the name again, and its type shadows the outer one there. This is only valid at the top level of a program — inside a block or function body it is an error. The name is a symbol (or a string) and the type a string holding a type expression, e.g. `"tuple<x: integer, y: integer>"`. The type is nominal by default; an optional trailing attributes dictionary with `alias -> True` makes it a structural alias instead, and an additional `typeParams -> "T, U: number"` entry makes it a GENERIC alias whose uses must be applied (`Pair<integer>`). The declaration also mints a value constructor of the same name — `["point", 1, 2]`, an inert tagged value for a nominal type, a checked identity for an alias — except for a `record` body, which mints none. Evaluates to `nothing`.
 
 ```epsil
 type point = tuple<x: number, y: number>
@@ -2862,7 +2862,7 @@ input("Your name? ")
 
 ### integerString
 
-`(n: broadcastable<integer>, base: broadcastable<integer>?, length: broadcastable<integer>?) -> string`
+`(n: broadcastable<integer>, base: integer?, length: integer?) -> string`
 
 - `n` — The integer; a negative one keeps its sign. Sample: `255`.
 - `base` — The base, from 2 to 36, 10 by default. Sample: `16`.
@@ -3057,9 +3057,9 @@ missing + 1
 
 ### Module
 
-`(symbol) -> unknown`
+`(symbol, string?) -> unknown`
 
-The definition of a name in the standard library, also where a local definition shadows the name
+The definition of a name in the standard library, also where a local definition shadows the name, in the file module whose identity is the second operand, or in the namespace that the second operand, a symbol, names
 
 ```epsil
 Module(Pi)
@@ -3105,13 +3105,13 @@ written `\pi`.
 
 ### N
 
-`(any, (integer | list<number>)?) -> unknown`
+`(any, (real | tuple<+oo | real<1..>, +oo | real>)?) -> unknown`
 
 N(expr): numerically evaluate an expression.
 
-N(expr, precision): evaluate to `precision` significant digits.
+N(expr, precision): truncate the precision to a whole number of significant digits. A precision below 1 uses the engine precision.
 
-N(expr, [precision, accuracy]): evaluate with a precision goal and an accuracy goal.
+N(expr, (precision, accuracy)): truncate precision and round accuracy up. Precision must be at least 1. Use positive infinity for one goal to request only the other. An unresolved precision leaves the call unevaluated.
 
 ```epsil
 N(pi)
@@ -3124,7 +3124,7 @@ N(1/3, 4)
 ```
 
 ```epsil
-N(exp(100), [positiveInfinity, 20])
+N(exp(100), (positiveInfinity, 20))
 // ➔ 2.688117141816135448412625551580013587361111877374192241519160862e+43
 ```
 
@@ -3512,7 +3512,7 @@ perpendicular(l, m)
 
 `(value, function) -> unknown`
 
-Apply a function to a value: `Pipe(x, f)` evaluates to `f(x)`.
+Give a value to a function: `Pipe(x, f)` is `f(x)`. When `x` is a list and `f` takes one of its elements, `f` is applied to each element: `filter(x, f)` when `f` returns a boolean, `map(f, x)` otherwise.
 
 ```epsil
 Pipe([3, 1, 2], sort)
@@ -3522,6 +3522,11 @@ Pipe([3, 1, 2], sort)
 ```epsil
 16 |> sqrt
 // ➔ 4
+```
+
+```epsil
+1..20 |> isPrime
+// ➔ [2,3,5,7,11,13,17,19]
 ```
 
 The pipeline `|>` is described in [Pipe](/operators/#pipe) and
@@ -3546,17 +3551,56 @@ x^2 == 4 |> solve
 // ➔ [2,-2]
 ```
 
+#### A function as a stage
+
+A stage that is a function, a function literal or the name of a function, is
+used as its type and the type of the piped value say. A function that takes
+the piped value as one value is called with it. When the piped value is a
+list or a range and the function takes one of its elements, the function is
+applied to each element: a function that returns a boolean filters, and any
+other function maps.
+
+```epsil
+[1, 2, 3, 4] |> sum
+// ➔ 10
+1..10 |> isPrime
+// ➔ [2,3,5,7]
+[1, 2, 3] |> x => x^2
+// ➔ [1,4,9]
+```
+
+A stage written as a call always means that call. `map(f)` applies `f` to
+each element whatever it returns, `filter(f)` filters, and `f(_)` calls `f`
+with the whole list:
+
+```epsil
+1..5 |> map(isPrime)
+// ➔ [false,true,true,false,true]
+[3, 1, 2] |> (l => (l, l))(_)
+// ➔ ([3,1,2], [3,1,2])
+```
+
+A tuple, a string, a set and a dictionary are always one value.
+
 <MathJson name="Pipe" latex={["\\rhd"]}>
 
-`["Pipe", value, function]` evaluates to `[function, value]`. A call stage
-missing required arguments receives the value as its first argument, and a
-unary function literal maps over a list:
+`["Pipe", value, function]` is the call `[function, value]` when the
+function takes the value as one value. When the value is an indexed
+collection and the function takes one of its elements, it is
+`["Filter", value, function]` for a function that returns a boolean, and
+`["Map", function, value]` for any other function: the result is the lazy
+collection that `Filter` or `Map` gives. A call stage missing required
+arguments receives the value as its first argument:
 
 ```json example
 ["Pipe", ["Range", 1, 10], ["Take", 3]]
 // ➔ ["Take", ["Range", 1, 10], 3]
+["Pipe", ["List", 1, 2, 3, 4], "Sum"]
+// ➔ 10
+["Pipe", ["Range", 1, 10], "IsPrime"]
+// ➔ ["Filter", ["Range", 1, 10], "IsPrime"]
 ["Pipe", ["List", 1, 2, 3], ["Function", ["Power", "x", 2], "x"]]
-// ➔ ["List", 1, 4, 9]
+// ➔ ["Map", ["Function", ["Block", ["Power", "x", 2]], "x"], ["List", 1, 2, 3]]
 ```
 
 In LaTeX, the pipe is `\rhd`, `\triangleright`, `\vartriangleright`, `⊳`
@@ -3568,6 +3612,26 @@ no argument, such as `\ln`, `\lb` or `\sqrt`, is a function value:
 side, is the function of one argument that applies `f` to it.
 
 </MathJson>
+
+### prescript
+
+MathJSON `Prescript` · `(T, any, any) -> T where T`
+
+- argument 1 — The base. Sample: `C`.
+- argument 2 — The script on the lower left, or `Nothing`. Sample: `6`.
+- argument 3 — The script on the upper left, or `Nothing`. Sample: `14`.
+
+Scripts on the left of a base (`{}_{n}C_k`, `{}^{14}_{6}C`) — opaque typed head; not evaluated.
+
+```epsil
+prescript(C, 6, 14)
+// ➔ Prescript(C, 6, 14)
+```
+
+```epsil
+prescript(x, p, nothing)
+// ➔ Prescript(x, p, nothing)
+```
 
 ### prime
 
@@ -4012,7 +4076,15 @@ Solve(equation, unknown): the list of solutions of an equation for the unknown. 
 
 The unknown may be omitted: it defaults to the equation's single free variable, or to `x` when there are several and one of them is `x`.
 
+If a host function returns an error while reducing a coefficient, Solve stays unevaluated. An empty list means there are no solutions.
+
+The Lambert forms `p(x)·b^q(x) = c`, with `p` and `q` linear in `x` or `p = a·x^m` and `q = g·x^n + d` (`m` divides `n`), are solved with `lambertW`: `solve(x·e^x == 2, x)` → `[lambertW(2)]`. For an unknown declared `real`, the roots are the principal branch `W₀` and, when `-1/e < z < 0` for the argument `z` of `W`, the branch `W₋₁`, the second real root; there is none for `z < -1/e`. For an unknown with no type, a linear `q` gives the family `lambertW(z, k)` for an integer `k`.
+
 Solve([eq1, eq2, …], [x, y, …]): solve a system of equations; each solution is a tuple of values in the order of the variable list, e.g. Solve([x + y == 3, x - y == 1], [x, y]) → [(2, 1)].
+
+An equation that is a polynomial in `u = x^a`, for a real symbol or an exact constant `a` other than zero, is solved for `u`, then `x = u^(1/a)`: `solve(x^(2a) - 3x^a + 2 == 0, x)` → `[2^(1/a), 1]`.
+
+This substitution gives a root `u` that is not positive only when `|a| ≥ 1` is known from the type or the assumptions of `a`; otherwise it does not apply. For an exponent that is not rational (a symbol, or a constant such as `π`), the roots are the principal values `u^(1/a)`: the other complex roots of `x^a = u` are not given.
 
 ```epsil
 solve(x^2 - 1 == 0, x)
@@ -4020,8 +4092,18 @@ solve(x^2 - 1 == 0, x)
 ```
 
 ```epsil
+solve(x * e^x == 2, x)
+// ➔ [LambertW(2, ArbitraryInteger(1))]
+```
+
+```epsil
 solve([x + y == 3, x - y == 1], [x, y])
 // ➔ [(2, 1)]
+```
+
+```epsil
+solve(x^(2a) - 3x^a + 2 == 0, x)
+// ➔ [2^(1 / a),1]
 ```
 
 `solve(equation, unknown)` is the list of the solutions. The equation is an
@@ -4178,7 +4260,7 @@ API. For a periodic equation, `Solve` gives the families of solutions, and
 
 `(any) -> unknown`
 
-Spread(t): splice the elements of the tuple `t` into the enclosing argument list (Epsil surface syntax: `f(...t)`).
+Spread(t): splice the elements of the tuple or finite list `t` into the enclosing argument list (Epsil surface syntax: `f(...t)`).
 
 A literal tuple splices at canonicalization; a symbolic argument is spliced by the enclosing call at evaluation (step 0 of the evaluate path), which re-validates the resulting arity.
 
@@ -4353,12 +4435,13 @@ stringFrom(128287, "default")
 ```
 
 A **tuple** of numbers is not decoded, because a tuple holds the coordinates
-of a point. Use a list, or give the `"unicode-scalars"` format.
+of a point. Use a list: convert a tuple with
+[`listFrom`](/reference/collections/#listfrom).
 
 ```epsil
 stringFrom((65, 66))
 // ➔ "(65, 66)"
-stringFrom((65, 66), "unicode-scalars")
+stringFrom(listFrom((65, 66)))
 // ➔ "AB"
 ```
 

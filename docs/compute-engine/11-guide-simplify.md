@@ -399,6 +399,18 @@ ce.parse('|y|').simplify().latex;
 // ➔ "-y"
 ```
 
+For real $x$, $\ln(\exp(x))$ simplifies to $x$. For a complex variable,
+the principal logarithm has imaginary part in $(-\pi, \pi]$, so the
+composition stays intact. For example, substituting $4i$ after simplification
+gives $(4-2\pi)i$.
+
+```javascript
+ce.declare('z', 'complex');
+const expr = ce.expr(['Ln', ['Exp', 'z']]);
+expr.simplify().subs({ z: ce.expr(['Complex', 0, 4]) }).N().im;
+// ➔ -2.2831853071795867
+```
+
 Logarithms are combined or split only when their arguments are known to be
 non-negative, because $\ln(x) + \ln(y)$ and $\ln(xy)$ differ for negative
 values. An argument counts as non-negative when it is a non-negative number, when

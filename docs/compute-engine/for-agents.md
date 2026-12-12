@@ -247,7 +247,9 @@ ce.declare('HeldArguments', {
   signature: '(any) -> list',
   lazy: true,
   evaluate: ([args]) => {
-    const items = args.canonical.value.ops;
+    const held = args.canonical.value;
+    held.operator; // ➔ "List"
+    const items = held.ops;
     return ce.function('List', [...items, ...items.map((x) => x.evaluate())]);
   },
 });

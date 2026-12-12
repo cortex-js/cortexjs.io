@@ -22,6 +22,8 @@ A color has the type `color`. You make one with a constructor in one of five
 color spaces (`rgb`, `hsl`, `hsv`, `oklab`, `oklch`), with `rgb255` for sRGB
 channels from 0 to 255, or with `color` from a CSS string. A color keeps the
 space it was written in, and an optional alpha (opacity) from 0 to 1.
+A channel or opacity with a nonzero imaginary part gives an
+`incompatible-type` error. A list of channel values produces a list of colors.
 
 ```epsil
 (rgb(1, 0.5, 0), rgb255(255, 128, 0), color("#ff8000"), color("hsl(120 100% 50%)"))
@@ -687,7 +689,7 @@ colorUpdate(rgb(1, 0, 0), {alpha -> 0.5})
 - argument 1 — The name of the palette, such as "viridis", "tableau10" or "tycho11"; an unknown name is an `expected-value` error. Sample: `"viridis"`.
 - argument 2 — An integer n from 2 to 10000 gives a list of n colors (a larger n stays unevaluated); any other number is a position in [0, 1], clamped, and gives one color (1 is the last color, not a count). Sample: `0.5`.
 
-Sample colors from a named palette. With no second argument, the colors of the palette. With an integer n &gt;= 2, a list of n colors. With a number t in [0, 1] (clamped), the color at position t. A sequential or diverging palette is a gradient: n gives n evenly spaced samples, and t an interpolated color. A categorical palette (such as "tycho11" or "tableau10") is a list of distinct colors and is never interpolated: n gives its first n colors, repeated from the start past the length of the palette, and t the nearest color, the color at index round(t × (length − 1))
+Sample colors from a named palette. With no second argument, the colors of the palette. With an integer n &gt;= 2, a list of n colors. With a number t in [0, 1] (clamped), the color at position t. The result type is `color` or `list<color>` when the selector determines which form applies. Otherwise it includes both. A sequential or diverging palette is a gradient: n gives n evenly spaced samples, and t an interpolated color. A categorical palette (such as "tycho11" or "tableau10") is a list of distinct colors and is never interpolated: n gives its first n colors, repeated from the start past the length of the palette, and t the nearest color, the color at index round(t × (length − 1))
 
 ```epsil
 colormap("viridis", 0.5)
@@ -839,7 +841,7 @@ gamutMap(oklch(0.7, 0.4, 30), "display-p3")
 
 ### hsl
 
-`(h: broadcastable<number>, s: broadcastable<number>, l: broadcastable<number>, alpha: broadcastable<number>?) -> color`
+`(h: broadcastable<nan | real | signed_infinity>, s: broadcastable<nan | real | signed_infinity>, l: broadcastable<nan | real | signed_infinity>, alpha: broadcastable<nan | real | signed_infinity>?) -> color`
 
 - `h` — The hue, in degrees, read modulo 360. Sample: `120`.
 - `s` — The saturation, from 0 to 1; a value outside is clamped. Sample: `1`.
@@ -857,7 +859,7 @@ asRgb(hsl(120, 1, 0.5))
 
 ### hsv
 
-`(h: broadcastable<number>, s: broadcastable<number>, v: broadcastable<number>, alpha: broadcastable<number>?) -> color`
+`(h: broadcastable<nan | real | signed_infinity>, s: broadcastable<nan | real | signed_infinity>, v: broadcastable<nan | real | signed_infinity>, alpha: broadcastable<nan | real | signed_infinity>?) -> color`
 
 - `h` — The hue, in degrees, read modulo 360. Sample: `30`.
 - `s` — The saturation, from 0 to 1; a value outside is clamped. Sample: `1`.
@@ -875,7 +877,7 @@ asRgb(hsv(30, 1, 1))
 
 ### oklab
 
-`(l: broadcastable<number>, a: broadcastable<number>, b: broadcastable<number>, alpha: broadcastable<number>?) -> color`
+`(l: broadcastable<nan | real | signed_infinity>, a: broadcastable<nan | real | signed_infinity>, b: broadcastable<nan | real | signed_infinity>, alpha: broadcastable<nan | real | signed_infinity>?) -> color`
 
 - `l` — The perceptual lightness, from 0 (black) to 1 (white). Sample: `0.7`.
 - `a` — The green-red axis, about -0.4 (green) to 0.4 (red). Sample: `0.1`.
@@ -893,7 +895,7 @@ asOklch(oklab(0.7, 0.1, 0.1))
 
 ### oklch
 
-`(l: broadcastable<number>, c: broadcastable<number>, h: broadcastable<number>, alpha: broadcastable<number>?) -> color`
+`(l: broadcastable<nan | real | signed_infinity>, c: broadcastable<nan | real | signed_infinity>, h: broadcastable<nan | real | signed_infinity>, alpha: broadcastable<nan | real | signed_infinity>?) -> color`
 
 - `l` — The perceptual lightness, from 0 (black) to 1 (white). Sample: `0.7`.
 - `c` — The chroma, from 0 (gray) to about 0.4. Sample: `0.15`.
@@ -911,7 +913,7 @@ colorToString(oklch(0.7, 0.15, 30))
 
 ### rgb
 
-`(r: broadcastable<number>, g: broadcastable<number>, b: broadcastable<number>, alpha: broadcastable<number>?) -> color`
+`(r: broadcastable<nan | real | signed_infinity>, g: broadcastable<nan | real | signed_infinity>, b: broadcastable<nan | real | signed_infinity>, alpha: broadcastable<nan | real | signed_infinity>?) -> color`
 
 - `r` — The red channel, from 0 to 1; a value outside [0, 1] is extended sRGB and is kept. Sample: `1`.
 - `g` — The green channel, from 0 to 1. Sample: `0.5`.
@@ -934,7 +936,7 @@ colorToString(rgb(1, 0.5, 0, 0.5))
 
 ### rgb255
 
-MathJSON `Rgb255` · `(r: broadcastable<number>, g: broadcastable<number>, b: broadcastable<number>, alpha: broadcastable<number>?) -> color`
+MathJSON `Rgb255` · `(r: broadcastable<nan | real | signed_infinity>, g: broadcastable<nan | real | signed_infinity>, b: broadcastable<nan | real | signed_infinity>, alpha: broadcastable<nan | real | signed_infinity>?) -> color`
 
 - `r` — The red channel, from 0 to 255; a value outside [0, 255] is extended sRGB and is kept. Sample: `255`.
 - `g` — The green channel, from 0 to 255. Sample: `128`.

@@ -792,7 +792,9 @@ declareProtocol(name, members, options?): void
 ```
 
 Declare a protocol (Appendix A "Host API"). Throws on error, including
-on re-declaration — the Epsil statement route replaces instead (P5).
+on a second declaration of the name in the current scope — the Epsil
+statement route returns a `protocol-redefinition` error value instead
+(P5).
 
 `options.extends` lists the PARENTS of the protocol, protocols that must
 already be declared:
@@ -994,6 +996,11 @@ limit. A step is one of the engine's cooperative cancellation checks —
 an opaque unit, deterministic for one computation on one engine state,
 but not a measure of cost and not comparable across engine versions;
 tune the budget empirically and keep a `withTimeLimit` span outside it.
+Each term that a `Sum` or a `Product` evaluates one by one is at least
+one step, so a budget bounds the number of such terms; a term whose
+cost grows with the running value (an exact fraction of thousands of
+digits) counts more steps. A sum of a list of machine numbers that is
+added as a whole counts fewer steps than its elements.
 A spent budget throws a `CancellationError` with `cause: 'step-budget'`
 and the span's `label` as its `attribution`.
 
@@ -1978,10 +1985,20 @@ whose binding, found from the current scope, is the view gives the error
 definition still writes it. A declaration in a nested scope shadows the
 view.
 
-Throws when `source.scope` has no own binding of that name, and when
-`scope` has an own binding of `name` that is not a view. A view can be
-bound again, to the same definition or to another one. `unbindImport()`
-removes it.
+The view takes every namespace of the name: when `source.scope`
+declares (or imports) a type or a protocol of that name, `name` names
+the same record in `scope` and in the scopes under it, with no new
+record: a value that the source scope makes has the same type in
+`scope`. A type and its constructor are imported together. When the
+definition is the member of a protocol, a call of it in `scope`
+dispatches through the protocols that declare it in `source.scope`.
+
+Throws when `source.scope` has no own binding, type or protocol of
+that name, and when `scope` has an own binding of `name` that is not a
+view, or declares a type or a protocol `name`. A view can be bound
+again, to the same definition or to another one. `unbindImport()`
+removes it; a later declaration of the type or the protocol `name` in
+`scope` replaces it.
 
 ####### name
 
@@ -2006,10 +2023,11 @@ unbindImport(name, scope?): boolean
 ```
 
 Remove the view `name` that `bindImport()` bound in `scope` (by default,
-the current lexical scope). The definition is left as it is, in the
-scope that owns it; the name is then unbound in `scope`, and can be
-declared there. Returns `false`, and changes nothing, when `scope` has
-no view of that name (`ce.undeclare()` refuses a view).
+the current lexical scope), with the view of its type or its protocol.
+The definition is left as it is, in the scope that owns it; the name is
+then unbound in `scope`, and can be declared there. Returns `false`, and
+changes nothing, when `scope` has no view of that name
+(`ce.undeclare()` refuses a view).
 
 An expression boxed before the call can keep the definition it was
 bound to: box the expression again to read the scope as it is now.
@@ -5139,6 +5157,7 @@ type OperandStructure =
   inferred: boolean;
   local: boolean;
   assignedParameter: true;
+  restParameter: true;
   free: true;
   captured: true;
   scalarBinder: true;
@@ -5174,6 +5193,7 @@ type OperandStructure =
   kind: "tuple";
   arity: number;
   elements: ReadonlyArray<OperandDescriptor>;
+  library: boolean;
  }
   | {
   kind: "list-literal";
@@ -5198,6 +5218,7 @@ holding an expression.
   `inferred`: `boolean`;
   `local`: `boolean`;
   `assignedParameter`: `true`;
+  `restParameter`: `true`;
   `free`: `true`;
   `captured`: `true`;
   `scalarBinder`: `true`;
@@ -5261,6 +5282,16 @@ literal, with no type annotation, that the body of the literal
 assigns. Its type is `unknown`, and the assignment can give it a
 list: the handlers that ask whether an operand may hold a list read
 it as they read `local`.
+
+#### OperandStructure.restParameter?
+
+```ts
+restParameter?: true;
+```
+
+Present (`true`) when the symbol is a rest parameter (`...rest`)
+of a function literal. Its value is a finite `List` of the trailing
+arguments: `Count` and `Length` of it are `integer`.
 
 #### OperandStructure.free?
 
@@ -5402,6 +5433,7 @@ default come after the required ones.
   `kind`: `"tuple"`;
   `arity`: `number`;
   `elements`: `ReadonlyArray`\<[`OperandDescriptor`](#operanddescriptor)\>;
+  `library`: `boolean`;
  \}
 
 #### OperandStructure.elements
@@ -5411,6 +5443,17 @@ elements: ReadonlyArray<OperandDescriptor>;
 ```
 
 One descriptor per component, in order.
+
+#### OperandStructure.library?
+
+```ts
+readonly library?: boolean;
+```
+
+True when the node is a call of the library `Tuple`, by the binding
+of the node (`isLibraryOperator`), not of the current scope. A call
+of a user operator named `Tuple` is described with this kind too,
+and its arguments need not be the components of its value.
 
 \{
   `kind`: `"list-literal"`;
@@ -6024,6 +6067,52 @@ different order.
 
 <MemberCard>
 
+##### BaseCollectionHandlers.asyncIterator? {#asynciterator}
+
+```ts
+asyncIterator?: (collection, options) => 
+  | AsyncIterator<Expression, undefined, any>
+  | undefined;
+```
+
+Return an asynchronous iterator over the elements of the collection, or
+`undefined` to have the collection read with `iterator`.
+
+It is used by `evaluateAsync()`: an operator that reads the elements of
+the collection (`Sum`, `Map` with the `materialization` option, `Take`,
+`Any`, …) reads them with this iterator, and awaits each element.
+`evaluate()` always reads the collection with `iterator`. A collection
+without this handler is read with `iterator` on both routes. The
+handler is read from the `collection` of an operator definition; a
+symbol declared with collection handlers is read with `iterator` on
+both routes.
+
+The contract of the handler:
+
+- **Values.** The iterator gives the same elements as `iterator`, in the
+  same order. Each element is an `Expression`.
+- **Demand.** The engine calls `next()` only after the promise of the
+  previous `next()` has settled, and only while the reader needs
+  another element: `First(xs)` calls `next()` once. When the reader
+  stops before the end (a short-circuit of `Any`, the end of a `Take`,
+  an error, an abort), the engine calls `return()`, without awaiting
+  it. When a `next()` rejects, the error is the error of the reader,
+  and `return()` is not called.
+- **Context.** The handler, and each call of `next()` and `return()`,
+  starts in the evaluation context of the reader. Code after an
+  `await` in the host runs outside it: read engine state before the
+  first `await`. `options.signal` is the abort signal of the
+  evaluation. The engine checks it when each promise settles; a long
+  wait in the host should observe it.
+
+Each call of the handler, and of a method of the iterator, is a call of
+a collection handler for the memos (see `OperatorDefinition.pure`),
+from its start to the end of its promise.
+
+</MemberCard>
+
+<MemberCard>
+
 ##### BaseCollectionHandlers.count {#count}
 
 ```ts
@@ -6201,6 +6290,31 @@ Return `undefined` if the membership cannot be determined.
 
 <MemberCard>
 
+##### BaseCollectionHandlers.containsAsync? {#containsasync}
+
+```ts
+containsAsync?: (collection, target, options) => Promise<boolean | undefined>;
+```
+
+The asynchronous form of `contains`, used by `Contains` under
+`evaluateAsync()`. The promise gives `true` if `target` is in the
+collection, `false` if it is not, and `undefined` when the membership
+cannot be determined (`Contains` then stays unevaluated).
+
+A finite collection without this handler that has an `asyncIterator`
+is searched with that iterator, up to the first element that is the
+same as `target` (the `isSame()` comparison); so is the search of
+`IndexOf`. A collection that has a `contains` handler (for `Contains`),
+an `indexOf` handler (for `IndexOf`) or an `indexWhere` handler (for
+both) is searched with that handler instead, as by `evaluate()`. A
+collection that is not known to be finite is not searched with the
+iterator. The contract of `asyncIterator` (values, demand, context)
+applies to this handler too: the answer is the one `contains` gives.
+
+</MemberCard>
+
+<MemberCard>
+
 ##### BaseCollectionHandlers.countOf? {#countof}
 
 ```ts
@@ -6296,6 +6410,32 @@ them decides which ones it recognizes, and returns `undefined` for the
 rest.
 
 If the index is invalid, return `undefined`.
+
+</MemberCard>
+
+<MemberCard>
+
+##### IndexedCollectionHandlers.atAsync? {#atasync}
+
+```ts
+atAsync?: (collection, index, options) => Promise<Expression | undefined>;
+```
+
+The asynchronous form of `at`, used under `evaluateAsync()` by the
+readers of one element (`First`, `At`, `Last`, …) and by the views that
+read an element by position (`Take`, `Reverse`, `Map`). A collection
+with this handler must also have an `at` handler. The engine
+calls it with a 1-based position that is a positive integer; a
+position from the end is converted with `count` first. The promise
+gives the element, or `undefined` when the position is outside the
+collection.
+
+A collection without this handler that has an `asyncIterator` is read
+with that iterator, from the first element up to the position, for
+each position that is read: a view that reads the collection by
+position (`Reverse`) walks it once for each element. The contract of
+`asyncIterator` (values, demand, context) applies to this handler too:
+the element is the one `at` gives.
 
 </MemberCard>
 
@@ -8030,6 +8170,7 @@ type ImportRequest = {
   specifier: string;
   name: string;
   whole: true;
+  all: true;
 };
 ```
 
@@ -8038,7 +8179,19 @@ The request of an `Import` statement to `ce.importResolver`: the name
 specifier. `whole` is `true` for `import "…" as x`, which takes the source
 as a whole: its `name` is `"default"`, so a resolver that answers the
 export `default` serves both `import "…" as x` and
-`from "…" import default as x`.
+`from "…" import default as x`. The resolver of the Epsil file modules
+(`createEpsilModuleSession()`) answers a `whole` request with an
+`ImportNames`, which makes `x` a namespace: the engine requests each
+name, binds none of them under its own name, and reads the member `name`
+as `["Module", name, x]` (`x::name` in Epsil). `x` alone is then the error
+`namespace-as-value`. A member whose scope is not the scope of a module
+is the error `module-not-loaded`.
+
+`all` is `true` for `from "…" import all`: its `name` is `"*"`, and the
+answer is an `ImportNames`, the names that the source exports. The engine
+then requests each of these names, as for an explicit list. A resolver
+that does not serve `all` answers `undefined`, and the import is the
+error `unsupported-import-all`.
 
 </MemberCard>
 
@@ -8061,10 +8214,28 @@ name).
 
 <MemberCard>
 
+### ImportNames {#importnames}
+
+```ts
+type ImportNames = {
+  names: ReadonlyArray<string>;
+};
+```
+
+The answer of `ce.importResolver` to a request with `all`: the names
+that the source exports. Each one is imported under its own name.
+
+</MemberCard>
+
+<MemberCard>
+
 ### ImportResolver {#importresolver}
 
 ```ts
-type ImportResolver = (request) => ImportSource | undefined;
+type ImportResolver = (request) => 
+  | ImportSource
+  | ImportNames
+  | undefined;
 ```
 
 A function that finds the scope of an imported name, or `undefined` when
@@ -8165,7 +8336,11 @@ changed, so an expression boxed before the extension keeps using it.
 - `signature` replaces the signature.
 - `addSignature` adds an overload: the new signature is the intersection
   `old & addSignature`. A call that matches both arms resolves to the old
-  arm first.
+  arm first. The extension throws when an arm declares a position
+  `broadcastable<T>` and the new overload set takes a list whole there
+  (another arm takes a list at that position, two arms declare different
+  element types there, or the arms have different result types): a call
+  that resolves to that arm would give the list whole to the handler.
 
 In both cases the new signature must be a subtype of the old one, so that
 every call that was valid stays valid. For example `(value, value*) -> set`
@@ -9064,6 +9239,7 @@ type ParseLatexOptions = NumberFormat & {
   quantifierScope: "tight" | "loose";
   timeDerivativeVariable: string;
   bareLogBase: 10 | "e";
+  plusMinus: "measurement" | "branches";
   tolerance: number;
 };
 ```
@@ -9317,6 +9493,54 @@ written `\log_{10}(x)`, which reads back as `["Log", "x"]`.
 
 **Default:** `10`
 
+#### ParseLatexOptions.plusMinus?
+
+```ts
+plusMinus?: "measurement" | "branches";
+```
+
+How `p \pm q` and `p \mp q` are read (also spelled `±`, `\plusmn`, `∓`,
+and, in the lenient grammar, `+-` and `-+`).
+
+- `"measurement"`: `p \pm q` is `["Measurement", p, q]`, a value with an
+  uncertainty (`3 \pm 0.1`), and `p \mp q` is `["MinusPlus", p, q]`.
+- `"branches"`: `p \pm q` is `["PlusMinus", p, q]`, the two values
+  `p - q` and `p + q`, as in the quadratic formula:
+  `x=\frac{-b\pm\sqrt{b^2-4c}}{2}` is
+  `["Equal", "x", ["Divide", ["PlusMinus", ["Negate", "b"], ["Sqrt", …]], 2]]`.
+  `p \mp q` is `["Negate", ["PlusMinus", ["Negate", p], q]]`, the values
+  `p + q` and `p - q`.
+  The right operand ends where the right operand of `-` ends:
+  `a \pm b + c` is `["Add", ["PlusMinus", "a", "b"], "c"]`, the values of
+  `a ± b + c`, and `a + b \pm c` is
+  `["PlusMinus", ["Add", "a", "b"], "c"]`.
+  A sign with no left operand has a left operand of 0: `\pm 2` is
+  `["PlusMinus", 0, 2]`, and the lenient grammar does not report it as
+  `ambiguous-sign`.
+
+A `PlusMinus` evaluates to the list `[p - q, p + q]`, and the `∓` form
+to `[p + q, p - q]`. An element-wise operation (arithmetic, a function
+such as `\cos`) maps over the list, as over any list:
+`2^{\pm 1}+3^{\mp 1}` is `[7/2, 7/3]`, `2 \cdot \pm 3 + 1` is `[-5, 7]`,
+and `a \pm b + c` is `[a - b + c, a + b + c]`. Such an operation on two
+of these lists pairs their elements, so the upper signs of `±` and `∓`
+in one formula go together: `1 \pm 2 + (3 \pm 4)` is `[-2, 10]`, and
+`\cos(a \pm b) - (\cos a \cos b \mp \sin a \sin b)` with `a = π` and
+`b = π/3` is `[0, 0]`. Two signs in a row give the four values as a 2 by
+2 list: `a \pm b \pm c` is
+`[[a - b - c, a + b - c], [a - b + c, a + b + c]]`.
+An equation or a comparison maps only against a single value: with the
+quadratic formula, `b = -6` and `c = 5`, the equation is the two
+equations `[x = 1, x = 5]`, and `3 \pm 2 < 6` is `[True, True]`. Two
+lists are compared whole: `3 \pm 2 = 4 \pm 1` is `False`. An aggregate
+reads the two branches as one collection: `\max(3 \pm 2)` is `5`.
+`First` and `At` read one branch.
+
+`PlusMinus` is written `p\pm q`, so a host that stores the written LaTeX
+passes `"branches"` again when it parses that LaTeX.
+
+**Default:** `"measurement"`
+
 #### ParseLatexOptions.tolerance
 
 ```ts
@@ -9531,6 +9755,7 @@ resolveSymbol(id, purpose?):
   type: BoxedType;
   subscriptEvaluate: boolean;
   inferred: boolean;
+  definedFunction: boolean;
  }
   | undefined
 ```
@@ -9545,7 +9770,9 @@ to consult explicit engine declarations before external handlers).
 Returns `undefined` if `id` is undeclared. A declared symbol always gets
 a record — declaration *presence* is the `!== undefined` check, distinct
 from type knowledge: a symbol declared with an `unknown` type still
-resolves (with `type.isUnknown` true).
+resolves (with `type.isUnknown` true). `definedFunction` is true for a
+function that has a definition (`f(x) := x^2`), not only a declared
+type.
 
 ####### id
 
@@ -10801,12 +11028,14 @@ type ResolvedSerializeLatexOptions = Omit<SerializeLatexOptions,
   | "readsBackAsPointList"
   | "readsAsCardinality"
   | "readsAsMatrixPowerBase"
-  | "readsAsFunctionSymbol"> & {
+  | "readsAsFunctionSymbol"
+  | "readsAsLibraryCall"> & {
   readsAsPointList: ((operands) => boolean | undefined) | undefined;
   readsBackAsPointList: ((operands) => boolean | undefined) | undefined;
   readsAsCardinality: ((operand) => boolean | undefined) | undefined;
   readsAsMatrixPowerBase: ((base) => boolean | undefined) | undefined;
   readsAsFunctionSymbol: ((name) => boolean | undefined) | undefined;
+  readsAsLibraryCall: ((expr) => boolean | undefined) | undefined;
   applyFunctionStyle: (expr, level) => DelimiterScale;
   groupStyle: (expr, level) => DelimiterScale;
   rootStyle: (expr, level) => RootStyle;
@@ -11233,7 +11462,10 @@ them never changes the parse output.
   no left operand, read as `MinusPlus(0, …)` (`x = ∓1` and `-+x` are
   read as `MinusPlus(0, 1)` and `MinusPlus(0, x)`), or two signs in a row
   (`--x`, `x - -y`, `a + -b`, and `a -+ b`, which is read as
-  `MinusPlus(a, b)`).
+  `MinusPlus(a, b)`). With the parse option `plusMinus: 'branches'`, a
+  prefix `±` or `∓` is read as the two values (`±1` is `PlusMinus(0, 1)`)
+  and is not reported; `a -+ b` is read as the two values of `a ∓ b` and
+  is still reported, because the two signs are often a typing error.
   `detail: { signs }`, the signs as written with no white space. The span
   covers the signs. `a +- b` with no white space is read as
   `Measurement(a, b)` and is not reported.
@@ -12875,8 +13107,9 @@ the call over a collection argument, position by position: the
 operator is applied once per element, each element must be a `T`, and
 the results form a collection of the same shape. When `T` cannot hold
 a list, the map goes to the cells at every rank; when it can, one rank
-down. A tuple maps over its components when `T` cannot hold a tuple;
-beside a list, a tuple is repeated whole in each application. A
+down. A tuple is one value: it is an `incompatible-type` error when
+`T` cannot hold a tuple; beside a list, a tuple is repeated whole in
+each application. A
 parameter of any other type takes its argument whole, and an argument
 that is not of that type is an `incompatible-type` error. With
 `(x: broadcastable<number>, L: list<number>) -> number`, a list at `x`
@@ -13853,7 +14086,6 @@ type ConformanceRecord = {
      block: Expression;
     };
   pending: boolean;
-  _pendingReason: string;
   _via: string;
   _derived: true;
   declaredByStatement: boolean;
@@ -13862,31 +14094,6 @@ type ConformanceRecord = {
 
 One conformance edge: "this target type conforms to this protocol".
 Conformances are add-only (monotone); only their implementations replace.
-
-</MemberCard>
-
-<MemberCard>
-
-### SumConformanceRecord {#sumconformancerecord}
-
-```ts
-type SumConformanceRecord = {
-  sum: string;
-  impl: Record<string, Expression | JSImplementation>;
-  block: Expression;
-};
-```
-
-A whole-SUM conformance, as the author wrote it: `type shape is Area { … }`
-where `shape` is a sum type (user ruling of 2026-09-22).
-
-The statement itself registers one ordinary edge per variant — a sum names a
-transparent alias of its variants, and an alias cannot conform — so this
-record is bookkeeping, not an edge: it is what lets a variant the sum gains
-in a LATER batch receive the same implementation block. The block is kept as
-the author wrote it, BEFORE `Self` is bound: each variant's edge substitutes
-`Self` with its own target, so the substituted block of one variant is the
-wrong body for another.
 
 </MemberCard>
 
@@ -13902,7 +14109,6 @@ type ProtocolRecord = {
   extends: string[];
   conformances: ConformanceRecord[];
   declaredByStatement: boolean;
-  _sumConformances: SumConformanceRecord[];
   _declOrigin: DeclarationOrigin;
 };
 ```
@@ -14640,7 +14846,9 @@ declareProtocol(name, members, options?): void
 ```
 
 Declare a protocol (Appendix A "Host API"). Throws on error, including
-on re-declaration — the Epsil statement route replaces instead (P5).
+on a second declaration of the name in the current scope — the Epsil
+statement route returns a `protocol-redefinition` error value instead
+(P5).
 
 `options.extends` lists the PARENTS of the protocol, protocols that must
 already be declared:
@@ -14842,6 +15050,11 @@ limit. A step is one of the engine's cooperative cancellation checks —
 an opaque unit, deterministic for one computation on one engine state,
 but not a measure of cost and not comparable across engine versions;
 tune the budget empirically and keep a `withTimeLimit` span outside it.
+Each term that a `Sum` or a `Product` evaluates one by one is at least
+one step, so a budget bounds the number of such terms; a term whose
+cost grows with the running value (an exact fraction of thousands of
+digits) counts more steps. A sum of a list of machine numbers that is
+added as a whole counts fewer steps than its elements.
 A spent budget throws a `CancellationError` with `cause: 'step-budget'`
 and the span's `label` as its `attribution`.
 
@@ -15826,10 +16039,20 @@ whose binding, found from the current scope, is the view gives the error
 definition still writes it. A declaration in a nested scope shadows the
 view.
 
-Throws when `source.scope` has no own binding of that name, and when
-`scope` has an own binding of `name` that is not a view. A view can be
-bound again, to the same definition or to another one. `unbindImport()`
-removes it.
+The view takes every namespace of the name: when `source.scope`
+declares (or imports) a type or a protocol of that name, `name` names
+the same record in `scope` and in the scopes under it, with no new
+record: a value that the source scope makes has the same type in
+`scope`. A type and its constructor are imported together. When the
+definition is the member of a protocol, a call of it in `scope`
+dispatches through the protocols that declare it in `source.scope`.
+
+Throws when `source.scope` has no own binding, type or protocol of
+that name, and when `scope` has an own binding of `name` that is not a
+view, or declares a type or a protocol `name`. A view can be bound
+again, to the same definition or to another one. `unbindImport()`
+removes it; a later declaration of the type or the protocol `name` in
+`scope` replaces it.
 
 ####### name
 
@@ -15854,10 +16077,11 @@ unbindImport(name, scope?): boolean
 ```
 
 Remove the view `name` that `bindImport()` bound in `scope` (by default,
-the current lexical scope). The definition is left as it is, in the
-scope that owns it; the name is then unbound in `scope`, and can be
-declared there. Returns `false`, and changes nothing, when `scope` has
-no view of that name (`ce.undeclare()` refuses a view).
+the current lexical scope), with the view of its type or its protocol.
+The definition is left as it is, in the scope that owns it; the name is
+then unbound in `scope`, and can be declared there. Returns `false`, and
+changes nothing, when `scope` has no view of that name
+(`ce.undeclare()` refuses a view).
 
 An expression boxed before the call can keep the definition it was
 bound to: box the expression again to read the scope as it is now.
@@ -18532,9 +18756,10 @@ Replace all the FREE occurrences of the symbols in the expression as
 indicated.
 
 The occurrences replaced are exactly those that `freeVariables` reports
-as free. A name bound by a binder is not replaced where the binder binds
-it: the index of a `Sum`, `Product` or `Comprehension`, the parameter of
-a `Function` literal, the variable of a definite `Integrate`, a local of
+as free, except the target of an `Assign` (see below). A name bound by
+a binder is not replaced where the binder binds it: the index of a
+`Sum`, `Product` or `Comprehension`, the parameter of a `Function`
+literal, the variable of a definite `Integrate`, a local of
 a `Block`. So `["Sum", "j", ["Limits", "j", 1, 3]]` is unchanged by
 `subs({j: 5})`, and in `["Add", "j", ["Sum", "j", ["Limits", "j", 1, 3]]]`
 only the first `j` is replaced. The bounds of a `Limits` clause of a
@@ -18587,6 +18812,16 @@ at the same time: `["Assign", ["Tuple", "a", "b"], ["Tuple", "b",
 another name that reads such a variable (`x` replaced by `a` with `a`
 replaced by `3`) is inserted as it is, and reads the value that the
 first statement assigns.
+
+The target of an `Assign` is free, but a value in its place is not a
+valid target. So an `Assign` keeps its target, and each name of a
+destructuring `Tuple` target, unless the replacement is a name:
+`["If", ["Greater", "z", 0], ["Assign", "z", 5], 0]` with `z` replaced
+by `7` is `["If", ["Greater", 7, 0], ["Assign", "z", 5], 0]`, and with
+`z` replaced by `w` it is `["If", ["Greater", "w", 0], ["Assign", "w",
+5], 0]`. The name of a constant (`Pi`) is not a valid target either,
+so it does not replace the target. A wildcard target (`_x`) is always
+replaced.
 
 The substitution avoids variable capture. When a replacement contains a
 free name that a binder binds, and the substitution replaces an
@@ -20165,6 +20400,18 @@ expand-and-simplify proof. A `true` obtained from sampling alone is
 therefore a very strong indication, but not a formal proof
 ([Richardson's theorem](https://en.wikipedia.org/wiki/Richardson%27s_theorem)
 makes a complete decision procedure impossible).
+
+When each free variable is known to be non-negative, by an assumption
+(`ce.assume(ce.parse('x > 0'))`) or by its type (`real<0..>`), the
+identity is on that domain: two expressions that differ at a sample
+point are sampled again at non-negative points that are in the type of
+each variable and at which each assumption about the variables is
+`True`. With `x > 0`, `√(x²)` and `x` are `true`, and `ln((x−1)³)` and
+`3 ln(x−1)`, which differ at `x = 1/2`, are `undefined`. Another domain
+(`x ≠ 0`, `x > −1`, `x > y`) is not used. A `true` needs agreement at
+20 or more points of the domain, and the random points are in
+[0, 1000]: a domain that holds few of them (`real<0..2>`, `0 < x < 1`,
+`x > 2000`) gives `undefined`.
 
 This is the API counterpart of the `IdenticallyEqual` operator (`\equiv`
 in LaTeX).
@@ -23360,6 +23607,7 @@ type TypeReference = {
     }[];
   _declOrigin: DeclarationOrigin;
   _minted: boolean;
+  key: string;
 };
 ```
 
@@ -23606,6 +23854,7 @@ type TypeResolver = {
   forward: (name) => TypeReference | undefined;
   resolve: (name) => TypeReference | undefined;
   conformsTo: (type, protocol) => boolean;
+  protocolKey: (name) => string | undefined;
 };
 ```
 

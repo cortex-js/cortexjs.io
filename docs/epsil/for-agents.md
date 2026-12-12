@@ -97,10 +97,11 @@ g(x) + f(2)
   assigned in place (`a.balance = a.balance + 5`, not `+=`); every name that
   holds the object sees the change, and `==` is identity. A field of a
   record cannot be assigned (`immutable-value-assignment`).
-- **Spread**: in a call argument list, `...t` splices a **tuple**'s elements
-  in as positional arguments (`f(...p)`, `max(...t)`, `g(1, ...p, ...q)`).
-  Tuples only — spreading a list is an `incompatible-type` error — and `...`
-  is valid nowhere else.
+- **Spread**: in a call argument list, `...t` splices the elements of a
+  **tuple** or of a finite **list** in as positional arguments (`f(...p)`,
+  `max(...t)`, `g(1, ...p, ...q)`, `(...args) => g(...args)`); another
+  value is an `incompatible-type` error. In a list literal, `...xs` splices
+  a collection; a tuple is a `spread-tuple` error there.
 - **Destructuring**: `let (q, r) = divmod(17, 5)` binds a tuple's components
   (`const` makes them constants; `_` skips a position; patterns nest). Tuples
   only, ≥ 2 elements, initializer required; a shape mismatch is an Error
@@ -178,10 +179,15 @@ functions, and a hand-written loop for one of them is longer and slower.
    broadcasts, evaluate it on a short list.
 3. **A pipeline**: `map(f, xs)` and `filter(xs, pred)` (note the argument
    order of each), `count`, `fold`, `reduce`, chained with `|>`. A pipe stage
-   that is a one-parameter function literal takes the whole list or range, and its body
-   maps where its operators broadcast, so it needs no `map`:
-   `xs |> x => x^2` and `xs |> _^2` are `xs^2`. A function literal whose parameter is
-   declared `broadcastable<number>` is applied to each element. In an
+   that is a function (a name or a one-parameter function literal) is used as
+   its type says. A function that takes the list as one value is called with
+   it (`xs |> sum`, `xs |> l => length(l)`, `xs |> (l: list) => …`). A
+   function of one element is applied to each element: it filters when it
+   returns a boolean (`xs |> x => x > 2`, `xs |> isPrime`) and maps otherwise
+   (`xs |> x => x^2`, `xs |> _^2`). A parameter with no declared type that
+   the body does not use as a collection is a parameter of one element. To
+   say which one you mean, write a call stage: `xs |> map(f)`,
+   `xs |> filter(f)`, or `xs |> f(_)` for the whole list. In an
    operator-written stage (`_^2`, `_ + 1`) `_` is the parameter of that
    function literal; in a call stage (`take(_, 10)`, `length(_)`) `_` is the whole piped
    value.

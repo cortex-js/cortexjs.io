@@ -161,7 +161,17 @@ _expression_) _block_ \[**`else`** (_block_ | _if-expression_)\]
 
 _match-expression_ → **`match`** _expression_ **`{`** _match-case_+ **`}`**
 
-_primary_ → _signed-number_ | _symbol_ | _string_ | _pragma_ |
+_quantity_ → (_binary-number_ | _hexadecimal-number_ | _decimal-number_)
+_horizontal-space_+ _unit-factor_
+(**`*`** _unit-factor_)\* \[**`/`** _unit-factor_\]
+
+_unit-factor_ → _unit-name_ \[(**`^`** | **`**`**) \[**`-`**\] (_digit_)+ | _superscript-integer_\]
+
+The tokens within the unit must touch. A unit name is a case-sensitive
+unit symbol. Words that continue the expression, such as `in` and `if`,
+retain their grammatical role. See [Quantities](/literals/#quantities).
+
+_primary_ → _quantity_ | _signed-number_ | _symbol_ | _string_ | _pragma_ |
 _latex-island_ | _parenthesized_ | _list_ | _dictionary_ |
 _do-block_ | _if-expression_ | _match-expression_
 
@@ -251,9 +261,10 @@ _type-declaration_ → **`type`** **`alias`** _symbol_
 **`type`** _symbol_ \[_type-parameter-clause_\] **`=`** _type_
 &nbsp;&nbsp;&nbsp;&nbsp;— both forms take a clause (a variance marker such
 as `out T` is legal only on the bare, nominal, form). The clause names scope
-over the definition only, and each must be used in it. Types are global, so
-a _type-declaration_ is only valid at the top level of a program — inside a
-block or function body it is the `type-declaration-not-top-level` error
+over the definition only, and each must be used in it. A type belongs to
+the scope of its program, not to a block, so a _type-declaration_ is only
+valid at the top level of a program — inside a block or function body it is
+the `type-declaration-not-top-level` error
 
 _while-statement_ → **`while`** (_expression_ | **`let`** _pattern_ **`=`**
 _expression_) _block_
@@ -355,9 +366,9 @@ f(x, y)
 f()
 ```
 
-An argument may be prefixed with `...` to spread a tuple's elements into the
-call's arguments (`...` is also valid in list and dictionary literals and in
-`set(…)`, where it splices non-tuple collections — see
+An argument may be prefixed with `...` to spread the elements of a tuple or
+of a finite list into the call's arguments (`...` is also valid in list and
+dictionary literals and in `set(…)`, where it splices non-tuple collections — see
 [Spread](/operators/#spread)):
 
 ```epsil
@@ -623,8 +634,8 @@ comprehension** (`[f(k) parallel for k in 1..n]`, lowered to
 `ParallelComprehension`): its passes can run in any order. See
 [Parallel loops](/control-flow/#parallel-loops).
 
-Trailing commas are allowed in every collection form (lists, sets, tuples,
-dictionaries, and call/index argument lists) — friendly to notebook editing
+Trailing commas are allowed in lists, sets, tuples, dictionaries, and
+call/index argument lists — friendly to notebook editing
 and diffs:
 
 ```epsil

@@ -12,7 +12,7 @@ date: Last Modified
 ---
 # Special functions
 
-The 25 definitions of the special functions library, each with its Epsil spelling, its MathJSON name, its signature and its full description.
+The 26 definitions of the special functions library, each with its Epsil spelling, its MathJSON name, its signature and its full description.
 
 ## Infinite and NaN arguments
 
@@ -734,9 +734,28 @@ See also: [Hypergeometric function](https://en.wikipedia.org/wiki/Hypergeometric
 
 </MathJson>
 
+### hypergeometricPFQ
+
+MathJSON `HypergeometricPFQ` · `(upper: list<complex>, lower: list<complex>, z: complex) -> number`
+
+- `upper` — Numerator parameters. Sample: `[1, 1, 1]`.
+- `lower` — Denominator parameters. Sample: `[2, 2]`.
+- `z` — Series argument. Sample: `1/2`.
+
+Generalized hypergeometric function with two parameter lists.
+
+Numeric evaluation sums the real series for positive lower parameters.
+
+With one more upper than lower parameter, a nonterminating series requires |z| &lt; 1. Slower series can stay symbolic.
+
+```epsil
+N(hypergeometricPFQ([1, 1, 1], [2, 2], 1/2))
+// ➔ 1.16448105293002501181
+```
+
 ### jacobiTheta
 
-`(j: broadcastable<number>, z: broadcastable<complex | infinity>, tau: broadcastable<complex | infinity>, r: broadcastable<number>?) -> number`
+`(j: number, z: broadcastable<complex | infinity>, tau: broadcastable<complex | infinity>, r: number?) -> number`
 
 - `j` — The index j of the function, 1, 2, 3 or 4; another value stays unevaluated. Sample: `3`.
 - `z` — The argument z; θ₃ and θ₄ have period 1 in z. Sample: `0`.

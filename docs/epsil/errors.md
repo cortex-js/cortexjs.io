@@ -21,7 +21,7 @@ diagnostic's code opens its section on this page.
 
 A spread (`...x`) in a list literal or in `set(…)` was given a tuple. Tuples are units — a point, a pair — so they do not splice into a surrounding collection; the spread would silently do nothing, which is why it is rejected instead.
 
-To use a tuple's elements as list elements, convert explicitly: `ListFrom(t)` is the list of t's elements, so `[...ListFrom(t), 3]` splices them. (In a CALL argument list the rule is reversed: argument lists are tuple-shaped, so there `f(...t)` spreads exactly tuples.)
+To use a tuple's elements as list elements, convert explicitly: `ListFrom(t)` is the list of t's elements, so `[...ListFrom(t), 3]` splices them. (In a CALL argument list the rule is reversed: `f(...t)` spreads the elements of a tuple as arguments, and so does `f(...xs)` for a finite list `xs`.)
 
 ## `incompatible-type`
 
@@ -344,7 +344,7 @@ A `let` in a NESTED block is not a re-declaration: `for k in xs { if c { let k =
 
 A variable that a `let` declares without a value was read before an assignment gave it a value. A `let` with no value is valid: `let x: integer` declares `x`, and `x` gets its value when the first assignment to it runs, as in `let x; x = 1; x`. The error comes when the read runs, not before.
 
-A `let` or a `const` with a value gives the variable its value only when its statement runs. A function that reads the variable and is called before that statement gives this error: in `let a = g(); let c = 2; function g() { c^2 }`, the call `g()` reads `c` before `let c = 2` runs. Move the call after the declaration, or the declaration before the call.
+A `let` or a `const` with a value gives the variable its value only when its statement runs. A function that reads the variable and is called before that statement gives this error: in `let a = g(); let c = 2; function g() { c^2 }`, the call `g()` reads `c` before `let c = 2` runs. A function that assigns the variable and is called before that statement gives this error too, because the statement would replace the value: in `let a = g(1); let t = 0; function g(k) scope { t = k + 1; t }`, the call `g(1)` assigns `t` before `let t = 0` runs. Move the call after the declaration, or the declaration before the call.
 
 An assignment in a branch or in a loop body gives the value only when it runs: `let a: integer; if c { a = 1 }; a` gives `1` when `c` is true, and this error when `c` is false. A function declared by its type has no value either until a `function` statement of the same name defines it, or an assignment gives it a function: `let f: (integer) -> integer; f(2)` is this error, and `let f: (integer) -> integer; f = (x) => x + 1; f(2)` gives `3`.
 
@@ -354,13 +354,15 @@ Give the variable its value in the declaration, `let x: integer = 0`, or by an a
 
 A statement of a program or block uses a variable before the statement that declares it. A variable is declared by a `let` or a `const`. This includes a variable initialized with a function: `let a = h(1); let h = (x) => x + 1; a` uses `h` too early. A top-level `function` statement is different: it is prepared before the other statements and can be called above its definition. In `do { let a = k; let k = 2; a }` the first statement reads `k`, which the block declares only in the next statement. In `do { k = 5; let k = 2 }` the first statement assigns it.
 
-The error is found before the program runs. Move the declaration before the first use, or give the local another name. The initializer of a `let` is not such a use: `let t = t * 2` in a nested block reads the OUTER `t`. A use in a function literal is not such a use either, because it runs when the function is called: a function can read a variable that a later statement of the program or block declares. A call of that function before the declaration runs is the run-time error `read-before-initialization`.
+The error is found before the program runs. Move the declaration before the first use, or give the local another name. The initializer of a `let` is not such a use: `let t = t * 2` in a nested block reads the OUTER `t`. A use in a function literal is not such a use either, because it runs when the function is called: a function can read a variable that a later statement of the program or block declares. A call of that function before the declaration runs is the run-time error `read-before-initialization`. A function literal that the initializer puts in a list, a tuple or a dictionary is such a function: in `let t = 5; do { let t = [t, (n) => t]; t[2](0) }` the literal reads the local `t`, the list. A function literal that the initializer calls, `map((v) => v + t, xs)`, reads the OUTER `t`, as the rest of the initializer does.
 
 ## `declaration-without-value`
 
 A `Declare` expression with no value is not a statement of a program or of a block: `["Declare", "x", "'integer'"]` evaluated alone. Nothing after it can give the name a value, so the declaration is refused. Give the value in the declaration, `["Declare", "x", "'integer'", 0]`, or make the declaration a statement of a block that assigns the name: `["Block", ["Declare", "x", "'integer'"], ["Assign", "x", 0], "x"]`.
 
 In Epsil every `let` is a statement of a program or of a block, so a `let` with no value is valid: `let x: integer`. A read of the variable before an assignment gives it a value is the error `read-before-initialization` (see `epsil doc read-before-initialization`).
+
+A `const` with no value is this error in every position: `const c` or `const c: integer`. No assignment can give a constant a value, so the constant could never be read. Give the value in the declaration, `const c = 6.28`, or declare a variable with `let c` when a later statement assigns it.
 
 ## `invalid-declaration-attribute`
 
@@ -390,7 +392,7 @@ An assignment to a list element, `xs[i] = v`, gives `xs` a new list with the ele
 
 The target is a name with no value (`ys[1] = 9` with `ys` not declared). A string key is in a target with more than one position (`d["a"][1] = 1`): `replaceAt` writes the entry of a key in one dictionary only, and `epsil check` reports this before anything runs. An entry of a dictionary, `d["k"] = v`, is not this error: it gives `d` a copy with the entry `k -> v`, as `d = replaceAt(d, "k", v)` does. A key with no value when the write runs (`d[k] = v` with `k` not declared) is this error.
 
-A string and a tuple are written as `replaceAt` writes them, and give a list: with `s = "abc"`, `s[1] = "z"` gives the list of characters `["z", "b", "c"]`. A position past the end, zero or not an integer is the error `out-of-range`; the length of a string is its number of characters. A target that is a number, or a position that selects a number (`xs[1, 1] = 5` when `xs` is a flat list), is the error `incompatible-type` of `replaceAt`.
+A string is written as `replaceAt` writes it, and gives a list: with `let s: any = "abc"`, `s[1] = "z"` gives the list of characters `["z", "b", "c"]`; a variable of type `string` (`let s = "abc"`) cannot hold that list, and the write is the error `assignment-type-mismatch`. A tuple is a value, not a collection: `p[1] = 5` with `let p = (1, 2)` is the error `incompatible-type`. Write the new tuple instead: `p = (5, p[2])`. A position past the end, zero or not an integer is the error `out-of-range`; the length of a string is its number of characters. A target that is a number, or a position that selects a number (`xs[1, 1] = 5` when `xs` is a flat list), is the error `incompatible-type` of `replaceAt`.
 
 ## `add-to-target`
 
@@ -438,7 +440,7 @@ The body of a parallel loop or a parallel comprehension can have only the `rando
 
 Move the effect out of the loop: collect the values with a parallel comprehension, then print them after it. A random draw is accepted: inside `WithRandomSeed`, each pass draws from its own frame, so the values do not depend on the order of the passes.
 
-A call of a function value whose type is not known, such as a function that an unannotated parameter holds, is inferred `pure`: in `function run(fs) { parallel for f in fs { f() } }`, a `print` in a function of `fs` is not seen. Annotate the parameter with the effects that it admits (`fs: list<() any -> any>`) to have such a loop checked.
+A call, by its name, of a loop variable, a parameter or a variable whose type is not known is inferred `pure`: in `function run(fs) { parallel for f in fs { f() } }`, a `print` in a function of `fs` is not seen. A method call on a parameter whose type is not known, such as `c.matches(ink, 0.02)` in `c => …`, is inferred `pure` too. Annotate the parameter with the effects that it admits (`fs: list<() any -> any>`) to have such a loop checked. A call in the body of a function that an expression gives, such as `fs[i]()`, has the effects `any`: loop over the functions instead (`parallel for f in fs { f() }`).
 
 ## `parallel-exit`
 
@@ -494,7 +496,7 @@ To hold another value, declare another name. To change the value itself, change 
 
 ## `write-outside-run`
 
-A program that runs contained wrote outside its own scope. A host such as a notebook check or an assistant tool runs a program in a scope of its own (`executeEpsil()` with the option `containWrites`): the program reads the names of the scopes around it, and may not change them. So, with `x` and the list `L` declared outside the run, `x = 3`, `x += 1`, `L[1] = 9` and `Evaluate(Parse("x := 3"))` are refused, also in a function of an outer scope that the program calls, and so is a call of a closure made outside the run that changes a local it keeps (a counter). A `type`, `protocol` or conformance statement is refused too, because it changes the types of the whole engine. A store into a cell of an array or a field of an object that existed before the run (`a[1] = 9`, `p.age = 43`) is refused, because a name outside the run can hold it; the payload is then `array` or `object`.
+A program that runs contained wrote outside its own scope. A host such as a notebook check or an assistant tool runs a program in a scope of its own (`executeEpsil()` with the option `containWrites`): the program reads the names of the scopes around it, and may not change them. So, with `x` and the list `L` declared outside the run, `x = 3`, `x += 1`, `L[1] = 9` and `Evaluate(Parse("x := 3"))` are refused, also in a function of an outer scope that the program calls, and so is a call of a closure made outside the run that changes a local it keeps (a counter). A `type` or `protocol` statement is allowed: its type belongs to the scope of the run. A conformance is refused when it adds to a type or a protocol declared outside the run (`type Pt is Q {…}` where the run declares neither `Pt` nor `Q`), because the types outside the run would change. A store into a cell of an array or a field of an object that existed before the run (`a[1] = 9`, `p.age = 43`) is refused, because a name outside the run can hold it; the payload is then `array` or `object`.
 
 A refused write changes nothing.
 
@@ -524,17 +526,47 @@ Rename the import with `as`: `import scale as scaleOf`. A `let` in a block or a 
 
 ## `unsupported-specifier`
 
-The source of this `import` is not supported. The string after `from` goes to the host that runs the program (a notebook, an application), which decides what it names. This program runs with no such host, and a file cannot be imported yet: `from "./shapes.epsil" import area` is reserved for a later version.
+The source of this `import` is not supported. The string after `from` goes to the host that runs the program, which decides what it names. A host that loads files (the command line, the VS Code extension) reads a path relative to the file that holds the `import`, which starts with `./` or `../` and ends with `.epsil`: `from "./shapes.epsil" import area`. A notebook or an application may read other strings. A host that loads no file refuses every string.
 
 ## `unsupported-import-all`
 
-`from "…" import all`, which imports every exported name of a source, is reserved for a later version: name each name that the program imports, `from "./shapes.epsil" import area, perimeter`.
+`from "…" import all` imports every exported name of a source, and the host that runs the program does not list the names of this source. A file module lists them; a source that the host supplies may not. Name each name that the program imports, `from "./shapes.epsil" import area, perimeter`.
+
+## `missing-import-base`
+
+A program imports a file by a path relative to its own file (`from "./shapes.epsil" import area`), and this program has no file: it was typed in the REPL, given with `--eval` or read from the standard input, and the host gave no folder to start from. Save the program in a file, or run it from the folder of the modules.
+
+## `module-not-found`
+
+The file that an `import` names does not exist, or the host cannot read it. The path is relative to the file that holds the `import`, and it ends with `.epsil`: `from "./shapes.epsil" import area` reads `shapes.epsil` in the same folder. Nothing runs.
+
+## `import-cycle`
+
+Two modules import each other, directly or through other modules: `a.epsil` imports `b.epsil`, which imports `a.epsil`. Each module runs before the modules that import it, so a cycle has no order. Nothing runs. Move the names that both modules need to a third module that imports neither.
+
+## `import-not-exported`
+
+An `import` names a name that the module does not export. A module exports a name with `export` (`export const tau = 2 * pi`, `export area`); every other name of the module is private to it. Nothing runs. Export the name in the module, or import a name that it exports. A qualified name `shapes::tau` of a namespace (`import "./shapes.epsil" as shapes`) reads only the names that the module exports too.
+
+## `namespace-as-value`
+
+`import "./shapes.epsil" as shapes` binds the namespace `shapes`: the program reads each name that the module exports as `shapes::area`, a type as `shapes::Point`. A namespace is not a value: `shapes` alone, `shapes.area`, and `shapes` as an argument are this error. Write `shapes::area`, or import the names: `from "./shapes.epsil" import area`.
+
+## `module-mutable-state`
+
+A module keeps a value that can change, or a function that is not written as a function literal at its top level. A module runs once, and the programs that import it share it, so such a value would be state that each of them can change for the others. The loader refuses a variable declared with `let` at the top level, and a constant whose value holds an array, an object, or a function value: a closure made by a call (`const counter = makeCounter()`), a function made in a block, a list of functions, a function literal bound by a pattern (`const (f, g) = (…)`), a lazy collection such as `map(f, 1..5)`, also a finite one. A function written as a literal (`export const area = (r) => pi * r^2`) and a `function` statement are allowed: they read only the constants of the module. Build a table as a list, `export const squares = [k^2 for k in 1..10]` or `[...map(f, 1..10)]`; export each function under its own name, `export area, perimeter`; export the function that makes a closure, `export function makeCounter() { … }`, and let each program call it. A `do` block may use its own `let` variables to compute a constant: `export const total = do { let s = 0; for k in 1..100 { s = s + k }; s }`.
+
+## `module-failed`
+
+A module that the program imports could not be loaded: it does not parse, or one of its statements gave an error when it ran. A module runs once, with no access to the console or to random numbers, and without changing any name outside the module. The message gives the first error, and its note the place in the module. Nothing in the program runs.
 
 ## `invalid-export`
 
-An `export` names a name that the program cannot export. An export names a `const` or a function declared at the top level of the program (before or after the `export`), or a name that the program imports (a re-export). A `let` variable is not exported: an importer reads the value of an export as the exporter has it, so the value must not change. The program does not run.
+An `export` names a name that the program cannot export. An export names a `const`, a function, a `type` or a `protocol` declared at the top level of the program (before or after the `export`), a member of such a protocol, or a name that the program imports (a re-export). A `let` variable is not exported: an importer reads the value of an export as the exporter has it, so the value must not change. The program does not run.
 
 Declare the name with `const` (`export const n = 1`), or export a function that gives the value.
+
+A conformance (`type Square is Shape { … }`) declares no name, and is not exported: it goes with its type and its protocol, and a program that imports them has it. Remove `export` before it.
 
 ## `duplicate-export`
 
@@ -568,10 +600,6 @@ An `import` statement names no name. Write the names after `import`, separated b
 
 An `export` statement names no name. Write the names after `export`, separated by commas (`export a, b as c`), or write `export` before a declaration: `export const k = 5`, `export function f(x) { … }`.
 
-## `unsupported-export`
-
-A `type` or a `protocol` declaration has the prefix `export`. Types and protocols are declared for the whole engine: every program sees them without an import. Only a `const` and a function are exported. Remove `export`; the declaration is valid without it.
-
 ## `function-redefinition`
 
 Two clauses of one function in a single program have the same dispatch domain, so the second would silently replace the first — `f(x) = x` followed by `f(x) = 2 * x`. Parameter NAMES are not part of a clause's identity: `g(n) = n` then `g(m) = 2 * m` collides all the same, so renaming a parameter never resolves this error.
@@ -584,19 +612,31 @@ In a function body or a block, a function statement declares a local, a variable
 
 ## `type-redefinition`
 
-One program declares the same type name twice. A sum type's variant names count as names its statement declares, so a variant colliding with a later `type` statement reports this too.
+A type name is declared twice in the same scope: twice in one program, or by a program and a later program that runs in the same scope. A sum type's variant names count as names its statement declares, so a variant colliding with another `type` statement reports this too. The first declaration stays, and the second declares nothing.
 
-The boundary is the program (one file, one cell): within it, a second declaration of a name is a mistake with no possible intent. To redefine a type interactively, re-run the edited declaration as a SEPARATE program (a later cell) — across programs, redefinition is the intended gesture and is legal. `protocol` declarations follow the same rule (see `epsil doc protocol-redefinition`).
+A name is declared once per scope, and a type is never replaced: a value or a type that uses the first definition keeps it. To declare the name again with another definition, run the declaration in a scope of its own, nested in this one (a notebook that runs each cell in a fresh scope does this): the new type shadows the first one in that scope. A host that runs a program in a fresh scope each time can run it again with no error. `protocol` declarations follow the same rule (see `epsil doc protocol-redefinition`).
 
 ## `protocol-redefinition`
 
-One program declares the same protocol name twice — the protocol counterpart of `epsil doc type-redefinition`, with the same rule and the same boundary.
+A protocol name is declared twice in the same scope: twice in one program, or by a program and a later program that runs in the same scope. This is the protocol counterpart of `epsil doc type-redefinition`, with the same rule.
 
-Within one program a redeclaration is a mistake; re-running an edited declaration as a separate program (a later notebook cell) replaces the earlier one and is the intended interactive gesture.
+A protocol is never replaced: the first declaration stays, with its members and its conformances. To declare the name again, run the declaration in a scope of its own, nested in this one: the new protocol shadows the first one in that scope.
+
+## `protocol-conformance-not-owned`
+
+A conformance (`type T is P`) names a type and a protocol that the program does not declare, and neither of them is declared at the root. A program declares a conformance only for a type or a protocol that it declares itself, or that is declared at the root (the engine's global scope).
+
+The conformance is stored with what its program owns: on the type when the program declares the type, on the protocol when it declares only the protocol. A type and a protocol that another program of a nested scope declared belong to that program, which alone can make the one conform to the other. Declare the conformance in the program that declares the type or the protocol, or declare the type (or the protocol) in this program.
+
+## `declaration-outside-program`
+
+A `type`, `protocol` or conformance declaration (`DeclareType`, `DeclareSumType`, `DeclareProtocol` or `DeclareConformance`) was evaluated outside a program. Only a statement of a program declares: the declaration registers nothing, and its value is this error.
+
+This happens when the MathJSON declaration is boxed or evaluated on its own (`ce.box(["DeclareType", "point", "'tuple<real, real>'"])`), and when an operator's handler boxes one while a program runs: the declarations of a program are its own direct statements. Run the declaration in a program (`executeEpsil(ce, "type point = tuple<real, real>")` or `["Program", ["DeclareType", …]]`), or declare from the host with `ce.declareType()`, `ce.declareProtocol()` or `ce.declareProtocolImplementation()`.
 
 ## `type-declaration-not-top-level`
 
-A `type` statement appears inside a block or a function body. Types are engine-global — a type's name, constructor and conformances are visible to the whole session, never scoped to a block — so a nested declaration would promise a locality it cannot deliver. Declare the type at the top level of the program.
+A `type` statement appears inside a block or a function body. A type belongs to the scope that its program runs in — its name, constructor and conformances are visible to the whole program and to the later programs of that scope, never scoped to a block — so a nested declaration would promise a locality it cannot deliver. Declare the type at the top level of the program.
 
 `protocol` declarations follow the same rule (see `epsil doc protocol-declaration-not-top-level`).
 
@@ -632,7 +672,7 @@ To make a function callable with the dot, declare it in a `protocol` and conform
 
 ## `protocol-declaration-not-top-level`
 
-A `protocol` statement appears inside a block or a function body. Protocols, like types, are engine-global (see `epsil doc type-declaration-not-top-level`), so protocol declarations are legal only at the top level of a program.
+A `protocol` statement appears inside a block or a function body. Protocols, like types, belong to the scope that their program runs in, not to a block (see `epsil doc type-declaration-not-top-level`), so protocol declarations are legal only at the top level of a program.
 
 ## `runtime-error`
 
@@ -668,9 +708,21 @@ A static diagnostic never suppresses evaluation: the program still runs exactly 
 
 The text of the diagnostic has no label: it says what is wrong, as in "Expected `number`, got `string`". The text of an error that only the run finds (`epsil doc runtime-error`) has none either: the code of the diagnostic tells the two apart.
 
+## `unknown-unit`
+
+A space after a number introduces a unit. Unit symbols are case-sensitive.
+
+Write `2 m` for two metres. To multiply by the value of a variable, write `2m` or `2 * m`. Keep the operators inside a unit together. In `36 km/h` the divisor is hours, while in `36 km / h` it is the variable `h`.
+
+## `ambiguous-unit`
+
+The unit of a literal belongs to one number. Write `1e3 m` or `quantity(10^3, "m")` for a thousand metres.
+
+A unit can have a product in the numerator and a single factor in the denominator. Write `m/s^2` for metres per second squared. For a fractional power, use a unit string such as `quantity(2, "m^(1/2)")`. To square the whole quantity, write `(2 m)^2`.
+
 ## `unknown-module`
 
-A qualified name `m::x` names a module that does not exist. The only module is `std`, the standard library: `std::pi` is the library constant `Pi`, and `std::floor(2.5)` calls the library function `Floor`, also where the program binds `pi` or `floor` to something else.
+A qualified name `m::x` names a module that does not exist. A module name is `std`, the standard library, or a namespace that the program imports. `std::pi` is the library constant `Pi`, and `std::floor(2.5)` calls the library function `Floor`, also where the program binds `pi` or `floor` to something else. After `import "./shapes.epsil" as shapes`, `shapes::area` is the export `area` of the file `shapes.epsil`.
 
 A qualified name reads a name of a module, and `.` reads a field of a value: to read a field of a variable `m`, write `m.x`.
 

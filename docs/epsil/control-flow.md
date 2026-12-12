@@ -299,7 +299,11 @@ fib(10)
 ```
 
 Redefining a clause with the *same* parameter list replaces just that
-clause — so re-running an edited definition behaves as expected. A plain
+clause — so re-running an edited definition behaves as expected. The new
+clause brings its own result type and effects: after
+`function g(x: integer) -> integer { x }`, a later program can define
+`function g(x: integer) -> string { "a" }`, and a function that uses the
+result of `g` as an integer gives an error when it runs. A plain
 assignment (`f = x => …`) still replaces the whole binding, clauses and
 all.
 
@@ -421,21 +425,21 @@ f(2)   // ➔ 2, as id(Numerator(p / x))
 ```
 
 A hold function can have a [rest parameter](#function-literals):
-it is bound to a tuple of the remaining arguments, each one as written.
+it is bound to a list of the remaining arguments, each one as written.
 
 ```epsil
 let a = 3
 hold function shapes(first, ...rest) { [head(first), head(rest), Length(rest)] }
 shapes(a + 1, 5, a)
-// ➔ [Add, Tuple, 2]
+// ➔ [Add, List, 2]
 ```
 
 A function of the host (an operator that the host declares, with a handler
 in JavaScript) receives the argument as written only when the host declares
 it `lazy`: in `hold function plot(...args) { Draw(args) }`, a `lazy`
-operator `Draw` reads the tuple `(histogram(rolls, 1), 5)` and evaluates
+operator `Draw` reads the list `[histogram(rolls, 1), 5]` and evaluates
 each item itself; an operator that is not `lazy` receives the evaluated
-tuple, with the counts of the histogram. The handler reads the argument
+list, with the counts of the histogram. The handler reads the argument
 with `operand.canonical.value`, and each item keeps the names of the
 caller. The `lazy` flag of `OperatorDefinition` in the API reference states
 this contract.
@@ -623,16 +627,17 @@ arrow:
 ```
 
 The last parameter can be a **rest parameter**, written `...name`. It has no
-position of its own: it binds one name to a tuple of every argument after the
-parameters before it, and that tuple is empty when the call supplies none. So a
+position of its own: it binds one name to a list of every argument after the
+parameters before it, and that list is empty when the call supplies none. So a
 function literal with a rest parameter accepts any number of arguments:
 
 ```epsil
 (a, ...rest) => (a, rest)
 ```
 
-Applied to `(1, 2, 3)` this yields `(1, (2, 3))`; applied to `(1)` it yields
-`(1, ())`. Spreading the tuple back into a call — the `...` of a call argument
+Applied to `(1, 2, 3)` this yields `(1, [2, 3])`; applied to `(1)` it yields
+`(1, [])`. The list is a collection: `sum(rest)`, `map(…, rest)` and
+`Length(rest)` read it. Spreading the list back into a call — the `...` of a call argument
 list — passes the collected arguments on unchanged, which is what a wrapper
 needs:
 
@@ -658,9 +663,11 @@ name it declares reports the arity it really accepts — `h` above has the type
 `(a: unknown, any*) -> integer`, "one argument or more".
 
 Only the last parameter may be a rest parameter, and it carries no type
-annotation. A rest parameter is an interpreted-only feature: `compile()`
-refuses a function that has one, because no compile target collects the
-trailing arguments.
+annotation. `compile()` compiles a function whose one parameter is a rest
+parameter on the JavaScript target, where it reads the list by `Length`, by
+an index that is a constant and through `listFrom`; a rest parameter beside
+other parameters, and every other target, decline and run on the
+interpreter.
 
 Writing `->` where a function was meant — `(x, y) -> x + y`,
 `(n: integer) -> n^2` — is a diagnosed typo: the parser suggests `=>` with a
@@ -1377,11 +1384,19 @@ these rules. `epsil check` reports each one with its own code:
   `parallel for f in [() => print(1)] { f() }` is `parallel-effect`. A call
   of `parse` is `parallel-effect` too: its effects are `any`, because the
   parsed expression can read and write any variable. One case
-  is not seen: a call of a function value whose type is not known, such as a
-  function that an unannotated parameter holds, is inferred `pure`, whatever
-  function it holds. So `function run(fs) { parallel for f in fs { f() } }`
-  is accepted. Annotate the parameter with the effects that it admits
+  is not seen: a call, by its name, of a loop variable, a parameter or a
+  variable whose type is not known is inferred `pure`, whatever function it
+  holds. So `function run(fs) { parallel for f in fs { f() } }` is
+  accepted. A method call on a parameter whose type is not known, such as
+  `c.matches(ink, 0.02)` in `c => …`, is inferred `pure` too. Annotate the
+  parameter with the effects that it admits
   (`function run(fs: list<() any -> any>) { … }`) to have the loop refused.
+  A call of a function that an expression gives in the body (`fs[i]()`)
+  has the effects `any`, so
+  `function run(fs) { parallel for i in 1..2 { fs[i]() } }` is refused,
+  also when the type of `fs` states the effects of its functions. Loop
+  over the functions instead: with `fs: list<() pure -> number>`,
+  `parallel for f in fs { f() }` is accepted.
   A top-level `function` statement is prepared before the loop, even when
   its definition is written after it, so its effects are checked too.
 - No `break`, `continue` or `return` leaves the loop (`parallel-exit`). An
@@ -1482,9 +1497,10 @@ See the
 
 ## Pipelines
 
-`x |> f` means exactly `f(x)`. For a single call that is a wash — `sqrt(2)`
-says it better than `2 |> Sqrt`. What the pipe buys you is **reading order**
-once several transformations are applied one after another.
+`x |> f` gives the value `x` to the function `f`: `2 |> sqrt` is `sqrt(2)`.
+For a single call that is a wash — `sqrt(2)` says it better than
+`2 |> sqrt`. What the pipe buys you is **reading order** once several
+transformations are applied one after another.
 
 Here is the same computation — keep the passing scores, curve them, take the
 average — written three ways.
@@ -1510,9 +1526,13 @@ mean(curved)
 A pipeline:
 
 ```epsil-live
-[88, 42, 95, 61, 73] |> filter(s => s >= 60) |> s => s + 5 |> mean
+[88, 42, 95, 61, 73] |> s => s >= 60 |> s => s + 5 |> mean
 // ➔ 337/4
 ```
+
+Each stage is a function, and its type says how the pipe uses it: a function
+of one score that returns a boolean **filters** the list, a function of one
+score that returns a number **maps** it, and `mean` takes the whole list.
 
 All three compute the same value. They differ in what the reader has to do.
 The nested form is written **inside-out**: to follow it you find `scores` in
@@ -1555,11 +1575,14 @@ The implicit argument only fills a hole. A call that is already complete is
 never rewritten: `xs |> f(y)` applies the *value* of `f(y)` to `xs`, exactly
 as if the pipe were not there.
 
-A one-parameter **function literal** stage over a collection is applied to each
-element (an implicit `map`), so the pipeline above can shed its `map`
-entirely — `[1, 2, 3] |> n => n^2` and `[1, 2, 3] |> _^2` also produce
-`[1, 4, 9]`. See [the pipe operator](/operators/#pipe) for the exact
-rules.
+A stage that is a **function** of one element of the piped list is applied to
+each element, so the pipeline above can shed its `map` entirely —
+`[1, 2, 3] |> n => n^2` and `[1, 2, 3] |> _^2` also produce `[1, 4, 9]` — and
+a function that returns a boolean filters: `[1, 2, 3] |> n => n > 1` is
+`[2, 3]`. A function that takes the list as one value (`sum`, `sort`,
+`l => length(l)`) is called with it. The call stages `map(f)`, `filter(f)` and
+`f(_)` say explicitly which one is meant. See
+[the pipe operator](/operators/#pipe) for the exact rules.
 
 ### Choosing between a pipeline and a nested call
 

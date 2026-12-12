@@ -201,7 +201,7 @@ locals. A binding has a fixed type contract and a separate initialization state:
    the assignment runs. A read before initialization is the run-time error
    `read-before-initialization`. `let x = v` gives `x` its value only when
    its statement runs: a function called before that statement and that
-   reads `x` gives the same error.
+   reads `x` gives the same error, and so does one that assigns `x`.
    Preparation does not search branches, loops or called functions for an
    initializer. An intervening runtime application, or one in the proposed
    later initializer, also stops this inference: `let x; x=1+2` stays unknown;
@@ -297,6 +297,7 @@ finishes with `1`, because the failed assignment leaves `a` unchanged.
 | `let f: (integer) -> integer; function f(x) { x + 1 }; f(2)` | `3` |
 | `let f: (integer) -> integer; f(2)`        | error: `read-before-initialization`    |
 | `let a = g(); let c = 2; function g() { c^2 }; a` | error: `read-before-initialization` |
+| `let a = g(); let c = 2; function g() scope { c = 3; c }; a` | error: `read-before-initialization` |
 | `if c { a = 1 }; a`                        | error: `assignment-to-undeclared-variable` |
 | `do { if c { a = 1 }; a }`                 | error: `assignment-to-undeclared-variable` |
 | `do { let a = 1; a = "x"; a }`             | error: `assignment-type-mismatch`      |
@@ -412,8 +413,12 @@ block starts: an assignment in the function writes the constant when the
 call comes after the `const`. An assignment to a `let` or a parameter that shadows
 the constant is not reported.
 
-A declaration without an initializer is an error, except for the paired
-top-level function signature described above. For a mutable variable
+A `const` without an initializer is the error `declaration-without-value`:
+no assignment can give the constant a value, so `epsil check` reports
+`const c` and `const c: integer`. A `let` without an initializer is valid:
+`let x: integer` declares `x`, and a later assignment gives it a value. A read
+of `x` before that assignment is the error `read-before-initialization`. For a
+mutable variable
 without an annotation, the initializer determines a widened binding type:
 `let x = 5` declares `x` as `number`, allowing later numeric assignments.
 
@@ -480,6 +485,18 @@ for k in 1..3 {
     t
   }
 }
+```
+
+A function literal in the initializer is different when the initializer does
+not call it: when it is the initializer, or an element of a list, a tuple or a
+dictionary that the initializer makes, its body reads the new local when the
+function is called. A function literal that the initializer calls reads the
+outer value, as the rest of the initializer does:
+
+```epsil
+let t = 5
+do { let t = [t, (n) => t]; t[2](0) }   // the list [5, (n) => t]
+do { let t = map((v) => v + t, [1, 2]); t }   // [6, 7]
 ```
 
 Across programs — a rerun notebook cell or a later REPL line — a top-level

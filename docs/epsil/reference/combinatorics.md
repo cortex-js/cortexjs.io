@@ -350,7 +350,7 @@ See also: [Fibonacci number](https://en.wikipedia.org/wiki/Fibonacci_number).
 
 ### integerPartitions
 
-`(n: integer, k: any?, parts: list<integer>?, count: integer?) -> list<list<integer>>`
+`(n: integer, k: (+oo | integer | list<+oo | integer> | symbol<All>)?, parts: list<integer>?, count: integer?) -> list<list<integer>>`
 
 - `n` — The integer to partition; a negative one has no partition, and 0 has one, the empty list. Sample: `4`.
 - `k` — The number of parts: `k` keeps the partitions of at most k parts, `[k]` exactly k, `[kmin, kmax]` or `[kmin, kmax, step]` a range, and `All` sets no limit. Sample: `2`.

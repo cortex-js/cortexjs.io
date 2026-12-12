@@ -903,7 +903,7 @@ contains([1, 2, 3], 2)
 // ➔ true
 ```
 
-Over a list or a tuple, the comparison is structural identity, as for
+Over a list, the comparison is structural identity, as for
 [`isSame`](/reference/relop/#issame). To test a predicate instead of one
 value, use [`any`](#any).
 
@@ -1010,11 +1010,11 @@ containsSequence("abc", "")
 
 ### count
 
-`(xs: collection<any>, element: any?, levels: any?) -> infinity | integer`
+`(xs: collection<any>, element: any?, levels: (+oo | integer<1..> | list<+oo | integer<0..>^1> | list<+oo | integer<0..>^2>)?) -> infinity | integer`
 
 - `xs` — The collection; with no other argument, the result is its number of elements, `+oo` for an unbounded one. Sample: `[1, 2, 1, 3, 1]`.
 - `element` — The value to count, compared structurally, or a predicate that each counted element satisfies. Sample: `1`.
-- `levels` — The levels of a nested list to count in, with a value to count: `n` for the levels 1 to `n`, `[n]` for the level `n` only, `[from, to]` for a range. Sample: `2`.
+- `levels` — A positive integer `n` counts levels 1 through `n`. Use `[n]` for one level or `[from, to]` for an inclusive range. List endpoints may also be zero (the whole list). Use `+oo` for no upper bound. Sample: `2`.
 
 `count(xs)`: the number of elements in the collection.
 
@@ -1638,7 +1638,7 @@ Circle(2).area
 // ➔ error: `area` is not a field at `Circle(2)`
 type Circle = tuple<radius: number>
 first(Circle(2))
-// ➔ error: Expected `indexed_collection`, got `Circle`
+// ➔ error: Expected `indexed_collection | tuple`, got `Circle`
 ```
 
 On an operand whose type is unknown, `Field` stays symbolic:
@@ -1679,12 +1679,12 @@ filter([1, 2, 3, 4, 5, 6], x => x % 2 == 0)
 // ➔ [2,4,6]
 ```
 
-An indexed collection (a list, a tuple or a range) gives a `list` of the
+An indexed collection (a list or a range) gives a `list` of the
 elements that are kept, never the shape or the length of the source, since
 filtering changes the length. A set gives a set.
 
 ```epsil
-[filter((5, 2, 10), _ < 10), filter(1..6, isPrime)]
+[filter([5, 2, 10], _ < 10), filter(1..6, isPrime)]
 // ➔ [[5,2],[2,3,5]]
 filter(set(5, 2, 10, 18), _ < 10)
 // ➔ Set(2, 5)
@@ -1753,7 +1753,7 @@ Coalesce(find([5, 2, 10, 18], _ > 100), 0)
 
 ### first
 
-`(xs: indexed_collection<any>, default: any?) -> any`
+`(xs: indexed_collection<any> | tuple, default: any?) -> any`
 
 - `xs` — The list or string. Sample: `[7, 8, 9]`.
 - `default` — The result for an empty collection; without it, an empty collection gives the absent value of its elements, `NaN` for numbers and `Missing` otherwise. Sample: `0`.
@@ -2188,13 +2188,15 @@ take(iterate(x => [x]), 2)
 
 ### join
 
-`((T+) -> T where T: string) & ((collection<any>*) -> collection)`
+`((T+) -> T where T: string) & (((collection<any> | tuple)*) -> collection) & (((character | collection<any> | tuple)*) -> collection)`
 
 - arguments 1, … — A collection or string whose elements are spliced into the result (strings alone give their concatenation), or another value, such as a tuple, added as one element. Sample: `"ab"`.
 
 Join the elements of some collections into a flat collection.
 
 A tuple operand is appended as a single element, not spliced.
+
+An operand typed as a tuple only because a coordinate is not known yet, such as `pointList(pointX(p), 0, pointY(p))` with `p` not declared, is read by its value: a list of points is spliced.
 
 A scalar operand is appended as a single element too: `join([1, 2], 3)` is `[1, 2, 3]`.
 
@@ -2327,7 +2329,7 @@ keys({"b" -> 1, "a" -> 2})
 
 ### last
 
-`(xs: indexed_collection<any>, default: any?) -> any`
+`(xs: indexed_collection<any> | tuple, default: any?) -> any`
 
 - `xs` — The collection or string. Sample: `[7, 8, 9]`.
 - `default` — The value returned when the collection is empty; without it, an empty collection gives the absent value of its elements, `NaN` for numbers and `Missing` otherwise. Sample: `0`.
@@ -2613,7 +2615,7 @@ listFrom(1..oo)
 
 ### ListJoin
 
-`(collection<any>*) -> list`
+`(((collection<any> | tuple)*) -> list) & (((character | collection<any> | tuple)*) -> list)`
 
 Join the elements of some collections into a list.
 
@@ -4010,13 +4012,13 @@ reverse([1, 2, 3])
 ```
 
 A list keeps its type, its shape included: a `vector<3>` reversed is a
-`vector<3>`. A string gives a string. Any other indexed collection, such as a
-tuple or a range, gives a `list` of the same elements: a reversed tuple would
-have its element types in the wrong order, and a reversed range is
-descending, which the `range` type excludes.
+`vector<3>`. A string gives a string. A range gives a `list` of the same
+elements: a reversed range is descending, which the `range` type excludes. A
+tuple is not a collection and is refused: convert it with
+[`listFrom`](#listfrom) first.
 
 ```epsil
-[reverse("abc"), reverse((1, "a", 2)), reverse(1..4)]
+[reverse("abc"), reverse(listFrom((1, "a", 2))), reverse(1..4)]
 // ➔ ["cba",[2,"a",1],[4,3,2,1]]
 type(reverse([1, 2, 3]))
 // ➔ TypeFrom("vector<integer^3>")
@@ -4144,7 +4146,7 @@ scan([1, 2, 3, 4], (a, b) => a + b, 100)
 
 ### second
 
-`(xs: indexed_collection<any>) -> any`
+`(xs: indexed_collection<any> | tuple) -> any`
 
 - `xs` — The collection; one with fewer than two elements gives `Missing`, or `NaN` when its elements are numbers. Sample: `[7, 8, 9]`.
 
@@ -4814,7 +4816,7 @@ tally([5, 2, 10, 18, 5, 2, 5])
 
 ### third
 
-`(xs: indexed_collection<any>) -> any`
+`(xs: indexed_collection<any> | tuple) -> any`
 
 - `xs` — The collection; one with fewer than three elements gives `Missing`, or `NaN` when its elements are numbers. Sample: `[7, 8, 9]`.
 

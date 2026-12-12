@@ -335,8 +335,7 @@ when the write is in a function of an outer scope that the program calls. With
 `let L = [1, 2, 3]`, `L[1] = 9` is refused the same way. A closure made before
 the run that changes a local it keeps (a counter) is refused when the run calls
 it. A
-`type`, `protocol` or conformance statement is refused too, because it changes
-the types of the whole engine, and so is a store into a cell of an array or a
+conformance that adds to a type or a protocol declared outside the run is refused too (a `type` or `protocol` statement is allowed: it belongs to the scope of the run), and so is a store into a cell of an array or a
 field of an object that existed before the run (the payload is `array` or
 `object`). The program can declare its own names (`let x = 3` shadows the outer
 `x`) and change the arrays and objects that it makes. The option requires the
@@ -748,13 +747,17 @@ first `range[1] - range[0]` characters matched. Of the ways a word matches
 the humps, the one with the fewest ranges is chosen (`imat` on
 `identityMatrixAt` gives `i` and `Mat`).
 
-For a word of three characters or more, the standard-library names found by
-what they do follow: first those with a keyword of their definition that
-starts with the word (`antid` gives `integrate`, `average` gives `mean`),
-then those with a word of the first paragraph of their description that
+For a word of three characters or more, completion also searches the standard
+library and names defined on the engine by a host or prelude. A prelude
+function named `circle` whose `///` comment mentions the radius appears for
+`radiu`. Names in the edited source are searched by name alone.
+
+The first matches by search term have a keyword of their definition that
+starts with the word (`antid` gives `integrate`, `average` gives `mean`).
+Next come those with a word of the first paragraph of their description that
 does (`adjoint` gives `adjugateMatrix` and `conjugateTranspose`, `rref`
-gives `rowReduce`). A word of the descriptions that is in more than 20 of
-them (`return`, `matrix`) is not searched, and a typed word that starts
+gives `rowReduce`). A word in more than 20 descriptions across the library and
+engine (`return`, `matrix`) is not searched, and a typed word that starts
 such a word (`ret`, `the`) searches the keywords only. Such an item has
 `matchedTerm`, the keyword or the word of the description that the typed
 word starts, and no `matchRanges`; an editor that filters the items by
@@ -804,10 +807,13 @@ of `map`, which takes one argument per source (`map(f, xs, ys)`). In a
 call at the right side of `|>` with no `_`, an argument expects the type of
 the parameter it binds once the piped value fills its slot: in
 `1..10 |> filter(▮)` the predicate, in `[1, 2] |> map(▮)` the mapping
-function. An argument of a function that maps over a list (`abs`, `*`, a function of the
-source) admits a list of the expected type too, and a tuple may fit there,
-since the call maps over its elements (`sin((1, 2))`). A `let` or a `const` with a
-literal value has the type of the value: `const n = 5` is an `integer`,
+function. A parameter declared `broadcastable<T>` also admits a list of
+`T`. A function with a `real` parameter takes a real in a direct call,
+but `|>` can apply it to each element of a list. If the clauses of a
+function disagree on the type at an argument position, completion leaves
+the expected type unset. Point arithmetic accepts a tuple (`2 * (1, 2)`),
+though no function maps over a tuple (`sin((1, 2))` is an error).
+A `let` or a `const` with a literal value has the type of the value: `const n = 5` is an `integer`,
 `let x = 5` a `number`.
 
 ```ts
@@ -825,8 +831,9 @@ const source = "const A: matrix = identityMatrix(2)\nA |> inv";
 const result = epsilCompletions(ce, source, source.length);
 result.expectedType; // ➔ "(matrix) -> any"
 result.items.map((i) => [i.label, i.fit]);
-// ➔ [["inverse", "match"], ["inverseFunction", "maybe"],
-//    ["inverseHaversine", "maybe"], ["interval", "never"]]
+// ➔ [["inverse", "match"], ["inverseFourier", "match"],
+//    ["inverseFunction", "maybe"], ["inverseHaversine", "maybe"],
+//    ["arccos", "maybe"], ["arcsin", "maybe"]]
 ```
 
 After `.`, the items are the members of the value before the dot, and no
@@ -978,7 +985,7 @@ epsilCompletions(ce, value, value.length).items.slice(0, 2).map((i) => i.label);
 
 A member call and a call after `|>` give no key items.
 
-In a `$…$` LaTeX island, after a backslash and letters, the items are the
+In a `$…$` LaTeX island, after a backslash and letters, the default items are the
 LaTeX commands that the parser of the engine reads (its dictionary and the
 commands that the parser reads itself, such as `\begin` and `\right`), of
 kind `"latex-command"`, with the names of the operators or symbols that each
@@ -992,24 +999,52 @@ result.range; // ➔ [9, 12]
 result.items[0]; // ➔ { label: "\\frac", kind: "latex-command", rank: 0, detail: "Divide" }
 ```
 
+An editor can replace the engine's suggestions by passing `latexCommands`.
+Each `label` includes the backslash. The optional `detail` describes the
+command. Pass an empty list to suppress command suggestions. This option
+affects completion only. To change how the island is parsed, use `parseLatex`.
+
+```ts
+const source = "let a = $\\fr";
+const result = epsilCompletions(ce, source, source.length, {
+  latexCommands: [
+    { label: "\\frost", detail: "Frost symbol" },
+    { label: "\\frame" },
+  ],
+});
+result.items.map((item) => item.label); // ➔ ["\\frame", "\\frost"]
+```
+
 ### Inlay hints
 
 `epsilInlayHints(ce, source)` gives the types of the `let` and `const`
 declarations that write none, for an editor that shows them in the text. A
 hint has the declared `name`, its `type`, the `offset` after the name, where
 a type annotation goes, and the `end` of the statement, for an editor that
-shows the type at the end of the line. The type is the one that completion
-gives the name, widened for a `let` as the engine widens the value of a
-variable, so that the hint written as an annotation admits what the
-program may assign: the type of a literal value (`let a = 5` is `number`,
-`const a = 5` is `integer`); the type of a value made by the constructor of
-a nominal type of the source; and the declared result type of a function
-that the engine defines (`let r = sin(1)` is `number`, `const m =
-length(xs)` is `infinity | integer`). A call of a function that maps over
-a list, with a list argument, has no hint, nor does a value of another form
-(`let z = f(2)` with `f` a function of the source), a declaration that
-writes a type, and a type that says nothing (`any`, `unknown`, `expression`,
-`value`, `error`). The options are those of `epsilCompletions()`.
+shows the type at the end of the line. A type is widened for a `let` as
+the engine widens the value of a variable, so that the hint written as an
+annotation admits what the program may assign.
+
+A top-level declaration has the type that the static check of
+`checkEpsil()` infers from its value, as in `epsilHover()`: with
+`const t = 54`, `let q = t + 1` is `number`, `const c = t + 1` is
+`integer`, `let w = sin([1, 2])` is `list<number>`, and `let z = f(2)` has
+the type of the call of the function `f` of the source. A `const` has the
+tier of its value (`integer`, not `integer<55..55>`).
+
+A declaration in a function body or a block, and a top-level declaration
+that the check gives no type, has the type that completion gives the name:
+the type of a literal value (`let a = 5` is `number`, `const a = 5` is
+`integer`); the type of a value made by the constructor of a nominal type of
+the source; and the declared result type of a function that the engine
+defines (`let r = sin(1)` is `number`, `const m = length(xs)` is
+`infinity | integer`). There, a call of a function that maps over a list,
+with a list argument, has no hint, nor does a value of another form
+(`let z = f(2)` with `f` a function of the source).
+
+A declaration that writes a type has no hint, nor does a type that says
+nothing (`any`, `unknown`, `expression`, `value`, `error`). The options are
+those of `epsilCompletions()`.
 
 ```ts
 const source = 'const another = 5\nlet s = "ab"\nlet k: real = 1';
@@ -1157,6 +1192,9 @@ epsilHover(ce, source, source.indexOf("f(1)"));
 // ➔ { range: [71, 72], name: "f", kind: "function",
 //     detail: "(real) -> real", description: ["Twice the sine."] }
 
+epsilHover(ce, source, source.indexOf("y ="));
+// ➔ { range: [67, 68], name: "y", kind: "variable", detail: "number" }
+
 epsilHover(ce, source, source.indexOf("sin(x)"));
 // ➔ { range: [54, 57], name: "sin", kind: "library-function",
 //     detail: "(complex | quantity) -> number",
@@ -1179,7 +1217,12 @@ shadows a library name: the `kind` is `function`, `variable` or `type`, the
 `detail` is the detail of its completion item (a signature, a declared type,
 the body of a `type`), and the `description` is the doc comment of a
 `function`, one element per paragraph, its tag lines left out, with its
-`@example` tags as `examples`. The variable of a library call (the `k` of `sum(k^2, k, 1, 3)`)
+`@example` tags as `examples`. A variable of a top-level `let` or `const`
+that writes no type has the type that the static check of `checkEpsil()`
+infers from its value: `let q = t + 1` is a `number`, widened as the engine
+widens a variable, and `const q = t + 1` is an `integer`. A variable declared
+in a function body or a block has no `detail` unless its declaration writes
+a type or a literal value. The variable of a library call (the `k` of `sum(k^2, k, 1, 3)`)
 is a `variable` of that call. Any other name is the definition of the engine
 under the written name (a name that an earlier program declared), a function
 member of a `protocol` of the source, a variant of a sum type, or the
@@ -1635,10 +1678,12 @@ f(x: integer) -> real = x + 1
 ### Type declarations
 
 A `type` statement lowers to the engine's `DeclareType` operator — the
-MathJSON mirror of `ce.declareType()`. Types are global, so the statement is
-only legal at the top level of a program: the parser rejects a nested one
-(`type-declaration-not-top-level`), and the engine's `DeclareType` handler
-enforces the same rule for MathJSON built directly. The body is carried as
+MathJSON mirror of `ce.declareType()`. A type belongs to the scope that the
+program runs in, so the statement is only legal at the top level of a
+program: the parser rejects a nested one (`type-declaration-not-top-level`),
+and the engine's `DeclareType` handler enforces the same rule for MathJSON
+built directly. A `DeclareType` evaluated outside a `Program` declares
+nothing: its value is the error `declaration-outside-program`. The body is carried as
 the source text of the type. The bare form has no attributes; the `alias`
 form adds an attributes dictionary with `alias -> True`:
 
@@ -1685,8 +1730,11 @@ type tree<out T> = tuple<value: T, children: list<tree<T>>>
 ```
 
 A type is registered when its statement is canonicalized, which is why the
-statements after it — in the same program or in a later cell — can annotate
-with it. A type declared by the host with `ce.declareType()` is visible to a
+statements after it — in the same program or in a later program of the same
+scope — can annotate with it. A name is declared once per scope: a second
+declaration in the scope is `type-redefinition`, and a declaration in a
+nested scope shadows the outer one there. A type declared by the host with
+`ce.declareType()` belongs to the host's current scope and is visible to a
 program the same way, constructor and all.
 
 ### Functions

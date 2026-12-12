@@ -323,7 +323,7 @@ See also: [Catalan number](https://en.wikipedia.org/wiki/Catalan_number).
 
 ### chineseRemainder
 
-`(residues: collection<any>, moduli: collection<any>, lower: integer?) -> integer`
+`(residues: collection<integer>, moduli: collection<integer>, lower: integer?) -> integer`
 
 - `residues` — The integer residues, one for each modulus. Sample: `[2, 3, 2]`.
 - `moduli` — The integer moduli, as many as residues; they need not be coprime, and an inconsistent system stays unevaluated. Sample: `[3, 5, 7]`.
@@ -373,7 +373,7 @@ See also: [Chinese remainder theorem](https://en.wikipedia.org/wiki/Chinese_rema
 
 ### continuedFraction
 
-`(x: broadcastable<real>, count: broadcastable<integer>?) -> list<integer | list<integer>>`
+`(x: broadcastable<real>, count: integer?) -> list<integer | list<integer>>`
 
 - `x` — The finite real number to expand. Sample: `sqrt(2)`.
 - `count` — The largest number of terms, at least 1; a periodic expansion is then written out term by term. Sample: `5`.
@@ -436,7 +436,7 @@ See also: [Continued fraction](https://en.wikipedia.org/wiki/Continued_fraction)
 
 ### digitCount
 
-`(n: broadcastable<integer>, base: broadcastable<integer>?, digit: broadcastable<integer>?, length: broadcastable<integer>?) -> integer | list<integer>`
+`(n: broadcastable<integer>, base: integer?, digit: broadcastable<integer>?, length: integer?) -> integer | list<integer>`
 
 - `n` — The integer whose digits are counted; its sign is ignored. Sample: `122`.
 - `base` — The base, at least 2; 10 by default. Sample: `10`.
@@ -485,7 +485,7 @@ unevaluated.
 
 ### digitSum
 
-`(n: broadcastable<integer>, base: broadcastable<integer>?, count: broadcastable<integer>?) -> integer`
+`(n: broadcastable<integer>, base: integer?, count: broadcastable<integer>?) -> integer`
 
 - `n` — The integer whose digits are summed; its sign is ignored. Sample: `1234`.
 - `base` — The base, at least 2; 10 by default. Sample: `10`.
@@ -526,7 +526,7 @@ digitSum(255, 16)
 
 ### dirichletCharacter
 
-`(k: broadcastable<integer>, j: broadcastable<integer>, n: broadcastable<integer>) -> number`
+`(k: integer, j: integer, n: broadcastable<integer>) -> number`
 
 - `k` — The modulus of the character, at least 1. Sample: `5`.
 - `j` — The index of the character, from 1 (the principal character) to φ(k); another one stays unevaluated. Sample: `2`.
@@ -570,7 +570,7 @@ dirichletCharacter(5, 2, [1, 2, 3, 4, 5])
 
 ### dirichletL
 
-`(k: broadcastable<integer>, j: broadcastable<integer>, s: broadcastable<number>) -> number`
+`(k: integer, j: integer, s: broadcastable<number>) -> number`
 
 - `k` — The modulus of the character, at least 1. Sample: `4`.
 - `j` — The index of the character, from 1 (the principal character) to φ(k). Sample: `2`.
@@ -1080,7 +1080,7 @@ N(fromDigits([1, 2, 3], pi))
 
 ### integerDigits
 
-`(n: broadcastable<integer>, base: broadcastable<integer>?, length: broadcastable<integer>?) -> list<integer>`
+`(n: broadcastable<integer>, base: integer?, length: integer?) -> list<integer>`
 
 - `n` — The integer whose digits are listed; its sign is ignored. Sample: `255`.
 - `base` — The base, at least 2; 10 by default. Sample: `16`.

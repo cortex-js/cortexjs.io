@@ -12,7 +12,43 @@ date: Last Modified
 ---
 # Calculus
 
-The 24 definitions of the calculus library, each with its Epsil spelling, its MathJSON name, its signature and its full description.
+Choose the form of a derivative by what you want to do with it.
+Use `D` to get an expression in a variable.
+
+```epsil
+D(x^3 + 2*x, x)
+// ➔ 3x^2 + 2
+```
+
+Use `derivative` to get a function you can call at different points.
+Here `apply` evaluates the same slope at 2.
+
+```epsil
+apply(derivative(x => x^3 + 2*x), 2)
+// ➔ 14
+```
+
+For an antiderivative, give `integrate` the variable alone. For a definite
+integral, supply the variable and both bounds as a tuple. In the second
+example the answer is the change in the first result, `3^2 - 1^2`.
+
+```epsil
+integrate(2*x, x)
+// ➔ x^2
+```
+
+```epsil
+integrate(2*x, (x, 1, 3))
+// ➔ 8
+```
+
+A limit asks what a function approaches. The quotient below is undefined
+at zero, but approaches 1 from either side.
+
+```epsil
+limit(x => sin(x)/x, 0)
+// ➔ 1
+```
 
 ## Derivatives, integrals and limits
 
@@ -129,12 +165,12 @@ contourIntegrate(1/z, z, circleContour(0, 1, -1))
 `(function, limits+) -> number`
 
 - argument 1 — The integrand. Sample: `z => 1 / z`.
-- arguments 2, … — The variable and the contour, as `(z, contour, Nothing)`; a limit of another shape leaves the integral unevaluated, and an operand that is not a limit is an error.
+- arguments 2, … — The variable and the contour, as `(z, contour)` or `(z, contour, Nothing)`; a limit of another shape leaves the integral unevaluated, and an operand that is not a limit is an error.
 
 Closed-path integral. Evaluates supported explicit contours by the residue theorem.
 
 ```epsil
-circularIntegrate(1/z, (z, circleContour(0, 1), nothing))
+circularIntegrate(1/z, (z, circleContour(0, 1)))
 // ➔ 2i * pi
 ```
 
@@ -447,7 +483,7 @@ in both the Euler form $\partial_x f$ and the Leibniz form $\partial f / \partia
 - `dependent` — The unknown function, or a list of them for a system. Sample: `y`.
 - `variable` — The independent variable. Sample: `x`.
 
-Symbolic differential equation solver.
+Solve a differential equation symbolically. The independent variable stays symbolic even if it has an assigned value.
 
 ```epsil
 dSolve([D(y(x), x) == y(x), y(0) == 2], y, x)
@@ -500,10 +536,10 @@ dSolve(x^2 * D(y(x), x, x) - 2y(x) == 0, y, x)
 
 ### derivative
 
-`(function, order: number*) -> function`
+`(function, order: integer<0..>*) -> function`
 
 - argument 1 — The function to differentiate. Sample: `sin`.
-- `order` — The order of the derivative; with several orders, one for each argument of the function (`1, 0` is the partial derivative in the first argument); by default, 1. Sample: `2`.
+- `order` — The nonnegative integer order of the derivative. With several orders, give one for each argument of the function (`1, 0` is the partial derivative in the first argument); by default, 1. Sample: `2`.
 
 Derivative operator that returns a derivative function.
 

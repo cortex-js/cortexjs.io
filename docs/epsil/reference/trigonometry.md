@@ -905,7 +905,7 @@ $2 \arcsin \sqrt{z}$.
 
 ### hypot
 
-MathJSON `Hypot` · `(broadcastable<infinity | real>, broadcastable<infinity | real>) -> +oo | nan | real`
+MathJSON `Hypot` · `(broadcastable<infinity | real | tuple>, broadcastable<infinity | real | tuple>) -> +oo | nan | real`
 
 - argument 1 — One leg; an infinite leg makes the result +∞. Sample: `3`.
 - argument 2 — The other leg. Sample: `4`.

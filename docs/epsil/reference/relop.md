@@ -259,7 +259,7 @@ Negated approximate-equality relation (not approximately equal).
 
 ### NotApproxEqual
 
-`(any*) -> unknown`
+`(any, any*) -> boolean`
 
 Negated approximately-equal relation.
 
