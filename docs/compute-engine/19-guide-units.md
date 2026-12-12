@@ -93,7 +93,7 @@ and `UnitDimension` accept a string too:
 ["Quantity", 120, "min"]
 ```
 
-In [Epsil](/epsil/literals/#quantities), put a space between a number and
+In [Epsil](/literals/#quantities), put a space between a number and
 its unit. Keep a compound unit together. For example,
 `unitConvert(36 km/h, "m/s")` gives `10 m/s`. The expression `2 m` means
 two metres, while `2m` multiplies by the variable `m`. Use `quantity` for a
@@ -388,18 +388,23 @@ console.log(evaluate(['IsCompatibleUnit',
 
 ### Dimension Vectors
 
-Every unit maps to a 7-element dimension vector over the SI base dimensions:
-`[length, mass, time, current, temperature, amount, luminosity]`.
+`UnitDimension` returns eight exponents. The first seven give the SI base
+dimensions in order of length, mass, time, electric current, temperature,
+amount of substance and luminous intensity. The eighth represents currency.
 
-Use `UnitDimension` to retrieve it. Both simple symbols and compound
-expressions are supported:
+For example, acceleration is length divided by time squared, so its length
+exponent is 1 and its time exponent is −2. A US dollar has only the currency
+exponent set to 1.
 
 ```live
 console.log(evaluate(['UnitDimension', 'm']));
-// → [1, 0, 0, 0, 0, 0, 0]
+// → [1, 0, 0, 0, 0, 0, 0, 0]
 
 console.log(evaluate(['UnitDimension', ['Divide', 'm', ['Power', 's', 2]]]));
-// → [1, 0, -2, 0, 0, 0, 0]
+// → [1, 0, -2, 0, 0, 0, 0, 0]
+
+console.log(evaluate(['UnitDimension', 'USD']));
+// → [0, 0, 0, 0, 0, 0, 0, 1]
 ```
 
 ## Angular Units and Trigonometry
