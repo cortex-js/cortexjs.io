@@ -178,6 +178,19 @@ The `Factor` function currently supports:
   $ x^3 - 6x^2 + 11x - 6 \to (x-1)(x-2)(x-3) $ and
   $ x^4 + 4 \to (x^2-2x+2)(x^2+2x+2) $)
 - **Content extraction**: Extracts GCD of integer coefficients first (e.g., $ 6x^2 + 12x + 6 \to 6(x+1)^2 $)
+- **Polynomials in several unknowns with rational coefficients**: a
+  factorization into factors that are irreducible over the rationals. The
+  polynomial is split into the factors that are common to its coefficients
+  in each unknown and into its repeated factors, and each of these factors
+  is then split by a Kronecker substitution
+  (e.g., $ x^2y + 2xy + x + 2 \to (x+2)(xy+1) $,
+  $ x^3y + 2x^2y^2 + xy^3 + x^2 + 2xy + y^2 \to (xy+1)(x+y)^2 $ and
+  $ x^2 + 2xy + y^2 + 3x + 3y + 2 \to (x+y+1)(x+y+2) $). The substitution
+  makes a polynomial in one unknown of degree $ (d_1+1)\cdots(d_n+1) - 1 $,
+  where $ d_i $ is the degree in the $ i $-th unknown. A factor whose
+  substitution has a degree over 512, or needs more than the work limit, is
+  kept as it is: the expanded form of $ (x^6+y^6+z^6+xyz)(x^4y^4-z^4+3) $
+  (degree 1330) stays expanded.
 - **Other expressions**: structural methods, such as perfect square trinomials
   $ a^2 \pm 2ab + b^2 \to (a \pm b)^2 $ and differences of squares
   $ a^2 - b^2 \to (a-b)(a+b) $

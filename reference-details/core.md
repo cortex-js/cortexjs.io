@@ -213,7 +213,7 @@ f(
   z: broadcastable<integer>
 ) = (-y, z, x)
 type(f([1, 2], [3, 4], [5, 6]))
-// ➔ TypeFrom("list<tuple<integer, integer, integer>>")
+// ➔ TypeFrom("list<tuple<integer, integer, integer>^2>")
 ```
 
 For a function with a declared signature, `R` is the declared result type.
@@ -1878,12 +1878,13 @@ stringFrom(128287, "default")
 ```
 
 A **tuple** of numbers is not decoded, because a tuple holds the coordinates
-of a point. Use a list, or give the `"unicode-scalars"` format.
+of a point. Use a list: convert a tuple with
+[`listFrom`](/reference/collections/#listfrom).
 
 ```epsil
 stringFrom((65, 66))
 // ➔ "(65, 66)"
-stringFrom((65, 66), "unicode-scalars")
+stringFrom(listFrom((65, 66)))
 // ➔ "AB"
 ```
 
@@ -3234,17 +3235,56 @@ x^2 == 4 |> solve
 // ➔ [2,-2]
 ```
 
+#### A function as a stage
+
+A stage that is a function, a function literal or the name of a function, is
+used as its type and the type of the piped value say. A function that takes
+the piped value as one value is called with it. When the piped value is a
+list or a range and the function takes one of its elements, the function is
+applied to each element: a function that returns a boolean filters, and any
+other function maps.
+
+```epsil
+[1, 2, 3, 4] |> sum
+// ➔ 10
+1..10 |> isPrime
+// ➔ [2,3,5,7]
+[1, 2, 3] |> x => x^2
+// ➔ [1,4,9]
+```
+
+A stage written as a call always means that call. `map(f)` applies `f` to
+each element whatever it returns, `filter(f)` filters, and `f(_)` calls `f`
+with the whole list:
+
+```epsil
+1..5 |> map(isPrime)
+// ➔ [false,true,true,false,true]
+[3, 1, 2] |> (l => (l, l))(_)
+// ➔ ([3,1,2], [3,1,2])
+```
+
+A tuple, a string, a set and a dictionary are always one value.
+
 ### MathJSON
 
-`["Pipe", value, function]` evaluates to `[function, value]`. A call stage
-missing required arguments receives the value as its first argument, and a
-unary function literal maps over a list:
+`["Pipe", value, function]` is the call `[function, value]` when the
+function takes the value as one value. When the value is an indexed
+collection and the function takes one of its elements, it is
+`["Filter", value, function]` for a function that returns a boolean, and
+`["Map", function, value]` for any other function: the result is the lazy
+collection that `Filter` or `Map` gives. A call stage missing required
+arguments receives the value as its first argument:
 
 ```json example
 ["Pipe", ["Range", 1, 10], ["Take", 3]]
 // ➔ ["Take", ["Range", 1, 10], 3]
+["Pipe", ["List", 1, 2, 3, 4], "Sum"]
+// ➔ 10
+["Pipe", ["Range", 1, 10], "IsPrime"]
+// ➔ ["Filter", ["Range", 1, 10], "IsPrime"]
 ["Pipe", ["List", 1, 2, 3], ["Function", ["Power", "x", 2], "x"]]
-// ➔ ["List", 1, 4, 9]
+// ➔ ["Map", ["Function", ["Block", ["Power", "x", 2]], "x"], ["List", 1, 2, 3]]
 ```
 
 In LaTeX, the pipe is `\rhd`, `\triangleright`, `\vartriangleright`, `⊳`

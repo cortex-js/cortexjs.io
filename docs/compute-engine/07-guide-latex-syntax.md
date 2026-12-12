@@ -559,7 +559,7 @@ ce.parse('2 * a_{n+1}');   // → ["Multiply", 2, ["Subscript", "a", ...]]
 
 #### Subscripts on Collection-Typed Symbols
 
-When a symbol is declared as a collection type (`list`, `tuple`, `matrix`, etc.),
+When a symbol is declared as a collection type or a tuple type (`list`, `tuple`, `matrix`, etc.),
 **all subscripts** are converted to [`At()`](/compute-engine/reference/collections/#at)
 indexing operations:
 
@@ -1056,7 +1056,7 @@ parsing as for serialization.
 | `diagnostics` | When `true` and `strict` is `false`, the result has a `parseDiagnostics` array. Each entry reports a reading choice that has a second common reading, with a code that starts with `ambiguous-`, the source span (`start`, `end`) and a `detail` object. The reading does not change. Codes include `ambiguous-digit-groups` (`2 3` is read as `23`), `ambiguous-letter-run` (`eps` is read as `e·p·s`), `ambiguous-denominator` (`1/2x` is read as `1/(2x)`), `ambiguous-exponent-end` (`x^2y` is read as `x^2·y`), `ambiguous-implicit-subscript` (`x2` is read as `x_2`), `ambiguous-function-argument` (`sin x y` is read as `sin(x·y)`), `ambiguous-constant-name` (`e = 1.6e-19`), `ambiguous-log-base` (`log(x, 2)`) and `ambiguous-sign` (`x = ±1`). For example, `ce.parse('y = 2 3', { strict: false, diagnostics: true }).parseDiagnostics` is `[{ code: "ambiguous-digit-groups", start: 4, end: 7, detail: { digits: "23" } }]`. In strict mode the array is empty. **Default:** `false` |
 | `onAmbiguity` | `"report"` keeps the reading and reports the diagnostic when `diagnostics` is `true`. `"error"` replaces the smallest expression that holds the source span of each `ambiguous-*` diagnostic by an `Error` node whose code is the diagnostic code and whose argument is the source text: `ce.parse('y = 2 3', { strict: false, onAmbiguity: 'error' }).json` is `["Equal", "y", ["Error", "'ambiguous-digit-groups'", ["LatexString", "'2 3'"]]]`. It works without `diagnostics: true`. In strict mode the option has no effect. **Default:** `"report"` |
 | `bareLogBase` | The base of a `\log` with no subscript: `10` reads `\log x` as `["Log", "x"]`, the common logarithm; `"e"` reads it as `["Ln", "x"]`, as `\ln x`. A subscript gives the base in both cases (`\log_2 x`). `ce.parse('\\log x', { bareLogBase: "e" }).json` is `["Ln", "x"]`. A host that parses the LaTeX it stores again passes the same value to the serialize option `bareLogBase`: with `"e"`, `ce.box(["Log", "x"]).toLatex({ bareLogBase: "e" })` is `\log_{10}(x)`, which reads back as `["Log", "x"]`, and `["Ln", "x"]` is written `\ln(x)`. **Default:** `10` |
-| `plusMinus` | How `p \pm q` and `p \mp q` are read (also `±`, `\plusmn`, `∓`). `"measurement"` reads `3 \pm 0.1` as `["Measurement", 3, 0.1]`, a value with an uncertainty. `"branches"` reads `p \pm q` as `["PlusMinus", p, q]`, the two values `p - q` and `p + q`: `3 \pm 2` evaluates to the tuple `(1, 5)`, and `x=\frac{-b\pm\sqrt{b^2-4c}}{2}` with `b = -6` and `c = 5` evaluates to `x == (1, 5)`. With `"branches"`, `p \mp q` gives the values `p + q` and `p - q`, so the upper signs of `±` and `∓` in one formula go together. **Default:** `"measurement"`. |
+| `plusMinus` | How `p \pm q` and `p \mp q` are read (also `±`, `\plusmn`, `∓`). `"measurement"` reads `3 \pm 0.1` as `["Measurement", 3, 0.1]`, a value with an uncertainty. `"branches"` reads `p \pm q` as `["PlusMinus", p, q]`, the two values `p - q` and `p + q`: `3 \pm 2` evaluates to the list `[1, 5]`, and `x=\frac{-b\pm\sqrt{b^2-4c}}{2}` with `b = -6` and `c = 5` evaluates to the two equations `[x == 1, x == 5]`. An element-wise operation (arithmetic, a function such as `\cos`) maps over the two values, as over any list: `2 \cdot \pm 3 + 1` is `[-5, 7]`. A comparison maps only against a single value, and an aggregate such as `\max` reads the two values as one collection. With `"branches"`, `p \mp q` gives the values `p + q` and `p - q`, so the upper signs of `±` and `∓` in one formula go together. **Default:** `"measurement"`. |
 
 ```js
 ce.parse('x + 0.5', { parseNumbers: "rational" }).print();
@@ -1127,7 +1127,7 @@ sections below.
 | :--- | :--- |
 | `digits` | How many digits to display, and how they are counted. Use `"auto"` (round to the evaluation precision), `"max"` (all available digits), `{ significant: n }` (round to `n` significant figures), or `{ fractional: n }` (`n` digits after the decimal point). Default is `"auto"`. See [Significant Figures and Decimal Places](#significant-figures-and-decimal-places) below. |
 | `notation` | The notation to use for numbers. Use `"auto"`, `"scientific"`, `"engineering"`, or `"adaptiveScientific"`. The `"adaptiveScientific"` mode uses scientific notation but avoids exponents within the range specified by `avoidExponentsInRange`. Default is `"auto"`. |
-| `avoidExponentsInRange` | A tuple of two values representing a range of exponents. If the exponent for the number is within this range, a decimal notation is used. Otherwise, the number is displayed with an exponent. Default is `[-6, 20]`. |
+| `avoidExponentsInRange` | The inclusive exponent range for decimal notation. In `"auto"`, floats outside this range use scientific notation. Default is `[-7, 20]`. |
 | `digitGroupSeparator` | The LaTeX string used to separate groups of digits, for example thousands. Default is `"\,"`. To turn off group separators, set to `""`. If a string tuple is provided, the first string is used to group digits in the whole part and the second string to group digits in the fractional part. |
 | `digitGroupSize` | The number of digits in a group. If set to `"lakh"` the digits are in groups of 2, except for the last group which has 3 digits. If a tuple is provided, the first element is used for the whole part and the second element for the fractional part. Default is `3`. |
 | `exponentProduct` | A LaTeX string inserted before an exponent, if necessary. Default is `"\cdot"`. |
@@ -1138,37 +1138,37 @@ sections below.
 
 #### Notation Modes Comparison
 
-The following table shows how different numbers are serialized with each notation mode (using default `avoidExponentsInRange` of `[-6, 20]`):
+The following table shows how different numbers are serialized with each notation mode (using default `avoidExponentsInRange` of `[-7, 20]`):
 
 | Value | `"auto"` | `"scientific"` | `"engineering"` | `"adaptiveScientific"` |
 | :---- | :------- | :------------- | :-------------- | :--------------------- |
-| 0.000001234 | $0.000\,001\,234$ | $1.234 \cdot 10^{-6}$ | $1.234 \cdot 10^{-6}$ | $0.000\,001\,234$ |
-| 0.0000001234 | $1.234 \cdot 10^{-7}$ | $1.234 \cdot 10^{-7}$ | $123.4 \cdot 10^{-9}$ | $1.234 \cdot 10^{-7}$ |
-| 3.14159 | $3.141\,59$ | $3.141\,59 \cdot 10^{0}$ | $3.141\,59 \cdot 10^{0}$ | $3.141\,59$ |
-| 1234.5 | $1\,234.5$ | $1.234\,5 \cdot 10^{3}$ | $1.234\,5 \cdot 10^{3}$ | $1\,234.5$ |
-| 12345678 | $12\,345\,678$ | $1.234\,567\,8 \cdot 10^{7}$ | $12.345\,678 \cdot 10^{6}$ | $12\,345\,678$ |
-| 1e21 | $1 \cdot 10^{21}$ | $1 \cdot 10^{21}$ | $1 \cdot 10^{21}$ | $1 \cdot 10^{21}$ |
+| 0.000001234 | $0.000\,001\,234$ | $1.234 \cdot 10^{-6}$ | $0.000\,001\,234$ | $0.000\,001\,234$ |
+| 0.0000001234 | $0.000\,000\,123\,4$ | $1.234 \cdot 10^{-7}$ | $123.4 \cdot 10^{-9}$ | $0.000\,000\,123\,4$ |
+| 3.14159 | $3.141\,59$ | $3.141\,59$ | $3.141\,59$ | $3.141\,59$ |
+| 1234.5 | $1\,234.5$ | $1.234\,5 \cdot 10^{3}$ | $1\,234.5$ | $1\,234.5$ |
+| 12345678 | $12\,345\,678$ | $1.234\,567\,8 \cdot 10^{7}$ | $12\,345\,678$ | $12\,345\,678$ |
+| 1e21 | $1.0 \cdot 10^{21}$ | $1.0 \cdot 10^{21}$ | $1.0 \cdot 10^{21}$ | $1.0 \cdot 10^{21}$ |
 
-- **`"auto"`**: Uses decimal notation within `avoidExponentsInRange`, otherwise scientific notation. The decision is based on the number's natural string representation.
+- **`"auto"`**: Uses decimal notation within `avoidExponentsInRange`, otherwise scientific notation. Plain exact integers keep all their digits.
 - **`"scientific"`**: Always uses scientific notation with one digit before the decimal point. Ignores `avoidExponentsInRange`.
 - **`"engineering"`**: Uses scientific notation with exponents that are multiples of 3.
 - **`"adaptiveScientific"`**: Normalizes to scientific notation first, then falls back to decimal if the exponent is within `avoidExponentsInRange`.
 
 #### Difference between `"auto"` and `"adaptiveScientific"`
 
-With the default `avoidExponentsInRange` of `[-6, 20]`, `"auto"` and `"adaptiveScientific"` produce similar results. The difference becomes apparent with a custom range.
+With the default `avoidExponentsInRange` of `[-7, 20]`, `"auto"` and `"adaptiveScientific"` produce similar results. The difference becomes apparent with a custom range.
 
 With `avoidExponentsInRange: [-2, 2]`:
 
 | Value | `"auto"` | `"adaptiveScientific"` |
 | :---- | :------- | :--------------------- |
 | 0.05 | $0.05$ | $0.05$ |
-| 0.005 | $0.005$ | $5 \cdot 10^{-3}$ |
+| 0.005 | $5.0 \cdot 10^{-3}$ | $5.0 \cdot 10^{-3}$ |
 | 50 | $50$ | $50$ |
 | 5000 | $5\,000$ | $5 \cdot 10^{3}$ |
-| 1234.5 | $1\,234.5$ | $1.234\,5 \cdot 10^{3}$ |
+| 1234.5 | $1.234\,5 \cdot 10^{3}$ | $1.234\,5 \cdot 10^{3}$ |
 
-The key difference: `"adaptiveScientific"` always computes the scientific notation exponent first, then decides whether to display it. `"auto"` bases its decision on how JavaScript naturally represents the number, which may not have an exponent for moderately-sized values.
+Both modes apply the range to floats. Only `"adaptiveScientific"` converts a plain exact integer outside the range to scientific notation.
 
 ```live
 console.log(ce.parse("\\pi").N().toLatex({
@@ -1268,14 +1268,14 @@ must be surrounded by curly brackets.
 | :--- | :--- |
 | `positiveInfinity` | The LaTeX string used to represent positive infinity. Default is `"\infty"` $ \infty $. |
 | `negativeInfinity` | The LaTeX string used to represent negative infinity. Default is `"-\infty"` $ -\infty $. |
-| `imaginaryUnit` | The LaTeX string used to represent the imaginary unit symbol, in complex numbers too. Default is `"\imaginaryI"` $ \imaginaryI $. The parser reads `\imaginaryI` and `\imaginaryJ` as the imaginary unit with every parse option, so LaTeX written with `"\imaginaryJ"` reads back when the parse option is `"j"`. |
+| `imaginaryUnit` | The default spelling is `\imaginaryI`. Set `ce.latexOptions = { imaginaryUnit: "j" }` to use `j` as the imaginary unit and free `i` for a variable. A declaration, parameter or index can shadow the letter. The engine writes `\imaginaryJ`. Both `\imaginaryI` and `\imaginaryJ` always denote the unit. The option on a single parse affects only that parse. |
 | `bareLogBase` | The base of a `\log` with no subscript in the LaTeX that is written, the counterpart of the parse option. With `"e"`, `["Log", "x"]` is written `\log_{10}(x)`; `["Ln", "x"]` is written `\ln(x)` with either value. **Default:** `10` |
 | `exponentialE` | The LaTeX string used to represent `ExponentialE` and the base of `Exp`. With `exponentialE: "e"`, `["Exp", "x"]` is written `e^{x}`. The round trip holds after canonicalization: a non-canonical parse reads `\exponentialE^{x+1}` as `["Power", "ExponentialE", ...]`, and `\exp(x+1)` as `["Exp", ...]`. Default is `"\exponentialE"` $ \exponentialE $ |
 | `notANumber` | The LaTeX string to represent the number NaN. Default value is `"\operatorname{NaN}"` $ \operatorname{NaN} $. |
 | `prettify` | If `true`, the output will be formatted to be more human-readable. Default is `false`. |
 | `invisibleMultiply` | A LaTeX string to use as an invisible multiply operator between expressions. Use `"\cdot"` to use a $ \cdot $. Default is `""`. |
 | `invisiblePlus` | A LaTeX string to use as an invisible plus operator between expressions, for example with mixed numbers. Leave it empty to join the main number and the fraction. Use `"+"` to insert an explicit $ + $ operator between them. Default is `""`. |
-| `multiply` | A LaTeX string to use as a multiply operator between expressions. Use `"\cdot"` to use a $ \cdot $. Default is `"\times"` $ \times $. |
+| `multiply` | The explicit multiplication sign. The default is `"\times"`. An empty string still produces `\times` where juxtaposition would change the meaning, such as between two numbers. Use `invisibleMultiply` for products such as `2x`. |
 | `missingSymbol` | A LaTeX string to use when a symbol is missing. Default is `"\placeholder{}"` $ \placeholder{} $. |
 | `dmsFormat` | When `true`, serialize angle quantities in degrees-minutes-seconds format (e.g., `9°30'`). When `false` (default), use decimal degrees. |
 | `angleNormalization` | Normalize angles during serialization. `"none"` (default): no normalization. `"0...360"`: normalize to $[0, 360)$. `"-180...180"`: normalize to $[-180, 180]$. |
@@ -1373,6 +1373,8 @@ console.log(parse("(a+b)", {form: 'raw'}).toLatex({
 | `"none"`      | `x a+b`             | $$ x a+b$$            |
 
 #### Root
+
+A minus sign does not increase the nesting level used to choose a root style.
 
 **To customize how roots are serialized**, use the `rootStyle` style option
 handler.

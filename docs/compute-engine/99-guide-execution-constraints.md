@@ -126,6 +126,14 @@ engine versions: tune the budget by measuring, and keep a `withTimeLimit` span
 outside it. A spent budget throws a `CancellationError` with
 `cause: "step-budget"` and the span's `label` as its `attribution`.
 
+Each term that a `Sum` or a `Product` evaluates one by one is at least one
+step, so a budget bounds the number of such terms, and with it the memory of
+an exact sum whose terms do not combine. A sum of a list of machine numbers
+that is added as a whole counts fewer steps. A term whose cost grows with the
+running value counts more steps: the running value of
+`\prod_{k=1}^{10000} (1+\frac{1}{k^2})` is an exact fraction of thousands of
+digits, and a budget of 20,000 steps stops it.
+
 ### Derivative budgets
 
 The search for the closed form of a derivative takes time in proportion to

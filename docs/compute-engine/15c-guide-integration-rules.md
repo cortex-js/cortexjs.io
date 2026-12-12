@@ -6,8 +6,8 @@ slug: /compute-engine/guides/integration-rules/
 The **Integration Rules** library is an optional add-on that extends the
 Compute Engine's symbolic integration with a large rule set ported from
 [Rubi](https://rulebasedintegration.org/), the Rule-Based Integration project.
-It currently covers **Chapter 1 — algebraic functions** (rational functions,
-radicals, and binomial forms $(a + b x^n)^p$), some 2,600 rules.
+The bundle includes 6,579 rules for algebraic, exponential, logarithmic,
+trigonometric, hyperbolic and selected special functions.
 
 It is an opt-in module: if you don't import it, it adds **zero bytes** to your
 bundle and the engine's integration behavior is unchanged.
@@ -40,10 +40,17 @@ ce.parse("\\int \\frac{\\sqrt{1+x}}{x}\\,dx").evaluate().latex;
 // ➔ "2\sqrt{x+1}-2\operatorname{artanh}(\sqrt{x+1})"
 ```
 
-The current corpus is Rubi's **Chapter 1** (algebraic functions): polynomial
-and rational integrands, integrands involving $\sqrt{a+bx}$ and other
-radicals, and binomial/trinomial powers. Transcendental and special-function
-chapters are not yet ported.
+The bundle includes Chapters 1–3 and 5–7, the sine, tangent and secant
+sections of Chapter 4, and selected error function and polylogarithm rules
+from Chapter 8. The integrator also reduces some polynomial multiples of
+trigonometric and hyperbolic ratios with a common linear argument.
+
+The quotients `Erf(b x)/x` and `Erfi(b x)/x` give antiderivatives in terms of
+`HypergeometricPFQ(upper, lower, z)`. The parameters are two lists. Numeric
+evaluation uses the real series with positive lower parameters. When the
+upper list has one more element than the lower list, the nonterminating
+series requires `|z| < 1`. Unsupported and slowly converging cases can stay
+symbolic.
 
 ## How It Works
 
@@ -111,6 +118,42 @@ ce.parse("\\int_1^2 (1-x)^{1/3}\\sqrt{x}\\,dx").evaluate().N().toString();
 ```
 
 The value of this integral with the real root is $-0.9365$.
+
+## Simplifying antiderivatives with Fungrim
+
+Pass `simplifyAntiderivative` as the `postprocess` option to reduce
+special values and guarded compositions in each closed Rubi primitive.
+This leaves the engine’s general simplification rules unchanged.
+
+```js
+import { ComputeEngine } from "@cortex-js/compute-engine";
+import { loadIntegrationRules } from "@cortex-js/compute-engine/integration-rules";
+import { simplifyAntiderivative } from "@cortex-js/compute-engine/identities";
+
+const ce = new ComputeEngine();
+loadIntegrationRules(ce, { postprocess: simplifyAntiderivative });
+
+const integral = ce.expr(["Integrate", ["Gamma", ["Rational", 1, 2]], "x"]);
+console.log(integral.evaluate().toString()); // x * sqrt(pi)
+
+const f = ["Divide", ["Ln", ["Subtract", 1, "x"]], "x"];
+const primitive = ce.expr(["Integrate", f, "x"]).evaluate();
+const value = simplifyAntiderivative(primitive.subs({ x: ce.I }));
+```
+
+The second primitive is −PolyLog(2, x). Substituting the imaginary unit
+makes [Fungrim entry 208da7](https://fungrim.org/entry/208da7/) applicable.
+Calling the helper on that value gives π²/48 − i G, where G is Catalan’s
+constant. Later substitutions do not invoke the callback automatically.
+
+The callback runs after Rubi closes an integral, before the engine applies
+any bounds. The built-in fallback skips this step. Calling
+`loadIntegrationRules(ce)` again without the option removes the callback.
+A custom callback must return an equivalent expression from the same
+engine and preserve the original domain and branch.
+
+The substitution evaluates the chosen primitive at one point. A definite
+integral also requires checking the path, singularities and branches.
 
 ## Step-by-Step Explanations
 

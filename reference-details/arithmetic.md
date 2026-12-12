@@ -484,7 +484,7 @@ A fraction written in the call is not reduced first. With `gcd`, this tells
 whether a fraction is in lowest terms:
 
 ```epsil
-[gcd(numeratorDenominator(4/5)), gcd(numeratorDenominator(8/10))]
+[gcd(...numeratorDenominator(4/5)), gcd(...numeratorDenominator(8/10))]
 // ➔ [1,2]
 ```
 

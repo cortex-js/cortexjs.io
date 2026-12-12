@@ -124,6 +124,21 @@ expr.replace(ce.rules(ce.simplificationRules), { recursive: true });
 // ➔ Gamma(1/4)² / (4 · sqrt(2π))
 ```
 
+## Simplifying a primitive
+
+The identities module exports `simplifyAntiderivative(expression)` for
+[use with Rubi](/compute-engine/guides/integration-rules/#simplifying-antiderivatives-with-fungrim)
+or directly on a substituted value. It uses a fixed selection of Fungrim
+rules independently of `loadIdentities()`. For example, the helper reduces
+√(t²) to |t| for real t and leaves √(z²) intact for general complex z.
+
+The helper makes up to three passes and tries at most 64 rules in total.
+It skips inputs larger than 128 expression nodes. It prefers lower cost
+expressions, counting special functions such as the dilogarithm more
+heavily than arithmetic. It leaves a composition alone when it cannot
+establish the required branch conditions. These limits apply to the
+helper itself. Ordinary evaluation and simplification have their own rules.
+
 ## Selective Loading and the Load Report
 
 `loadIdentities()` accepts options to load a subset, and returns a report:
@@ -149,6 +164,36 @@ loadIdentities(ce, {
     console.log(`${ruleId} did not fire: condition undecided`),
 });
 ```
+
+## Finite sums, products, integrals, limits and bounds
+
+Select `representation` for closed forms and `inequality` for bounds.
+These classes are opt-in. Include `identity` and `specific-value` in
+`classes` as well to load the usual rules in the same call.
+
+```js
+const ce = new ComputeEngine();
+ce.declare("n", "integer");
+ce.assume(["GreaterEqual", "n", 0]);
+ce.declare("x", "real");
+loadIdentities(ce, { classes: ["representation", "inequality"] });
+
+const sum = ce.expr(["Sum", ["Fibonacci", "j"], ["Limits", "j", 0, "n"]]);
+console.log(sum.simplify().toString()); // Fibonacci(n + 2) - 1
+const bound = ce.expr(["LessEqual", ["Abs", ["Sin", "x"]], 1]);
+console.log(bound.simplify().isSame(ce.True)); // true
+```
+
+The first set covers Fibonacci and Stirling sums, the finite sine product,
+definite integrals of the unnormalized sinc function and the limit of
+successive Fibonacci number ratios. The second recognizes selected bounds
+on sine, sinc, logarithms, digamma and binomial coefficients. It simplifies
+the matching comparison to true when its conditions hold. It does not
+install new assumptions or search for chains of inequalities.
+
+A rule with alternative conditions needs one proven alternative. A negated
+condition needs proof that the condition is false. An undecided condition
+cannot establish its negation.
 
 ## Solve Templates
 

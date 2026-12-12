@@ -415,6 +415,31 @@ ce.declare("double", { evaluate: (args) => args[0].mul(2) }, { extend: true });
 ce.declare("double", { evaluate: ([x]) => x.mul(2) }, { extend: true });
 ```
 
+**`Solve`, `NSolve`, `Integrate`, `Limit`, `Series`, `Expand`, `Factor`,
+`Together` and the polynomial operators read the value of a call of your
+function.** These operators work on an expression as it is written. Before
+they start, they evaluate a call of a function declared with a JavaScript
+`evaluate` handler, when the call has no symbol in its arguments, so they see
+the expression that the call stands for:
+
+```js
+const cell = ce.parse("3x^2 - 2x - 4");
+ce.declare("Out", { signature: "(integer) -> any", evaluate: () => cell });
+
+ce.box(["Solve", ["Out", 2], "x"]).evaluate().toString();
+// ➔ [1/3 + sqrt(13)/3,1/3 - sqrt(13)/3]
+ce.box(["Integrate", ["Out", 2], "x"]).evaluate().toString();
+// ➔ x^3 - x^2 - 4x
+ce.box(["Expand", ["Multiply", "x", ["Out", 2]]]).evaluate().toString();
+// ➔ 3x^3 - 2x^2 - 4x
+ce.box(["PolynomialDegree", ["Out", 2], "x"]).evaluate().toString();
+// ➔ 2
+```
+
+A call with a symbol in its arguments stays as it is: `Out(n)`, also when `n`
+has a value. So does a call of a function that is not pure (`pure: false`, or declared with an
+effect), and a call whose handler returns `undefined`, `NaN` or an error.
+
 **A handler must not evaluate the expression that contains its call**, for
 example an expression that your code keeps in a variable. The engine does not
 detect this, and the result is not specified. With `evaluateAsync()`, the
@@ -1451,14 +1476,14 @@ rule, when:
   `resultType` that the library left out, or another `admittedAs`. Such a field would change the arithmetic of every value and
   every symbol of the library type.
 
-After a kind is declared, its type can be declared again only as a nominal
-type defined as exactly `value`, with no type parameters and with
-`{ mint: false }` (a `DeclareType` statement that runs again); any other
-declaration of that type name is refused.
+After a kind is declared, its type cannot be declared again in the same
+scope. A nested scope may declare the name again: that type is a new type,
+and the values of the kind keep the kind type.
 
 #### Scopes
 
-The kind types are engine-wide, as all types are. The hooks belong to the
+A kind type belongs to the scope in which it is declared, as all types do.
+The hooks belong to the
 operator definition: a head declared with a kind in a nested scope keeps
 its hooks for its values after the scope is popped, and a head of the same
 name declared in another scope with other hooks does not change the values
@@ -1788,6 +1813,14 @@ The callbacks are trusted like any host handler: the engine checks that every
 required function is given and that no unknown one is, but it cannot check
 the callbacks against the signatures. A second implementation of the same
 protocol for the same type throws (`protocol-implementation-duplicate`).
+
+A type and a protocol belong to the scope in which they are declared, and
+each host call is a program of its own. A conformance is declared by the
+program that declares the type or the protocol, or for a type and a protocol
+declared at the root: in a scope from `ce.pushScope()`, a
+`ce.declareProtocolImplementation()` for a type and a protocol that other
+calls declared in that scope throws (`protocol-conformance-not-owned`).
+Declare them at the root, or in one Epsil program with `executeEpsil()`.
 
 `ce.conformsTo(type, protocol)` answers whether a type conforms, without
 calling anything. A conformance declared for a type holds for its subtypes:
@@ -2661,9 +2694,12 @@ ce.parse('K_0 := 0').evaluate();  // Sequence finalized here
 ce.parse('K_{5}').evaluate();  // → 5
 ```
 
-**How it works:** The system detects sequence definitions by checking if the
-right-hand side contains self-references (like `L_{n-1}` when defining `L_n`).
-Assignments without self-references are treated as function definitions instead:
+**How it works:** While `F` is not a sequence, `F_0 := 0` defines the name
+`F_0`, and a recurrence makes the names `F_0`, `F_1`, … of its scope its base
+cases. The system detects a recurrence by checking if the right-hand side
+contains self-references (like `L_{n-1}` when defining `L_n`). An assignment
+whose subscript is a symbol that the right-hand side uses, with no
+self-reference, defines a function instead:
 
 ```js
 // This defines a function f(x) = x², not a sequence
@@ -2671,19 +2707,22 @@ ce.parse('f_x := x^2').evaluate();
 ce.parse('f_{3}').evaluate();  // → 9
 ```
 
+Any other subscripted target is a name: `x_1 := 5` defines `x_1`, and
+`m_e := 9.11 \times 10^{-31}` defines `m_e` and leaves `m` unchanged.
+
 ### Sequence Status and Introspection
 
 You can query the status of sequence definitions and inspect defined sequences:
 
 ```js
 // Check if a sequence is fully defined
-ce.parse('F_0 := 0').evaluate();
-ce.getSequenceStatus('F');
-// → { status: 'pending', hasBase: true, hasRecurrence: false, baseIndices: [0] }
-
 ce.parse('F_n := F_{n-1} + F_{n-2}').evaluate();
 ce.getSequenceStatus('F');
-// → { status: 'complete', hasBase: true, hasRecurrence: true, baseIndices: [0] }
+// → { status: 'pending', hasBase: false, hasRecurrence: true, baseIndices: [], variable: 'n' }
+
+ce.parse('F_0 := 0').evaluate();
+ce.getSequenceStatus('F');
+// → { status: 'complete', hasBase: true, hasRecurrence: true, baseIndices: [0], variable: 'n' }
 
 // For non-sequences:
 ce.getSequenceStatus('x');
@@ -3063,13 +3102,13 @@ console.log(ce.box(['f', ['Add', 'a', 1]]).evaluate().toString());
 **A `lazy` operator of the host reads the held arguments.** When the body of
 a hold function passes one of its parameters to an operator declared with
 `lazy: true`, the handler receives the parameter's symbol. It reads the held
-argument with `operand.canonical.value`. A rest parameter holds a `Tuple` of
+argument with `operand.canonical.value`. A rest parameter holds a `List` of
 the arguments as written: with the Epsil function
 `hold function plot(...args) { Draw(args) }`, the call
-`plot(histogram(rolls, 1), 5)` gives `Draw` the tuple
-`["Tuple", ["Histogram", "rolls", 1], 5]`. Each item evaluates with the
+`plot(histogram(rolls, 1), 5)` gives `Draw` the list
+`["List", ["Histogram", "rolls", 1], 5]`. Each item evaluates with the
 caller's names; a local of a calling function is replaced by its value. An
-operator that is not `lazy` receives the evaluated tuple instead, with the
+operator that is not `lazy` receives the evaluated list instead, with the
 counts of the histogram. The `lazy` flag of `OperatorDefinition` in the API
 reference states this contract.
 

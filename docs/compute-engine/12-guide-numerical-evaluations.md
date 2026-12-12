@@ -279,6 +279,21 @@ console.log(ce.parse('\\pi').N().json);
 
 The default precision is 21.
 
+For probabilities very close to one, pass the arithmetic to the engine.
+JavaScript rounds `1 - 1e-18` to `1` before the engine can read the difference.
+With an exact probability, `Quantile` can use the upper tail even when the
+probability rounds to one in machine arithmetic.
+
+```js example
+const probability = ['Subtract', 1, ['Power', 10, -18]];
+ce.box(['Quantile', ['BinomialDistribution', 100, ['Rational', 1, 2]], probability]).N().re; // ➔ 91
+ce.box(['Quantile', ['GeometricDistribution', ['Rational', 1, 2]], probability]).N().re; // ➔ 59
+```
+
+For quadratic polynomials with real roots of very different magnitudes,
+`PolynomialRoot` computes the smaller magnitude using a form of the
+quadratic formula that avoids subtracting two nearly equal numbers.
+
 **To set the precision to the default value**, use `ce.precision = "auto"`.
 
 **To request a specific precision for a single evaluation**, use the `N`
@@ -543,8 +558,9 @@ within the tolerance).
 By default, the tolerance is $ 10^{-10} $.
 
 The `Chop` function replaces a number of a small magnitude with 0 (the float
-`0.0` for a float operand: `Chop(1e-12)` is `0.0`). A second operand gives
-another tolerance for one call: `Chop(x, 0.01)`.
+`0.0` for a float operand: `Chop(1e-12)` is `0.0`). An optional second operand sets one nonnegative real
+tolerance for the entire input. For example,
+`Chop([0.008, 0.006, 0.004], 0.006)` gives `[0.008, 0, 0]`.
 
 **The comparisons do not use the tolerance.** `=`, `\ne`, `<`, `\le`, `>`,
 `\ge` and the methods `isEqual()`, `isLess()` and the others compare two

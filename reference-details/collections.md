@@ -696,7 +696,7 @@ Circle(2).area
 // ➔ error: `area` is not a field at `Circle(2)`
 type Circle = tuple<radius: number>
 first(Circle(2))
-// ➔ error: Expected `indexed_collection`, got `Circle`
+// ➔ error: Expected `indexed_collection | tuple`, got `Circle`
 ```
 
 On an operand whose type is unknown, `Field` stays symbolic:
@@ -1004,13 +1004,13 @@ See [`takeWhile`](#takewhile) for the leading elements.
 ## Reverse
 
 A list keeps its type, its shape included: a `vector<3>` reversed is a
-`vector<3>`. A string gives a string. Any other indexed collection, such as a
-tuple or a range, gives a `list` of the same elements: a reversed tuple would
-have its element types in the wrong order, and a reversed range is
-descending, which the `range` type excludes.
+`vector<3>`. A string gives a string. A range gives a `list` of the same
+elements: a reversed range is descending, which the `range` type excludes. A
+tuple is not a collection and is refused: convert it with
+[`listFrom`](#listfrom) first.
 
 ```epsil
-[reverse("abc"), reverse((1, "a", 2)), reverse(1..4)]
+[reverse("abc"), reverse(listFrom((1, "a", 2))), reverse(1..4)]
 // ➔ ["cba",[2,"a",1],[4,3,2,1]]
 type(reverse([1, 2, 3]))
 // ➔ TypeFrom("vector<integer^3>")
@@ -1404,7 +1404,7 @@ isEmpty(x)
 
 ## Contains
 
-Over a list or a tuple, the comparison is structural identity, as for
+Over a list, the comparison is structural identity, as for
 [`isSame`](/reference/relop/#issame). To test a predicate instead of one
 value, use [`any`](#any).
 
@@ -1868,12 +1868,12 @@ all([a, b], x => x > 0)
 
 ## Filter
 
-An indexed collection (a list, a tuple or a range) gives a `list` of the
+An indexed collection (a list or a range) gives a `list` of the
 elements that are kept, never the shape or the length of the source, since
 filtering changes the length. A set gives a set.
 
 ```epsil
-[filter((5, 2, 10), _ < 10), filter(1..6, isPrime)]
+[filter([5, 2, 10], _ < 10), filter(1..6, isPrime)]
 // ➔ [[5,2],[2,3,5]]
 filter(set(5, 2, 10, 18), _ < 10)
 // ➔ Set(2, 5)

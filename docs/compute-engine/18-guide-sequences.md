@@ -94,7 +94,7 @@ ce.parse('H_{5}').evaluate();
 Sequences can also be defined naturally using LaTeX assignment syntax:
 
 ```javascript
-// Define base cases
+// Define the first terms
 ce.parse('F_0 := 0').evaluate();
 ce.parse('F_1 := 1').evaluate();
 
@@ -106,8 +106,14 @@ ce.parse('F_{10}').evaluate();
 // ➔ 55
 ```
 
+While `F` is not a sequence, `F_0 := 0` defines the name `F_0`, as
+`x_1 := 5` defines `x_1`: the assignment gives `0`, and `F_0 + F_1` gives `1`.
+The recurrence then makes the names `F_0`, `F_1`, … of its scope its base
+cases.
+
 Base cases and the recurrence can be defined in any order. The sequence becomes
-usable once all necessary components are present.
+usable once all necessary components are present. After the recurrence, a term
+such as `L_0 := 1` is a base case of the sequence.
 
 ```javascript
 // Define recurrence first
@@ -120,6 +126,41 @@ ce.parse('L_0 := 1').evaluate();
 ce.parse('L_{5}').evaluate();
 // ➔ 11
 ```
+
+What a subscripted target `b_s := v` defines depends on the base `b` in the
+scope of the assignment:
+
+- `b` is a sequence of the scope, or has a recurrence that waits for its base
+  cases there: `b_0 := v` is a base case.
+- `b` is a function of the scope that has a definition (`f(x) := x^2`; a
+  declaration such as `ce.declare('f', { signature: '(number) -> number' })`
+  is not one, so `f_3` is then a name): `f_3` reads `f(3)`, also in `\sum_{n=1}^{3} f_n`, and `f_3 := 7` is the
+  error `assignment-to-function-value`. `f_n := 3n` defines `f` again. A
+  parameter or an index spelled `f_0` is the name `f_0`, not `f(0)`:
+  `g(a, f_0) := a - f_0`, then `g(5, 2)` gives `3`.
+- `b` is a list of the scope: the error `assignment-to-list-element`. Write
+  `b[2] := v` to change an element.
+- Otherwise, when the subscript is a symbol that the value uses, the
+  assignment defines a function (`f_n := 2n + 1`, then `f_3` gives `7`) or a
+  sequence (`F_n := F_{n-1} + F_{n-2}`). In every other case, `b_s` is a name:
+  `x_1 := 5`, then `x_1 + 1` gives `6`. A base of an enclosing scope or of the
+  library does not count, and a name `b_s` that is already declared or
+  assigned keeps its meaning.
+
+The left side of a recurrence can have a shifted index `n + k` or `n - k`,
+with `k` an integer. The definition is then read for the index `n`, with
+`n - k` for `n` in the value: `x_{n+1} := 2 x_n` is `x_n := 2 x_{n-1}`.
+
+```javascript
+ce.parse('x_0 := 1').evaluate();
+ce.parse('x_{n+1} := 2 x_n').evaluate();
+ce.parse('x_{5}').evaluate();
+// ➔ 32
+```
+
+A shifted index that the value does not use, as in `g_{n+1} := 5`, is the
+error `invalid-sequence-subscript`. After the definitions above, any other
+expression of the index on the left, such as `x_{2n} := 3`, is the same error.
 
 ## Using Sequences
 
@@ -316,13 +357,14 @@ Exact matches take priority over patterns.
 Use `getSequenceStatus()` to check if a sequence definition is complete:
 
 ```javascript
-ce.parse('F_0 := 0').evaluate();
-ce.getSequenceStatus('F');
-// ➔ { status: 'pending', hasBase: true, hasRecurrence: false, baseIndices: [0] }
-
 ce.parse('F_n := F_{n-1} + F_{n-2}').evaluate();
 ce.getSequenceStatus('F');
-// ➔ { status: 'complete', hasBase: true, hasRecurrence: true, baseIndices: [0] }
+// ➔ { status: 'pending', hasBase: false, hasRecurrence: true, baseIndices: [], variable: 'n' }
+
+ce.parse('F_0 := 0').evaluate();
+ce.parse('F_1 := 1').evaluate();
+ce.getSequenceStatus('F');
+// ➔ { status: 'complete', hasBase: true, hasRecurrence: true, baseIndices: [0, 1], variable: 'n' }
 
 ce.getSequenceStatus('x');
 // ➔ { status: 'not-a-sequence', hasBase: false, hasRecurrence: false }

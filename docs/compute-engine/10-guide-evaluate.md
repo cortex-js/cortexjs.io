@@ -55,6 +55,13 @@ The `expr.N()` method is a shorthand for `expr.evaluate({numericApproximation: t
 :::
 
 
+The MathJSON operator `N` accepts a real precision or a pair of precision
+and accuracy goals. It truncates precision to a whole number of significant
+digits and rounds accuracy up to a whole number of decimal places. For
+example, `ce.box(['N', 'Pi', 4.5]).evaluate().json` gives `3.142`.
+In a pair, use positive infinity for either goal to request only the other.
+If the precision is still symbolic, the call stays unevaluated.
+
 ### Compilation
 
 An expression can be evaluated by compiling it to JavaScript using the `compile()` function.
@@ -472,6 +479,64 @@ ce.parse('\\int_0^1\\int_0^1 G y').evaluate().print();
 // ➔ 1/2 - 1/2 * cos(1)
 ```
 
+`D`, `Integrate`, `Limit`, `Solve` and `NSolve` read the body of a function
+that the formula calls in the same way: a symbol of the body with the name of
+the variable, or of the unknown, is that variable. The `solve()` method of an
+expression does the same. The engine also follows free symbols in the body
+through stored formulas that refer to the variable. `Sum`, `Product` and the other operators that
+iterate over an index do not: their index is not a symbol of the body.
+
+```js
+ce.parse('\\operatorname{g}(a) \\coloneq a x^2').evaluate();
+
+ce.parse('\\frac{d}{dx} \\operatorname{g}(2)').evaluate().print();
+// ➔ 4x
+
+ce.parse('\\int_0^1 \\operatorname{g}(2) \\,dx').evaluate().print();
+// ➔ 2/3
+
+ce.parse('\\lim_{x \\to 3} \\operatorname{g}(2)').evaluate().print();
+// ➔ 18
+
+ce.box(['Solve', ['Equal', ['g', 2], 8], 'x']).evaluate().print();
+// ➔ [2,-2]
+
+ce.parse('\\sum_{x=1}^{3} \\operatorname{g}(2)').evaluate().print();
+// ➔ 6x^2
+```
+
+`DSolve` keeps its independent variable symbolic even when the variable has
+an assigned value. That assignment still applies after the solver returns.
+If a host function returns an error while `Solve` reduces a coefficient,
+the `Solve` call stays unevaluated and the `solve()` method returns `null`.
+An empty list would claim that there are no solutions.
+
+A derivative can also stay unevaluated if a protocol method may read the
+variable or if replacing a parameter would change which variable an inner
+derivative uses. A limit follows a function named by a local alias when
+checking whether the expression depends on the limit variable.
+
+These operators read the body by replacing the call with it. When a call
+cannot be replaced (a function whose body has several statements, a recursive
+function, a function passed as an argument) and its body reads the variable,
+`Integrate`, `Limit` and `Solve` stay unevaluated: they do not treat the call
+as a constant. Put the call in `Simplify` to use its value:
+
+```js
+import { executeEpsil } from '@cortex-js/compute-engine/epsil';
+
+const program = `function h(a) {
+  let b = a + 1
+  b * x - 2
+}
+`;
+executeEpsil(ce, program + 'integrate(h(1), x, 0, 1)').value.print();
+// ➔ int_(0)^(1)(h(1) dx)
+
+executeEpsil(ce, program + 'integrate(simplify(h(1)), x, 0, 1)').value.print();
+// ➔ -1
+```
+
 To use an assumption instead of a value (which *does* inform simplification and
 solving), use `ce.assume()` rather than `ce.assign()`.
 
@@ -728,8 +793,24 @@ e.evaluate().print();
 // ➔ 40     (the view reads the current value)
 ```
 
-`ce.bindImport()` throws when `scope` has no binding of the name of its own,
-and when `target` already declares `name` (a view can be bound again).
+A name binds every meaning that `scope` gives it: the definition, and the
+type or the protocol of that name that `scope` declares. A type comes with
+its constructor, and a value that the constructor makes has the type that
+`target` reads under the name, one type, also when the view has another
+name:
+
+```js
+const shapes = ce.createScope({});
+ce.pushScope(shapes);
+ce.declareType('Point', 'tuple<x: real, y: real>');
+ce.popScope();
+
+ce.bindImport('P', { scope: shapes, name: 'Point' }, sheet);
+```
+
+`ce.bindImport()` throws when `scope` has no binding of the name of its own
+(a definition, a type or a protocol), and when `target` already declares
+`name` (a view can be bound again).
 
 **To remove a view** use `ce.unbindImport(name, target)`. The definition of
 the owner is unchanged. It returns `false` when `target` holds no view of
@@ -760,6 +841,32 @@ ce.box(['Program', ['Import', 'Nothing', 'w'], 1]).evaluate().print();
 // ➔ Error(ErrorCode("unresolved-import", "w"))
 ce.popScope();
 ```
+
+The item `All` (the Epsil `from "…" import all`) needs a string `source`.
+It asks for `{ specifier, name: "*", all: true }`, and the resolver returns
+`{ names }`, the names that the source exports. The import then asks for
+each of these names, as for a list of items, and binds each one under its
+own name. A resolver that returns anything else for that request gives the
+error `unsupported-import-all`.
+
+```ts
+ce.importResolver = (request) =>
+  request.all
+    ? { names: ['k', 'scale'] }
+    : ['k', 'scale'].includes(request.name)
+      ? { scope: settings }
+      : undefined;
+
+ce.pushScope(ce.createScope({}));
+ce.box(['Program', ['Import', "'settings'", 'All'], ['Add', ['scale', 3], 'k']])
+  .evaluate()
+  .print();
+// ➔ 40
+ce.popScope();
+```
+
+An Epsil program imports from `.epsil` files through
+`createEpsilModuleSession()` (Epsil entry point), which supplies the resolver.
 
 
 ## Evaluation Loop

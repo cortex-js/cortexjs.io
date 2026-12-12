@@ -560,6 +560,18 @@ a user function shadows the name of a library function, a qualified call of it
 is the call of the library function, and the library rules apply to it, also
 for a library function that holds or binds its arguments (`Sum`, `If`).
 
+A second operand, a string, names a file module of Epsil, by the identity
+that the host gave the module (`createEpsilModuleSession()`):
+`["Module", "x", "'/poly.epsil'"]` is the name `x` of the module
+`/poly.epsil`, and `["Apply", ["Module", "g", "'/poly.epsil'"], 3]` is a call
+of its function `g`. The Compute Engine writes these forms for a name of a
+module that the bare name would not reach where the MathJSON is read: after
+`export const p = x + 1` in `/poly.epsil`, the value of `p` in the program
+that imports it is `["Add", ["Module", "x", "'/poly.epsil'"], 1]`, so that
+the `x` of the program is not read in its place. Read on the engine that
+loaded the module, the form reads the module; on another engine, it is the
+error `["Error", "'module-not-loaded'", "'/poly.epsil'"]`.
+
 ---
 
 The following naming convention for wildcards, variables, constants and function

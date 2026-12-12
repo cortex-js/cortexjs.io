@@ -287,8 +287,14 @@ stored code. A name that holds draws over literals under a number as the seed,
 such as `a := WithRandomSeed(7, RandomChoice([0, 1), 3))`, compiles as its
 value, a constant list, also on `glsl` and `interval-js`; so does a sum,
 difference, product or quotient of numbers and such values, such as
-`2·WithRandomSeed(7, RandomChoice([0, 1), 3)) - 1`. A seeded value that reads another name
-or calls a user function declines. A `vars` entry that is not a read of the inputs object (for
+`2·WithRandomSeed(7, RandomChoice([0, 1), 3)) - 1`. On JavaScript, a comprehension can
+also read a list such as `D := WithRandomSeed(7, RandomChoice([0, 1), N))`
+where `N` is an input. The first read at each site draws the list, and
+later iterations reuse it while the count stays the same. The seed must be
+constant and the count must have no side effects for this optimization.
+An unseeded draw in a comprehension still declines.
+
+A `vars` entry that is not a read of the inputs object (for
 example `vars: { c: 'Math.PI' }`) is copied into the code as text, so the
 name it reads must exist where the code runs.
 
@@ -678,7 +684,10 @@ compile(ce.parse("\\sqrt{2} x")).code
 // ➔ "(1.4142135623730951 * _.x)"
 ```
 
-Numbers and booleans fold. A constant collection does not fold in 0.194.0:
+In JavaScript, a direct read of a single mapped position with a known length
+and a constant index in bounds can run just that callback, including a host
+call. This also works for integer and boolean results. An index known only at
+run time can still require the array. For example,
 with `k` declared `integer`, the code of
 `At(Map(y ↦ y^2, 1..6), k)` builds the list of squares on each call.
 
@@ -916,6 +925,11 @@ declared with a union of shapes declines (`outside-profile`): with
 `y: real | tuple<real, real>`, `f(y)` declines. Declare one shape, or compile
 one function for each shape.
 
+A list literal can also settle the shape inside a function. In
+`P(x, y) = f([x, y])`, if the arguments to `P` prove that both elements
+are numbers and `f` takes a `broadcastable<number>`, the compiler maps
+`f` over the list. This works even when `P` has no parameter annotations.
+
 A parameter of a function declared with a union type compiles to JavaScript,
 because the argument of each call settles its type. The function is compiled
 once for the type of the argument of each call, as for a parameter of type
@@ -937,8 +951,8 @@ the interpreter. With
 ↦ (a + b)/2` and `t: real`, `m(t, 2)` gives `3` for `t = 4`, and
 `m((1, 2), (3, 4))` gives `[2, 3]`. A list of points at a parameter declared
 `broadcastable<unknown>` maps one point per call: with
-`f := (p: broadcastable<unknown>) ↦ p^2` and `P: list<tuple<real, real>>`,
-`f(P)` gives `[[1, 4], [9, 16]]` for `P = [[1, 2], [3, 4]]`. A point that is
+`f := (p: broadcastable<unknown>) ↦ 2p` and `P: list<tuple<real, real>>`,
+`f(P)` gives `[[2, 4], [6, 8]]` for `P = [[1, 2], [3, 4]]`. A point that is
 not an arm of the union (two numbers at `number | tuple<real, real, real>`)
 declines.
 
@@ -1165,6 +1179,12 @@ r.run({ b: [1, 2] });  // ➔ [3, 5]
 Declare one shape (`real` or `list<real>`) to compile it. An input declared
 with a union of shapes (`real | list<real>`) declines too.
 
+On JavaScript, an ordering comparison such as `0 <= L <= 3` produces one
+boolean per element of a flat numeric list. With `L = [-1, 0, 1, 3, 4]`,
+the result is `[false, true, true, true, false]`. The operands must be pure.
+A conditional can select between two flat boolean masks of different lengths.
+The result has the length of the selected mask.
+
 ### Two Lists of Run-Time Length
 
 On the `javascript` target, an operation that reads two lists index by
@@ -1218,7 +1238,8 @@ row, by `Length(g)`, `Count(g)`, `IsEmpty(g)`, `IndexWhere`, `Fold` and
 the row `g[i]` at an index known at run time (negative from the end), read
 by a reader of a list; `Flatten(g)`, a new list of the elements of the rows
 in order, which every reader of a list reads; and an argument of a user function at a parameter of
-the same type or of type `list`, which takes it whole. An
+the same type or of type `list`, which takes it whole. At depth zero,
+`Flatten(g, 0)` preserves the rows, including empty rows. An
 element type `number` is read as `real`, except in the `complex` mode. Out of range the interpreter's row is
 `Missing`: compiled, `Length(g[i])` and `First(g[i])` are `NaN`,
 `IsMissing(g[i])` is `True`, and a sum of the row is unspecified. The row
@@ -1826,7 +1847,22 @@ console.log(compile("\\sqrt{6\\sum^{100}_{n=1}\\frac{1}{n^2}}").run());
 // ➔ 3.1320...
 ```
 
-### Integrating a Fixed-Length List
+### Integrating with Lists
+
+For a scalar integrand and a scalar lower limit, the JavaScript compiler
+accepts a list of upper limits. The result follows the input order and
+can have a different length on each call.
+
+```javascript
+ce.declare('G', 'list<number>');
+const areas = compile(ce.parse(String.raw`\int_0^G t\,dt`), {
+  to: 'javascript',
+  mode: 'strict',
+  constantFold: false,
+});
+areas.run({ G: [2, 4] }); // [2, 8]
+areas.run({ G: [] }); // []
+```
 
 The JavaScript compiler can integrate a short, fixed-length list of real-valued
 expressions over real bounds. It returns one integral per list element.
@@ -2759,13 +2795,16 @@ console.log(f.run({ t: 0 }));
 ```
 
 A read of a key, `d.x` or `d["x"]` in Epsil (`["At", d, "'x'"]`), compiles.
-A key that the dictionary does not have, an index that is not a key
-(`d[1]`), and other operations on a dictionary (`Length`, `Keys`,
-arithmetic) do not compile, and the interpreter computes them. One
-exception: a loop over the keys of a dictionary literal, `for k in keys(d)`
-in Epsil, compiles as one pass per key, in the order of the keys, so `d[k]`
-reads each value; it does not compile when the body has a `break` or a
-`continue`. A function
+For a dictionary with known keys, `length(d)` counts the keys and `keys(d)`
+returns their list in dictionary order. For example, `keys({z -> t, a -> true})`
+returns `["z", "a"]`. JavaScript enumerates array index keys first in
+ascending order, then other keys in insertion order.
+
+A loop `for k in keys(d)` can read `d[k]` because the compiler knows the key
+on each pass. A loop with `break` or `continue` can iterate over the string
+list, but a lookup with a key known only at run time still declines.
+A missing key, a numeric index such as `d[1]` and arithmetic on a dictionary
+also decline. A function
 declared by the host with `evaluate` receives the dictionary of the engine,
 with each value that is a `List` or a `Tuple` literal
 (`{"p" -> (t, 1)}`); a value that can be a lazy collection, such as a

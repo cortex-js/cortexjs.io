@@ -583,6 +583,9 @@ property.
 | `expected-expression`          | an expression was expected inside an enclosure (parentheses)                                                     |
 | `assignment-to-list-element`   | `d["x"] := v` with a string index, `L[k] := v` in a `let` statement or a `where` item, and `n_{k} := v` outside a block are not supported; `L[k] := v` alone is `L := ReplaceAt(L, k, v)`, and gives this error at evaluation when `L` has no value |
 | `assignment-to-library-function` | `a+b := v`, `\sin(x) := v` and `N_n := v` are not supported: the assignment would replace a function of a library; declare the name first with `ce.declare()` to replace it |
+| `assignment-to-function-value` | `f_3 := v` when `f` is a function of the scope: `f_3` is `f(3)`, the value of the function, which an assignment cannot change; use another name |
+| `invalid-subscripted-name`     | `T_{1/2} := v`: the subscript makes no valid name; write a text subscript, such as `T_{\text{half}}` |
+| `invalid-sequence-subscript`   | `a_{2n} := v` when `a` is a sequence, or `g_{n+1} := 5`: the subscript is neither an index variable nor an index variable plus or minus an integer that the value uses; define the sequence for the index, as in `a_n := …` |
 | `unexpected-command`           | the command is unknown, or not applicable in the current parsing context                                         |
 | `unexpected-token`             | the character does not apply to the current parsing context                                                      |
 | `incompatible-type`          | the type of the provided argument does not match the expected type                                                         |

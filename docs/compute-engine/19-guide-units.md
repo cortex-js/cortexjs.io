@@ -93,6 +93,12 @@ and `UnitDimension` accept a string too:
 ["Quantity", 120, "min"]
 ```
 
+In [Epsil](/epsil/literals/#quantities), put a space between a number and
+its unit. Keep a compound unit together. For example,
+`unitConvert(36 km/h, "m/s")` gives `10 m/s`. The expression `2 m` means
+two metres, while `2m` multiplies by the variable `m`. Use `quantity` for a
+computed magnitude or a unit such as `"in"` that is also a keyword.
+
 In Epsil, a name in a unit operand is the unit also when it is the name of a
 function, such as `min` (minute) or `lb` (pound):
 `unitConvert(quantity(2, h), min)` gives `120 min`. In another place, a bare
@@ -481,11 +487,11 @@ console.log(ce.parse("5.1 \\pm 0.2").json);
 
 To read `\pm` as two values instead, as in the quadratic formula, parse with
 the option `plusMinus: "branches"`. Then `p \pm q` is `["PlusMinus", p, q]`,
-which evaluates to the tuple `(p - q, p + q)`:
+which evaluates to the list `[p - q, p + q]`:
 
 ```live
 console.log(ce.parse("3 \\pm 2", { plusMinus: "branches" }).evaluate().toString());
-// ➔ (1, 5)
+// ➔ [1,5]
 ```
 
 The uncertainty **propagates through arithmetic** using standard independent,
@@ -641,10 +647,13 @@ and named derived units. For example: `km`, `mg`, `GHz`, `kN`, `nA`.
 
 ### Non-SI Units
 
-Time: `min`, `h`, `d` | Length: `in`, `ft`, `mi`, `au` |
-Mass: `t`, `lb`, `oz`, `Da` | Volume: `L`, `gal` |
-Energy: `eV`, `cal`, `kWh` | Pressure: `atm`, `bar` |
-Area: `ha` | Temperature: `degC`, `degF` |
+Time: `min`, `h`, `d`, `wk`, `yr` (Julian year) |
+Length: `in`, `ft`, `yd`, `mi`, `nmi`, `au`, `ly`, `Å` |
+Mass: `t`, `lb`, `oz`, `Da` |
+Volume: `L`, `gal`, `qt`, `pt`, `cup`, `tbsp`, `tsp` (US) |
+Speed: `kn` | Power: `hp` |
+Energy: `eV`, `cal`, `kcal`, `kWh` | Pressure: `atm`, `bar`, `psi`, `mmHg` |
+Area: `ha`, `acre` | Temperature: `degC`, `degF` |
 Angle: `deg`, `rad`, `grad`, `turn`, `arcmin`, `arcsec` |
 Other: `percent`, `ppm`, `dB`, `Np`
 
