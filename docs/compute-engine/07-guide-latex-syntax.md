@@ -322,7 +322,12 @@ These parsing rules changed recently and may affect existing input:
   operand of a product, a quotient, a power or a root (`5\,\text{A}`,
   `\text{V}/\sqrt{\text{Hz}}`). Elsewhere it is a string, so
   `\{\text{A}, \text{B}, \text{C}\}` is a set of strings. Write `\mathrm{...}`
-  for a unit by itself.
+  for a unit by itself. [Unit aliases](/compute-engine/guides/units/#english-unit-words)
+  include `mph` for miles per hour and `rpm` for turns per minute.
+  For example, `2\text{rpm}` has the unit `turn/min`.
+  To write a variable with the same name, use `\operatorname{rpm}`.
+  The serializer uses this spelling for variables named after multi-letter
+  unit aliases.
 - **`\psi^{(m)}(z)`** is the polygamma function `PolyGamma`, and **`\Phi`**
   with three arguments, `\Phi(z, s, a)`, is the Lerch transcendent `LerchPhi`.
   `\psi(z)` and `\Phi(x)` are still applications of the functions `psi` and

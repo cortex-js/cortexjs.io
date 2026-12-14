@@ -200,6 +200,51 @@ compilation to JavaScript uses a numeric derivative. Nothing is thrown.
   across engine versions: size the budget again on a new version, by reading
   `nodes - ce.derivativeNodesLeft` in a span with a large budget.
 
+### Allocation limits
+
+`ce.withAllocationLimit({ elements, label }, fn)` runs `fn` with a limit on
+the number of elements of the collections it makes, in total. Use it when you
+evaluate input you did not write, for example a function that a document
+defines, applied to the answer of a reader: a loop that doubles a list can
+use up the memory before a time limit stops it.
+
+Each boxed collection that `fn` makes is charged its number of elements: the
+operands of a list, a tuple or another function expression, the code units of
+a string, the cells of an array, the entries of a dictionary, the fields of an
+object. A lazy `Join` is charged the elements of its operands, as if it copied
+them. The charge is the total of what the span made, not the size of what is
+still alive. A collection that compiled code makes is not charged.
+
+Over the limit, `fn` throws a `CancellationError` with
+`cause: "allocation-limit"` and the span's `label` as its `attribution`. The
+span checks the limit again when `fn` returns, so a collection that is the
+last thing `fn` makes is refused too.
+
+```js
+const { value: check } = executeEpsil(
+  ce,
+  `function check(d) {
+     let xs = [1]; for i in 1..22 { xs = join(xs, xs) }; length(xs)
+   }; check`,
+  { allocationLimit: 1_000_000 }
+);
+
+try {
+  ce.withAllocationLimit({ elements: 1_000_000, label: "my-app:check" }, () =>
+    ce.function("Apply", [check, ce.number(3)]).evaluate()
+  );
+} catch (e) {
+  console.log(e.cause);       // ➔ "allocation-limit"
+  console.log(e.attribution); // ➔ "my-app:check"
+}
+```
+
+The `allocationLimit` option of `executeEpsil()` bounds the run only, not a
+later call of a function that the run defined. Spans nest: a collection counts
+against every enclosing limit, so a nested span cannot raise the limit of an
+enclosing span or run. `elements` must be a non-negative integer no larger
+than `Number.MAX_SAFE_INTEGER`.
+
 ### Reading the state of the current span
 
 The engine checks its deadline only inside its own work (evaluation,

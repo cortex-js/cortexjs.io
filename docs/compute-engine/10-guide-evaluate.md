@@ -313,6 +313,12 @@ when it is called: any declarations made in the block are only visible within th
 block. Similarly, the `Sum` function creates a new scope so that the index
 variable is not visible outside the sum.
 
+When a block declares a local variable, its initial value can read an
+outer variable of the same name. This also applies to operands that
+`Expand` or `Simplify` holds until evaluation. If the outer `t` is
+`4`, the declaration `["Declare", "t", "'integer'", ["Expand", ["Multiply", 2, "t"]]]`
+in a block sets the local `t` to `8`.
+
 ### Binding
 
 **[Name Binding](https://en.wikipedia.org/wiki/Name_binding) is the process of

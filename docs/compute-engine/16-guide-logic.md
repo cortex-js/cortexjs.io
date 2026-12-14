@@ -278,8 +278,21 @@ Quantifiers can also specify a domain using set membership:
 
 ```js example
 ce.parse('\\forall x \\in \\R, x^2 \\geq 0');
-// → ["ForAll", ["Element", "x", "RealNumbers"], ["GreaterEqual", ["Square", "x"], 0]]
+// → ["ForAll", ["Element", "x", "RealNumbers"], ["LessEqual", 0, ["Power", "x", 2]]]
 ```
+
+A spacing command (`\,`, `\:`, `\;`, `\enskip`, `\enspace`, `\quad` or
+`\qquad`) after the variable or the condition separates it from the body, as a
+comma does:
+
+```js example
+ce.parse('\\forall x \\in \\R\\; x^2 \\geq 0');
+// → ["ForAll", ["Element", "x", "RealNumbers"], ["LessEqual", 0, ["Power", "x", 2]]]
+```
+
+When the condition has a spacing command of its own, the wider space is the
+separator: in `\forall x \ge 2\,\pi\; \sin x \le 1` the condition is
+`x \ge 2\pi`.
 
 ### Quantifier Scope
 

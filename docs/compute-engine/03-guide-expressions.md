@@ -452,6 +452,14 @@ Two properties of an expression tell different things about a collection:
   `Join(f(1), [4])` or a `Filter`, that count evaluates the source, which
   calls `f` or runs the filter's function once per element.
 
+For a slice returned by a function literal, the bounds can tell you how many
+positions the result has even before you supply the source list. For example,
+with `T` declared as `list<real>`, the call `Apply((i: real) ↦ T[1..i], 2)`
+has `staticShape.count` equal to `2`. Its `count` is still `undefined`.
+Joining that call with `[3]` using `ListJoin` gives a promised length of
+`3`. When a bound depends on an unavailable value, the length can remain
+unknown.
+
 A call of a function that returns a list has no value before it is evaluated,
 but its type gives its shape:
 

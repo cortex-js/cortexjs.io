@@ -5,109 +5,109 @@ slug: /compute-engine/reference/fungrim-elementary/
 
 # Elementary functions
 
-Part of the [Fungrim Identities](/compute-engine/reference/fungrim/) reference — **210 identities** for elementary functions.
+Part of the [Fungrim Identities](/compute-engine/reference/fungrim/) reference — **231 identities** for elementary functions.
 
 :::info[Generated reference]
-This page is generated from the compiled Fungrim artifact by `scripts/fungrim/gen-reference-doc.ts` (upstream snapshot `9ac399f742e3`, translator `grim2mathjson 0.1.0`). Do not edit it by hand. The corpus is MIT-licensed; see `data/fungrim/LICENSE`.
+This page is generated from the compiled Fungrim artifact by `scripts/fungrim/gen-reference-doc.ts` (upstream snapshot `6d46503fddb5`, translator `grim2mathjson 0.1.0`). Do not edit it by hand. The corpus is MIT-licensed; see `data/fungrim/LICENSE`.
 :::
 
 ## Contents
 
 - [Exponential function](#exponential-function) (16)
 - [Golden ratio](#golden-ratio) (5)
-- [Inverse tangent](#inverse-tangent) (44)
-- [Lambert W-function](#lambert-w-function) (15)
+- [Inverse tangent](#inverse-tangent) (54)
+- [Lambert W-function](#lambert-w-function) (20)
 - [Natural logarithm](#natural-logarithm) (11)
 - [Pi](#pi) (4)
 - [Powers](#powers) (7)
-- [Sinc function](#sinc-function) (24)
-- [Sine](#sine) (59)
-- [Square roots](#square-roots) (25)
+- [Sinc function](#sinc-function) (25)
+- [Sine](#sine) (61)
+- [Square roots](#square-roots) (28)
 
 ## Exponential function
 
 $$\exponentialE^{z}=\cosh(z)+\sinh(z)$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`1568e1` · Fungrim entry ↗](https://fungrim.org/entry/1568e1)
 
 ---
 
-$$\vert\exponentialE^{z}\vert=\exp(\Re(z))$$
+$$\left|\exponentialE^{z}\right|=\exponentialE^{\Re(z)}$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`1b3014` · Fungrim entry ↗](https://fungrim.org/entry/1b3014)
 
 ---
 
-$$\exp(z+2n\pi\imaginaryI)=\exponentialE^{z}$$
+$$\exponentialE^{z+2n\pi\imaginaryI}=\exponentialE^{z}$$
 
-**Holds when** $z\in\C\land n\in\Z$.
+**Holds when** $z\in\mathbb{C}\land n\in\mathbb{Z}$.
 Used by the Compute Engine for simplification.
 [`1fa6b7` · Fungrim entry ↗](https://fungrim.org/entry/1fa6b7)
 
 ---
 
-$$\exp(\ln(z))=z$$
+$$\exponentialE^{\ln(z)}=z$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification and equation solving.
 [`296627` · Fungrim entry ↗](https://fungrim.org/entry/296627)
 
 ---
 
-$$z\mapsto\exponentialE^{z}^{\prime}(z)=\exponentialE^{z}$$
+$$(z\mapsto\exponentialE^{z})^{(n)}(z)=\exponentialE^{z}$$
 
-**Holds when** $z\in\C\land n\in\N$.
+**Holds when** $z\in\mathbb{C}\land n\in\mathbb{N}$.
 Used by the Compute Engine for simplification.
 [`4491b8` · Fungrim entry ↗](https://fungrim.org/entry/4491b8)
 
 ---
 
-$$\exp(\overline{z})=\overline{\exponentialE^{z}}$$
+$$\exponentialE^{\overline{z}}=\overline{\exponentialE^{z}}$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for expansion.
 [`52d827` · Fungrim entry ↗](https://fungrim.org/entry/52d827)
 
 ---
 
-$$\exp(\pi\imaginaryI)=-1$$
+$$\exponentialE^{\pi\imaginaryI}=-1$$
 
 Used by the Compute Engine for simplification.
 [`54aaf1` · Fungrim entry ↗](https://fungrim.org/entry/54aaf1)
 
 ---
 
-$$\exp(a+b\imaginaryI)=\exponentialE^{a}(\cos(b)+\sin(b)\imaginaryI)$$
+$$\exponentialE^{a+b\imaginaryI}=\exponentialE^{a}(\cos(b)+\sin(b)\imaginaryI)$$
 
-**Holds when** $a\in\C\land b\in\C$.
+**Holds when** $a\in\mathbb{C}\land b\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`77d6bf` · Fungrim entry ↗](https://fungrim.org/entry/77d6bf)
 
 ---
 
-$$\exp(a+b)=\exponentialE^{a}\exponentialE^{b}$$
+$$\exponentialE^{a+b}=\exponentialE^{a}\exponentialE^{b}$$
 
-**Holds when** $a\in\C\land b\in\C$.
+**Holds when** $a\in\mathbb{C}\land b\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`812707` · Fungrim entry ↗](https://fungrim.org/entry/812707)
 
 ---
 
-$$z\mapsto\exponentialE^{z}^{\prime}(z)=\exponentialE^{z}$$
+$$(z\mapsto\exponentialE^{z})^{\prime}(z)=\exponentialE^{z}$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`96af56` · Fungrim entry ↗](https://fungrim.org/entry/96af56)
 
 ---
 
-$$\exp(z+n\pi\imaginaryI)=(-1)^{n}\exponentialE^{z}$$
+$$\exponentialE^{z+n\pi\imaginaryI}=(-1)^{n}\exponentialE^{z}$$
 
-**Holds when** $z\in\C\land n\in\Z$.
+**Holds when** $z\in\mathbb{C}\land n\in\mathbb{Z}$.
 Used by the Compute Engine for simplification.
 [`97ba8d` · Fungrim entry ↗](https://fungrim.org/entry/97ba8d)
 
@@ -115,38 +115,38 @@ Used by the Compute Engine for simplification.
 
 $$\arg(\exponentialE^{z})=\Im(z)$$
 
-**Holds when** $z\in\C\land\Im(z)\in\lparen-\pi, \pi\rbrack$.
-Used by the Compute Engine for expansion.
+**Holds when** $z\in\mathbb{C}\land\Im(z)\in\lparen-\pi, \pi\rbrack$.
+Used by the Compute Engine for simplification.
 [`a0d93c` · Fungrim entry ↗](https://fungrim.org/entry/a0d93c)
 
 ---
 
-$$\exp(\frac{\pi\imaginaryI}{2})=\imaginaryI$$
+$$\exponentialE^{\frac{\pi\imaginaryI}{2}}=\imaginaryI$$
 
 Used by the Compute Engine for simplification.
 [`a90f35` · Fungrim entry ↗](https://fungrim.org/entry/a90f35)
 
 ---
 
-$$\Re(\exponentialE^{z})=\exp(\Re(z))\cos(\Im(z))$$
+$$\Re(\exponentialE^{z})=\exponentialE^{\Re(z)}\cos(\Im(z))$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`b7d62b` · Fungrim entry ↗](https://fungrim.org/entry/b7d62b)
 
 ---
 
-$$\mathrm{sgn}(\exponentialE^{z})=\exp(\Im(z)\imaginaryI)$$
+$$\operatorname{sgn}(\exponentialE^{z})=\exponentialE^{\Im(z)\imaginaryI}$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`caf706` · Fungrim entry ↗](https://fungrim.org/entry/caf706)
 
 ---
 
-$$\Im(\exponentialE^{z})=\exp(\Re(z))\sin(\Im(z))$$
+$$\Im(\exponentialE^{z})=\exponentialE^{\Re(z)}\sin(\Im(z))$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`e2fac7` · Fungrim entry ↗](https://fungrim.org/entry/e2fac7)
 
@@ -156,7 +156,7 @@ Used by the Compute Engine for simplification.
 
 $$\varphi^{n+1}=\varphi^{n}+\varphi^{n-1}$$
 
-**Holds when** $n\in\C$.
+**Holds when** $n\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`0cd1a4` · Fungrim entry ↗](https://fungrim.org/entry/0cd1a4)
 
@@ -169,9 +169,9 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\varphi^{n}=\mathrm{Fibonacci}(n)\varphi+\mathrm{Fibonacci}(n-1)$$
+$$\varphi^{n}=\operatorname{Fibonacci}(n)\varphi+\operatorname{Fibonacci}(n-1)$$
 
-**Holds when** $n\in\Z$.
+**Holds when** $n\in\mathbb{Z}$.
 Used by the Compute Engine for simplification.
 [`6a11ce` · Fungrim entry ↗](https://fungrim.org/entry/6a11ce)
 
@@ -184,7 +184,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\mathrm{Spectrum}(\begin{pmatrix}1 & 1\\ 1 & 0\end{pmatrix})=\lbrace\varphi, 1-\varphi\rbrace$$
+$$\operatorname{Spectrum}(\begin{pmatrix}1 & 1\\ 1 & 0\end{pmatrix})=\lbrace\varphi, 1-\varphi\rbrace$$
 
 Used by the Compute Engine for simplification.
 [`ebfcd8` · Fungrim entry ↗](https://fungrim.org/entry/ebfcd8)
@@ -195,31 +195,39 @@ Used by the Compute Engine for simplification.
 
 $$\arctan(x)-\arctan(y)=\arctan(x-y, 1+xy)$$
 
-**Holds when** $x\in\R\land y\in\R$.
-Used by the Compute Engine for expansion.
+**Holds when** $x\in\mathbb{R}\land y\in\mathbb{R}$.
+Used by the Compute Engine for simplification.
 [`00e608` · Fungrim entry ↗](https://fungrim.org/entry/00e608)
 
 ---
 
 $$\arctan(\imaginaryI z)=\imaginaryI\mathrm{artanh}(z)$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for expansion.
 [`072166` · Fungrim entry ↗](https://fungrim.org/entry/072166)
 
 ---
 
+$$\arctan(\frac{1}{z})=-\frac{\pi}{2}-\arctan(z)$$
+
+**Holds when** $z\in\mathbb{C}\land(\Re(z)\lt0\lor\Re(z)=0\land\Im(z)\in\lparen-\infty, -1\rparen\cup\lparen0, 1\rparen)$.
+Used by the Compute Engine for expansion.
+[`073e1a` · Fungrim entry ↗](https://fungrim.org/entry/073e1a)
+
+---
+
 $$\cos(\arctan(z))=\frac{1}{\sqrt{1+z^2}}$$
 
-**Holds when** $z\in\C\setminus\lbrace-\imaginaryI, \imaginaryI\rbrace$.
-Used by the Compute Engine for expansion.
+**Holds when** $z\in\mathbb{C}\setminus\lbrace-\imaginaryI, \imaginaryI\rbrace$.
+Used by the Compute Engine for simplification.
 [`0b829e` · Fungrim entry ↗](https://fungrim.org/entry/0b829e)
 
 ---
 
 $$\arctan(-z)=-\arctan(z)$$
 
-**Holds when** $z\in\C\cup\lbrace-\infty, \infty\rbrace$.
+**Holds when** $z\in\mathbb{C}\cup\lbrace-\infty, \infty\rbrace$.
 Used by the Compute Engine for expansion.
 [`0ee626` · Fungrim entry ↗](https://fungrim.org/entry/0ee626)
 
@@ -227,9 +235,17 @@ Used by the Compute Engine for expansion.
 
 $$\arctan(z)=-\frac{\imaginaryI}{2}\ln(\frac{1+\imaginaryI z}{1-\imaginaryI z})$$
 
-**Holds when** $z\in\C\land z\imaginaryI\notin\lbrack1, \infty\rparen$.
+**Holds when** $z\in\mathbb{C}\land z\imaginaryI\notin\lbrack1, \infty\rparen$.
 Used by the Compute Engine for simplification.
 [`12765e` · Fungrim entry ↗](https://fungrim.org/entry/12765e)
+
+---
+
+$$\arctan(2z)=\arctan(z)+\arctan(\frac{z}{1+2z^2})$$
+
+**Holds when** $z\in\mathbb{C}\land\lnot(\Re(z)=0\land\left|\Im(z)\right|\in\lbrack2^{1/2}/2, 1\rbrack)$.
+Used by the Compute Engine for simplification.
+[`14f8c2` · Fungrim entry ↗](https://fungrim.org/entry/14f8c2)
 
 ---
 
@@ -240,42 +256,58 @@ Used by the Compute Engine for simplification.
 
 ---
 
+$$(y\mapsto\arctan(y, x))^{\prime}(y)=\frac{x}{x^2+y^2}$$
+
+**Holds when** $x\in\mathbb{R}\land y\in\mathbb{R}\land(x\gt0\lor y\ne0)$.
+Used by the Compute Engine for simplification.
+[`1d3fd7` · Fungrim entry ↗](https://fungrim.org/entry/1d3fd7)
+
+---
+
+$$\arctan(y_1, x_1)-\arctan(y_2, x_2)=\arctan(y_1x_2-y_2x_1, x_1x_2+y_1y_2)$$
+
+**Holds when** $x_1\in\mathbb{R}\land x_2\in\mathbb{R}\land y_1\in\mathbb{R}\land y_2\in\mathbb{R}\land\arctan(y_1, x_1)-\arctan(y_2, x_2)\in\lparen-\pi, \pi\rbrack\land\lnot(x_1=y_1=0)\land\lnot(x_2=y_2=0)$.
+Used by the Compute Engine for expansion.
+[`1d730a` · Fungrim entry ↗](https://fungrim.org/entry/1d730a)
+
+---
+
 $$\tan(\arctan(z))=z$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification and equation solving.
 [`1f026d` · Fungrim entry ↗](https://fungrim.org/entry/1f026d)
 
 ---
 
-$$\arctan(y, x)=\begin{cases}0&x=y=0\\\arctan(\frac{y}{x})&x\gt0\\\frac{\pi\mathrm{sgn}(y)}{2}-\arctan(x/y)&y\ne0\\\pi&y=0\land x\lt0\end{cases}$$
+$$\arctan(y, x)=\begin{cases}0&x=y=0\\\arctan(\frac{y}{x})&x\gt0\\\frac{\pi}{2}\operatorname{sgn}(y)-\arctan(x/y)&y\ne0\\\pi&y=0\land x\lt0\end{cases}$$
 
-**Holds when** $x\in\R\land y\in\R$.
+**Holds when** $x\in\mathbb{R}\land y\in\mathbb{R}$.
 Used by the Compute Engine for simplification.
 [`22fb4a` · Fungrim entry ↗](https://fungrim.org/entry/22fb4a)
 
 ---
 
-$$\arctan(x+y)=\arctan(x)+\arctan((y)(1+x\times(x+y))^{-1})$$
+$$\arctan(x+y)=\arctan(x)+\arctan(\frac{y}{1+x\times(x+y)})$$
 
-**Holds when** $x\in\C\land y\in\C\land\vert x+y\vert\lt1\land\vert x\vert\lt1$ &nbsp;_or_&nbsp; $x\in\R\land y\in\R\land x\times(x+y)\gt-1$.
+**Holds when** $x\in\mathbb{C}\land y\in\mathbb{C}\land\left|x+y\right|\lt1\land\left|x\right|\lt1$ &nbsp;_or_&nbsp; $x\in\mathbb{R}\land y\in\mathbb{R}\land x\times(x+y)\gt-1$.
 Used by the Compute Engine for simplification.
 [`268c9e` · Fungrim entry ↗](https://fungrim.org/entry/268c9e)
 
 ---
 
-$$\arctan(z)=z\mathrm{Hypergeometric2F1}(1, \frac{1}{2}, \frac{3}{2}, -z^2)$$
+$$\arctan(z)=z\operatorname{Hypergeometric2F1}(1, \frac{1}{2}, \frac{3}{2}, -z^2)$$
 
-**Holds when** $z\in\C\setminus\lbrace-\imaginaryI, \imaginaryI\rbrace$.
+**Holds when** $z\in\mathbb{C}\setminus\lbrace-\imaginaryI, \imaginaryI\rbrace$.
 Used by the Compute Engine for simplification.
 [`34ff28` · Fungrim entry ↗](https://fungrim.org/entry/34ff28)
 
 ---
 
-$$z\mapsto\arctan(z)^{\prime}(z)=\frac{(-1)^{n}(n-1)!(\frac{1}{(z+\imaginaryI)^{n}}-\frac{1}{(z-\imaginaryI)^{n}})}{2\imaginaryI}$$
+$$(z\mapsto\arctan(z))^{(n)}(z)=\frac{(-1)^{n}(n-1)!}{2\imaginaryI}(\frac{1}{(z+\imaginaryI)^{n}}-\frac{1}{(z-\imaginaryI)^{n}})$$
 
-**Holds when** $n\in\N^*\land z\in\C\land\imaginaryI z\notin\lparen-\infty, -1\rbrack\cup\lbrack1, \infty\rparen$.
-Used by the Compute Engine for expansion.
+**Holds when** $n\in\mathbb{N}^*\land z\in\mathbb{C}\land\imaginaryI z\notin\lparen-\infty, -1\rbrack\cup\lbrack1, \infty\rparen$.
+Used by the Compute Engine for simplification.
 [`36171f` · Fungrim entry ↗](https://fungrim.org/entry/36171f)
 
 ---
@@ -289,23 +321,23 @@ Used by the Compute Engine for simplification.
 
 $$\arctan(x)+\arctan(y)=\arctan(\frac{x+y}{1-xy})$$
 
-**Holds when** $x\in\C\land y\in\C\land\vert x\vert\lt1\land\vert y\vert\lt1$ &nbsp;_or_&nbsp; $x\in\R\land y\in\R\land xy\lt1$.
+**Holds when** $x\in\mathbb{C}\land y\in\mathbb{C}\land\left|x\right|\lt1\land\left|y\right|\lt1$ &nbsp;_or_&nbsp; $x\in\mathbb{R}\land y\in\mathbb{R}\land xy\lt1$.
 Used by the Compute Engine for simplification.
 [`3ea11b` · Fungrim entry ↗](https://fungrim.org/entry/3ea11b)
 
 ---
 
-$$\vert\arctan(x+y)-\arctan(x)\vert=\arctan(\vert y\vert, 1+x\times(x+y))$$
+$$\left|\arctan(x+y)-\arctan(x)\right|=\arctan(\left|y\right|, 1+x\times(x+y))$$
 
-**Holds when** $x\in\R\land y\in\R$.
+**Holds when** $x\in\mathbb{R}\land y\in\mathbb{R}$.
 Used by the Compute Engine for expansion.
 [`47331d` · Fungrim entry ↗](https://fungrim.org/entry/47331d)
 
 ---
 
-$$\arctan(z)=\frac{1}{2}(\imaginaryI\ln(\frac{1-\imaginaryI z}{1+\imaginaryI z}))$$
+$$\arctan(z)=\frac{\imaginaryI}{2}\ln(\frac{1-\imaginaryI z}{1+\imaginaryI z})$$
 
-**Holds when** $z\in\C\land-z\imaginaryI\notin\lbrack1, \infty\rparen$.
+**Holds when** $z\in\mathbb{C}\land-z\imaginaryI\notin\lbrack1, \infty\rparen$.
 Used by the Compute Engine for simplification.
 [`500c0a` · Fungrim entry ↗](https://fungrim.org/entry/500c0a)
 
@@ -313,15 +345,23 @@ Used by the Compute Engine for simplification.
 
 $$\arctan(x)-\arctan(y)=\arctan(\frac{x-y}{1+xy})$$
 
-**Holds when** $x\in\C\land y\in\C\land\vert x\vert\lt1\land\vert y\vert\lt1$ &nbsp;_or_&nbsp; $x\in\R\land y\in\R\land xy\gt-1$.
+**Holds when** $x\in\mathbb{C}\land y\in\mathbb{C}\land\left|x\right|\lt1\land\left|y\right|\lt1$ &nbsp;_or_&nbsp; $x\in\mathbb{R}\land y\in\mathbb{R}\land xy\gt-1$.
 Used by the Compute Engine for simplification.
 [`503d4d` · Fungrim entry ↗](https://fungrim.org/entry/503d4d)
 
 ---
 
+$$(1+z^2)(z\mapsto c_1+c_2\arctan(z))^{\doubleprime}(z)+2z\times(z\mapsto c_1+c_2\arctan(z))^{\prime}(z)=0$$
+
+**Holds when** $z\in\mathbb{C}\land c_1\in\mathbb{C}\land c_2\in\mathbb{C}\land\imaginaryI z\notin\lparen-\infty, -1\rbrack\cup\lbrack1, \infty\rparen$.
+Used by the Compute Engine for simplification.
+[`61d8f3` · Fungrim entry ↗](https://fungrim.org/entry/61d8f3)
+
+---
+
 $$\arctan(\overline{z})=\overline{\arctan(z)}$$
 
-**Holds when** $z\in\C\land\imaginaryI z\notin\lparen-\infty, -1\rparen\cup\lparen1, \infty\rparen$.
+**Holds when** $z\in\mathbb{C}\land\imaginaryI z\notin\lparen-\infty, -1\rparen\cup\lparen1, \infty\rparen$.
 Used by the Compute Engine for expansion.
 [`632063` · Fungrim entry ↗](https://fungrim.org/entry/632063)
 
@@ -334,11 +374,19 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\arctan(z)=2\arctan((z)(1+\sqrt{1+z^2})^{-1})$$
+$$\arctan(z)=2\arctan(\frac{z}{1+\sqrt{1+z^2}})$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`67c0be` · Fungrim entry ↗](https://fungrim.org/entry/67c0be)
+
+---
+
+$$(x\mapsto\arctan(y, x))^{\prime}(x)=-\frac{y}{x^2+y^2}$$
+
+**Holds when** $x\in\mathbb{R}\land y\in\mathbb{R}\land(x\gt0\lor y\ne0)$.
+Used by the Compute Engine for simplification.
+[`6b8963` · Fungrim entry ↗](https://fungrim.org/entry/6b8963)
 
 ---
 
@@ -349,16 +397,16 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\arctan(-\infty)=-(\frac{\pi}{2})$$
+$$\arctan(-\infty)=-\frac{\pi}{2}$$
 
 Used by the Compute Engine for simplification.
 [`7295b5` · Fungrim entry ↗](https://fungrim.org/entry/7295b5)
 
 ---
 
-$$\arctan(y, 0)=\frac{\pi\mathrm{sgn}(y)}{2}$$
+$$\arctan(y, 0)=\frac{\pi}{2}\operatorname{sgn}(y)$$
 
-**Holds when** $y\in\R$.
+**Holds when** $y\in\mathbb{R}$.
 Used by the Compute Engine for simplification.
 [`77e519` · Fungrim entry ↗](https://fungrim.org/entry/77e519)
 
@@ -366,7 +414,7 @@ Used by the Compute Engine for simplification.
 
 $$\arctan(z)=\arcsin(\frac{z}{\sqrt{1+z^2}})$$
 
-**Holds when** $z\in\C\land\imaginaryI z\notin\lparen-\infty, -1\rbrack\cup\lbrack1, \infty\rparen$.
+**Holds when** $z\in\mathbb{C}\land\imaginaryI z\notin\lparen-\infty, -1\rbrack\cup\lbrack1, \infty\rparen$.
 Used by the Compute Engine for simplification.
 [`7954ad` · Fungrim entry ↗](https://fungrim.org/entry/7954ad)
 
@@ -379,17 +427,17 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$z\mapsto\arctan(z)^{\prime}(z)=\frac{1}{1+z^2}$$
+$$(z\mapsto\arctan(z))^{\prime}(z)=\frac{1}{1+z^2}$$
 
-**Holds when** $z\in\C\land\imaginaryI z\notin\lparen-\infty, -1\rbrack\cup\lbrack1, \infty\rparen$.
+**Holds when** $z\in\mathbb{C}\land\imaginaryI z\notin\lparen-\infty, -1\rbrack\cup\lbrack1, \infty\rparen$.
 Used by the Compute Engine for simplification.
 [`8fbf69` · Fungrim entry ↗](https://fungrim.org/entry/8fbf69)
 
 ---
 
-$$z\mapsto\arctan(z)^{\prime}(z)=\frac{(n-1)!\mathrm{ChebyshevU}(n-1, -(z/{(1+z^2)}^{1/2}))}{\sqrt{1+z^2}^{n+1}}$$
+$$(z\mapsto\arctan(z))^{(n)}(z)=\frac{(n-1)!}{\sqrt{1+z^2}^{n+1}}\operatorname{ChebyshevU}(n-1, -\frac{z}{\sqrt{1+z^2}})$$
 
-**Holds when** $n\in\N^*\land z\in\C\land\imaginaryI z\notin\lparen-\infty, -1\rbrack\cup\lbrack1, \infty\rparen$.
+**Holds when** $n\in\mathbb{N}^*\land z\in\mathbb{C}\land\imaginaryI z\notin\lparen-\infty, -1\rbrack\cup\lbrack1, \infty\rparen$.
 **Symbols:** **ChebyshevU** — Chebyshev polynomial of the second kind.
 Used by the Compute Engine for simplification.
 **Reference:** M. A. Boutiche and M. Rahmani (2017), On the higher derivatives of the inverse tangent function, [https://arxiv.org/abs/1712.03521,](https://arxiv.org/abs/1712.03521,) Theorem 9
@@ -404,19 +452,36 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\arctan(y, x)=-\imaginaryI\ln(\mathrm{sgn}(x+y\imaginaryI))$$
+$$\arctan(y, x)=-\imaginaryI\ln(\operatorname{sgn}(x+y\imaginaryI))$$
 
-**Holds when** $x\in\R\land y\in\R\land x+y\imaginaryI\ne0$.
+**Holds when** $x\in\mathbb{R}\land y\in\mathbb{R}\land x+y\imaginaryI\ne0$.
 Used by the Compute Engine for simplification.
 [`9dec3e` · Fungrim entry ↗](https://fungrim.org/entry/9dec3e)
 
 ---
 
-$$\arctan(z)=\frac{1}{2}(\imaginaryI(\ln(1-\imaginaryI z)-\ln(1+\imaginaryI z)))$$
+$$\arctan(y_1, x_1)+\arctan(y_2, x_2)=\arctan(y_1x_2+y_2x_1, x_1x_2-y_1y_2)$$
 
-**Holds when** $z\in\C$.
+**Holds when** $x_1\in\mathbb{R}\land x_2\in\mathbb{R}\land y_1\in\mathbb{R}\land y_2\in\mathbb{R}\land\arctan(y_1, x_1)+\arctan(y_2, x_2)\in\lparen-\pi, \pi\rbrack\land\lnot(x_1=y_1=0)\land\lnot(x_2=y_2=0)$.
+Used by the Compute Engine for expansion.
+[`a020e9` · Fungrim entry ↗](https://fungrim.org/entry/a020e9)
+
+---
+
+$$\arctan(z)=\frac{\imaginaryI}{2}(\ln(1-\imaginaryI z)-\ln(1+\imaginaryI z))$$
+
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`a18b77` · Fungrim entry ↗](https://fungrim.org/entry/a18b77)
+
+---
+
+$$\arctan(y, x)=\operatorname{UniqueSolution}(\theta\mapsto(x,y)=((x^2+y^2)^{1/2}\cos(\theta),(x^2+y^2)^{1/2}\sin(\theta)), \lparen-\pi, \pi\rbrack)$$
+
+**Holds when** $x\in\mathbb{R}\land y\in\mathbb{R}\land(x\ne0\lor y\ne0)$.
+**Symbols:** **UniqueSolution** — Unique solution.
+Used by the Compute Engine for simplification.
+[`a2af66` · Fungrim entry ↗](https://fungrim.org/entry/a2af66)
 
 ---
 
@@ -427,9 +492,9 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$z\mapsto\arctan(z)^{\doubleprime}(z)=-(\frac{2z}{(1+z^2)^2})$$
+$$(z\mapsto\arctan(z))^{\doubleprime}(z)=-\frac{2z}{(1+z^2)^2}$$
 
-**Holds when** $z\in\C\land\imaginaryI z\notin\lparen-\infty, -1\rbrack\cup\lbrack1, \infty\rparen$.
+**Holds when** $z\in\mathbb{C}\land\imaginaryI z\notin\lparen-\infty, -1\rbrack\cup\lbrack1, \infty\rparen$.
 Used by the Compute Engine for simplification.
 [`a4eb86` · Fungrim entry ↗](https://fungrim.org/entry/a4eb86)
 
@@ -437,7 +502,7 @@ Used by the Compute Engine for simplification.
 
 $$\arctan(0, x)=\begin{cases}0&x\ge0\\\pi&x\lt0\end{cases}$$
 
-**Holds when** $x\in\R$.
+**Holds when** $x\in\mathbb{R}$.
 Used by the Compute Engine for simplification.
 [`a6776b` · Fungrim entry ↗](https://fungrim.org/entry/a6776b)
 
@@ -457,17 +522,17 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\Im(\arctan(x+y\imaginaryI))=\frac{1}{4}(\ln(\frac{x^2+(1+y)^2}{x^2+(1-y)^2}))$$
+$$\Im(\arctan(x+y\imaginaryI))=\frac{1}{4}\ln(\frac{x^2+(1+y)^2}{x^2+(1-y)^2})$$
 
-**Holds when** $x\in\R\land y\in\R\land x+y\imaginaryI\notin\lbrace-\imaginaryI, \imaginaryI\rbrace$.
+**Holds when** $x\in\mathbb{R}\land y\in\mathbb{R}\land x+y\imaginaryI\notin\lbrace-\imaginaryI, \imaginaryI\rbrace$.
 Used by the Compute Engine for simplification.
 [`b65d19` · Fungrim entry ↗](https://fungrim.org/entry/b65d19)
 
 ---
 
-$$\arctan(\frac{1}{z})=\frac{1}{2}(\pi\mathrm{Csgn}(1/z))-\arctan(z)$$
+$$\arctan(\frac{1}{z})=\frac{\pi}{2}\operatorname{Csgn}(\frac{1}{z})-\arctan(z)$$
 
-**Holds when** $z\in\C\land\imaginaryI z\notin\lbrace0\rbrace\cup\lparen-\infty, -1\rbrack\cup\lbrack1, \infty\rparen$.
+**Holds when** $z\in\mathbb{C}\land\imaginaryI z\notin\lbrace0\rbrace\cup\lparen-\infty, -1\rbrack\cup\lbrack1, \infty\rparen$.
 **Symbols:** **Csgn** — Real-valued sign function for complex numbers.
 Used by the Compute Engine for simplification.
 [`bfc13f` · Fungrim entry ↗](https://fungrim.org/entry/bfc13f)
@@ -476,7 +541,7 @@ Used by the Compute Engine for simplification.
 
 $$\arctan(z)=\mathrm{arcctg}(\frac{1}{z})$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`c580f4` · Fungrim entry ↗](https://fungrim.org/entry/c580f4)
 
@@ -491,7 +556,7 @@ Used by the Compute Engine for simplification.
 
 $$\arctan(x)+\arctan(y)=\arctan(x+y, 1-xy)$$
 
-**Holds when** $x\in\R\land y\in\R$.
+**Holds when** $x\in\mathbb{R}\land y\in\mathbb{R}$.
 Used by the Compute Engine for simplification.
 [`cf64b3` · Fungrim entry ↗](https://fungrim.org/entry/cf64b3)
 
@@ -506,15 +571,31 @@ Used by the Compute Engine for simplification.
 
 $$\sin(\arctan(z))=\frac{z}{\sqrt{1+z^2}}$$
 
-**Holds when** $z\in\C\setminus\lbrace-\imaginaryI, \imaginaryI\rbrace$.
-Used by the Compute Engine for expansion.
+**Holds when** $z\in\mathbb{C}\setminus\lbrace-\imaginaryI, \imaginaryI\rbrace$.
+Used by the Compute Engine for simplification.
 [`d4b0b6` · Fungrim entry ↗](https://fungrim.org/entry/d4b0b6)
 
 ---
 
-$$\arctan(z)=\mathrm{Csgn}(z)\arccos(\frac{1}{\sqrt{1+z^2}})$$
+$$\Re(\arctan(x+y\imaginaryI))=\frac{1}{2}\arctan(2x, 1-x^2-y^2)$$
 
-**Holds when** $z\in\C\setminus\lbrace-\imaginaryI, \imaginaryI\rbrace$.
+**Holds when** $x\in\mathbb{R}\land y\in\mathbb{R}\land\lnot(x=0\land y\in\lparen-\infty, -1\rbrack\cup\lbrace1\rbrace)$.
+Used by the Compute Engine for simplification.
+[`df52fc` · Fungrim entry ↗](https://fungrim.org/entry/df52fc)
+
+---
+
+$$\arctan(\frac{1}{z})=\frac{\pi}{2}-\arctan(z)$$
+
+**Holds when** $z\in\mathbb{C}\land(\Re(z)\gt0\lor\Re(z)=0\land\Im(z)\in\lparen-1, 0\rparen\cup\lparen1, \infty\rparen)$.
+Used by the Compute Engine for expansion.
+[`e3d274` · Fungrim entry ↗](https://fungrim.org/entry/e3d274)
+
+---
+
+$$\arctan(z)=\operatorname{Csgn}(z)\arccos(\frac{1}{\sqrt{1+z^2}})$$
+
+**Holds when** $z\in\mathbb{C}\setminus\lbrace-\imaginaryI, \imaginaryI\rbrace$.
 **Symbols:** **Csgn** — Real-valued sign function for complex numbers.
 Used by the Compute Engine for simplification.
 [`ec7f2d` · Fungrim entry ↗](https://fungrim.org/entry/ec7f2d)
@@ -523,7 +604,7 @@ Used by the Compute Engine for simplification.
 
 $$\arctan(y, x)=\Im(\ln(x+y\imaginaryI))$$
 
-**Holds when** $x\in\R\land y\in\R\land x+y\imaginaryI\ne0$.
+**Holds when** $x\in\mathbb{R}\land y\in\mathbb{R}\land x+y\imaginaryI\ne0$.
 Used by the Compute Engine for simplification.
 [`eca4ce` · Fungrim entry ↗](https://fungrim.org/entry/eca4ce)
 
@@ -531,7 +612,7 @@ Used by the Compute Engine for simplification.
 
 $$\arctan(\tan(\theta))=\theta$$
 
-**Holds when** $\theta\in\C\land-(\frac{\pi}{2})\lt\Re(\theta)\lt\frac{\pi}{2}$.
+**Holds when** $\theta\in\mathbb{C}\land-\frac{\pi}{2}\lt\Re(\theta)\lt\frac{\pi}{2}$.
 Used by the Compute Engine for simplification and equation solving.
 [`f516e3` · Fungrim entry ↗](https://fungrim.org/entry/f516e3)
 
@@ -546,6 +627,15 @@ Used by the Compute Engine for simplification.
 
 ---
 
+$$\operatorname{W}_{k}(z)=(\ln(z)+2\pi\imaginaryI k)-\ln(\ln(z)+2\pi\imaginaryI k)+\sum_{n=0}^{\infty}(\sum_{m=1}^{\infty}\frac{(-1)^{n}}{m!}\operatorname{StirlingCycle}(n+m, n+1)(1/(\ln(z)+2\pi\imaginaryI k))^{n}(\ln(\ln(z)+2\pi\imaginaryI k)/(\ln(z)+2\pi\imaginaryI k))^{m})$$
+
+**Holds when** $k\in\mathbb{Z}\land z\in\mathbb{C}\setminus\lbrace0\rbrace\land\left|\frac{1}{\ln(z)+2\pi\imaginaryI k}\right|\lt\frac{1}{4}\land\left|\frac{\ln(\ln(z)+2\pi\imaginaryI k)}{\ln(z)+2\pi\imaginaryI k}\right|\lt\frac{1}{4}\land(k\ne0\lor\left|z\right|\gt1)$.
+**Symbols:** **StirlingCycle** — Unsigned Stirling number of the first kind.
+Used by the Compute Engine for simplification.
+[`1fc63b` · Fungrim entry ↗](https://fungrim.org/entry/1fc63b)
+
+---
+
 $$\operatorname{W}(x\ln(x))=\ln(x)$$
 
 **Holds when** $x\in\lbrack\frac{1}{\exponentialE}, \infty\rparen$.
@@ -554,17 +644,33 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\mathrm{Map}(x\mapsto\operatorname{W}(x), \rbrack-\infty, -\exponentialE^{-1}\lbrack)=\mathrm{Map}(y\mapsto y\imaginaryI-y\cot(y), \rbrack0, \pi\lbrack)$$
+$$\operatorname{Map}(x\mapsto\operatorname{W}(x), \rbrack-\infty, -\exponentialE^{-1}\lbrack)=\operatorname{Map}(y\mapsto y\imaginaryI-y\cot(y), \rbrack0, \pi\lbrack)$$
 
 Used by the Compute Engine for simplification.
 [`44ad09` · Fungrim entry ↗](https://fungrim.org/entry/44ad09)
 
 ---
 
-$$\mathrm{Map}(x\mapsto\operatorname{W}(x), \lbrace-\exponentialE^{-1}\rbrace)=\lbrace-1\rbrace$$
+$$\operatorname{Map}(x\mapsto\operatorname{W}(x), \lbrace-\exponentialE^{-1}\rbrace)=\lbrace-1\rbrace$$
 
 Used by the Compute Engine for simplification.
 [`55498b` · Fungrim entry ↗](https://fungrim.org/entry/55498b)
+
+---
+
+$$\operatorname{W}_{k}(\overline{z})=\overline{\operatorname{W}_{-k}(z)}$$
+
+**Holds when** $k\in\mathbb{Z}\land z\in\mathbb{C}\land(k=0\land z\notin\lparen-\infty, -\exponentialE^{-1}\rparen\lor k\ne0\land z\notin\lparen-\infty, 0\rbrack)$.
+Used by the Compute Engine for expansion.
+[`6d936e` · Fungrim entry ↗](https://fungrim.org/entry/6d936e)
+
+---
+
+$$(z\mapsto\operatorname{W}_{k}(z))^{\prime}(z)=\frac{\operatorname{W}_{k}(z)}{z\times(1+\operatorname{W}_{k}(z))}$$
+
+**Holds when** $k\in\lbrace0, 1\rbrace\land z\in\mathbb{C}\setminus\lbrace0, -\exponentialE^{-1}\rbrace\lor k\in\mathbb{Z}\setminus\lbrace0, 1\rbrace\land z\in\mathbb{C}\setminus\lbrace0\rbrace$.
+Used by the Compute Engine for simplification.
+[`72b6ca` · Fungrim entry ↗](https://fungrim.org/entry/72b6ca)
 
 ---
 
@@ -576,9 +682,25 @@ Used by the Compute Engine for simplification and equation solving.
 
 ---
 
-$$z\mapsto\operatorname{W}(z)^{\prime}(0)=(-r)^{r-1}$$
+$$\operatorname{W}_{k}(z)\exponentialE^{\operatorname{W}_{k}(z)}=z$$
 
-**Holds when** $r\in\N^*$.
+**Holds when** $k\in\mathbb{Z}\land z\in\mathbb{C}\setminus\lbrace0\rbrace\lor k=0\land z=0$.
+Used by the Compute Engine for simplification.
+[`88168b` · Fungrim entry ↗](https://fungrim.org/entry/88168b)
+
+---
+
+$$(z\mapsto\operatorname{W}_{k}(z))^{\prime}(z)=\frac{1}{(1+\operatorname{W}_{k}(z))\exponentialE^{\operatorname{W}_{k}(z)}}$$
+
+**Holds when** $k=0\land z\in\mathbb{C}\setminus\lbrace-\exponentialE^{-1}\rbrace\lor k=-1\land z\in\mathbb{C}\setminus\lbrace0, -\exponentialE^{-1}\rbrace\lor k\in\mathbb{Z}\setminus\lbrace0, 1\rbrace\land z\in\mathbb{C}\setminus\lbrace0\rbrace$.
+Used by the Compute Engine for simplification.
+[`8d486c` · Fungrim entry ↗](https://fungrim.org/entry/8d486c)
+
+---
+
+$$(z\mapsto\operatorname{W}(z))^{(r)}(0)=(-r)^{r-1}$$
+
+**Holds when** $r\in\mathbb{N}^*$.
 Used by the Compute Engine for simplification.
 [`8e8a59` · Fungrim entry ↗](https://fungrim.org/entry/8e8a59)
 
@@ -592,7 +714,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\operatorname{W}(-(\frac{1}{\exponentialE}))=-1$$
+$$\operatorname{W}(-\frac{1}{\exponentialE})=-1$$
 
 Used by the Compute Engine for simplification.
 [`b93d09` · Fungrim entry ↗](https://fungrim.org/entry/b93d09)
@@ -606,14 +728,14 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\operatorname{W}_{-1}(-(\frac{1}{\exponentialE}))=-1$$
+$$\operatorname{W}_{-1}(-\frac{1}{\exponentialE})=-1$$
 
 Used by the Compute Engine for simplification.
 [`d09380` · Fungrim entry ↗](https://fungrim.org/entry/d09380)
 
 ---
 
-$$\mathrm{LambertWPuiseuxCoefficient}(k)=\frac{(k-1)(\mathrm{LambertWPuiseuxCoefficient}(k-2)/2+\begin{cases}2&k-2=0\\-1&k-2=1\\\sum_{j=2}^{k-2-1}\mathrm{LambertWPuiseuxCoefficient}(j)\mathrm{LambertWPuiseuxCoefficient}((k-2+1)-j)&\top\end{cases}/4)}{k+1}-\frac{1}{2}(\begin{cases}2&k=0\\-1&k=1\\\sum_{j=2}^{k-1}\mathrm{LambertWPuiseuxCoefficient}(j)\mathrm{LambertWPuiseuxCoefficient}((k+1)-j)&\top\end{cases})-\frac{\mathrm{LambertWPuiseuxCoefficient}(k-1)}{k+1}$$
+$$\operatorname{LambertWPuiseuxCoefficient}(k)=\frac{k-1}{k+1}(\frac{\operatorname{LambertWPuiseuxCoefficient}(k-2)}{2}+\frac{1}{4}\begin{cases}2&k-2=0\\-1&k-2=1\\\sum_{j=2}^{k-2-1}\operatorname{LambertWPuiseuxCoefficient}(j)\operatorname{LambertWPuiseuxCoefficient}((k-2+1)-j)&\top\end{cases})-\frac{1}{2}\begin{cases}2&k=0\\-1&k=1\\\sum_{j=2}^{k-1}\operatorname{LambertWPuiseuxCoefficient}(j)\operatorname{LambertWPuiseuxCoefficient}((k+1)-j)&\top\end{cases}-\frac{\operatorname{LambertWPuiseuxCoefficient}(k-1)}{k+1}$$
 
 **Holds when** $k\in2..\infty$.
 **Symbols:** **LambertWPuiseuxCoefficient** — Coefficient in scaled Puiseux expansion of Lambert W-function.
@@ -622,7 +744,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\operatorname{W}(-(\frac{\pi}{2}))=\frac{\imaginaryI\pi}{2}$$
+$$\operatorname{W}(-\frac{\pi}{2})=\frac{\imaginaryI\pi}{2}$$
 
 Used by the Compute Engine for simplification.
 [`e1dd64` · Fungrim entry ↗](https://fungrim.org/entry/e1dd64)
@@ -637,7 +759,7 @@ Used by the Compute Engine for simplification and equation solving.
 
 ---
 
-$$\mathrm{Map}(x\mapsto\operatorname{W}(x), \rbrack-\exponentialE^{-1}, \infty\lbrack)=\rbrack-1, \infty\lbrack$$
+$$\operatorname{Map}(x\mapsto\operatorname{W}(x), \rbrack-\exponentialE^{-1}, \infty\lbrack)=\rbrack-1, \infty\lbrack$$
 
 Used by the Compute Engine for simplification.
 [`ee86fb` · Fungrim entry ↗](https://fungrim.org/entry/ee86fb)
@@ -646,7 +768,7 @@ Used by the Compute Engine for simplification.
 
 $$\operatorname{W}_{k}(0)=-\infty$$
 
-**Holds when** $k\in\Z\setminus\lbrace0\rbrace$.
+**Holds when** $k\in\mathbb{Z}\setminus\lbrace0\rbrace$.
 Used by the Compute Engine for simplification.
 [`f372e9` · Fungrim entry ↗](https://fungrim.org/entry/f372e9)
 
@@ -654,9 +776,9 @@ Used by the Compute Engine for simplification.
 
 ## Natural logarithm
 
-$$\Re(\ln(z))=\ln(\vert z\vert)$$
+$$\Re(\ln(z))=\ln(\left|z\right|)$$
 
-**Holds when** $z\in\C\setminus\lbrace0\rbrace$.
+**Holds when** $z\in\mathbb{C}\setminus\lbrace0\rbrace$.
 Used by the Compute Engine for simplification.
 [`099b19` · Fungrim entry ↗](https://fungrim.org/entry/099b19)
 
@@ -664,7 +786,7 @@ Used by the Compute Engine for simplification.
 
 $$\ln(\overline{z})=\overline{\ln(z)}$$
 
-**Holds when** $z\in\C\setminus\lparen-\infty, 0\rbrack$.
+**Holds when** $z\in\mathbb{C}\setminus\lparen-\infty, 0\rbrack$.
 Used by the Compute Engine for expansion.
 [`13895b` · Fungrim entry ↗](https://fungrim.org/entry/13895b)
 
@@ -679,7 +801,7 @@ Used by the Compute Engine for simplification.
 
 $$\ln(\exponentialE^{z})=z$$
 
-**Holds when** $z\in\C\land\Im(z)\in\lparen-\pi, \pi\rbrack$.
+**Holds when** $z\in\mathbb{C}\land\Im(z)\in\lparen-\pi, \pi\rbrack$.
 Used by the Compute Engine for simplification and equation solving.
 [`4c1e1e` · Fungrim entry ↗](https://fungrim.org/entry/4c1e1e)
 
@@ -694,7 +816,7 @@ Used by the Compute Engine for simplification.
 
 $$\ln(\exponentialE^{z})=z-2\pi\imaginaryI\lceil\Im(z)/(2\pi)-1/2\rceil$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`a3a253` · Fungrim entry ↗](https://fungrim.org/entry/a3a253)
 
@@ -707,17 +829,17 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\ln(z)=\ln(\vert z\vert)+\arg(z)\imaginaryI$$
+$$\ln(z)=\ln(\left|z\right|)+\arg(z)\imaginaryI$$
 
-**Holds when** $z\in\C\setminus\lbrace0\rbrace$.
+**Holds when** $z\in\mathbb{C}\setminus\lbrace0\rbrace$.
 Used by the Compute Engine for simplification.
 [`c43533` · Fungrim entry ↗](https://fungrim.org/entry/c43533)
 
 ---
 
-$$\vert\ln(z)\vert=\sqrt{\ln(\vert z\vert)^2+\arg(z)^2}$$
+$$\left|\ln(z)\right|=\sqrt{\ln(\left|z\right|)^2+\arg(z)^2}$$
 
-**Holds when** $z\in\C\setminus\lbrace0\rbrace$.
+**Holds when** $z\in\mathbb{C}\setminus\lbrace0\rbrace$.
 Used by the Compute Engine for simplification.
 [`dcc1e5` · Fungrim entry ↗](https://fungrim.org/entry/dcc1e5)
 
@@ -725,7 +847,7 @@ Used by the Compute Engine for simplification.
 
 $$\ln(cz)=\ln(c)+\ln(z)$$
 
-**Holds when** $c\in\lparen0, \infty\rparen\land z\in\C\setminus\lbrace0\rbrace$.
+**Holds when** $c\in\lparen0, \infty\rparen\land z\in\mathbb{C}\setminus\lbrace0\rbrace$.
 Used by the Compute Engine for simplification.
 [`f67fa2` · Fungrim entry ↗](https://fungrim.org/entry/f67fa2)
 
@@ -733,7 +855,7 @@ Used by the Compute Engine for simplification.
 
 $$\Im(\ln(z))=\arg(z)$$
 
-**Holds when** $z\in\C\setminus\lbrace0\rbrace$.
+**Holds when** $z\in\mathbb{C}\setminus\lbrace0\rbrace$.
 Used by the Compute Engine for simplification.
 [`fbfb81` · Fungrim entry ↗](https://fungrim.org/entry/fbfb81)
 
@@ -741,28 +863,28 @@ Used by the Compute Engine for simplification.
 
 ## Pi
 
-$$\exp(\pi\imaginaryI)+1=0$$
+$$\exponentialE^{\pi\imaginaryI}+1=0$$
 
 Used by the Compute Engine for simplification.
 [`271314` · Fungrim entry ↗](https://fungrim.org/entry/271314)
 
 ---
 
-$$\frac{1}{\pi}=\frac{1}{9}(2\sqrt{3}\mathrm{Hypergeometric2F1}(-(1/3), \frac{1}{3}, 1, 1))$$
+$$\frac{1}{\pi}=\frac{2\sqrt{3}}{9}\operatorname{Hypergeometric2F1}(-\frac{1}{3}, \frac{1}{3}, 1, 1)$$
 
 Used by the Compute Engine for simplification.
 [`68b73d` · Fungrim entry ↗](https://fungrim.org/entry/68b73d)
 
 ---
 
-$$\frac{1}{\pi}=\frac{1}{2}(\mathrm{Hypergeometric2F1}(\frac{1}{2}, -(1/2), 1, 1))$$
+$$\frac{1}{\pi}=\frac{1}{2}\operatorname{Hypergeometric2F1}(\frac{1}{2}, -1/2, 1, 1)$$
 
 Used by the Compute Engine for simplification.
 [`a7095f` · Fungrim entry ↗](https://fungrim.org/entry/a7095f)
 
 ---
 
-$$\frac{1}{\pi}=\frac{1}{4}(\mathrm{Hypergeometric2F1}(-(1/2), -(1/2), 1, 1))$$
+$$\frac{1}{\pi}=\frac{1}{4}\operatorname{Hypergeometric2F1}(-1/2, -1/2, 1, 1)$$
 
 Used by the Compute Engine for simplification.
 [`c6c108` · Fungrim entry ↗](https://fungrim.org/entry/c6c108)
@@ -771,33 +893,33 @@ Used by the Compute Engine for simplification.
 
 ## Powers
 
-$$(a+b\imaginaryI)^{c+d\imaginaryI}=\vert a+b\imaginaryI\vert^{c}\exp(-(d\arg(a+b\imaginaryI)))(\cos(c\arg(a+b\imaginaryI)+d\ln(\vert a+b\imaginaryI\vert))+\imaginaryI\sin(c\arg(a+b\imaginaryI)+d\ln(\vert a+b\imaginaryI\vert)))$$
+$$(a+b\imaginaryI)^{c+d\imaginaryI}=\left|a+b\imaginaryI\right|^{c}\exponentialE^{-(d\arg(a+b\imaginaryI))}(\cos(c\arg(a+b\imaginaryI)+d\ln(\left|a+b\imaginaryI\right|))+\imaginaryI\sin(c\arg(a+b\imaginaryI)+d\ln(\left|a+b\imaginaryI\right|)))$$
 
-**Holds when** $a\in\R\land b\in\R\land c\in\R\land d\in\R\land a+b\imaginaryI\ne0$.
+**Holds when** $a\in\mathbb{R}\land b\in\mathbb{R}\land c\in\mathbb{R}\land d\in\mathbb{R}\land a+b\imaginaryI\ne0$.
 Used by the Compute Engine for simplification.
 [`0aac97` · Fungrim entry ↗](https://fungrim.org/entry/0aac97)
 
 ---
 
-$$\Im((a+b\imaginaryI)^{c+d\imaginaryI})=\vert a+b\imaginaryI\vert^{c}\exp(-(d\arg(a+b\imaginaryI)))\sin(c\arg(a+b\imaginaryI)+d\ln(\vert a+b\imaginaryI\vert))$$
+$$\Im((a+b\imaginaryI)^{c+d\imaginaryI})=\left|a+b\imaginaryI\right|^{c}\exponentialE^{-(d\arg(a+b\imaginaryI))}\sin(c\arg(a+b\imaginaryI)+d\ln(\left|a+b\imaginaryI\right|))$$
 
-**Holds when** $a\in\R\land b\in\R\land c\in\R\land d\in\R\land a+b\imaginaryI\ne0$.
+**Holds when** $a\in\mathbb{R}\land b\in\mathbb{R}\land c\in\mathbb{R}\land d\in\mathbb{R}\land a+b\imaginaryI\ne0$.
 Used by the Compute Engine for simplification.
 [`18873d` · Fungrim entry ↗](https://fungrim.org/entry/18873d)
 
 ---
 
-$$(xy)^{a}=x^{a}y^{a}\exp(2\pi\imaginaryI a\lfloor\frac{\pi-\arg(x)-\arg(y)}{2\pi}\rfloor)$$
+$$(xy)^{a}=x^{a}y^{a}\exponentialE^{2\pi\imaginaryI a\lfloor\frac{\pi-\arg(x)-\arg(y)}{2\pi}\rfloor}$$
 
-**Holds when** $x\in\C\setminus\lbrace0\rbrace\land y\in\C\setminus\lbrace0\rbrace\land a\in\C$.
+**Holds when** $x\in\mathbb{C}\setminus\lbrace0\rbrace\land y\in\mathbb{C}\setminus\lbrace0\rbrace\land a\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`2090c3` · Fungrim entry ↗](https://fungrim.org/entry/2090c3)
 
 ---
 
-$$a^{b}=\exp(b\ln(a))$$
+$$a^{b}=\exponentialE^{b\ln(a)}$$
 
-**Holds when** $a\in\C\setminus\lbrace0\rbrace\land b\in\C$.
+**Holds when** $a\in\mathbb{C}\setminus\lbrace0\rbrace\land b\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`4d6416` · Fungrim entry ↗](https://fungrim.org/entry/4d6416)
 
@@ -805,23 +927,23 @@ Used by the Compute Engine for simplification.
 
 $$z^{n+1}=z^{n}z$$
 
-**Holds when** $z\in\C\land n\in\N$ &nbsp;_or_&nbsp; $z\in R\land R\in\mathrm{Rings}\land n\in\N$.
+**Holds when** $z\in\mathbb{C}\land n\in\mathbb{N}$ &nbsp;_or_&nbsp; $z\in R\land R\in\mathrm{Rings}\land n\in\mathbb{N}$.
 Used by the Compute Engine for simplification.
 [`6c2b31` · Fungrim entry ↗](https://fungrim.org/entry/6c2b31)
 
 ---
 
-$$\vert(a+b\imaginaryI)^{c+d\imaginaryI}\vert=\vert a+b\imaginaryI\vert^{c}\exp(-(d\arg(a+b\imaginaryI)))$$
+$$\left|(a+b\imaginaryI)^{c+d\imaginaryI}\right|=\left|a+b\imaginaryI\right|^{c}\exponentialE^{-(d\arg(a+b\imaginaryI))}$$
 
-**Holds when** $a\in\R\land b\in\R\land c\in\R\land d\in\R\land a+b\imaginaryI\ne0$.
+**Holds when** $a\in\mathbb{R}\land b\in\mathbb{R}\land c\in\mathbb{R}\land d\in\mathbb{R}\land a+b\imaginaryI\ne0$.
 Used by the Compute Engine for simplification.
 [`bc4d0a` · Fungrim entry ↗](https://fungrim.org/entry/bc4d0a)
 
 ---
 
-$$\Re((a+b\imaginaryI)^{c+d\imaginaryI})=\vert a+b\imaginaryI\vert^{c}\exp(-(d\arg(a+b\imaginaryI)))\cos(c\arg(a+b\imaginaryI)+d\ln(\vert a+b\imaginaryI\vert))$$
+$$\Re((a+b\imaginaryI)^{c+d\imaginaryI})=\left|a+b\imaginaryI\right|^{c}\exponentialE^{-(d\arg(a+b\imaginaryI))}\cos(c\arg(a+b\imaginaryI)+d\ln(\left|a+b\imaginaryI\right|))$$
 
-**Holds when** $a\in\R\land b\in\R\land c\in\R\land d\in\R\land a+b\imaginaryI\ne0$.
+**Holds when** $a\in\mathbb{R}\land b\in\mathbb{R}\land c\in\mathbb{R}\land d\in\mathbb{R}\land a+b\imaginaryI\ne0$.
 Used by the Compute Engine for simplification.
 [`caf8cf` · Fungrim entry ↗](https://fungrim.org/entry/caf8cf)
 
@@ -829,31 +951,31 @@ Used by the Compute Engine for simplification.
 
 ## Sinc function
 
-$$\mathrm{sinc}(z)=\begin{cases}\frac{\sin(z)}{z}&z\ne0\\1&z=0\end{cases}$$
+$$\operatorname{sinc}(z)=\begin{cases}\frac{\sin(z)}{z}&z\ne0\\1&z=0\end{cases}$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`01422b` · Fungrim entry ↗](https://fungrim.org/entry/01422b)
 
 ---
 
-$$\mathrm{sinc}(z)=\frac{\operatorname{J}_{\frac{1}{2}}(z)}{\sqrt{\frac{2z}{\pi}}}$$
+$$\operatorname{sinc}(z)=\frac{\operatorname{J}_{\frac{1}{2}}(z)}{\sqrt{\frac{2z}{\pi}}}$$
 
-**Holds when** $z\in\C\land z\ne0$.
+**Holds when** $z\in\mathbb{C}\land z\ne0$.
 Used by the Compute Engine for simplification.
 [`19d7d9` · Fungrim entry ↗](https://fungrim.org/entry/19d7d9)
 
 ---
 
-$$z\mapsto\mathrm{sinc}(z)^{\prime}(0)=\begin{cases}\frac{(-1)^{\lfloor n/2\rfloor}}{n+1}&\mathrm{IsEven}(n)\\0&\mathrm{IsOdd}(n)\end{cases}$$
+$$(z\mapsto\operatorname{sinc}(z))^{(n)}(0)=\begin{cases}\frac{(-1)^{\lfloor n/2\rfloor}}{n+1}&\operatorname{IsEven}(n)\\0&\operatorname{IsOdd}(n)\end{cases}$$
 
-**Holds when** $n\in\N$.
+**Holds when** $n\in\mathbb{N}$.
 Used by the Compute Engine for simplification.
 [`1c3766` · Fungrim entry ↗](https://fungrim.org/entry/1c3766)
 
 ---
 
-$$\mathrm{ArgMin}(x\mapsto\mathrm{sinc}(x), \R)=\lbrace-\mathrm{BesselJZero}(3/2, 1), \mathrm{BesselJZero}(\frac{3}{2}, 1)\rbrace$$
+$$\operatorname{ArgMin}(x\mapsto\operatorname{sinc}(x), \mathbb{R})=\lbrace-\operatorname{BesselJZero}(3/2, 1), \operatorname{BesselJZero}(\frac{3}{2}, 1)\rbrace$$
 
 **Symbols:** **ArgMin** — Locations of minimum value.
 Used by the Compute Engine for simplification.
@@ -861,76 +983,84 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\mathrm{sinc}(\frac{\pi}{3})=\frac{3\sqrt{3}}{2\pi}$$
+$$\operatorname{sinc}(\frac{\pi}{3})=\frac{3\sqrt{3}}{2\pi}$$
 
 Used by the Compute Engine for simplification.
 [`340936` · Fungrim entry ↗](https://fungrim.org/entry/340936)
 
 ---
 
-$$\mathrm{sinc}(\overline{z})=\overline{\mathrm{sinc}(z)}$$
+$$\operatorname{sinc}(\overline{z})=\overline{\operatorname{sinc}(z)}$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for expansion.
 [`3a428f` · Fungrim entry ↗](https://fungrim.org/entry/3a428f)
 
 ---
 
-$$\mathrm{sinc}(\frac{\pi}{6})=\frac{3}{\pi}$$
+$$\operatorname{sinc}(\frac{\pi}{6})=\frac{3}{\pi}$$
 
 Used by the Compute Engine for simplification.
 [`45740a` · Fungrim entry ↗](https://fungrim.org/entry/45740a)
 
 ---
 
-$$z\mapsto\mathrm{sinc}(z)^{\prime}(z)=-(\frac{1}{3}(z\mathrm{Hypergeometric0F1}(5/2, -(z^2/4))))$$
+$$(z\mapsto\operatorname{sinc}(z))^{\prime}(z)=-(\frac{z}{3}\operatorname{Hypergeometric0F1}(\frac{5}{2}, -z^2/4))$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 **Symbols:** **Hypergeometric0F1** — Confluent hypergeometric limit function.
 Used by the Compute Engine for simplification.
 [`50f72f` · Fungrim entry ↗](https://fungrim.org/entry/50f72f)
 
 ---
 
-$$\mathrm{sinc}(\pi n)=\begin{cases}1&n=0\\0&n\ne0\end{cases}$$
+$$\operatorname{sinc}(\pi n)=\begin{cases}1&n=0\\0&n\ne0\end{cases}$$
 
-**Holds when** $n\in\Z$.
+**Holds when** $n\in\mathbb{Z}$.
 Used by the Compute Engine for simplification.
 [`593e63` · Fungrim entry ↗](https://fungrim.org/entry/593e63)
 
 ---
 
-$$\max(\mathrm{Map}(x\mapsto\mathrm{sinc}(x), \R))=1$$
+$$\max_{x\in\mathbb{R}}\operatorname{sinc}(x)=1$$
 
 Used by the Compute Engine for simplification.
 [`632d1c` · Fungrim entry ↗](https://fungrim.org/entry/632d1c)
 
 ---
 
-$$z\mapsto\mathrm{sinc}(z)^{\prime}(z)=\begin{cases}\frac{\cos(z)}{z}-\frac{\sin(z)}{z^2}&z\ne0\\0&z=0\end{cases}$$
+$$(z\mapsto\operatorname{sinc}(z))^{\prime}(z)=\begin{cases}\frac{\cos(z)}{z}-\frac{\sin(z)}{z^2}&z\ne0\\0&z=0\end{cases}$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`768c77` · Fungrim entry ↗](https://fungrim.org/entry/768c77)
 
 ---
 
-$$z\mapsto\mathrm{sinc}(z)^{\doubleprime}(z)=\begin{cases}(2/z^3-1/z)\sin(z)-\frac{2\cos(z)}{z^2}&z\ne0\\-(\frac{1}{3})&z=0\end{cases}$$
+$$(z\mapsto\operatorname{sinc}(z))^{\doubleprime}(z)=\begin{cases}(2/z^3-1/z)\sin(z)-\frac{2\cos(z)}{z^2}&z\ne0\\-\frac{1}{3}&z=0\end{cases}$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`90c66a` · Fungrim entry ↗](https://fungrim.org/entry/90c66a)
 
 ---
 
-$$\mathrm{sinc}(0)=1$$
+$$z\times(z\mapsto C_1\operatorname{sinc}(Az)+C_2\frac{\cos(Az)}{z})^{\doubleprime}(z)+2(z\mapsto C_1\operatorname{sinc}(Az)+C_2\frac{\cos(Az)}{z})^{\prime}(z)+A^2z\times(C_1\operatorname{sinc}(Az)+C_2\frac{\cos(Az)}{z})=0$$
+
+**Holds when** $z\in\mathbb{C}\land z\ne0\land A\in\mathbb{C}\land C_1\in\mathbb{C}\land C_2\in\mathbb{C}$.
+Used by the Compute Engine for simplification.
+[`aa15f0` · Fungrim entry ↗](https://fungrim.org/entry/aa15f0)
+
+---
+
+$$\operatorname{sinc}(0)=1$$
 
 Used by the Compute Engine for simplification.
 [`b18020` · Fungrim entry ↗](https://fungrim.org/entry/b18020)
 
 ---
 
-$$\mathrm{ArgMaxUnique}(x\mapsto\mathrm{sinc}(x), \R)=0$$
+$$\operatorname{ArgMaxUnique}(x\mapsto\operatorname{sinc}(x), \mathbb{R})=0$$
 
 **Symbols:** **ArgMaxUnique** — Unique location of maximum value.
 Used by the Compute Engine for simplification.
@@ -938,79 +1068,79 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\mathrm{sinc}(\imaginaryI z)=\frac{\sinh(z)}{z}$$
+$$\operatorname{sinc}(\imaginaryI z)=\frac{\sinh(z)}{z}$$
 
-**Holds when** $z\in\C\land z\ne0$.
-Used by the Compute Engine for expansion.
+**Holds when** $z\in\mathbb{C}\land z\ne0$.
+Used by the Compute Engine for simplification.
 [`b41d08` · Fungrim entry ↗](https://fungrim.org/entry/b41d08)
 
 ---
 
-$$zz\mapsto\mathrm{sinc}(z)^{\doubleprime}(z)+2z\mapsto\mathrm{sinc}(z)^{\prime}(z)+z\mathrm{sinc}(z)=0$$
+$$z\times(z\mapsto\operatorname{sinc}(z))^{\doubleprime}(z)+2(z\mapsto\operatorname{sinc}(z))^{\prime}(z)+z\operatorname{sinc}(z)=0$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`c6e6b2` · Fungrim entry ↗](https://fungrim.org/entry/c6e6b2)
 
 ---
 
-$$\mathrm{sinc}(\frac{\pi}{4})=\frac{2\sqrt{2}}{\pi}$$
+$$\operatorname{sinc}(\frac{\pi}{4})=\frac{2\sqrt{2}}{\pi}$$
 
 Used by the Compute Engine for simplification.
 [`c9ead2` · Fungrim entry ↗](https://fungrim.org/entry/c9ead2)
 
 ---
 
-$$\mathrm{sinc}(2z)=\mathrm{sinc}(z)\cos(z)$$
+$$\operatorname{sinc}(2z)=\operatorname{sinc}(z)\cos(z)$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`d5000a` · Fungrim entry ↗](https://fungrim.org/entry/d5000a)
 
 ---
 
-$$\min(\mathrm{Map}(x\mapsto\mathrm{sinc}(x), \R))=\mathrm{sinc}(\mathrm{BesselJZero}(\frac{3}{2}, 1))$$
+$$\min_{x\in\mathbb{R}}\operatorname{sinc}(x)=\operatorname{sinc}(\operatorname{BesselJZero}(\frac{3}{2}, 1))$$
 
 Used by the Compute Engine for simplification.
 [`da7fb1` · Fungrim entry ↗](https://fungrim.org/entry/da7fb1)
 
 ---
 
-$$\mathrm{sinc}(z)=\mathrm{Hypergeometric0F1}(\frac{3}{2}, -(\frac{z^2}{4}))$$
+$$\operatorname{sinc}(z)=\operatorname{Hypergeometric0F1}(\frac{3}{2}, -\frac{z^2}{4})$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 **Symbols:** **Hypergeometric0F1** — Confluent hypergeometric limit function.
 Used by the Compute Engine for simplification.
 [`e2878f` · Fungrim entry ↗](https://fungrim.org/entry/e2878f)
 
 ---
 
-$$\mathrm{sinc}(-z)=\mathrm{sinc}(z)$$
+$$\operatorname{sinc}(-z)=\operatorname{sinc}(z)$$
 
-**Holds when** $z\in\C$.
-Used by the Compute Engine for expansion.
+**Holds when** $z\in\mathbb{C}$.
+Used by the Compute Engine for simplification.
 [`f19e0a` · Fungrim entry ↗](https://fungrim.org/entry/f19e0a)
 
 ---
 
-$$\mathrm{sinc}(z)=\frac{\sin(z)}{z}$$
+$$\operatorname{sinc}(z)=\frac{\sin(z)}{z}$$
 
-**Holds when** $z\in\C\land z\ne0$.
+**Holds when** $z\in\mathbb{C}\land z\ne0$.
 Used by the Compute Engine for simplification.
 [`fa9283` · Fungrim entry ↗](https://fungrim.org/entry/fa9283)
 
 ---
 
-$$\mathrm{sinc}(\frac{\pi}{2})=\frac{2}{\pi}$$
+$$\operatorname{sinc}(\frac{\pi}{2})=\frac{2}{\pi}$$
 
 Used by the Compute Engine for simplification.
 [`fdc94c` · Fungrim entry ↗](https://fungrim.org/entry/fdc94c)
 
 ---
 
-$$\frac{z\times(n^2+5n+6)z\mapsto\mathrm{sinc}(z)^{\prime}(z)}{(n+3)!}+\frac{(n^2+5n+6)z\mapsto\mathrm{sinc}(z)^{\prime}(z)}{(n+2)!}+\frac{zz\mapsto\mathrm{sinc}(z)^{\prime}(z)}{(n+1)!}+\frac{1}{n!}(z\mapsto\mathrm{sinc}(z)^{\prime}(z))=0$$
+$$z\times(n^2+5n+6)\frac{(z\mapsto\operatorname{sinc}(z))^{(n+3)}(z)}{(n+3)!}+(n^2+5n+6)\frac{(z\mapsto\operatorname{sinc}(z))^{(n+2)}(z)}{(n+2)!}+z\frac{(z\mapsto\operatorname{sinc}(z))^{(n+1)}(z)}{(n+1)!}+\frac{1}{n!}(z\mapsto\operatorname{sinc}(z))^{(n)}(z)=0$$
 
-**Holds when** $z\in\C\land n\in\N$.
+**Holds when** $z\in\mathbb{C}\land n\in\mathbb{N}$.
 Used by the Compute Engine for simplification.
 [`ff5e82` · Fungrim entry ↗](https://fungrim.org/entry/ff5e82)
 
@@ -1020,7 +1150,7 @@ Used by the Compute Engine for simplification.
 
 $$\sin(a)\cos(b)=\frac{1}{2}(\sin(a+b)+\sin(a-b))$$
 
-**Holds when** $a\in\C\land b\in\C$.
+**Holds when** $a\in\mathbb{C}\land b\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`012eba` · Fungrim entry ↗](https://fungrim.org/entry/012eba)
 
@@ -1028,7 +1158,7 @@ Used by the Compute Engine for simplification.
 
 $$\Im(\sin(x+\imaginaryI y))=\cos(x)\sinh(y)$$
 
-**Holds when** $x\in\R\land y\in\R$.
+**Holds when** $x\in\mathbb{R}\land y\in\mathbb{R}$.
 Used by the Compute Engine for simplification.
 [`037a6e` · Fungrim entry ↗](https://fungrim.org/entry/037a6e)
 
@@ -1036,15 +1166,15 @@ Used by the Compute Engine for simplification.
 
 $$\sin(z)=\sqrt{\frac{\pi z}{2}}\operatorname{J}_{\frac{1}{2}}(z)$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`0fbd15` · Fungrim entry ↗](https://fungrim.org/entry/0fbd15)
 
 ---
 
-$$\sin(z)=\frac{\exp(\imaginaryI z)-\exp(-\imaginaryI z)}{2\imaginaryI}$$
+$$\sin(z)=\frac{\exponentialE^{\imaginaryI z}-\exponentialE^{-\imaginaryI z}}{2\imaginaryI}$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`18f40c` · Fungrim entry ↗](https://fungrim.org/entry/18f40c)
 
@@ -1052,7 +1182,7 @@ Used by the Compute Engine for simplification.
 
 $$\sin(2z)=2\sin(z)\cos(z)$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`1b11be` · Fungrim entry ↗](https://fungrim.org/entry/1b11be)
 
@@ -1060,15 +1190,15 @@ Used by the Compute Engine for simplification.
 
 $$\sin(\pi+z)=-\sin(z)$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`1c22f1` · Fungrim entry ↗](https://fungrim.org/entry/1c22f1)
 
 ---
 
-$$z\mapsto\sin(z)^{\doubleprime}(z)+\sin(z)=0$$
+$$(z\mapsto\sin(z))^{\doubleprime}(z)+\sin(z)=0$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`21f156` · Fungrim entry ↗](https://fungrim.org/entry/21f156)
 
@@ -1076,7 +1206,7 @@ Used by the Compute Engine for simplification.
 
 $$\sin(a)^2-\sin(b)^2=\sin(a+b)\sin(a-b)$$
 
-**Holds when** $a\in\C\land b\in\C$.
+**Holds when** $a\in\mathbb{C}\land b\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`2392f5` · Fungrim entry ↗](https://fungrim.org/entry/2392f5)
 
@@ -1084,30 +1214,30 @@ Used by the Compute Engine for simplification.
 
 $$\sin(z)^2=1-\cos(z)^2$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`244127` · Fungrim entry ↗](https://fungrim.org/entry/244127)
 
 ---
 
-$$\min(\mathrm{Map}(x\mapsto\sin(x), \R))=-1$$
+$$\min_{x\in\mathbb{R}}\sin(x)=-1$$
 
 Used by the Compute Engine for simplification.
 [`27766c` · Fungrim entry ↗](https://fungrim.org/entry/27766c)
 
 ---
 
-$$z\mapsto\sin(z)^{\doubleprime}(z)=-\sin(z)$$
+$$(z\mapsto\sin(z))^{\doubleprime}(z)=-\sin(z)$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`297b3c` · Fungrim entry ↗](https://fungrim.org/entry/297b3c)
 
 ---
 
-$$\sin(x)=\Im(\exp(\imaginaryI x))$$
+$$\sin(x)=\Im(\exponentialE^{\imaginaryI x})$$
 
-**Holds when** $x\in\R$.
+**Holds when** $x\in\mathbb{R}$.
 Used by the Compute Engine for simplification.
 [`299209` · Fungrim entry ↗](https://fungrim.org/entry/299209)
 
@@ -1115,7 +1245,7 @@ Used by the Compute Engine for simplification.
 
 $$\sin(z)^3=\frac{1}{4}(3\sin(z)-\sin(3z))$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`2a6702` · Fungrim entry ↗](https://fungrim.org/entry/2a6702)
 
@@ -1123,15 +1253,15 @@ Used by the Compute Engine for simplification.
 
 $$\sin(z+\pi k)=(-1)^{k}\sin(z)$$
 
-**Holds when** $z\in\C\land k\in\Z$.
-Used by the Compute Engine for expansion.
+**Holds when** $z\in\mathbb{C}\land k\in\mathbb{Z}$.
+Used by the Compute Engine for simplification.
 [`393b62` · Fungrim entry ↗](https://fungrim.org/entry/393b62)
 
 ---
 
 $$\sin(a+b\imaginaryI)=\sin(a)\cosh(b)+\imaginaryI\cos(a)\sinh(b)$$
 
-**Holds when** $a\in\C\land b\in\C$.
+**Holds when** $a\in\mathbb{C}\land b\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`3b839c` · Fungrim entry ↗](https://fungrim.org/entry/3b839c)
 
@@ -1146,7 +1276,7 @@ Used by the Compute Engine for simplification.
 
 $$\sin(z)^2+\cos(z)^2=1$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`4948ea` · Fungrim entry ↗](https://fungrim.org/entry/4948ea)
 
@@ -1154,7 +1284,7 @@ Used by the Compute Engine for simplification.
 
 $$\sin(\frac{\pi}{2}+\pi k)=(-1)^{k}$$
 
-**Holds when** $k\in\Z$.
+**Holds when** $k\in\mathbb{Z}$.
 Used by the Compute Engine for simplification.
 [`506d0c` · Fungrim entry ↗](https://fungrim.org/entry/506d0c)
 
@@ -1162,24 +1292,24 @@ Used by the Compute Engine for simplification.
 
 $$\sin(a-b)=\sin(a)\cos(b)-\cos(a)\sin(b)$$
 
-**Holds when** $a\in\C\land b\in\C$.
+**Holds when** $a\in\mathbb{C}\land b\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`508e2c` · Fungrim entry ↗](https://fungrim.org/entry/508e2c)
 
 ---
 
-$$\sin(z)=z\mathrm{Hypergeometric0F1}(\frac{3}{2}, \frac{-z^2}{4})$$
+$$\sin(z)=z\operatorname{Hypergeometric0F1}(\frac{3}{2}, -\frac{z^2}{4})$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 **Symbols:** **Hypergeometric0F1** — Confluent hypergeometric limit function.
 Used by the Compute Engine for simplification.
 [`54daa9` · Fungrim entry ↗](https://fungrim.org/entry/54daa9)
 
 ---
 
-$$\sin(z)^{2n}=\frac{\binom{2n}{n}}{4^{n}}+\frac{2(\sum_{k=0}^{n-1}(-1)^{n+k}\binom{2n}{k}\cos(2(n-k)z))}{4^{n}}$$
+$$\sin(z)^{2n}=\frac{\binom{2n}{n}}{4^{n}}+\frac{2}{4^{n}}(\sum_{k=0}^{n-1}(-1)^{n+k}\binom{2n}{k}\cos(2(n-k)z))$$
 
-**Holds when** $z\in\C\land n\in\N$.
+**Holds when** $z\in\mathbb{C}\land n\in\mathbb{N}$.
 Used by the Compute Engine for simplification.
 [`54f420` · Fungrim entry ↗](https://fungrim.org/entry/54f420)
 
@@ -1199,9 +1329,9 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$z\mapsto\sin(z)^{\prime}(z)=\sin(z+\frac{\pi r}{2})$$
+$$(z\mapsto\sin(z))^{(r)}(z)=\sin(z+\frac{\pi r}{2})$$
 
-**Holds when** $z\in\C\land r\in\N$.
+**Holds when** $z\in\mathbb{C}\land r\in\mathbb{N}$.
 Used by the Compute Engine for simplification.
 [`612b21` · Fungrim entry ↗](https://fungrim.org/entry/612b21)
 
@@ -1216,7 +1346,7 @@ Used by the Compute Engine for simplification.
 
 $$\sin(z+2\pi k)=\sin(z)$$
 
-**Holds when** $z\in\C\land k\in\Z$.
+**Holds when** $z\in\mathbb{C}\land k\in\mathbb{Z}$.
 Used by the Compute Engine for simplification.
 [`6a8889` · Fungrim entry ↗](https://fungrim.org/entry/6a8889)
 
@@ -1224,7 +1354,7 @@ Used by the Compute Engine for simplification.
 
 $$\sin(z)-\cos(z)=\sqrt{2}\sin(z-\frac{\pi}{4})$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`6c3ba9` · Fungrim entry ↗](https://fungrim.org/entry/6c3ba9)
 
@@ -1232,7 +1362,7 @@ Used by the Compute Engine for simplification.
 
 $$\sin(3z)=3\sin(z)-4\sin(z)^3$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`729215` · Fungrim entry ↗](https://fungrim.org/entry/729215)
 
@@ -1240,7 +1370,7 @@ Used by the Compute Engine for simplification.
 
 $$\Re(\sin(x+\imaginaryI y))=\sin(x)\cosh(y)$$
 
-**Holds when** $x\in\R\land y\in\R$.
+**Holds when** $x\in\mathbb{R}\land y\in\mathbb{R}$.
 Used by the Compute Engine for simplification.
 [`729b70` · Fungrim entry ↗](https://fungrim.org/entry/729b70)
 
@@ -1248,7 +1378,7 @@ Used by the Compute Engine for simplification.
 
 $$\sin(a+b)=\sin(a)\cos(b)+\cos(a)\sin(b)$$
 
-**Holds when** $a\in\C\land b\in\C$.
+**Holds when** $a\in\mathbb{C}\land b\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`742943` · Fungrim entry ↗](https://fungrim.org/entry/742943)
 
@@ -1256,7 +1386,7 @@ Used by the Compute Engine for simplification.
 
 $$\sin(\imaginaryI z)=\imaginaryI\sinh(z)$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for expansion.
 [`755655` · Fungrim entry ↗](https://fungrim.org/entry/755655)
 
@@ -1264,7 +1394,7 @@ Used by the Compute Engine for expansion.
 
 $$\sin(\overline{z})=\overline{\sin(z)}$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for expansion.
 [`82c83f` · Fungrim entry ↗](https://fungrim.org/entry/82c83f)
 
@@ -1272,7 +1402,7 @@ Used by the Compute Engine for expansion.
 
 $$\sin(z)=\cos(\frac{\pi}{2}-z)=\cos(z-\frac{\pi}{2})=-\cos(z+\frac{\pi}{2})$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`925e5b` · Fungrim entry ↗](https://fungrim.org/entry/925e5b)
 
@@ -1280,15 +1410,23 @@ Used by the Compute Engine for simplification.
 
 $$\sin(z)^2-\cos(z)^2=-\cos(2z)$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`954066` · Fungrim entry ↗](https://fungrim.org/entry/954066)
 
 ---
 
+$$(z\mapsto c_1\sin(z)+c_2\cos(z))^{\doubleprime}(z)+c_1\sin(z)+c_2\cos(z)=0$$
+
+**Holds when** $z\in\mathbb{C}\land c_1\in\mathbb{C}\land c_2\in\mathbb{C}$.
+Used by the Compute Engine for simplification.
+[`984d9c` · Fungrim entry ↗](https://fungrim.org/entry/984d9c)
+
+---
+
 $$\sin(\pi-z)=\sin(z)$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`9cc0f2` · Fungrim entry ↗](https://fungrim.org/entry/9cc0f2)
 
@@ -1296,29 +1434,29 @@ Used by the Compute Engine for simplification.
 
 $$\sin(-z)=-\sin(z)$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for expansion.
 [`a2a30d` · Fungrim entry ↗](https://fungrim.org/entry/a2a30d)
 
 ---
 
-$$z\mapsto\sin(z)^{\prime}(z)=-z\mapsto\sin(z)^{\prime}(z)$$
+$$(z\mapsto\sin(z))^{(r+2)}(z)=-(z\mapsto\sin(z))^{(r)}(z)$$
 
-**Holds when** $z\in\C\land r\in\N$.
-Used by the Compute Engine for expansion.
+**Holds when** $z\in\mathbb{C}\land r\in\mathbb{N}$.
+Used by the Compute Engine for simplification.
 [`a6667d` · Fungrim entry ↗](https://fungrim.org/entry/a6667d)
 
 ---
 
-$$\vert\sin(x+\imaginaryI y)\vert=\sqrt{\sin(x)^2+\sinh(y)^2}$$
+$$\left|\sin(x+\imaginaryI y)\right|=\sqrt{\sin(x)^2+\sinh(y)^2}$$
 
-**Holds when** $x\in\R\land y\in\R$.
+**Holds when** $x\in\mathbb{R}\land y\in\mathbb{R}$.
 Used by the Compute Engine for expansion.
 [`abaf91` · Fungrim entry ↗](https://fungrim.org/entry/abaf91)
 
 ---
 
-$$\mathrm{ArgMin}(x\mapsto\sin(x), \R)=\mathrm{Map}(n\mapsto\pi(2n-1/2), \Z)$$
+$$\operatorname{ArgMin}(x\mapsto\sin(x), \mathbb{R})=\operatorname{Map}(n\mapsto\pi(2n-1/2), \mathbb{Z})$$
 
 **Symbols:** **ArgMin** — Locations of minimum value.
 Used by the Compute Engine for simplification.
@@ -1335,15 +1473,15 @@ Used by the Compute Engine for simplification.
 
 $$\sin(a)\sin(b)=\frac{1}{2}(\cos(a-b)-\cos(a+b))$$
 
-**Holds when** $a\in\C\land b\in\C$.
+**Holds when** $a\in\mathbb{C}\land b\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`ad6c1c` · Fungrim entry ↗](https://fungrim.org/entry/ad6c1c)
 
 ---
 
-$$\cos(z)+\imaginaryI\sin(z)=\exp(\imaginaryI z)$$
+$$\cos(z)+\imaginaryI\sin(z)=\exponentialE^{\imaginaryI z}$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`adbc1a` · Fungrim entry ↗](https://fungrim.org/entry/adbc1a)
 
@@ -1351,13 +1489,13 @@ Used by the Compute Engine for simplification.
 
 $$\sin(\frac{\pi}{2}+z)=\cos(z)$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`bae475` · Fungrim entry ↗](https://fungrim.org/entry/bae475)
 
 ---
 
-$$\max(\mathrm{Map}(x\mapsto\sin(x), \R))=1$$
+$$\max_{x\in\mathbb{R}}\sin(x)=1$$
 
 Used by the Compute Engine for simplification.
 [`bfe28b` · Fungrim entry ↗](https://fungrim.org/entry/bfe28b)
@@ -1371,7 +1509,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\mathrm{ArgMax}(x\mapsto\sin(x), \R)=\mathrm{Map}(n\mapsto\pi(2n+\frac{1}{2}), \Z)$$
+$$\operatorname{ArgMax}(x\mapsto\sin(x), \mathbb{R})=\operatorname{Map}(n\mapsto\pi(2n+\frac{1}{2}), \mathbb{Z})$$
 
 **Symbols:** **ArgMax** — Locations of maximum value.
 Used by the Compute Engine for simplification.
@@ -1381,7 +1519,7 @@ Used by the Compute Engine for simplification.
 
 $$\sin(\pi k)=0$$
 
-**Holds when** $k\in\Z$.
+**Holds when** $k\in\mathbb{Z}$.
 Used by the Compute Engine for simplification.
 [`c62afa` · Fungrim entry ↗](https://fungrim.org/entry/c62afa)
 
@@ -1389,7 +1527,7 @@ Used by the Compute Engine for simplification.
 
 $$\sin(z)^2=\frac{1}{2}(1-\cos(2z))$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`cf6e35` · Fungrim entry ↗](https://fungrim.org/entry/cf6e35)
 
@@ -1397,7 +1535,7 @@ Used by the Compute Engine for simplification.
 
 $$\sin(z)=-\imaginaryI\sinh(\imaginaryI z)$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`cfc5c3` · Fungrim entry ↗](https://fungrim.org/entry/cfc5c3)
 
@@ -1405,15 +1543,15 @@ Used by the Compute Engine for simplification.
 
 $$(\cos(z)+\imaginaryI\sin(z))^{n}=\cos(nz)+\imaginaryI\sin(nz)$$
 
-**Holds when** $z\in\C\land n\in\Z$.
+**Holds when** $z\in\mathbb{C}\land n\in\mathbb{Z}$.
 Used by the Compute Engine for simplification.
 [`d0505f` · Fungrim entry ↗](https://fungrim.org/entry/d0505f)
 
 ---
 
-$$\sin(\pi z)=(\pi)(\Gamma(z)\Gamma(1-z))^{-1}$$
+$$\sin(\pi z)=\frac{\pi}{\Gamma(z)\Gamma(1-z)}$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`d38a03` · Fungrim entry ↗](https://fungrim.org/entry/d38a03)
 
@@ -1421,23 +1559,23 @@ Used by the Compute Engine for simplification.
 
 $$\sin(a)+\sin(b)=2\sin(\frac{a+b}{2})\cos(\frac{a-b}{2})$$
 
-**Holds when** $a\in\C\land b\in\C$.
+**Holds when** $a\in\mathbb{C}\land b\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`d59bd9` · Fungrim entry ↗](https://fungrim.org/entry/d59bd9)
 
 ---
 
-$$z\mapsto\sin(z)^{\prime}(z)=z\mapsto\sin(z)^{\prime}(z)$$
+$$(z\mapsto\sin(z))^{(r+4)}(z)=(z\mapsto\sin(z))^{(r)}(z)$$
 
-**Holds when** $z\in\C\land r\in\N$.
-Used by the Compute Engine for expansion.
+**Holds when** $z\in\mathbb{C}\land r\in\mathbb{N}$.
+Used by the Compute Engine for simplification.
 [`d81355` · Fungrim entry ↗](https://fungrim.org/entry/d81355)
 
 ---
 
 $$\sin(\frac{\pi}{2}-z)=\cos(z)$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`da58f7` · Fungrim entry ↗](https://fungrim.org/entry/da58f7)
 
@@ -1452,15 +1590,23 @@ Used by the Compute Engine for simplification.
 
 $$\sin(a)-\sin(b)=2\cos(\frac{a+b}{2})\sin(\frac{a-b}{2})$$
 
-**Holds when** $a\in\C\land b\in\C$.
+**Holds when** $a\in\mathbb{C}\land b\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`e69cf6` · Fungrim entry ↗](https://fungrim.org/entry/e69cf6)
 
 ---
 
+$$(z\mapsto(c_1\sin(az)+c_2\cos(az))-b/a^2)^{\doubleprime}(z)+a^2((c_1\sin(az)+c_2\cos(az))-\frac{b}{a^2})+b=0$$
+
+**Holds when** $z\in\mathbb{C}\land a\in\mathbb{C}\setminus\lbrace0\rbrace\land b\in\mathbb{C}\land c_1\in\mathbb{C}\land c_2\in\mathbb{C}$.
+Used by the Compute Engine for simplification.
+[`f1691f` · Fungrim entry ↗](https://fungrim.org/entry/f1691f)
+
+---
+
 $$\sin(z)+\cos(z)=\sqrt{2}\sin(z+\frac{\pi}{4})$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`f183d0` · Fungrim entry ↗](https://fungrim.org/entry/f183d0)
 
@@ -1468,15 +1614,15 @@ Used by the Compute Engine for simplification.
 
 $$\sin(a)^2-\cos(b)^2=-\cos(a+b)\cos(a-b)$$
 
-**Holds when** $a\in\C\land b\in\C$.
+**Holds when** $a\in\mathbb{C}\land b\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`f6d0c6` · Fungrim entry ↗](https://fungrim.org/entry/f6d0c6)
 
 ---
 
-$$z\mapsto\sin(z)^{\prime}(z)=\cos(z)$$
+$$(z\mapsto\sin(z))^{\prime}(z)=\cos(z)$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`f7ab32` · Fungrim entry ↗](https://fungrim.org/entry/f7ab32)
 
@@ -1484,9 +1630,17 @@ Used by the Compute Engine for simplification.
 
 ## Square roots
 
+$$\sqrt{-z}=-\imaginaryI\sqrt{z}$$
+
+**Holds when** $z\in\lparen-\infty, 0\rbrack\lor z\in\mathbb{C}\land\Im(z)\gt0$.
+Used by the Compute Engine for simplification.
+[`08bd37` · Fungrim entry ↗](https://fungrim.org/entry/08bd37)
+
+---
+
 $$\sqrt{z}^2=z$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`0984ef` · Fungrim entry ↗](https://fungrim.org/entry/0984ef)
 
@@ -1501,13 +1655,13 @@ Used by the Compute Engine for simplification.
 
 $$\sqrt{\frac{a}{b}}=\frac{\sqrt{a}}{\sqrt{b}}$$
 
-**Holds when** $a\in\C\land b\in\lparen0, \infty\rparen$ &nbsp;_or_&nbsp; $a\in\lbrack0, \infty\rparen\land b\in\C\setminus\lparen-\infty, 0\rbrack$ &nbsp;_or_&nbsp; $a\in\C\land b\in\C\setminus\lbrace0\rbrace\land\arg(a)-\arg(b)\in\lparen-\pi, \pi\rbrack$.
+**Holds when** $a\in\mathbb{C}\land b\in\lparen0, \infty\rparen$ &nbsp;_or_&nbsp; $a\in\lbrack0, \infty\rparen\land b\in\mathbb{C}\setminus\lparen-\infty, 0\rbrack$ &nbsp;_or_&nbsp; $a\in\mathbb{C}\land b\in\mathbb{C}\setminus\lbrace0\rbrace\land\arg(a)-\arg(b)\in\lparen-\pi, \pi\rbrack$.
 Used by the Compute Engine for simplification.
 [`0d8e03` · Fungrim entry ↗](https://fungrim.org/entry/0d8e03)
 
 ---
 
-$$\sqrt{r\exp(\imaginaryI\theta)}=\sqrt{r}\exp(\frac{\imaginaryI\theta}{2})$$
+$$\sqrt{r\exponentialE^{\imaginaryI\theta}}=\sqrt{r}\exponentialE^{\frac{\imaginaryI\theta}{2}}$$
 
 **Holds when** $r\in\lbrack0, \infty\rparen\land\theta\in\lparen-\pi, \pi\rbrack$.
 Used by the Compute Engine for expansion.
@@ -1517,7 +1671,7 @@ Used by the Compute Engine for expansion.
 
 $$\sqrt{\frac{z}{c-z}}=\sqrt{z}\sqrt{\frac{1}{c-z}}$$
 
-**Holds when** $z\in\R\land c\in\lbrack0, \infty\rparen\land c-z\ne0$.
+**Holds when** $z\in\mathbb{R}\land c\in\lbrack0, \infty\rparen\land c-z\ne0$.
 Used by the Compute Engine for simplification.
 [`185efc` · Fungrim entry ↗](https://fungrim.org/entry/185efc)
 
@@ -1525,15 +1679,15 @@ Used by the Compute Engine for simplification.
 
 $$\arg(\sqrt{z})=\frac{\arg(z)}{2}$$
 
-**Holds when** $z\in\C$.
-Used by the Compute Engine for expansion.
+**Holds when** $z\in\mathbb{C}$.
+Used by the Compute Engine for simplification.
 [`22e0be` · Fungrim entry ↗](https://fungrim.org/entry/22e0be)
 
 ---
 
-$$z\mapsto\sqrt{z}^{\prime}(z)=\frac{1}{2\sqrt{z}}$$
+$$(z\mapsto\sqrt{z})^{\prime}(z)=\frac{1}{2\sqrt{z}}$$
 
-**Holds when** $z\in\C\setminus\lparen-\infty, 0\rbrack$.
+**Holds when** $z\in\mathbb{C}\setminus\lparen-\infty, 0\rbrack$.
 Used by the Compute Engine for simplification.
 [`2a11ab` · Fungrim entry ↗](https://fungrim.org/entry/2a11ab)
 
@@ -1546,41 +1700,49 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\sqrt{x^2}=\vert x\vert$$
+$$\sqrt{x^2}=\left|x\right|$$
 
-**Holds when** $x\in\R$.
+**Holds when** $x\in\mathbb{R}$.
 Used by the Compute Engine for simplification.
 [`3cc884` · Fungrim entry ↗](https://fungrim.org/entry/3cc884)
 
 ---
 
-$$z\mapsto\sqrt{z}^{\doubleprime}(z)=-((4z^{1/2}^{3})^{-1})$$
+$$(z\mapsto\sqrt{z})^{\doubleprime}(z)=-\frac{1}{4\sqrt{z}^{3}}$$
 
-**Holds when** $z\in\C\setminus\lparen-\infty, 0\rbrack$.
+**Holds when** $z\in\mathbb{C}\setminus\lparen-\infty, 0\rbrack$.
 Used by the Compute Engine for simplification.
 [`3e71f4` · Fungrim entry ↗](https://fungrim.org/entry/3e71f4)
 
 ---
 
-$$\Re(\sqrt{z})=\sqrt{\frac{\vert z\vert+\Re(z)}{2}}$$
+$$\Re(\sqrt{z})=\sqrt{\frac{\left|z\right|+\Re(z)}{2}}$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`4ed6a8` · Fungrim entry ↗](https://fungrim.org/entry/4ed6a8)
 
 ---
 
+$$\sqrt{-z}=\imaginaryI\sqrt{z}$$
+
+**Holds when** $z\in\lbrack0, \infty\rparen\lor z\in\mathbb{C}\land\Im(z)\lt0$.
+Used by the Compute Engine for simplification.
+[`57af50` · Fungrim entry ↗](https://fungrim.org/entry/57af50)
+
+---
+
 $$\sqrt{\frac{z}{2}}=\frac{\sqrt{z}}{\sqrt{2}}$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`616bcb` · Fungrim entry ↗](https://fungrim.org/entry/616bcb)
 
 ---
 
-$$\sqrt{z}=\exp(\frac{\ln(z)}{2})$$
+$$\sqrt{z}=\exponentialE^{\frac{\ln(z)}{2}}$$
 
-**Holds when** $z\in\C\setminus\lbrace0\rbrace$.
+**Holds when** $z\in\mathbb{C}\setminus\lbrace0\rbrace$.
 Used by the Compute Engine for simplification.
 [`627c9c` · Fungrim entry ↗](https://fungrim.org/entry/627c9c)
 
@@ -1588,24 +1750,32 @@ Used by the Compute Engine for simplification.
 
 $$\sqrt{\frac{z}{z-c}}=\frac{\sqrt{-z}}{\sqrt{c-z}}$$
 
-**Holds when** $z\in\C\land c\in\lbrack0, \infty\rparen\land z-c\ne0$.
+**Holds when** $z\in\mathbb{C}\land c\in\lbrack0, \infty\rparen\land z-c\ne0$.
 Used by the Compute Engine for simplification.
 [`6f63dd` · Fungrim entry ↗](https://fungrim.org/entry/6f63dd)
 
 ---
 
-$$z\mapsto\sqrt{z}^{\prime}(z)=(-1)^{r}\mathrm{RisingFactorial}(-(\frac{1}{2}), r)z^{r-\frac{1}{2}}$$
+$$\sqrt{ab}=\sqrt{a}\sqrt{b}$$
 
-**Holds when** $z\in\C\setminus\lparen-\infty, 0\rbrack\land r\in\N$.
+**Holds when** $a\in\mathbb{C}\land b\in\lbrack0, \infty\rparen\lor b\in\mathbb{C}\land a\in\lbrack0, \infty\rparen$ &nbsp;_or_&nbsp; $a\in\mathbb{C}\land b\in\mathbb{C}\land\arg(a)+\arg(b)\in\lparen-\pi, \pi\rbrack$.
+Used by the Compute Engine for simplification.
+[`73b76c` · Fungrim entry ↗](https://fungrim.org/entry/73b76c)
+
+---
+
+$$(z\mapsto\sqrt{z})^{(r)}(z)=(-1)^{r}\operatorname{RisingFactorial}(-\frac{1}{2}, r)z^{r-\frac{1}{2}}$$
+
+**Holds when** $z\in\mathbb{C}\setminus\lparen-\infty, 0\rbrack\land r\in\mathbb{N}$.
 **Symbols:** **RisingFactorial** — Rising factorial.
 Used by the Compute Engine for simplification.
 [`83abff` · Fungrim entry ↗](https://fungrim.org/entry/83abff)
 
 ---
 
-$$\mathrm{sgn}(\sqrt{z})=\sqrt{\mathrm{sgn}(z)}$$
+$$\operatorname{sgn}(\sqrt{z})=\sqrt{\operatorname{sgn}(z)}$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for expansion.
 [`8c1ee5` · Fungrim entry ↗](https://fungrim.org/entry/8c1ee5)
 
@@ -1613,7 +1783,7 @@ Used by the Compute Engine for expansion.
 
 $$\sqrt{z-cz^2}=\sqrt{z}\sqrt{1-cz}$$
 
-**Holds when** $z\in\C\land c\in\lbrack0, \infty\rparen$.
+**Holds when** $z\in\mathbb{C}\land c\in\lbrack0, \infty\rparen$.
 Used by the Compute Engine for simplification.
 [`99c0b3` · Fungrim entry ↗](https://fungrim.org/entry/99c0b3)
 
@@ -1626,9 +1796,9 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\vert\sqrt{z}\vert=\sqrt{\vert z\vert}$$
+$$\left|\sqrt{z}\right|=\sqrt{\left|z\right|}$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for expansion.
 [`ac54c7` · Fungrim entry ↗](https://fungrim.org/entry/ac54c7)
 
@@ -1636,7 +1806,7 @@ Used by the Compute Engine for expansion.
 
 $$\sqrt{\overline{z}}=\overline{\sqrt{z}}$$
 
-**Holds when** $z\in\C\setminus\lparen-\infty, 0\rparen$.
+**Holds when** $z\in\mathbb{C}\setminus\lparen-\infty, 0\rparen$.
 Used by the Compute Engine for expansion.
 [`c58f46` · Fungrim entry ↗](https://fungrim.org/entry/c58f46)
 
@@ -1644,7 +1814,7 @@ Used by the Compute Engine for expansion.
 
 $$\sqrt{\frac{1}{z}}=\frac{1}{\sqrt{z}}$$
 
-**Holds when** $z\in\C\setminus\lparen-\infty, 0\rbrack$.
+**Holds when** $z\in\mathbb{C}\setminus\lparen-\infty, 0\rbrack$.
 Used by the Compute Engine for expansion.
 [`d0a331` · Fungrim entry ↗](https://fungrim.org/entry/d0a331)
 
@@ -1652,7 +1822,7 @@ Used by the Compute Engine for expansion.
 
 $$\sqrt{\frac{z}{z+c}}=\frac{\sqrt{z}}{\sqrt{z+c}}$$
 
-**Holds when** $z\in\C\land c\in\lbrack0, \infty\rparen\land z+c\ne0$.
+**Holds when** $z\in\mathbb{C}\land c\in\lbrack0, \infty\rparen\land z+c\ne0$.
 Used by the Compute Engine for simplification.
 [`d40229` · Fungrim entry ↗](https://fungrim.org/entry/d40229)
 
@@ -1660,21 +1830,21 @@ Used by the Compute Engine for simplification.
 
 $$\sqrt{z^2}=z$$
 
-**Holds when** $z\in\C\land\arg(z)\in\lparen\frac{-\pi}{2}, \frac{\pi}{2}\rbrack$.
+**Holds when** $z\in\mathbb{C}\land\arg(z)\in\lparen-\frac{\pi}{2}, \frac{\pi}{2}\rbrack$.
 Used by the Compute Engine for simplification.
 [`d8791e` · Fungrim entry ↗](https://fungrim.org/entry/d8791e)
 
 ---
 
-$$\Im(\sqrt{z})=\mathrm{sgn}(\Im(z))\sqrt{\frac{\vert z\vert-\Re(z)}{2}}$$
+$$\Im(\sqrt{z})=\operatorname{sgn}(\Im(z))\sqrt{\frac{\left|z\right|-\Re(z)}{2}}$$
 
-**Holds when** $z\in\C\setminus\lparen-\infty, 0\rparen$.
+**Holds when** $z\in\mathbb{C}\setminus\lparen-\infty, 0\rparen$.
 Used by the Compute Engine for simplification.
 [`e722ca` · Fungrim entry ↗](https://fungrim.org/entry/e722ca)
 
 ---
 
-$$\sqrt{\exp(\imaginaryI\theta)\infty}=\exp(\frac{\imaginaryI\theta}{2})\infty$$
+$$\sqrt{\exponentialE^{\imaginaryI\theta}\infty}=\exponentialE^{\frac{\imaginaryI\theta}{2}}\infty$$
 
 **Holds when** $\theta\in\lparen-\pi, \pi\rbrack$.
 Used by the Compute Engine for simplification.

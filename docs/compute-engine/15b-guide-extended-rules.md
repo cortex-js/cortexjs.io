@@ -3,8 +3,8 @@ title: Extended Rules — The Identities Library
 slug: /compute-engine/guides/identities/
 ---
 
-The **Identities Library** is an optional add-on that teaches the Compute
-Engine over 1,300 mathematical facts: special values and identities for the
+The **Identities Library** is an optional add-on with 1,500 core rules.
+It provides special values and identities for the
 gamma function, the Riemann zeta function, inverse trigonometric functions,
 the Lambert W function, Jacobi theta functions, modular functions, and many
 other special functions.
@@ -108,6 +108,23 @@ when `ce.angularUnit` is `"rad"` (the default). In another unit, for example
 used. The other identities, which include the identities of the hyperbolic
 functions, apply in every unit.
 
+### Indexed parameters and branches
+
+The identities for sums and differences of `Arctan2` angles require
+radians and exact rational coordinates. The result must lie in (−π, π].
+The engine checks signs of products of coordinates to avoid rounding an
+angle across the branch cut. These are expansion rules. Apply them with
+`replace()` as described below.
+
+Differential equations with indexed coefficients require an unassigned
+differentiation variable. Their parameters must be numbers or other
+unassigned symbols. A parameter that depends on the variable can change
+the derivative.
+
+The magnitude rule for a Gauss sum requires the character to be primitive
+for the same modulus. Membership in the full Dirichlet group alone does
+not establish primitivity.
+
 ## Simplification vs Transformation
 
 Rules whose right-hand side is *simpler* than their left-hand side are applied
@@ -131,6 +148,26 @@ The identities module exports `simplifyAntiderivative(expression)` for
 or directly on a substituted value. It uses a fixed selection of Fungrim
 rules independently of `loadIdentities()`. For example, the helper reduces
 √(t²) to |t| for real t and leaves √(z²) intact for general complex z.
+
+For upper incomplete gamma functions with exact orders, the helper can
+replace `Gamma(1, z)` with `exp(-z)` and `Gamma(1/2, z)` with
+`sqrt(Pi) Erfc(sqrt(z))`. The latter uses the principal square root.
+
+The helper also collects exact rational multiples of π in arguments of
+special functions. For example, a change of variables can leave
+`CosIntegral(x/2 − π/2 + π/4 + π/4)`. The shifts cancel, giving
+`CosIntegral(x/2)`. A shift by 2π must remain because the cosine integral
+is not periodic.
+
+The helper can also reduce products containing Kummer's function
+$M(a,b,z)$, written `Hypergeometric1F1(a, b, z)`. It recognizes two
+[error function](https://fungrim.org/entry/98688d/)
+[identities](https://fungrim.org/entry/abadc7/) and the
+[Kummer transformation](https://fungrim.org/entry/be533c/).
+The [defining series](https://fungrim.org/entry/a61f01/) gives
+$z M(1,2,z) = e^z - 1$. The helper uses an existing factor of $z$
+so the result remains defined at zero. For example, writing $w=W(x)$,
+it reduces $w^2 M(1,2,w)$ to $w(e^w-1)$.
 
 The helper makes up to three passes and tries at most 64 rules in total.
 It skips inputs larger than 128 expression nodes. It prefers lower cost

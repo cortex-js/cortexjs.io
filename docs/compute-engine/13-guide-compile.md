@@ -768,7 +768,7 @@ import { executeEpsil, serializeEpsil } from '@cortex-js/compute-engine/epsil';
 
 const ce = new ComputeEngine();
 executeEpsil(ce, `let b = arrayFrom(repeat(rgb(0, 0, 0), 4), "color")
-let paint = (i: integer, x: real, y: real) => do {
+let paint = (i: integer, x: real, y: real) => {
   b[i] = if x > y { "red" } else { "blue" }; 0
 }`);
 const { diagnostic } = compile(ce.box('paint').evaluate());
@@ -874,9 +874,8 @@ declines, and compiles after `ce.declare('N', 'real')`.
 `'unsettled-shape'`, and `unsupported` holds the sub-expression:
 
 - A conditional whose branches have different shapes. With `x: real`,
-  `If(x > 0, [1, 2], 3)` declines. Branches that are a number, a boolean or
-  a string compile to JavaScript when the program only moves or tests the
-  value (see below).
+  `If(x > 0, [1, 2], 3) + 1` declines. JavaScript can return the choice
+  itself or test its type (see below).
 - A name that gets values of different shapes in one scope. A local has the
   type of its first value, and an assignment of a value of another type is the
   static error `assignment-type-mismatch`: `Block(p ≔ 0; p ≔ [1, 2]; p)` is
@@ -930,18 +929,28 @@ A list literal can also settle the shape inside a function. In
 are numbers and `f` takes a `broadcastable<number>`, the compiler maps
 `f` over the list. This works even when `P` has no parameter annotations.
 
+For a function literal in `Apply`, declare a parameter
+`broadcastable<number>` to run the body once per element of a flat numeric
+list. For example, `Apply((k: broadcastable<number>) ↦ Max(0, k), [-1, 2, 3])`
+gives `[0, 2, 3]`. Each element can also serve as a summation bound or
+decide which branch of a conditional to take. A parameter declared
+`list<number>` receives the whole list.
+
 A parameter of a function declared with a union type compiles to JavaScript,
 because the argument of each call settles its type. The function is compiled
 once for the type of the argument of each call, as for a parameter of type
 `any`, and a test of the type of the parameter is decided in each copy: no
 test of a type runs. With the Epsil function
 `function r(w: real, radius: real | dictionary = 0) { if radius is dictionary { w } else { w + radius } }`
-and `t: real`, `r(t, 2) + r(t, {a -> 1})` compiles to two copies of `r` and
+and `t: real`, `r(t, 2) + r(t, {a: 1})` compiles to two copies of `r` and
 gives `4` for `t = 1`. The static type of each argument must prove the
 union: an argument that can be outside it (`sqrt(t - 5)` at `real | string`,
 which is imaginary for `t < 5`) declines, and an argument of another type
 (`r(t, "round")`) is a static error. The `interval-js` and GLSL targets and
-the `bigint` mode decline such a parameter.
+the `bigint` mode decline such a parameter. A function literal that `Apply`
+applies where it is written follows the same rule: with `a: real`,
+`Apply(Function(Add(i, 1), Typed(i, "real | list<real>")), a)` compiles and
+gives `5` for `a = 4`. A list argument binds whole.
 
 A parameter declared `broadcastable<A | B>` takes the shape of the argument
 of each call, when the static type of the argument is an arm of the union:
@@ -956,8 +965,89 @@ the interpreter. With
 not an arm of the union (two numbers at `number | tuple<real, real, real>`)
 declines.
 
-**A conditional whose branches are a number, a boolean or a string compiles
-to JavaScript** when the program moves its value or tests its type. The value
+**JavaScript can build a tree in a typed fold.** A zero in the traversal
+word pushes a leaf. A positive integer `d` groups the first `d` trees
+on the stack into one node. Wrapping `Take(s, d)` in a list keeps the
+whole prefix together as one child of the new stack.
+
+```javascript
+executeEpsil(ce, 'type alias tree = integer<0..0> | list<type tree>');
+ce.declare('word', 'list<integer>');
+const step = ['If', ['Equal', 'd', 0],
+  ['Join', ['List', 0], 's'],
+  ['Join', ['List', ['Take', 's', 'd']], ['Drop', 's', 'd']]
+];
+const root = ['At', ['Fold',
+  ['Function', step, ['Typed', 's', "'list<tree>'"], 'd'],
+  ['List'], 'word'
+], 1];
+const build = compile(ce.box(root), { fallback: false });
+build.run({ word: [0, 0, 2, 0, 2] }); // ➔ [0, [0, 0]]
+
+const degree = compile(ce.box(['Block',
+  ['Declare', 't', 'unknown', ['AssertPresent', root]],
+  ['If', ['MatchesType', 't', ['TypeFrom', "'list'"]], ['Length', 't'], 0]
+]), { fallback: false });
+degree.run({ word: [0, 0, 2, 0, 2] }); // ➔ 2
+degree.run({ word: [0] }); // ➔ 0
+```
+
+The fold starts with an empty list and its first parameter declares
+the stack type. Bind the root to an immutable local and test `t is list`
+before reading its length or selecting a child. The test distinguishes
+a leaf from an empty list even though both have degree zero. A selected
+child has the same tree type. Use `AssertPresent(At(t, 1))` before binding
+it to another local when the first child is required.
+
+A named function can take and return a present tree. Use the same alias
+in the parameter and result declarations. For words that build **binary**
+trees, the following example counts the leaves of the tree built above.
+
+```javascript
+executeEpsil(ce, `
+  function echoTree(t: tree) -> tree { t }
+  function leaves(t: tree) -> integer {
+    if t is list { leaves(t[1]?!) + leaves(t[2]?!) } else { 1 }
+  }
+`);
+const count = compile(ce.box([
+  'leaves', ['echoTree', ['AssertPresent', root]]
+]), { fallback: false });
+count.run({ word: [0, 0, 2, 0, 2] }); // ➔ 3
+```
+
+The alias allows any number of children. Here the caller knows that every
+branch has two. Each `?!` asserts that the selected child exists. A node
+with fewer than two children fails the assertion, and the example ignores
+children past the second.
+
+A function can also build a new tree. The result type tells the compiler
+that a list is one node and that each child must be a tree. This example
+swaps the two children at every branch of a binary tree.
+
+```javascript
+executeEpsil(ce, `
+  function mirror(t: tree) -> tree {
+    if t is list { [mirror(t[2]?!), mirror(t[1]?!)] } else { 0 }
+  }
+`);
+const reflect = compile(ce.box([
+  'mirror', ['AssertPresent', root]
+]), { fallback: false });
+reflect.run({ word: [0, 0, 2, 0, 2] }); // ➔ [[0, 0], 0]
+```
+
+A list such as `[t, t]` can share the same immutable child twice. The
+declared leaf type here admits only zero, so `[1, t]` is invalid.
+
+Arithmetic on a child, spreading a child of unknown
+shape or taking a recursive host input still falls back to the interpreter.
+The bigint and interval modes do not support this fold. Use `run()` for each
+word. A recursive result cannot be written to a numeric batch by
+`broadcast()` or `broadcastAsync()`.
+
+**JavaScript can compile a choice between numbers, booleans, strings,
+a flat list of scalars, tuples and dictionaries** when the program moves its value or tests its type. The value
 in the code is the value of the branch taken. With `n: integer`,
 `If(n < 0, False, If(n < 3, 0, True))` gives `false`, `0` and `true` for
 `n = -1`, `1` and `5`. With the Epsil function
@@ -966,14 +1056,98 @@ gives `1` for `x = 2` and `true` for `x = -2`. The value can be the result,
 the value of a local (`let v = g(x)`), the result of a function, and an
 argument of a parameter of no stated type, of type `any` or of a union type.
 
-An operator cannot read such a value: `g(x) + 1`, `[g(x), 2]` and `sin(g(x))`
+A tuple or dictionary can have number, boolean or string fields.
+For example, with integer `n`, let `v = if n == 1 { (1, 3) } else { [1, 3] }`.
+Then `v is tuple` gives `true` at 1 and `false` at 2. Returning `v` gives an
+ordinary JavaScript array in both cases. The distinction stays inside the
+compiled program.
+
+A choice can include several named tuple types, one positional tuple
+layout and one dictionary layout. Even identical fields preserve their
+declared type. For example, `coord(1)` returns 1 and `coord(2)` returns 3.
+
+```epsil
+type Pt = tuple<x: integer, y: integer>
+type Vec = tuple<x: integer, y: integer>
+function pick(n: integer) { if n == 1 { Pt(1,3) } else { Vec(1,3) } }
+function coord(n: integer) { let v = pick(n); if v is Pt { v.x } else { v.y } }
+```
+
+Returning either value from `pick` gives the same JavaScript object
+fields. The type distinction is private to the compiled program.
+
+For example, `If(n == 0, 0, [1])` gives `0` at zero and `[1]` otherwise.
+The list can also come from `Range`, `Map` or `Filter`, even when its length
+depends on an input. For example, with integer `n`, bind
+`let v = if n == 1 { false } else { 1..n }`. Then
+`if v is list { length(v) } else { 0 }` gives 0 at `n = 1` and 3 at `n = 3`.
+You can return this choice from a named function. For example,
+`function items(n: integer) -> boolean | list<integer> { if n == 1 { false } else { 1..n } }`
+returns `false` at 1 and `[1, 2, 3]` at 3. You can also omit the result
+type and let the compiler infer it. A fixed-length declaration requires
+the body to prove that length.
+
+The list can hold booleans or text as well as numbers. For example,
+`function items(n: integer) -> integer | list<string> { if n == 1 { 0 } else { ["a", "b"] } }`
+returns `0` at 1 and `["a", "b"]` at 2. After `let v = items(n)`,
+`if v is list { length(v) } else { 0 }` gives 0 and 2 respectively.
+All list branches must agree on the element type, with integers and reals
+allowed together. The compiler never scans a list to discover its type.
+
+The lists can have different lengths. For example,
+`If(n == 1, False, If(n == 2, [1, 2], [1]))` returns `false`, `[1, 2]`
+and `[1]` for `n = 1`, `2` and `3`. A single `is list` test covers both lists.
+The compiler still declines a choice between a scalar and a host list input.
+
+The list occupies one position when you store it with `ReplaceAt`.
+You can also append one such choice per step with `Join` in a fold
+starting from an empty list if the choice is pure and independent of the
+accumulator.
+
+A flat list can hold these values. For example, `[g(x), 2]` gives
+`[true, 2]` at `x = -2`. With `n: integer`,
+`Map(i ↦ If(i < 2, 0, True), Range(1, n))` gives `[0, true, true]`
+at `n = 3`. You can return the list, map over it, read its length or
+select one element. You can also use `Reverse`, `Take`, `Drop`, `Rest` and
+`Most` before testing individual elements. For the list above, `Reverse`
+gives `[true, true, 0]` and `Take` with a count of `-2` gives `[true, true]`.
+A list-valued element stays in one position.
+
+You can also test each element in a filter or a fold. For the list
+`L = [0, true, true]` produced by the map above,
+let `p = v ↦ v is boolean`. Then `Filter(L, p)` gives `[true, true]`.
+Both `Count(L, p)` and `CountIf(L, p)` give 2. `Any(L, p)` gives true,
+`All(L, p)` gives false, and `IndexWhere(L, p)` gives 2, the first
+matching position. `Find(L, p)` returns the first match, here `true`.
+On a mixed list a miss gives `undefined`. Use `Coalesce(Find(L, p), False)`
+to supply a fallback. A matching zero or `false` is a present value.
+
+Without a predicate, `Count(L)` counts all elements
+and `IsEmpty(L)` checks whether there are any.
+
+You can also use `Fold((a, v) ↦ a + If(v is boolean, 1, 0), 0, L)`.
+It gives 2. The initial zero keeps the accumulator numeric. A filter
+preserves the original element type, so a later callback still needs
+its own type test before doing arithmetic on a mixed element.
+
+For mixed strings and numbers, a callback can use `Length`, `StartsWith`
+or `EndsWith` after testing the element. For example,
+`if v is string { length(v) } else { 0 }` gives 3 for `"a🌱b"` and 0 for
+a number.
+
+An out-of-range read gives `undefined`. If the index can be out of range,
+use `Coalesce` with a present fallback or `AssertPresent` before testing
+the element's type.
+
+Arithmetic on an untested value still declines. For example, `g(x) + 1` and `sin(g(x))`
 decline, and the diagnostic says to test the type first. A test of the type
-compiles to one `typeof` test, and each branch then reads the value with the
+uses the available type information and checks the value only when needed.
+Each branch then reads the value with the
 type that the test leaves:
 `function h(x: real) { let v = g(x); if v is boolean { 0 } else { v + 1 } }`
 gives `2` for `x = 2` and `0` for `x = -2`. The test must be the condition of
 the `if` (or its negation, or a part of an `&&`); a test stored in a local
-does not count. A branch that is a list, a tuple, a record or `Nothing`
+does not count. A branch that is a host list, a nested list, a nested record or `Nothing`
 still declines, and so do the `interval-js` and GLSL targets and the
 `bigint` mode. `broadcast()` refuses code with such a result, as it refuses
 a string result.
@@ -1185,6 +1359,38 @@ the result is `[false, true, true, true, false]`. The operands must be pure.
 A conditional can select between two flat boolean masks of different lengths.
 The result has the length of the selected mask.
 
+### Pairing a List with a Seeded Shuffle
+
+On JavaScript, `Zip` and a `Map` over several lists stop at the shortest
+input. A shuffle inside its own `WithRandomSeed` can supply a list even
+when only part of it is used. The shuffle leaves the caller's random
+sequence unchanged. An unseeded draw in a source or in the seed still
+causes a decline.
+
+### Sums and Means of Points
+
+On JavaScript, `Sum` and `Mean` work coordinate by coordinate on real points
+when the list has a fixed positive length. For instance, if `S` has type
+`list<tuple<real, real>^3>`, both results are pairs.
+
+For a variable-length list of real pairs, `Sum` declines because an empty
+list gives the number 0. `Mean` still compiles when its result type is a
+pair. For an empty list the result is `[NaN, NaN]`.
+
+### Statistics of Mixed Inputs
+
+On JavaScript, `Median`, `Mode`, `Quartiles`, `InterquartileRange`, `Skewness`
+and `Kurtosis` accept a mix of real numbers and flat numeric lists. They
+read the arguments in order as one sample. For example, the median below
+uses the four values 0, 4, 1 and 2.
+
+```js
+ce.declare('x', 'real');
+ce.declare('L', 'list<real>');
+const median = compile(ce.expr(['Median', 0, 'x', 'L']), { fallback: false });
+median.run({ x: 4, L: [1, 2] }); // ➔ 1.5
+```
+
 ### Two Lists of Run-Time Length
 
 On the `javascript` target, an operation that reads two lists index by
@@ -1231,6 +1437,19 @@ different lengths. On the `javascript` target, an input or a parameter of
 one of these types is the host's array of arrays. So is such a list read by a
 user function as a free input, a part of a tuple input
 (`tuple<integer, list<list<integer>>>`) and a typed parameter of `Apply`.
+
+To get the length of each row, pass `Length` directly to `Map`. Other
+unary callbacks include `Sum`, `Mean`, `Reverse` and `Unique`. You can
+also use `Length` as the sort key. For example, with `g` declared as
+`list<list<integer>>` and set to `[[1, 2, 3], [], [4]]`,
+`Map(Length, g)` gives `[3, 0, 1]` and `Sort(g, Length)` gives
+`[[], [4], [1, 2, 3]]`.
+
+Use `First`, `Second`, `Third` or `Last` to select a row inside another
+operation. In this example `Length(First(g))` gives 3. As with `At`,
+`IsMissing` distinguishes an absent row from an empty one. Returning
+a possibly absent row directly still declines.
+
 Compiled code reads it in five ways: the element `g[i][j]`
 (`At(At(g, i), j)`), which is `NaN` where an index is out of range; row by
 row, by `Length(g)`, `Count(g)`, `IsEmpty(g)`, `IndexWhere`, `Fold` and
@@ -1548,6 +1767,9 @@ read with the interpreter's text (NFC), also an element of an input list.
 `At(L, i)`, `First(L)` and `Last(L)` compile as the result, which is
 `undefined` out of range, and in `IsMissing`, `Coalesce` and `AssertPresent`;
 another use of such a read does not compile, and `Coalesce` is the remedy.
+A text operator applied to a list of strings (`ToUpperCase(L)`, which maps
+over `L`) does not compile, and the interpreter computes it;
+`Map(ToUpperCase, L)` compiles.
 `Sort` and `Unique` of a list of strings or of characters compile, and so do
 `Less`, `LessEqual`, `Greater` and `GreaterEqual` of two strings or of two
 characters, in the interpreter's order: two strings by UTF-16 code units, two
@@ -1852,6 +2074,10 @@ console.log(compile("\\sqrt{6\\sum^{100}_{n=1}\\frac{1}{n^2}}").run());
 For a scalar integrand and a scalar lower limit, the JavaScript compiler
 accepts a list of upper limits. The result follows the input order and
 can have a different length on each call.
+The compiler looks for a closed form once and evaluates it at each upper
+limit. If it finds no suitable formula, it integrates numerically. If the
+formula gives `NaN` for one element, only that element needs numerical
+integration when the runtime supports it.
 
 ```javascript
 ce.declare('G', 'list<number>');
@@ -2004,6 +2230,12 @@ call is written. A call compiles when the function is:
 - a local of a block declared with a function literal as its value;
 - a function literal written at the call site.
 
+A user function with an unconstrained result (`any`, `unknown` or `value`)
+can return a flat numeric or boolean list or a list of points when the
+compiled body establishes that shape. A conditional that chooses between
+a number and a list still declines. An input to the compiled program
+still needs a declared shape.
+
 The callbacks of `Map`, `Filter`, `Sort`, `Fold` and `Reduce` compile when they
 are one of these. A derivative of a defined function also compiles: with
 `p = x ↦ x^3`, `p'(u)` (`Apply(Derivative(p, 1), u)`) compiles to a call of
@@ -2073,6 +2305,12 @@ ce.assign("s", ce.box(["Function",
   "t"]));
 compile(ce.box(["s", "T"])).run({ T: [1, 2, 3] });  // ➔ 6
 ```
+
+When computing tree depth from a list of child depths, use
+`Reduce(depths, Max, 0)` if an empty list should contribute zero.
+This keeps the result integral for nonnegative integer depths. A plain
+`Max(depths)` can give `NaN` for an empty list, so it can cause a
+recursive function declared to return `integer` to decline.
 
 ```js
 ce.assign("f", ce.box(["Function", ["Add", "x", "y"], "x", "y"]));
@@ -2274,7 +2512,7 @@ the value of the compiled function, also through a function of the program
 that returns it, such as
 `function draw(...args) { figureDraw(listFrom(args)) }`, or through an `if`
 that is the last statement of the function and whose arm ends in the call,
-such as `t => do { if k < 3 { k = k + 1; hostDraw(t) } }`.
+such as `t => { if k < 3 { k = k + 1; hostDraw(t) } }`.
 
 A `List` or `Tuple` literal passes the engine's value, the one the
 interpreter would pass:
@@ -2311,7 +2549,7 @@ ce.declare("hostDraw", {
   },
 });
 executeEpsil(ce, `let s = 0
-let f = (t: real) => do { s = s + t; hostDraw(s) }`);
+let f = (t: real) => { s = s + t; hostDraw(s) }`);
 const result = compile(ce.box("f").evaluate());
 
 result.assigns;  // ➔ ["s"]
@@ -2343,7 +2581,7 @@ ce.declare("hostSample", {
   },
 });
 const tick = compile(executeEpsil(ce,
-  "(t: real) => do { let turn = t / 10; hostSample((x: real) => x + turn) }"
+  "(t: real) => { let turn = t / 10; hostSample((x: real) => x + turn) }"
 ).value);
 
 tick.run(10);         // ➔ 2
@@ -2354,7 +2592,7 @@ seen[0] === seen[1];  // ➔ true
 The host function receives one function value for the compiled program, the
 same object at each run. It reads `turn` as the interpreter does: by
 reference, so it sees the value of the current run, and a function that
-assigns the local (`(x) => do { turn = turn + x; turn }`) changes it for the
+assigns the local (`(x) => { turn = turn + x; turn }`) changes it for the
 code after the call. A run allocates no value of the engine for this.
 
 The captured name must be a real number, an integer, a boolean or a color,
@@ -2398,7 +2636,7 @@ ce.declare("hostFill", {
   },
 });
 const tick = compile(executeEpsil(ce,
-  "(t: real) => do { let turn = t / 10; hostFill((x: real, y: real) => x * y + turn) }"
+  "(t: real) => { let turn = t / 10; hostFill((x: real, y: real) => x * y + turn) }"
 ).value);
 
 for (const t of [10, 20, 30]) tick.run(t);
@@ -2441,7 +2679,7 @@ function above:
 
 ```js
 const tick = compile(executeEpsil(ce,
-  "(t: real) => do { let p = (t, t / 10); hostFill((x: real, y: real) => x * p[1] + y * p[2]) }"
+  "(t: real) => { let p = (t, t / 10); hostFill((x: real, y: real) => x * p[1] + y * p[2]) }"
 ).value);
 
 for (const t of [10, 20, 30]) tick.run(t);
@@ -2463,7 +2701,7 @@ above:
 
 ```js
 const tick = compile(executeEpsil(ce,
-  "(t: real) => do { let sites = [(t, 1), (2, t / 10)]; hostFill((x: real, y: real) => x * sites[1][1] + y * sites[2][2]) }"
+  "(t: real) => { let sites = [(t, 1), (2, t / 10)]; hostFill((x: real, y: real) => x * sites[1][1] + y * sites[2][2]) }"
 ).value);
 
 for (const t of [10, 20, 30]) tick.run(t);
@@ -2709,6 +2947,15 @@ read of such a tuple (`T` as a whole, `T[n]` at an index known only at run time,
 an argument of a function) declines, and so does the input on GLSL, in the
 interval mode and in the `bigint` mode.
 
+In compiled JavaScript each empty list takes its element type from the
+place where you use it. For example, in Epsil
+`let p: tuple<list<string>, list<real>> = ([], [])` gives you a string
+list in `p[1]` and a real list in `p[2]`. You can append a string to the
+first and sum the second. For flat lists, the expected type also reaches
+a block's final expression, the arms of a conditional and the list operands
+of a join. A fold starting from `[]` can use the accumulator parameter's
+declared list type for empty lists in the step.
+
 A JavaScript callback can return a captured list of named tuples with empty
 list fields. The declared field type supplies the element type of the empty
 list, even when the tuple is nested. In this example, `options` stays an empty
@@ -2796,7 +3043,7 @@ console.log(f.run({ t: 0 }));
 
 A read of a key, `d.x` or `d["x"]` in Epsil (`["At", d, "'x'"]`), compiles.
 For a dictionary with known keys, `length(d)` counts the keys and `keys(d)`
-returns their list in dictionary order. For example, `keys({z -> t, a -> true})`
+returns their list in dictionary order. For example, `keys({z: t, a: true})`
 returns `["z", "a"]`. JavaScript enumerates array index keys first in
 ascending order, then other keys in insertion order.
 
@@ -2807,7 +3054,7 @@ A missing key, a numeric index such as `d[1]` and arithmetic on a dictionary
 also decline. A function
 declared by the host with `evaluate` receives the dictionary of the engine,
 with each value that is a `List` or a `Tuple` literal
-(`{"p" -> (t, 1)}`); a value that can be a lazy collection, such as a
+(`{"p": (t, 1)}`); a value that can be a lazy collection, such as a
 `Range`, does not compile there. A parameter of no stated type, of type
 `any`, of a `dictionary` type or of a union type that admits a dictionary
 (`radius: real | dictionary`) holds a dictionary literal, also as the
@@ -2948,7 +3195,7 @@ precision `p` of at least 15 digits; a smaller precision does not compile,
 because the interpreter rounds to `p` digits. On `javascript`, `N` of a list
 or a tuple of real numbers, of a list of points or a pair of points
 (`N(((-2, -2), (t, 2)), 15)`), and of a dictionary of such values, strings and
-booleans (`N({bounds -> ((-2, -2), (2, 2)), grid -> true}, 15)`) compiles to
+booleans (`N({bounds: ((-2, -2), (2, 2)), grid: true}, 15)`) compiles to
 `x` too. On `interval-js`, `N` of a number does not compile.
 
 ### Values That Are Absent
@@ -3582,6 +3829,12 @@ on JavaScript and GLSL: with `a` declared `real`,
 `"_gpu_ir_cpolygamma(0.0, z)"`. For `a < 0` the GLSL kernel adds the terms
 `|a + k|^(-z)` left of 0, with the same error as `HurwitzZeta` below, at the
 scale of the sizes of its terms; a complex `a` declines.
+
+For `PolyGamma` of orders −2 through −5, JavaScript and GLSL evaluate
+the repeated integrals of `LogGamma` on the positive real axis by
+quadrature. JavaScript uses 48 points at double precision and GLSL
+uses 16 points at single precision.
+
 On GLSL, `Zeta`, `HurwitzZeta`, `PolyGamma` and
 `Gamma` of a complex operand compile to single-float kernels
 (`compile(ce.parse('\\zeta(z)'), { to: 'glsl' }).code` is
@@ -3653,6 +3906,10 @@ A function's declared result is read the same way. A function declared
 its body on the real kernel under `strict`, and gives `NaN` outside the real
 domain. Under `mode: 'complex'` such a function declines, and `run()` uses the
 interpreter.
+
+A function declared to return a `tensor` can compile when its body proves
+that the result is a flat list of real or integer values. A `tensor` input
+still needs a more specific declaration to establish its rank.
 
 ```javascript
 ce.declare('p', { signature: '(real) -> real' });
@@ -3838,7 +4095,12 @@ compiles:
   bounds can read an input), and `At` with an integer index on a list or a
   point. A scalar reduction can also read a filtered list of stated length.
   For `A: list<real^24>`, `Sum(Filter(A, x => x > threshold))` scans `A` and
-  adds each element for which the pure predicate holds. A scalar reduction
+  adds each element for which the pure predicate holds.
+  `Count(A, x => x > threshold)` counts the same matches in one loop.
+  You can also use `Length` or `IsEmpty` on the filtered list.
+  For fixed-length numeric lists, `Any`, `All`, `Contains` and `Element`
+  can also count matches. They may scan the entire list.
+  A scalar reduction
   also accepts a one-clause comprehension over a provably small integer
   range, such as `Min([Sin(i) for i in 2 * Range(0, Ceil(t/4))])` with
   `t: real<0..5>`. An `At` of a pure `Map` or `ListJoin` of stated length
@@ -4153,7 +4415,7 @@ executeEpsil(ce, `type alias Byte = integer<0..255>
 type Pixel = tuple<r: Byte, g: Byte, b: Byte, a: Byte>
 type Raster = tuple<width: integer, height: integer, pixels: array<Pixel>>
 function get(r: Raster, x: integer, y: integer) -> Pixel {
-  if x < 0 || y < 0 || x >= r.width || y >= r.height { Pixel(0, 0, 0, 0) }
+  if x < 0 or y < 0 or x >= r.width or y >= r.height { Pixel(0, 0, 0, 0) }
   else { r.pixels[y * r.width + x + 1] }
 }`);
 ce.declare('board', 'Raster');
@@ -4427,6 +4689,11 @@ that is an input, or of a body that reads an input, declines: the interpreter
 computes a symbolic limit at each point first, which compiled code does not.
 `ND(f, x)` of a function literal compiles to JavaScript, with the numeric
 derivative that `.N()` computes.
+JavaScript can also evaluate `Apply(Derivative(f, k), x)` numerically when
+symbolic differentiation leaves the entire derivative unevaluated. This
+requires a literal order of 1, 2 or 3 and a pure real function of one real
+variable. For a large third derivative, even the first derivative must
+remain unevaluated to qualify for this fallback.
 
 **Target coverage varies.** Not every function that compiles to JavaScript also
 compiles to GLSL or interval-js. The interval-js target covers the

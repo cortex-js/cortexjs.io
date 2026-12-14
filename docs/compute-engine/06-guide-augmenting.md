@@ -428,6 +428,9 @@ ce.declare("Out", { signature: "(integer) -> any", evaluate: () => cell });
 
 ce.box(["Solve", ["Out", 2], "x"]).evaluate().toString();
 // ➔ [1/3 + sqrt(13)/3,1/3 - sqrt(13)/3]
+// With no unknown written, the unknown is read from the value of the call
+ce.box(["Solve", ["Out", 2]]).evaluate().toString();
+// ➔ [1/3 + sqrt(13)/3,1/3 - sqrt(13)/3]
 ce.box(["Integrate", ["Out", 2], "x"]).evaluate().toString();
 // ➔ x^3 - x^2 - 4x
 ce.box(["Expand", ["Multiply", "x", ["Out", 2]]]).evaluate().toString();
@@ -719,6 +722,11 @@ See `FunctionDefinition` for more details on the other handlers and
 properties that can be provided when defining a function.
 
 ### Validating custom canonical handlers
+
+When the engine boxes a call, it passes the operator name at the call site
+as `options.operator` to the `canonical` handler. If you import `area` as
+`measure`, the handler receives `measure`. Use that name when rebuilding the
+call so it keeps the same binding in the importing scope.
 
 A custom `canonical` handler participates in expression construction before an
 `evaluate` handler runs. It must not assume that signature validation has
@@ -2932,7 +2940,9 @@ A copy declared under another name keeps that name. After
 **To change part of a definition**, pass `{ extend: true }` as the third
 argument of `ce.declare()`. The engine builds a new definition from the visible
 one and the fields of the patch. A field the patch does not name keeps its
-value. A field the patch names replaces the old value. This works for a name
+value. A field the patch names replaces the old value. A patch that replaces
+`evaluate` also drops the old `evaluateAsync` and `evaluateMod`, unless it
+gives its own: `evaluateAsync()` then runs the new `evaluate`. This works for a name
 declared in the same scope, where a plain `ce.declare()` throws, and for a
 standard operator.
 
@@ -2960,6 +2970,39 @@ a value, or a function defined by clauses. An expression boxed before the
 extension keeps the old definition. The third argument can also be
 `{ scope, extend }`; a scope alone as the third argument works as before.
 
+**A patch that replaces `evaluate` can call the one it replaces.** The handler
+receives the `evaluate` handler of the extended definition as
+`options.inherited` (`undefined` when it has none). It answers the calls it
+changes and passes the others on:
+
+```js
+ce.declare("Gamma", {
+  // ComplexInfinity at -1, the library value elsewhere
+  evaluate: (ops, options) =>
+    ops[0].is(-1) ? ce.ComplexInfinity : options.inherited?.(ops, options),
+}, { extend: true });
+
+ce.box(["Gamma", -1]).evaluate();  // ➔ ~oo
+ce.box(["Gamma", 5]).evaluate();   // ➔ 24
+```
+
+When two extensions stack, the `inherited` of the second is the handler of the
+first. A patch that replaces `evaluateAsync` also receives
+`options.inheritedAsync`: the `evaluateAsync` handler of the extended
+definition, or its `evaluate` handler when it has none. An `evaluate` given as
+a MathJSON function literal has no options. To reach the library from one,
+declare a copy of the definition without its `name` under another name, and
+call that name:
+
+```js
+const { name, ...gamma } = ce.lookupDefinition("Gamma").operator;
+ce.declare("GammaLib", gamma);
+ce.declare("Gamma", {
+  evaluate: ["Function",
+    ["If", ["Equal", "x", -1], "ComplexInfinity", ["GammaLib", "x"]], "x"],
+}, { extend: true });
+```
+
 **A patch that replaces `evaluate` and compiling.** Such a definition is no
 longer the library's, so `compile()` calls its `evaluate` as a function of the
 host. The field `compile` of the patch keeps the library lowering:
@@ -2971,11 +3014,13 @@ host. The field `compile` of the patch keeps the library lowering:
   lowering of that call.
 
 ```js
-const beta = ce.lookupDefinition("Beta").operator.evaluate;
+ce.declare("s", "real");
+ce.declare("a", "real");
+
 ce.declare("Beta", {
   // 0 at a pole of Beta, the library value elsewhere
   evaluate: (ops, options) =>
-    ops[0].is(0) ? ce.number(0) : beta(ops, options),
+    ops[0].is(0) ? ce.number(0) : options.inherited?.(ops, options),
   compile: "inherit",
 }, { extend: true });
 compile(ce.box(["Beta", "s", "a"])).code;  // ➔ "_SYS.ir.beta(_.s, _.a)"

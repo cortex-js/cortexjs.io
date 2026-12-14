@@ -6,7 +6,7 @@ slug: /compute-engine/guides/integration-rules/
 The **Integration Rules** library is an optional add-on that extends the
 Compute Engine's symbolic integration with a large rule set ported from
 [Rubi](https://rulebasedintegration.org/), the Rule-Based Integration project.
-The bundle includes 6,579 rules for algebraic, exponential, logarithmic,
+The bundle includes 6,645 rules for algebraic, exponential, logarithmic,
 trigonometric, hyperbolic and selected special functions.
 
 It is an opt-in module: if you don't import it, it adds **zero bytes** to your
@@ -41,16 +41,79 @@ ce.parse("\\int \\frac{\\sqrt{1+x}}{x}\\,dx").evaluate().latex;
 ```
 
 The bundle includes Chapters 1–3 and 5–7, the sine, tangent and secant
-sections of Chapter 4, and selected error function and polylogarithm rules
-from Chapter 8. The integrator also reduces some polynomial multiples of
-trigonometric and hyperbolic ratios with a common linear argument.
+sections of Chapter 4, selected rules from Sections 8.1–8.6 and the
+polylogarithm rules from Section 8.8. Supported cases include the square
+of an error function with a linear argument and the product of a squared
+sine or cosine with the logarithm of the same function.
 
-The quotients `Erf(b x)/x` and `Erfi(b x)/x` give antiderivatives in terms of
-`HypergeometricPFQ(upper, lower, z)`. The parameters are two lists. Numeric
-evaluation uses the real series with positive lower parameters. When the
-upper list has one more element than the lower list, the nonterminating
-series requires `|z| < 1`. Unsupported and slowly converging cases can stay
-symbolic.
+The integrator can handle affine arguments and some polynomial multiples
+of the Fresnel, exponential, logarithmic, trigonometric and hyperbolic
+integral functions.
+
+For the upper incomplete gamma function, the library handles selected
+products of `Gamma(n, a + b x)` with powers of `c + d x`, including
+quotients. For example, `Gamma(1, 2x)/x` integrates to `-Gamma(0, 2x)`.
+It also handles logarithmic arguments of the form $d(a + b \ln(c x^n))$.
+Supply known integer orders before integrating. The general symbolic
+formula for a quotient can have poles at nonpositive integer orders.
+
+For `LogGamma`, `Ln(Gamma(...))`, `Digamma`, `Trigamma` and `PolyGamma`
+with affine arguments, the library handles polynomial weights of the
+form $(c + d x)^m$ for integers $0 \le m \le 8$. It keeps the branch
+difference between `Ln(Gamma(z))` and `LogGamma(z)`. Supply an integer
+order for `PolyGamma` when evaluating the answer numerically.
+
+An antiderivative of `LogGamma` can use `LogBarnesG`. Higher repeated
+integrals can contain `PolyGamma` with negative integer orders. For
+orders −2 through −5 and positive real arguments, `.N()` evaluates
+one through four successive integrals of `LogGamma` from zero.
+For example, `PolyGamma(-2, 3)` stays exact under `.evaluate()` and
+has numerical value approximately `1.143109960733909`.
+
+The decimal algorithm supports arguments up to 1024 and up to 160 working
+digits, including the 10 extra digits used for exact rational arguments.
+Beyond these limits the expression stays symbolic. Machine
+precision uses numerical quadrature and can handle larger arguments
+when the result fits in a double. Orders below −5 remain symbolic.
+
+The library integrates squares of `ExpIntegralEi(a + b x)` and products
+with exponentials and selected powers of $x$. For example,
+`exp(2x) ExpIntegralEi(2x)/x` integrates to `ExpIntegralEi(2x)^2/2`.
+It also handles logarithmic arguments of the form $d(a + b \ln(c x^n))$.
+These formulas apply locally on intervals where the functions are defined.
+
+For the generalized exponential integral, increasing the order by one
+gives an antiderivative up to a constant factor. For example,
+`ExpIntegralE(2, 2x)` integrates to `-ExpIntegralE(3, 2x)/2`.
+
+The substitution $w = W(z)$, with $z = w e^w$, handles selected powers
+of Lambert W, polynomial multiples and quotients by $1+w$. For example,
+`1/(1 + LambertW(x))` integrates to `exp(LambertW(x))`. A specified
+integer branch stays fixed throughout the substitution.
+
+For symbolic exponents, let $w = W(a x^n)$ with $n \ne 0$. The library
+handles products $x^m(cw)^p$ and quotients by $1+w$. It keeps the scaled
+power intact to preserve its branch. For example, with $w = W(x)$,
+
+$$
+\int \frac{w^p}{x}\,dx = \frac{w^p}{p} + \frac{w\,w^p}{p+1}
+\qquad (p \ne 0,-1).
+$$
+
+Symbolic results assume generic parameter values. With $q=(m+1)/n$,
+the Kummer formula contains $1/q$ or $1/(p+q)$ and can have poles when
+$p+q$ is a nonpositive integer. If a parameter choice makes a denominator
+zero or a special function singular, substitute the values into the
+integrand first. The integrator handles several of these cases separately.
+
+A quotient such as `SinIntegral(2x)/x` can produce a pair of generalized
+hypergeometric functions with complex arguments, even for real x.
+
+`HypergeometricPFQ(upper, lower, z)` takes two parameter lists. Its
+numerical series accepts real upper parameters, positive real lower
+parameters and a real or complex z. With one more upper parameter than
+lower parameters, a nonterminating series requires |z| < 1. Unsupported
+or slowly converging cases can stay symbolic.
 
 ## How It Works
 

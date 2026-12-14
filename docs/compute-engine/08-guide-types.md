@@ -479,6 +479,10 @@ Adding a scalar to a tuple (`1 + (2,3)`) is an error — a scalar does not
 broadcast into a point — as is multiplying two tuples (there is no implicit
 dot product).
 
+With undeclared coordinates `u` and `v`, the tuple `(u, v)` has type
+`tuple<unknown, unknown>`. Negating the point or multiplying it by
+`-1` gives `(-u, -v)` of type `tuple<number, number>`.
+
 Beside a list, a tuple is one value: it is repeated whole in each element of
 the result, and its components are not paired with the elements of the list.
 
@@ -695,6 +699,16 @@ The **dictionary** and **record** types represent a collection of key-value pair
 where each key is a non-empty string and each value can be any type. Building a
 dictionary with a key that is not a non-empty string — an empty string, a
 number, `Nothing` — is an error rather than a silently dropped entry.
+
+In Epsil, a bare key such as `{color: "red"}` names a field. Brackets
+evaluate a string expression to supply the key. A name on its own is
+shorthand for a field and its value, so `{width}` means `{width: width}`.
+
+```epsil
+let key = "color"
+let width = 2
+{[key]: "red", width}
+```
 
 A concrete **record value** has a known set of keys, while a **dictionary** can
 have keys that are not defined in advance. A record *type* lists the fields a
@@ -1544,6 +1558,29 @@ ce.assign("f", ce.box(["Function", ["callIt", bump]]));
 
 // Refused: `Map` calls its callback.
 ce.assign("m", ce.box(["Function", ["Map", bump, ["List", 1, 2]]]));
+// ➔ throws: the body writes outside the function ...
+```
+
+A local function that the body declares and only calls cannot outlive a call
+of the body. When it assigns only parameters and locals that the body
+declares before it, the body needs no `scope` declaration. When the body also
+returns, stores or passes the local function, or calls it from another
+function literal, the rules above apply:
+
+```js
+const local = (...rest) => ["Block",
+  ["Declare", "a", ["Dictionary", ["KeyValuePair", "'value'", 1]]],
+  ["Declare", "add", ["Dictionary", ["KeyValuePair", "'value'",
+    ["Function", ["Assign", "a", ["Add", "a", "n"]]]]]],
+  ...rest];
+
+// Accepted: `w` only calls `add`, which assigns the local `a` of `w`.
+ce.assign("w", ce.box(["Function", local(["add"], ["add"], "a"), "n"]));
+ce.box(["w", 5]).evaluate();
+// ➔ 11
+
+// Refused: `w2` returns `add`, which keeps the binding of `a`.
+ce.assign("w2", ce.box(["Function", local(["add"], "add"), "n"]));
 // ➔ throws: the body writes outside the function ...
 ```
 
@@ -3737,7 +3774,7 @@ ce.box(["circle", 1, 2, 3]).evaluate().type;
 ```
 
 In Epsil the same declaration is
-`function circle(x, y, r) { {x -> x, y -> y, r -> r} }`.
+`function circle(x, y, r) { {x: x, y: y, r: r} }`.
 
 The installed operator is an **overload set**: the user's arm plus an
 automatic **raw-injection** arm — a single argument that already satisfies
