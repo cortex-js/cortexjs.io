@@ -244,10 +244,10 @@ characters("ab")` declares `kept` as `list<character | string>`. A character
 is not a string, so `kept` is refused at a parameter typed `list<string>`;
 pass `map(c => String(c), kept)` there. Mutable lists lose fixed lengths;
 tuples keep their arity. A dictionary, and a record whose values widen to one type, give a
-dictionary of that type and lose their keys: `let d = {"a" -> 1}` declares `d`
+dictionary of that type and lose their keys: `let d = {"a": 1}` declares `d`
 as `dictionary<number>`, so `d["b"] = 2` is valid. A record with values of
-several types (`{ok -> true, x -> 1}`) keeps its fields, and so does a record
-in a list (`let ps = [{w -> 2, h -> 3}]`). An empty list without an
+several types (`{ok: true, x: 1}`) keeps its fields, and so does a record
+in a list (`let ps = [{w: 2, h: 3}]`). An empty list without an
 annotation has no known element type, and later writes do not infer one. Annotate it, for example `let xs: list<real> = []`,
 when operations or compilation need that information. So `let s = 0` then
 `s = s + 0.5` is valid, while
@@ -343,6 +343,26 @@ function bump() scope { n = n + 1; n }
 // ➔ [1, 2, 2]
 ```
 
+A local function that the body only calls, and that assigns only names that
+the body declares before it, does not write outside the body. The function
+that holds it needs no effect specifier:
+
+```epsil
+function count(xs) {
+  let n = 0
+  function visit(x) { if x > 0 { n = n + 1 } }
+  for x in xs { visit(x) }
+  n
+}
+count([1, -2, 3])
+// ➔ 2
+```
+
+This does not apply when the body returns or stores the local function,
+passes it to a function, calls it from a function literal, or assigns its
+name: the local function can then outlive the call, and a body that calls it
+or assigns a local that it assigns must declare the `scope` effect.
+
 A function that passes a function literal to a function that **keeps** it does not
 need the `scope` effect for the assignments of the function literal: they happen when
 the function literal is called, later. Here the host function `register` keeps a
@@ -351,15 +371,15 @@ handler and calls it at a click:
 ```epsil
 let n = 0
 function later(h) { register([h]) }
-function scene() { later(e => do { n = n + 1 }) }
+function scene() { later(e => { n = n + 1 }) }
 ```
 
 `scene` needs no effect specifier. A function literal given to a function of the
 program, or to a method of a protocol, counts as an assignment by the caller
 only when the body of that function visibly calls it: with
 `function callIt(g) { g(1) }`, the function
-`function f() { callIt(x => do { n = n + x }) }` must declare `scope`, and so
-must `function f() { map(x => do { n = n + x }, [1, 2]) }`. The type of
+`function f() { callIt(x => { n = n + x }) }` must declare `scope`, and so
+must `function f() { map(x => { n = n + x }, [1, 2]) }`. The type of
 `scene` still has the `scope` effect of its function literal.
 
 The declarations of a program are known when its function bodies are
@@ -377,7 +397,7 @@ An explicit function-type annotation must admit the function's effects:
 
 ```epsil
 let n = 0
-let bump: () scope -> number = () => do { n = n + 1; n }
+let bump: () scope -> number = () => { n = n + 1; n }
 [bump(), bump(), n]
 // ➔ [1, 2, 2]
 ```
@@ -388,7 +408,7 @@ annotation on the variable, whether it is declared in a program or a block:
 
 ```epsil
 let n = 0
-let bump = () => do { n = n + 1; n }
+let bump = () => { n = n + 1; n }
 [bump(), bump(), n]
 // ➔ [1, 2, 2]
 ```

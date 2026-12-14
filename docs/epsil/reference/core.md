@@ -303,11 +303,27 @@ toUpperCase("abc"[1])
 // ➔ "A"
 ```
 
-A string literal can include the value of an expression with `\(…)`:
+An operation on one string maps over a list of strings: `characters`,
+`graphemeClusters`, `toUpperCase`, `toLowerCase`, `caseFold`, `trim`,
+`trimStart`, `trimEnd`, `unicodeScalars`, `utf8` and `utf16`. A string is
+never split into its characters by this mapping, and the characters to remove
+of `trim` stay one set:
+
+```epsil
+toUpperCase(["ab", "cd"])
+// ➔ ["AB", "CD"]
+```
+
+```epsil
+trim(["-a+", "+b-"], ["-", "+"])
+// ➔ ["a", "b"]
+```
+
+A string literal can include the value of an expression with `{…}`:
 
 ```epsil
 let n = 7
-"n = \(n)"
+"n = {n}"
 // ➔ "n = 7"
 ```
 
@@ -1021,7 +1037,7 @@ Return information about an expression as a dictionary: its kind (symbol, consta
 
 ```epsil
 about(pi)
-// ➔ {"name" -> "Pi", "kind" -> "constant", "type" -> "real<3.141592653589793..3.141592653589794>", "description" -> "The constant π ≈ 3.14159, the ratio of a circle's circumference to its diameter.", "examples" -> ["N(Pi)","Cos(Pi)"], "wikidata" -> "Q167"}
+// ➔ {"name": "Pi", "kind": "constant", "type": "real<3.141592653589793..3.141592653589794>", "description": "The constant π ≈ 3.14159, the ratio of a circle's circumference to its diameter.", "examples": ["N(Pi)","Cos(Pi)"], "wikidata": "Q167"}
 ```
 
 The dictionary has these keys, when they apply:
@@ -1082,7 +1098,7 @@ angle(A, B, C)
 Attach metadata or style annotations to an expression.
 
 ```epsil
-Annotated(x^2, {"color" -> "blue"})
+Annotated(x^2, {"color": "blue"})
 // ➔ x^2
 ```
 
@@ -1790,7 +1806,7 @@ The `canonical` option of `ce.parse()` and `ce.expr()` takes the same forms.
 
 ### caseFold
 
-`(character | string) -> string`
+`(broadcastable<character | string>) -> string`
 
 - argument 1 — The text to fold. Sample: `"Straße"`.
 
@@ -1904,7 +1920,7 @@ written in this form too.
 
 ### characters
 
-`(character | string) -> list<character>`
+`(broadcastable<character | string>) -> list<character>`
 
 - argument 1 — The text to split; an empty string gives `[]`. Sample: `"héllo"`.
 
@@ -2489,8 +2505,8 @@ MathJSON `FindRoot` · `(equations: any, params: any, options: dictionary?) -> d
 
 - `equations` — An equation, a residual expression read as `= 0`, or a list of either. Sample: `x^2 - 2`.
 - `params` — The list of parameter specs: a symbol, `(a, a0)` with a start value, or `(a, a0, lo, hi)` with bounds. Sample: `[(x, 1)]`.
-- `options` — The options of the search; an unknown key is an error. Sample: `{global -> {x -> [0, 2]}}`.
-  - `global` (`dictionary<list<real>>`) — The parameters (at most two) to search over a range `[lo, hi]` or `[lo, hi, step]` for the lowest sum of squared residuals. Sample: `{x -> [0, 2]}`.
+- `options` — The options of the search; an unknown key is an error. Sample: `{global: {x: [0, 2]}}`.
+  - `global` (`dictionary<list<real>>`) — The parameters (at most two) to search over a range `[lo, hi]` or `[lo, hi, step]` for the lowest sum of squared residuals. Sample: `{x: [0, 2]}`.
 
 FindRoot(equations, params): numerically find parameter values that zero the residuals. `equations` is an equation (`lhs == rhs`), a bare residual expression (read as `= 0`), or a list of either. `params` is a list of specs (a bare symbol, `(a, a0)`, or `(a, a0, lo, hi)` with box constraints), matching `findFit`. Returns a record &#123;parameters, converged, stationary, residualNorm, iterations&#125;.
 
@@ -2502,7 +2518,7 @@ When the residual is above `tolerance`, the residual itself must confirm the Jac
 
 ```epsil
 findRoot(x^2 - 2, [(x, 1)])
-// ➔ {"parameters" -> {"x" -> 1.4142135624638652}, "converged" -> true, "residualNorm" -> 2.567368539985182e-10, "iterations" -> 4, "stationary" -> true}
+// ➔ {"parameters": {"x": 1.4142135624638652}, "converged": true, "residualNorm": 2.567368539985182e-10, "iterations": 4, "stationary": true}
 ```
 
 ### Function
@@ -2680,7 +2696,7 @@ are dropped in LaTeX. Wildcards in LaTeX are `\_` and `\operatorname{\_2}`:
 
 ### graphemeClusters
 
-MathJSON `GraphemeClusters` · `(character | string) -> list<character>`
+MathJSON `GraphemeClusters` · `(broadcastable<character | string>) -> list<character>`
 
 - argument 1 — The text to split; an empty string gives `[]`. Sample: `"héllo"`.
 
@@ -3772,7 +3788,7 @@ scale(5, shift: 1)
 
 `(protocol: string, member: string, arguments: any*) -> unknown`
 
-Invoke a protocol member on a value — the lowering of a QUALIFIED protocol call (`Comparable.compare(x, y)` in Epsil, whose parse, a `MemberCall` on the protocol name, canonicalizes to `apply(field(Comparable, "compare"), x, y)`). The first two operands name the protocol and the member; the rest are the call arguments. Dispatch is dynamic and restricted to the named protocol: the most specific conformance implementation for the runtime type of the first argument is invoked. Several equally specific implementations are `protocol-call-ambiguous`; none is `protocol-implementation-missing`; an argument whose type cannot decide the question leaves the call symbolic.
+Invoke a protocol member on a value — the lowering of a QUALIFIED protocol call (`Comparable.compare(x, y)` or `x.(Comparable.compare)(y)` in Epsil, and `apply(field(Comparable, "compare"), x, y)`, which canonicalize to `ProtocolMember("Comparable", "compare", x, y)`). The first two operands name the protocol and the member; the rest are the call arguments. Dispatch is dynamic and restricted to the named protocol: the most specific conformance implementation for the runtime type of the first argument is invoked. Several equally specific implementations are `protocol-call-ambiguous`; none is `protocol-implementation-missing`; an argument whose type cannot decide the question leaves the call symbolic.
 
 ```epsil
 protocol Negatable { function negated(self: Self) -> Self }
@@ -4075,6 +4091,8 @@ simplify(sqrt(x^2), x > 0)
 Solve(equation, unknown): the list of solutions of an equation for the unknown. The equation may be an `Equal` expression or a bare expression (read as `= 0`), e.g. `solve(x^2 - 1 == 0, x)` or `solve(x^2 - 1, x)`.
 
 The unknown may be omitted: it defaults to the equation's single free variable, or to `x` when there are several and one of them is `x`.
+
+When no unknown can be chosen, Solve stays unevaluated.
 
 If a host function returns an error while reducing a coefficient, Solve stays unevaluated. An empty list means there are no solutions.
 
@@ -4397,9 +4415,9 @@ stringCompare("\u{E000}", "\u{1F600}")
 `(any, format: string?) -> string`
 
 - argument 1 — The value to convert; with no format, an integer or a list of integers is read as Unicode scalar values. Sample: `65`.
-- `format` — The format: `"default"`, `"unicode-scalars"`, `"utf-8"` or `"utf-16"`. Sample: `"utf-8"`.
+- `format` — The format: `"default"`, `"unicode-scalars"`, `"utf-8"` or `"utf-16"`; another name is an `expected-value` error. Sample: `"utf-8"`.
 
-StringFrom(value, format?): create a string from `value`. With no format, a number or a list of numbers is read as Unicode scalar values (`stringFrom(65)` is `"A"`), and any other value is printed (`stringFrom(True)` is `"True"`). The formats are `"default"` (print the value), `"unicode-scalars"`, `"utf-8"` and `"utf-16"`.
+StringFrom(value, format?): create a string from `value`. With no format, a number or a list of numbers is read as Unicode scalar values (`stringFrom(65)` is `"A"`), and any other value is printed (`stringFrom(True)` is `"True"`). The formats are `"default"` (print the value), `"unicode-scalars"`, `"utf-8"` and `"utf-16"`; another format name is an `expected-value` error.
 
 ```epsil
 stringFrom(65)
@@ -4901,7 +4919,7 @@ replaceAll(x^2 + x, to(x, 3))
 
 ### toLowerCase
 
-MathJSON `ToLowerCase` · `(character | string) -> string`
+MathJSON `ToLowerCase` · `(broadcastable<character | string>) -> string`
 
 - argument 1 — The string to convert. Sample: `"Hello World"`.
 
@@ -4914,7 +4932,7 @@ toLowerCase("Hello World")
 
 ### toUpperCase
 
-`(character | string) -> string`
+`(broadcastable<character | string>) -> string`
 
 - argument 1 — The string to convert. Sample: `"straße"`.
 
@@ -4981,7 +4999,7 @@ triangle(A, B, C)
 
 ### trim
 
-`(character | string, chars: (character | collection<character | string> | string)?) -> string`
+`(broadcastable<character | string>, chars: (character | collection<character | string> | string)?) -> string`
 
 - argument 1 — The string to trim. Sample: `"  hi  "`.
 - `chars` — The characters to remove at both ends, as a character, a string or a collection of them; by default, whitespace. Sample: `"-"`.
@@ -5039,7 +5057,7 @@ To remove a literal prefix or suffix, test it with
 
 ### trimEnd
 
-MathJSON `TrimEnd` · `(character | string, chars: (character | collection<character | string> | string)?) -> string`
+MathJSON `TrimEnd` · `(broadcastable<character | string>, chars: (character | collection<character | string> | string)?) -> string`
 
 - argument 1 — The string to trim. Sample: `"  hi  "`.
 - `chars` — The characters to remove at the end, as a character, a string or a collection of them; by default, whitespace. Sample: `"-"`.
@@ -5055,7 +5073,7 @@ trimEnd("hi!!", "!")
 
 ### trimStart
 
-MathJSON `TrimStart` · `(character | string, chars: (character | collection<character | string> | string)?) -> string`
+MathJSON `TrimStart` · `(broadcastable<character | string>, chars: (character | collection<character | string> | string)?) -> string`
 
 - argument 1 — The string to trim. Sample: `"  hi  "`.
 - `chars` — The characters to remove at the start, as a character, a string or a collection of them; by default, whitespace. Sample: `"-"`.
@@ -5169,7 +5187,7 @@ Prevent an expression from being evaluated
 
 ### unicodeScalars
 
-`(character | string) -> list<integer>`
+`(broadcastable<character | string>) -> list<integer>`
 
 - argument 1 — The string to decompose. Sample: `"A😀"`.
 
@@ -5214,7 +5232,7 @@ See also [`utf8`](#utf8), [`utf16`](#utf16) and
 
 ### utf16
 
-`(character | string) -> list<integer>`
+`(broadcastable<character | string>) -> list<integer>`
 
 - argument 1 — The string to encode. Sample: `"A😀"`.
 
@@ -5252,7 +5270,7 @@ See also [`utf8`](#utf8), [`unicodeScalars`](#unicodescalars) and
 
 ### utf8
 
-`(character | string) -> list<integer>`
+`(broadcastable<character | string>) -> list<integer>`
 
 - argument 1 — The string to encode. Sample: `"A€"`.
 

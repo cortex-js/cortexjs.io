@@ -99,7 +99,7 @@ its unit. Keep a compound unit together. For example,
 two metres, while `2m` multiplies by the variable `m`. For inches, write
 `2 inches` or `quantity(2, "in")`. The word `in` still tests membership.
 
-Epsil recognizes [unit names and abbreviations](/epsil/reference/units/#unit-names-and-abbreviations)
+Epsil recognizes [unit names and abbreviations](/reference/units/#unit-names-and-abbreviations)
 in literals and unit arguments. For example, `unitConvert(1 mile, feet)`
 gives `5280 ft` and `unitConvert(1 rpm, "deg/s")` gives `6 deg/s`.
 Use canonical symbols in MathJSON. The Epsil input `60 mph` represents
@@ -318,7 +318,7 @@ console.log(evaluate(['UnitConvert', ['Quantity', 60, ['Divide', 'mi', 'h']]]));
 Units such as metres and kilometres keep their original scale. Currency,
 unknown units, compound units containing Fahrenheit or knots, and ratios
 such as `ft/yd` whose converted factors cancel require a target. See the
-[default conversion table](/epsil/reference/units/#choosing-a-conversion-target).
+[default conversion table](/reference/units/#choosing-a-conversion-target).
 
 Give a compatible second argument to choose the target yourself.
 

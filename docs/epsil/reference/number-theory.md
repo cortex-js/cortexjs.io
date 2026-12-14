@@ -145,7 +145,7 @@ category.
 
 ### algebraicNumberNorm
 
-`(number) -> number`
+`(broadcastable<number>) -> number`
 
 - argument 1 — The algebraic number, a polynomial in one generator (a radical of a rational, `i`, the golden ratio or a `PolynomialRoot`); another value stays unevaluated. Sample: `1 + sqrt(2)`.
 
@@ -180,7 +180,7 @@ N(algebraicNumberNorm(1/2 + root(2, 3)))
 
 ### algebraicNumberTrace
 
-`(number) -> number`
+`(broadcastable<number>) -> number`
 
 - argument 1 — The algebraic number, a polynomial in one generator (a radical of a rational, `i`, the golden ratio or a `PolynomialRoot`); another value stays unevaluated. Sample: `1 + sqrt(2)`.
 
@@ -1985,7 +1985,7 @@ See also: [Prime number](https://en.wikipedia.org/wiki/Prime_number).
 
 ### numberFieldDiscriminant
 
-`(number) -> integer`
+`(broadcastable<number>) -> integer`
 
 - argument 1 — The algebraic number that generates the field, a polynomial in one generator (a radical of a rational, `i`, the golden ratio or a `PolynomialRoot`); another value stays unevaluated. Sample: `sqrt(2)`.
 
@@ -2021,7 +2021,7 @@ numberFieldDiscriminant(polynomialRoot(x^4 - 2, x, 1)^2)
 
 ### numberFieldIntegralBasis
 
-`(number) -> list<number>`
+`(broadcastable<number>) -> list<number>`
 
 - argument 1 — The algebraic number that generates the field, a polynomial in one generator (a radical of a rational, `i`, the golden ratio or a `PolynomialRoot`); another value stays unevaluated. Sample: `sqrt(2)`.
 
@@ -2050,7 +2050,7 @@ numberFieldIntegralBasis(root(19, 3))
 
 ### numberFieldSignature
 
-`(number) -> list<integer>`
+`(broadcastable<number>) -> list<integer>`
 
 - argument 1 — The algebraic number that generates the field, a polynomial in one generator (a radical of a rational, `i`, the golden ratio or a `PolynomialRoot`); another value stays unevaluated. Sample: `sqrt(2)`.
 

@@ -114,20 +114,25 @@ _symbol-start_ and _symbol-continue_ follow the Unicode profile described
 under [Symbols](/literals/#symbols). Reserved words are not accepted as
 _inline-symbol_; use the verbatim form.
 
-_escape-expression_ → **`\(`** _expression_ **`)`**
+_escape-expression_ → **`{`** _expression_ **`}`**
 
 _single-line-string_ → **`"`** (_escape-sequence_ | _escape-expression_ |
 _quoted-text-item_)\* **`"`**
 
 _multiline-string_ → **`"""`** _multiline-string-line_ **`"""`**
 
-_extended-string_ → (**`#`**)+ **`"`** (_unicode-char_)\* **`"`** (**`#`**)+
+_extended-string_ → (**`#`**)+ **`"`** (_quoted-text-item_ | U+0022)\* **`"`** (**`#`**)+
 
-The number of trailing **`#`** must match the number of leading **`#`** that
-opened the literal (`#"…"#`, `##"…"##`, …). No escape sequences are applied
-inside an extended string, so it can hold `"` and `\` literally.
+_extended-multiline-string_ → (**`#`**)+ **`"""`** _multiline-string-line_
+**`"""`** (**`#`**)+
 
-_string_ → _single-line-string_ | _multiline-string_ | _extended-string_
+The number of trailing **`#`** must match the number of leading **`#`**.
+A triple quote after the opening hashes begins a multiline string when
+only spaces or tabs follow it on that line. Both extended forms treat
+backslashes and braces literally.
+
+_string_ → _single-line-string_ | _multiline-string_ | _extended-string_ |
+_extended-multiline-string_
 
 String escapes, interpolation, multiline indentation and continuation are
 specified in [Literals](/literals/#strings).
@@ -136,9 +141,9 @@ _parenthesized_ → **`(`** _expression_ **`)`**
 
 _list_ → **`[`** \[(_expression_)#**`,`**\] **`]`** | **`[`** _expression_ _comprehension-clauses_ **`]`**
 
-_dictionary_ → **`{`** \[(_key-value-pair_)#**`,`**\] **`}`** | **`{`** _key-value-pair_ _comprehension-clauses_ **`}`**
+_dictionary_ → **`{`** \[(_dictionary-entry_)#**`,`**\] **`}`** | **`{`** _expression_ **`:`** _expression_ _comprehension-clauses_ **`}`**
 
-_key-value-pair_ → _expression_ **`->`** _expression_
+_dictionary-entry_ → _symbol_ | _expression_ **`:`** _expression_ | **`...`** _expression_
 
 _comprehension-clauses_ → \[**`parallel`**\] **`for`** (_comprehension-clause_)#**`,`**
 
@@ -348,7 +353,7 @@ call/index applies to. The primary forms are:
 - a parenthesized expression: `(2 + 3)`
 - a list: `[1, 2, 3]`
 - a set: `set(1, 2, 3)`
-- a dictionary: `{one -> 1, two -> 2}`
+- a dictionary: `{one: 1, two: 2}`
 - a `do { … }` block expression: `do { let t = 3; t + 1 }`
 - a `$…$` LaTeX island: `$\frac{1}{2}$` — see
   [LaTeX Islands](/literals/#latex-islands)
@@ -441,10 +446,10 @@ same type:
 ```epsil
 function scale(x: number, factor: number) -> number { x * factor }
 
-const ns = {S -> scale}
+const ns = {S: scale}
 ns.S(factor: 5, x: 3)              // ➔ 15 — the same as scale(factor: 5, x: 3)
 
-let r: record{S: (x: number, factor: number) -> number} = {S -> scale}
+let r: record{S: (x: number, factor: number) -> number} = {S: scale}
 r.S(factor: 5, x: 3)               // ➔ 15 — names from the type of r
 ```
 
@@ -535,7 +540,7 @@ statement starts with `.`, so a long chain can be broken before its dots,
 at the top level, inside brackets and in a `match` case body:
 
 ```epsil
-let p = {x -> {y -> 3}}
+let p = {x: {y: 3}}
 p
   .x
   .y
@@ -555,22 +560,35 @@ on the same line (`p .x`) is still a diagnosed stray token.
   parenthesized expression `a`, not a one-element tuple; `()` is a diagnostic
   (`expression-expected`) — there is no empty tuple — **except** immediately
   before a mapsto arrow, where `() => expr` is a zero-parameter function literal.
-- **Dictionary**: `{k -> v}`; an unquoted key becomes a string key. The empty
-  dictionary is spelled `{}`. (`{->}` is still accepted.) The `key: value` of
-  JSON and Python (`{"a": 1}`) is a `dictionary-arrow-expected` error, with a
-  fixit to `{"a" -> 1}`.
+- **Dictionary**: `{k: v}`. An unquoted name is a string key. The empty
+  dictionary is `{}`. A spread merges entries, as in `{...defaults, color: "red"}`.
+  Write `{color, width}` for `{color: color, width: width}`. Shorthand
+  applies to names in literals. In a pattern, write `{color: c}` to bind `c`.
 
-A `{ … }` that is not a block holds `key -> value` pairs, and every element
-must be such a pair (or a `...` spread of a dictionary): `{...d1, ...d2}` is a
-dictionary merge.
+Enclose a key expression in brackets to use its value as a string key.
+Here `property` supplies the key `"color"`, while `width` supplies both a
+key and its value.
 
-A `{` in expression position is therefore **always** a dictionary literal; to open a statement block in expression position, prefix it
-with `do`. `do { … }` is a block expression — a statement sequence whose value
-is its last statement — while a bare `{ … }` stays a dictionary. See
+```epsil
+let property = "color"
+let width = 2
+let style = {[property]: "red", width, opacity: 0.5}
+style.color
+// ➔ "red"
+```
+
+A computed entry merges one pair at its position. If keys collide across a
+merge, the later value wins. Repeating a literal key without an intervening
+merge is an error. Use `:` in dictionary entries, patterns and comprehensions.
+The editor offers a migration edit for the old `->` spelling.
+
+A brace after a function or case arrow opens a block. Parenthesize a
+dictionary at the start of the body: `x => ({value: x})`. Elsewhere use
+`do { … }` to open a block in expression position. See
 [Blocks](/control-flow/#blocks).
 
 ```epsil
-{ one -> 1, two -> 2 }
+{ one: 1, two: 2 }
 ```
 
 ### Comprehensions
@@ -583,7 +601,7 @@ comprehension:
 ```epsil
 [x^2 for x in 1..10 if x % 2 == 1]        // list: [1, 9, 25, 49, 81]
 setFrom([x % 3 for x in 1..10])            // set: Set(0, 1, 2)
-{s -> length(s) for s in ["ab", "cde"]}    // dictionary: {"ab" -> 2, "cde" -> 3}
+{s: length(s) for s in ["ab", "cde"]}    // dictionary: {"ab": 2, "cde": 3}
 ```
 
 Each clause is `binding in collection`, optionally followed by `if guard`;
@@ -611,7 +629,7 @@ A list comprehension is the engine's `Comprehension`, a lazy collection like
 `map`, `filter` and a range: it enumerates when it is indexed, aggregated or
 iterated. A set comprehension deduplicates its values. In a dictionary
 comprehension the key is an **expression** — it is evaluated, and must produce
-a string — unlike the unquoted key of a literal `{one -> 1}`, which is the
+a string — unlike the unquoted key of a literal `{one: 1}`, which is the
 string `"one"`. A repeated key keeps the last value.
 
 The collection and the guard are read above the conditional expression, so a
@@ -626,7 +644,7 @@ The lowering is the engine's `Comprehension` with one `Element` clause per
 [x^2 for x in xs if x > 0]
 // ➔ ["Comprehension", ["Power", "x", 2], ["Element", "x", "xs", ["Greater", "x", 0]]]
 setFrom([x for x in xs])  // ➔ ["setFrom", ["Comprehension", "x", ["Element", "x", "xs"]]]
-{k -> v for (k, v) in ps} // ➔ ["DictionaryFrom", ["Comprehension", ["Tuple", "k", "v"], ["Element", ["Tuple", "k", "v"], "ps"]]]
+{k: v for (k, v) in ps} // ➔ ["DictionaryFrom", ["Comprehension", ["Tuple", "k", "v"], ["Element", ["Tuple", "k", "v"], "ps"]]]
 ```
 
 With `parallel` before the first `for`, the comprehension is a **parallel

@@ -12,7 +12,7 @@ date: Last Modified
 ---
 # Special functions
 
-The 26 definitions of the special functions library, each with its Epsil spelling, its MathJSON name, its signature and its full description.
+The 27 definitions of the special functions library, each with its Epsil spelling, its MathJSON name, its signature and its full description.
 
 ## Infinite and NaN arguments
 
@@ -549,6 +549,27 @@ N(ellipticPi(1/2, pi/4, 1/2))
 // ➔ 0.919022739165696990399
 ```
 
+### expIntegralE
+
+MathJSON `ExpIntegralE` · `(n: broadcastable<complex | infinity>, z: broadcastable<complex | infinity>) -> number`
+
+- `n` — The order. Sample: `2`.
+- `z` — The argument. Sample: `1`.
+
+Generalized exponential integral Eₙ(z) = ∫₁^∞ exp(−zt) t^(−n) dt for positive real z.
+
+Numeric evaluation supports real orders at positive real arguments and integer orders on the upper edge of the negative real cut.
+
+```epsil
+expIntegralE(3, 0)
+// ➔ 1/2
+```
+
+```epsil
+N(expIntegralE(2, 1))
+// ➔ 0.148495506775922047918
+```
+
 ### expIntegralEi
 
 MathJSON `ExpIntegralEi` · `(broadcastable<complex | infinity>) -> number`
@@ -744,7 +765,7 @@ MathJSON `HypergeometricPFQ` · `(upper: list<complex>, lower: list<complex>, z:
 
 Generalized hypergeometric function with two parameter lists.
 
-Numeric evaluation sums the real series for positive lower parameters.
+The series accepts a real or complex argument, real upper parameters and positive real lower parameters.
 
 With one more upper than lower parameter, a nonterminating series requires |z| &lt; 1. Slower series can stay symbolic.
 

@@ -1047,7 +1047,7 @@ word. A recursive result cannot be written to a numeric batch by
 `broadcast()` or `broadcastAsync()`.
 
 **JavaScript can compile a choice between numbers, booleans, strings,
-a flat list of scalars, tuples and dictionaries** when the program moves its value or tests its type. The value
+a flat list of scalars, tuples and dictionaries** when the program moves the value, tests its type or reads a shared field or length. The value
 in the code is the value of the branch taken. With `n: integer`,
 `If(n < 0, False, If(n < 3, 0, True))` gives `false`, `0` and `true` for
 `n = -1`, `1` and `5`. With the Epsil function
@@ -1062,9 +1062,27 @@ Then `v is tuple` gives `true` at 1 and `false` at 2. Returning `v` gives an
 ordinary JavaScript array in both cases. The distinction stays inside the
 compiled program.
 
-A choice can include several named tuple types, one positional tuple
-layout and one dictionary layout. Even identical fields preserve their
-declared type. For example, `coord(1)` returns 1 and `coord(2)` returns 3.
+A choice can include positional tuples of different lengths. For example,
+`read(1)` returns 1 and `read(2)` returns 4.
+
+```epsil
+function pick(n: integer) { if n == 1 { (n,3) } else { (n,3,4) } }
+function read(n: integer) { let v = pick(n); if v is tuple<integer,integer> { v[1] } else { v[3] } }
+```
+
+The compiler proves the field types and checks only the tuple length at
+run time. Each length can have one field layout. If a test would need to
+inspect the types of individual fields, compilation declines.
+
+You can skip the test for reads that work on either tuple. With
+`let v = pick(n)`, `length(v)` gives 2 or 3 and `v[1]` gives `n`. A constant
+index must be in range on every branch and select compatible scalar types.
+For example, `v[3]` still needs the test because the pair has no third field.
+The same rules apply when a flat list is one of the alternatives.
+
+A choice can also include several named tuple types and one dictionary
+layout. Even identical fields preserve their declared type. In this
+separate example, `coord(1)` returns 1 and `coord(2)` returns 3.
 
 ```epsil
 type Pt = tuple<x: integer, y: integer>
@@ -1075,6 +1093,9 @@ function coord(n: integer) { let v = pick(n); if v is Pt { v.x } else { v.y } }
 
 Returning either value from `pick` gives the same JavaScript object
 fields. The type distinction is private to the compiled program.
+A read of `v.x` needs no test because both types have an integer field
+named `x`. The field can occur in different positions or come from a
+dictionary with the same key.
 
 For example, `If(n == 0, 0, [1])` gives `0` at zero and `[1]` otherwise.
 The list can also come from `Range`, `Map` or `Filter`, even when its length

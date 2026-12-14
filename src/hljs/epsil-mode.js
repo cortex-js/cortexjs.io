@@ -7,7 +7,7 @@ Category: scientific
 
 Grammar validation
 ------------------
-Last validated: 2026-12-11 for unit literals. The 2026-11-30 pass
+Last validated: 2026-12-13 for raw multiline strings. The 2026-11-30 pass
 added the active words `import` and `export`; the
 contextual `from`, `as` and `all` of those statements are not painted
 (this mode has no statement context). The 2026-09-05 pass added the Unicode notations the lexer learned:
@@ -33,7 +33,8 @@ Tables cross-checked against source:
                      (Factorial), plus `|>`/`~>` (Pipe), `**` (Power), `!in`
                      (NotElement) and the fancy-Unicode aliases.
   - lexer.ts       — number literals (decimal / `0x` hex / `0b` binary with `_`
-                     digit separators), `"…"` / `"""…"""` / `#"…"#` strings,
+                     digit separators), ordinary and extended strings in
+                     single-line and multiline form,
                      `` `…` `` verbatim symbols, `$…$` LaTeX islands, `#…`
                      pragmas, and line + nested block comments.
   - characters.ts  — `isBreak` / `isIdentifierContinueProhibited`, the tables
@@ -133,6 +134,7 @@ export const KEYWORDS_LIST = [
   // an identifier everywhere else, like `type`.
   'parallel',
   // ACTIVE_WORDS — the heads and word operators the parser claims.
+  'and',
   'break',
   'const',
   'continue',
@@ -145,6 +147,8 @@ export const KEYWORDS_LIST = [
   'import',
   'in',
   'match',
+  'not',
+  'or',
   'protocol',
   'while',
 ];
@@ -284,7 +288,7 @@ const NUMBER = {
 // A unit shares the number style. Keep spaced operators and word
 // operators outside the literal, as in `36 km / h` and `2 in xs`.
 const UNIT_FACTOR =
-  /(?!in\b|if\b|is\b|else\b|for\b|where\b|otherwise\b|parallel\b|do\b|while\b|match\b|break\b|continue\b|const\b|function\b|protocol\b|import\b|export\b|true\b|false\b|oo\b|NaN\b|Infinity\b|Indeterminate\b)[a-zA-ZµμΩÅ]+(?:(?:\^|\*\*)-?[0-9][0-9_]*|⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)?/;
+  /(?!and\b|not\b|or\b|in\b|if\b|is\b|else\b|for\b|where\b|otherwise\b|parallel\b|do\b|while\b|match\b|break\b|continue\b|const\b|function\b|protocol\b|import\b|export\b|true\b|false\b|oo\b|NaN\b|Infinity\b|Indeterminate\b)(?:A\u030A|[a-zA-ZµμΩÅΩÅ])+(?:(?:\^|\*\*)-?[0-9][0-9_]*|⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)?/;
 const QUANTITY = {
   className: 'number',
   relevance: 0,
@@ -304,17 +308,16 @@ const QUANTITY = {
 const ESCAPED_CHARACTER = {
   className: 'char.escape',
   variants: [
-    { match: /\\[0\\tnr"']/ },
+    { match: /\\[0\\bfnrst"'{}]/ },
     { match: /\\u\{[0-9a-fA-F]{1,8}\}/ },
     { match: /\\u[0-9a-fA-F]{4}/ },
   ],
 };
 
-// A `\(…)` interpolation embeds an expression inside a string.
 const INTERPOLATION = {
   className: 'subst',
-  begin: /\\\(/,
-  end: /\)/,
+  begin: /\{/,
+  end: /\}/,
   contains: ['self'],
 };
 
@@ -333,6 +336,18 @@ const STRING = {
       end: /"/,
       illegal: /\n/,
       contains: [ESCAPED_CHARACTER, INTERPOLATION],
+    },
+    // Match the same run of hashes even if the body includes triple quotes.
+    {
+      'begin': /(#+)"""(?=[ \t]*$)/,
+      'end': /"""(#+)/,
+      'on:begin': (match, response) => {
+        response.data.hashes = match[1];
+      },
+      'on:end': (match, response) => {
+        if (match[1].length < response.data.hashes.length)
+          response.ignoreMatch();
+      },
     },
     // Extended raw string `#"…"#` / `##"…"##` (no escape processing). The
     // opening/closing hash runs must match; highlight.js cannot backreference

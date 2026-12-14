@@ -15,12 +15,12 @@ date: Last Modified
 A proposition can name a condition on data or stand for a truth value.
 The question you ask determines how to test it.
 
-**Does this value pass?** Combine comparisons with `&&` for “and”, `||`
-for “or” and a prefix `!` for “not”.
+**Does this value pass?** Combine comparisons with `and` and `or`.
+Use `not` to negate a condition.
 
 ```epsil
 let n = 7
-n > 0 && n < 10
+n > 0 and n < 10
 // ➔ true
 ```
 
@@ -39,7 +39,7 @@ to test every assignment. The formula below holds only when `p` is true
 and `q` is false.
 
 ```epsil
-[isSatisfiable(p && !q), isTautology(p && !q)]
+[isSatisfiable(p and not q), isTautology(p and not q)]
 // ➔ [true,false]
 ```
 
@@ -570,19 +570,19 @@ implies(False, x)
 
 `(boolean) -> boolean`
 
-- argument 1 — The boolean expression; with more than 20 variables, or with an operand that is not a symbol or a connective (a comparison such as `x > 0`), the result stays unevaluated. Sample: `p && !q`.
+- argument 1 — The boolean expression; with more than 20 variables, or with an operand that is not a symbol or a connective (a comparison such as `x > 0`), the result stays unevaluated. Sample: `p and not q`.
 
 Return `True` when some assignment of truth values to the variables of a boolean expression makes it true, `False` otherwise.
 
 The search tries every assignment: O(2^n) for n variables, at most 20 variables.
 
 ```epsil
-isSatisfiable(And(p, Not(p)))
+isSatisfiable(p and not p)
 // ➔ false
 ```
 
 ```epsil
-isSatisfiable(And(p, Or(q, Not(p))))
+isSatisfiable(p and (q or not p))
 // ➔ true
 ```
 
@@ -619,19 +619,19 @@ A contradiction is not satisfiable; a tautology is.
 
 `(boolean) -> boolean`
 
-- argument 1 — The boolean expression; with more than 20 variables, or with an operand that is not a symbol or a connective (a comparison such as `x > 0`), the result stays unevaluated. Sample: `p || !p`.
+- argument 1 — The boolean expression; with more than 20 variables, or with an operand that is not a symbol or a connective (a comparison such as `x > 0`), the result stays unevaluated. Sample: `p or not p`.
 
 Return `True` when a boolean expression is true for every assignment of truth values to its variables, `False` otherwise.
 
 The search tries every assignment: O(2^n) for n variables, at most 20 variables.
 
 ```epsil
-isTautology(Or(p, Not(p)))
+isTautology(p or not p)
 // ➔ true
 ```
 
 ```epsil
-isTautology(Or(p, q))
+isTautology(p or q)
 // ➔ false
 ```
 
@@ -670,9 +670,9 @@ MathJSON `IsTrue` · `(any) -> boolean`
 
 Return True if the argument evaluates to True, and False otherwise.
 
-A test that is neither True nor False, such as `x == 0` for an `x` with no value, gives False, so `filter(xs, t => Not(isTrue(t == 0)))` keeps every element that is not known to be 0.
+A test that is neither True nor False, such as `x == 0` for an `x` with no value, gives False, so `filter(xs, t => not isTrue(t == 0))` keeps every element that is not known to be 0.
 
-For "not known to be false", write `Not(isTrue(Not(p)))`.
+For "not known to be false", write `not isTrue(not p)`.
 
 ```epsil
 isTrue(1 + 1 == 2)
@@ -708,14 +708,14 @@ kroneckerDelta(2, 3)
 
 `(boolean) -> boolean`
 
-- argument 1 — The boolean expression to minimize; with more than 12 variables, or with an operand that is not a symbol or a connective (a comparison such as `x > 0`), the result stays unevaluated. Sample: `(a || b) && (a || !b)`.
+- argument 1 — The boolean expression to minimize; with more than 12 variables, or with an operand that is not a symbol or a connective (a comparison such as `x > 0`), the result stays unevaluated. Sample: `(a or b) and (a or not b)`.
 
 Return a minimal conjunctive normal form (CNF) of a boolean expression: an AND of ORs of its prime implicates with the fewest clauses (for a large expression, the search for the fewest can stop at a budget and give a few more).
 
 Uses the Quine-McCluskey algorithm, at most 12 variables.
 
 ```epsil
-minimalCNF(And(Or(a, b), Or(a, Not(b))))
+minimalCNF((a or b) and (a or not b))
 // ➔ a
 ```
 
@@ -746,15 +746,15 @@ minimalCNF(xor(A, B))
 
 `(boolean) -> boolean`
 
-- argument 1 — The boolean expression to minimize; with more than 12 variables, or with an operand that is not a symbol or a connective (a comparison such as `x > 0`), the result stays unevaluated. Sample: `(a && b) || (a && !b) || (!a && b)`.
+- argument 1 — The boolean expression to minimize; with more than 12 variables, or with an operand that is not a symbol or a connective (a comparison such as `x > 0`), the result stays unevaluated. Sample: `(a and b) or (a and not b) or (not a and b)`.
 
 Return a minimal disjunctive normal form (DNF) of a boolean expression: an OR of ANDs of its prime implicants with the fewest terms (for a large expression, the search for the fewest can stop at a budget and give a few more).
 
 Uses the Quine-McCluskey algorithm, at most 12 variables.
 
 ```epsil
-minimalDNF(Or(And(a, b), And(a, Not(b)), And(Not(a), b)))
-// ➔ b || a
+minimalDNF((a and b) or (a and not b) or (not a and b))
+// ➔ b or a
 ```
 
 `minimalDNF` finds the prime implicants of the expression and selects a
@@ -930,15 +930,15 @@ declares.
 
 `(boolean) -> list`
 
-- argument 1 — The boolean expression; with more than 12 variables, or with an operand that is not a symbol or a connective (a comparison such as `x > 0`), the result stays unevaluated. Sample: `(a && b) || (a && !b)`.
+- argument 1 — The boolean expression; with more than 12 variables, or with an operand that is not a symbol or a connective (a comparison such as `x > 0`), the result stays unevaluated. Sample: `(a and b) or (a and not b)`.
 
 Return the list of the prime implicants of a boolean expression: the minimal conjunctions of literals that imply it.
 
 Uses the Quine-McCluskey algorithm, at most 12 variables.
 
 ```epsil
-primeImplicants(Or(And(a, b), And(Not(a), c), And(b, c)))
-// ➔ [!a && c,b && c,a && b]
+primeImplicants((a and b) or (not a and c) or (b and c))
+// ➔ [not a and c,b and c,a and b]
 ```
 
 #### Prime implicants and minimal normal forms
@@ -984,15 +984,15 @@ primeImplicants(A && !A)
 
 `(boolean) -> list`
 
-- argument 1 — The boolean expression; with more than 12 variables, or with an operand that is not a symbol or a connective (a comparison such as `x > 0`), the result stays unevaluated. Sample: `a && b`.
+- argument 1 — The boolean expression; with more than 12 variables, or with an operand that is not a symbol or a connective (a comparison such as `x > 0`), the result stays unevaluated. Sample: `a and b`.
 
 Return the list of the prime implicates of a boolean expression: the minimal disjunctions of literals that it implies.
 
 Uses the Quine-McCluskey algorithm, at most 12 variables.
 
 ```epsil
-primeImplicates(And(Or(a, b), Or(Not(a), c)))
-// ➔ [a || b,b || c,!a || c]
+primeImplicates((a or b) and (not a or c))
+// ➔ [a or b,b or c,not a or c]
 ```
 
 A **prime implicate** of an expression is a disjunction of literals that
@@ -1025,18 +1025,18 @@ primeImplicates(xor(A, B))
 
 `(boolean) -> boolean`
 
-- argument 1 — The boolean expression to convert. Sample: `(a && b) || c`.
+- argument 1 — The boolean expression to convert. Sample: `(a and b) or c`.
 
 Convert a boolean expression to conjunctive normal form (CNF), an AND of ORs.
 
 ```epsil
-toCNF(Or(And(a, b), c))
-// ➔ (a || c) && (b || c)
+toCNF((a and b) or c)
+// ➔ (a or c) and (b or c)
 ```
 
 ```epsil
 toCNF(implies(p, q))
-// ➔ !p || q
+// ➔ not p or q
 ```
 
 #### Normal forms
@@ -1086,13 +1086,13 @@ The result is not always the shortest CNF: see
 
 `(boolean) -> boolean`
 
-- argument 1 — The boolean expression to convert. Sample: `(a || b) && c`.
+- argument 1 — The boolean expression to convert. Sample: `(a or b) and c`.
 
 Convert a boolean expression to disjunctive normal form (DNF), an OR of ANDs.
 
 ```epsil
-toDNF(And(Or(a, b), c))
-// ➔ a && c || b && c
+toDNF((a or b) and c)
+// ➔ a and c or b and c
 ```
 
 `toDNF` applies:
@@ -1137,7 +1137,7 @@ The boolean truth value true.
 
 `(boolean) -> list`
 
-- argument 1 — The boolean expression; with more than 10 variables, or with an operand that is not a symbol or a connective (a comparison such as `x > 0`), the result stays unevaluated. Sample: `p && q`.
+- argument 1 — The boolean expression; with more than 10 variables, or with an operand that is not a symbol or a connective (a comparison such as `x > 0`), the result stays unevaluated. Sample: `p and q`.
 
 Return the truth table of a boolean expression, as a list of rows.
 
@@ -1146,7 +1146,7 @@ The first row holds the names of the variables and `"Result"`; each other row ho
 O(2^n) rows for n variables, at most 10 variables.
 
 ```epsil
-truthTable(And(p, q))
+truthTable(p and q)
 // ➔ [["p","q","Result"],[false,false,false],[false,true,false],[true,false,false],[true,true,true]]
 ```
 

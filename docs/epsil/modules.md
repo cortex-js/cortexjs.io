@@ -137,9 +137,25 @@ A module can declare types, protocols and conformances. They belong to the
 module: two modules that both declare `Point` declare two types, and a
 program that imports a function of the module can use the values that it
 returns, of a type that the program cannot name. A conformance adds to a type
-or a protocol that the module declares. A message that shows two types of
-one name writes each one with the identity of its module: "Expected
-`Point (/b.epsil)`, got `Point (/a.epsil)`".
+or a protocol that the module declares. A message writes a type of a module
+with the identity of its module when the program cannot name the type by its
+name: a private type of the module ("got `Square (/shapes.epsil)`"), a type
+that the program does not import or imports under another name, or one of
+two types of one name ("Expected `Point (/b.epsil)`, got
+`Point (/a.epsil)`"). An error made in the code of a module names the types
+as the module reads them.
+
+`type(v)` of such a value names the type of the module, also when the
+program cannot name it. The value is written with the name that the program
+reads (`P` after `import Point as P`), or else with the name that the module
+gives it, and a test such as `MatchesType(v, t)` or `t == type(w)` reads the
+type of the module, not a type of the program with the same name. A set
+and a list operator (`Set`, `Unique`, `in`, `IndexOf`, `Count`) read two
+type values of one name that name two types as two values. When one
+type value holds two types of one name, the second one is written with a
+number: `tuple<Point, Point_2>`. The text alone, as `StringFrom(t)` gives
+it, does not name the type of the module: `TypeFrom(StringFrom(t))` reads
+the name in the program.
 
 A problem in a module is reported at the `import` of the program that leads
 to it, with a note for each module on the way.
@@ -325,6 +341,11 @@ exported: it goes with its type (`export type Sq is Shape {…}` is
 belongs to the scope that its program runs in,
 and is visible in the later programs of that scope and of the scopes nested
 in it, with no import (see [Protocols](/protocols/)).
+
+You can rename a protocol member when importing it. After
+`from "./shapes.epsil" import area as measure, unitSquare`,
+`measure(unitSquare())` calls the imported member even if the importing
+module defines its own function named `area`.
 
 A program that only exports runs on its own: an export does not need an
 importer.

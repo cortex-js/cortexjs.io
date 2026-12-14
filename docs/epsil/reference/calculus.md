@@ -677,6 +677,10 @@ functions and their compositions. Some of the patterns:
 - **Powers of sine and cosine.** `c sin(u)^m cos(u)^n`, with a linear `u` and
   integers `m` and `n`, by the odd-power substitution, or by the reduction
   formulas when both powers are even.
+- **An even power of x times a root of `c + d x²`.** `x^m (c + d x²)^(n+1/2)`,
+  with an even `m ≥ 0` and an integer `n ≥ 0`, by a reduction that ends at
+  `arcsin`, `arsinh` or `ln(sqrt(d) x + sqrt(c + d x²))`:
+  $\int x^2\sqrt{1-x^2} \, dx = \frac{x^3}{4}\sqrt{1-x^2} - \frac{x}{8}\sqrt{1-x^2} + \frac{1}{8}\arcsin x$.
 
 ```epsil
 [integrate(1/(x * ln(x)), x), integrate(3/(x * ln(x)), x)]
