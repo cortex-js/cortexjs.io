@@ -89,7 +89,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(z\mapsto C\operatorname{Ai}(z)+D_{\mathrm{var}}\operatorname{Bi}(z))^{(n)}(z)=z\times(z\mapsto C\operatorname{Ai}(z)+D_{\mathrm{var}}\operatorname{Bi}(z))^{(n-2)}(z)+(n-2)(z\mapsto C\operatorname{Ai}(z)+D_{\mathrm{var}}\operatorname{Bi}(z))^{(n-3)}(z)$$
+$$\operatorname{Apply}(\operatorname{Derivative}(z\mapsto C\operatorname{Ai}(z)+D_{\mathrm{var}}\operatorname{Bi}(z), n), z)=z\operatorname{Apply}(\operatorname{Derivative}(z\mapsto C\operatorname{Ai}(z)+D_{\mathrm{var}}\operatorname{Bi}(z), n-2), z)+(n-2)\operatorname{Apply}(\operatorname{Derivative}(z\mapsto C\operatorname{Ai}(z)+D_{\mathrm{var}}\operatorname{Bi}(z), n-3), z)$$
 
 **Holds when** $z\in\mathbb{C}\land n\in3..\infty\land C\in\mathbb{C}\land D_{\mathrm{var}}\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
@@ -124,7 +124,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$((r^2+4r)-n^2+4)(z\mapsto\operatorname{J}_{n}(z))^{(r+2)}(0)+(r+1)(r+2)(z\mapsto\operatorname{J}_{n}(z))^{(r)}(0)=0$$
+$$((r^2+4r)-n^2+4)\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{J}_{n}(z), r+2), 0)+(r+1)(r+2)\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{J}_{n}(z), r), 0)=0$$
 
 **Holds when** $n\in\mathbb{Z}\land r\in\mathbb{N}$.
 Used by the Compute Engine for simplification.
@@ -279,7 +279,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(z^2(r^2+7r+12)\frac{(z\mapsto\operatorname{K}_{\nu}(z))^{(r+4)}(z)}{(r+4)!}+z\times(2r^2+11r+15)\frac{(z\mapsto\operatorname{K}_{\nu}(z))^{(r+3)}(z)}{(r+3)!}+(r\times(r+4)-z^2-\nu^2+4)\frac{(z\mapsto\operatorname{K}_{\nu}(z))^{(r+2)}(z)}{(r+2)!})-2z\frac{(z\mapsto\operatorname{K}_{\nu}(z))^{(r+1)}(z)}{(r+1)!}-\frac{1}{r!}(z\mapsto\operatorname{K}_{\nu}(z))^{(r)}(z)=0$$
+$$(z^2(r^2+7r+12)\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{K}_{\nu}(z), r+4), z)}{(r+4)!}+z\times(2r^2+11r+15)\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{K}_{\nu}(z), r+3), z)}{(r+3)!}+(r\times(r+4)-z^2-\nu^2+4)\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{K}_{\nu}(z), r+2), z)}{(r+2)!})-2z\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{K}_{\nu}(z), r+1), z)}{(r+1)!}-\frac{1}{r!}\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{K}_{\nu}(z), r), z)=0$$
 
 **Holds when** $\nu\in\mathbb{C}\land z\in\mathbb{C}\setminus\lbrace0\rbrace\land r\in\mathbb{N}$.
 Used by the Compute Engine for simplification.
@@ -378,7 +378,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$z^2(r^2+7r+12)\frac{(z\mapsto\operatorname{J}_{\nu}(z))^{(r+4)}(z)}{(r+4)!}+z\times(2r^2+11r+15)\frac{(z\mapsto\operatorname{J}_{\nu}(z))^{(r+3)}(z)}{(r+3)!}+((r\times(r+4)+z^2)-\nu^2+4)\frac{(z\mapsto\operatorname{J}_{\nu}(z))^{(r+2)}(z)}{(r+2)!}+2z\frac{(z\mapsto\operatorname{J}_{\nu}(z))^{(r+1)}(z)}{(r+1)!}+\frac{1}{r!}(z\mapsto\operatorname{J}_{\nu}(z))^{(r)}(z)=0$$
+$$z^2(r^2+7r+12)\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{J}_{\nu}(z), r+4), z)}{(r+4)!}+z\times(2r^2+11r+15)\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{J}_{\nu}(z), r+3), z)}{(r+3)!}+((r\times(r+4)+z^2)-\nu^2+4)\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{J}_{\nu}(z), r+2), z)}{(r+2)!}+2z\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{J}_{\nu}(z), r+1), z)}{(r+1)!}+\frac{1}{r!}\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{J}_{\nu}(z), r), z)=0$$
 
 **Holds when** $\nu\in\mathbb{Z}\land z\in\mathbb{C}\land r\in\mathbb{N}$ &nbsp;_or_&nbsp; $\nu\in\mathbb{C}\land z\in\mathbb{C}\setminus\lbrace0\rbrace\land r\in\mathbb{N}$.
 Used by the Compute Engine for simplification.
@@ -507,7 +507,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(z^2(r^2+7r+12)\frac{(z\mapsto\operatorname{I}_{\nu}(z))^{(r+4)}(z)}{(r+4)!}+z\times(2r^2+11r+15)\frac{(z\mapsto\operatorname{I}_{\nu}(z))^{(r+3)}(z)}{(r+3)!}+(r\times(r+4)-z^2-\nu^2+4)\frac{(z\mapsto\operatorname{I}_{\nu}(z))^{(r+2)}(z)}{(r+2)!})-2z\frac{(z\mapsto\operatorname{I}_{\nu}(z))^{(r+1)}(z)}{(r+1)!}-\frac{1}{r!}(z\mapsto\operatorname{I}_{\nu}(z))^{(r)}(z)=0$$
+$$(z^2(r^2+7r+12)\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{I}_{\nu}(z), r+4), z)}{(r+4)!}+z\times(2r^2+11r+15)\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{I}_{\nu}(z), r+3), z)}{(r+3)!}+(r\times(r+4)-z^2-\nu^2+4)\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{I}_{\nu}(z), r+2), z)}{(r+2)!})-2z\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{I}_{\nu}(z), r+1), z)}{(r+1)!}-\frac{1}{r!}\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{I}_{\nu}(z), r), z)=0$$
 
 **Holds when** $\nu\in\mathbb{Z}\land z\in\mathbb{C}\land r\in\mathbb{N}$ &nbsp;_or_&nbsp; $\nu\in\mathbb{C}\land z\in\mathbb{C}\setminus\lbrace0\rbrace\land r\in\mathbb{N}$.
 Used by the Compute Engine for simplification.
@@ -523,7 +523,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$z^2(r^2+7r+12)\frac{(z\mapsto\operatorname{Y}_{\nu}(z))^{(r+4)}(z)}{(r+4)!}+z\times(2r^2+11r+15)\frac{(z\mapsto\operatorname{Y}_{\nu}(z))^{(r+3)}(z)}{(r+3)!}+((r\times(r+4)+z^2)-\nu^2+4)\frac{(z\mapsto\operatorname{Y}_{\nu}(z))^{(r+2)}(z)}{(r+2)!}+2z\frac{(z\mapsto\operatorname{Y}_{\nu}(z))^{(r+1)}(z)}{(r+1)!}+\frac{1}{r!}(z\mapsto\operatorname{Y}_{\nu}(z))^{(r)}(z)=0$$
+$$z^2(r^2+7r+12)\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{Y}_{\nu}(z), r+4), z)}{(r+4)!}+z\times(2r^2+11r+15)\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{Y}_{\nu}(z), r+3), z)}{(r+3)!}+((r\times(r+4)+z^2)-\nu^2+4)\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{Y}_{\nu}(z), r+2), z)}{(r+2)!}+2z\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{Y}_{\nu}(z), r+1), z)}{(r+1)!}+\frac{1}{r!}\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{Y}_{\nu}(z), r), z)=0$$
 
 **Holds when** $\nu\in\mathbb{C}\land z\in\mathbb{C}\setminus\lbrace0\rbrace\land r\in\mathbb{N}$.
 Used by the Compute Engine for simplification.
@@ -548,7 +548,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$((r^2+4r)-n^2+4)(z\mapsto\operatorname{I}_{n}(z))^{(r+2)}(0)-(r+1)(r+2)(z\mapsto\operatorname{I}_{n}(z))^{(r)}(0)=0$$
+$$((r^2+4r)-n^2+4)\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{I}_{n}(z), r+2), 0)-(r+1)(r+2)\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{I}_{n}(z), r), 0)=0$$
 
 **Holds when** $n\in\mathbb{Z}\land r\in\mathbb{N}$.
 Used by the Compute Engine for simplification.
@@ -836,7 +836,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\frac{(z\mapsto c_1\operatorname{CoulombF}(\ell, \eta, z)+c_2\operatorname{CoulombG}(\ell, \eta, z))^{(r+4)}(z)}{(r+4)!}=\frac{-1}{z^2(r^2+7r+12)}(2(r^2+5r+6)z\frac{(z\mapsto c_1\operatorname{CoulombF}(\ell, \eta, z)+c_2\operatorname{CoulombG}(\ell, \eta, z))^{(r+3)}(z)}{(r+3)!}+((r^2+3r+z^2)-2z\eta-\ell\times(\ell+1)+2)\frac{(z\mapsto c_1\operatorname{CoulombF}(\ell, \eta, z)+c_2\operatorname{CoulombG}(\ell, \eta, z))^{(r+2)}(z)}{(r+2)!}+2(z-\eta)\frac{(z\mapsto c_1\operatorname{CoulombF}(\ell, \eta, z)+c_2\operatorname{CoulombG}(\ell, \eta, z))^{(r+1)}(z)}{(r+1)!}+\frac{1}{r!}(z\mapsto c_1\operatorname{CoulombF}(\ell, \eta, z)+c_2\operatorname{CoulombG}(\ell, \eta, z))^{(r)}(z))$$
+$$\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto c_1\operatorname{CoulombF}(\ell, \eta, z)+c_2\operatorname{CoulombG}(\ell, \eta, z), r+4), z)}{(r+4)!}=\frac{-1}{z^2(r^2+7r+12)}(2(r^2+5r+6)z\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto c_1\operatorname{CoulombF}(\ell, \eta, z)+c_2\operatorname{CoulombG}(\ell, \eta, z), r+3), z)}{(r+3)!}+((r^2+3r+z^2)-2z\eta-\ell\times(\ell+1)+2)\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto c_1\operatorname{CoulombF}(\ell, \eta, z)+c_2\operatorname{CoulombG}(\ell, \eta, z), r+2), z)}{(r+2)!}+2(z-\eta)\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto c_1\operatorname{CoulombF}(\ell, \eta, z)+c_2\operatorname{CoulombG}(\ell, \eta, z), r+1), z)}{(r+1)!}+\frac{1}{r!}\operatorname{Apply}(\operatorname{Derivative}(z\mapsto c_1\operatorname{CoulombF}(\ell, \eta, z)+c_2\operatorname{CoulombG}(\ell, \eta, z), r), z))$$
 
 **Holds when** $r\in\mathbb{N}\land c_1\in\mathbb{C}\land c_2\in\mathbb{C}\land\ell\in\mathbb{C}\land\eta\in\mathbb{C}\land(1+\ell+\imaginaryI\eta\notin\mathbb{Z}_{\le0}\land(1+\ell)-\imaginaryI\eta\notin\mathbb{Z}_{\le0})\land z\in\mathbb{C}\setminus\lparen-\infty, 0\rbrack$.
 **Symbols:** **CoulombF** — Regular Coulomb wave function; **CoulombG** — Irregular Coulomb wave function.
@@ -964,7 +964,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(z\mapsto\operatorname{Erf}(z))^{(n)}(z)=\frac{2}{\sqrt{\pi}}\times(-1)^{n+1}\operatorname{HermitePolynomial}(n-1, z)\exponentialE^{-z^2}$$
+$$\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{Erf}(z), n), z)=\frac{2}{\sqrt{\pi}}\times(-1)^{n+1}\operatorname{HermitePolynomial}(n-1, z)\exponentialE^{-z^2}$$
 
 **Holds when** $z\in\mathbb{C}\land n\in\mathbb{N}^*$.
 Used by the Compute Engine for simplification.

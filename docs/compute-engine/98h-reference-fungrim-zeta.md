@@ -160,7 +160,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(a\mapsto\operatorname{HurwitzZeta}(s, a))^{(r)}(a)=\operatorname{RisingFactorial}(1-s-r, r)\operatorname{HurwitzZeta}(s+r, a)$$
+$$\operatorname{Apply}(\operatorname{Derivative}(a\mapsto\operatorname{HurwitzZeta}(s, a), r), a)=\operatorname{RisingFactorial}(1-s-r, r)\operatorname{HurwitzZeta}(s+r, a)$$
 
 **Holds when** $s\in\mathbb{C}\land s\ne1\land s+r\ne1\land a\in\mathbb{C}\land\Re(a)\gt0\land r\in\mathbb{N}$.
 **Symbols:** **HurwitzZeta** — Hurwitz zeta function; **RisingFactorial** — Rising factorial.
@@ -404,7 +404,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(s\mapsto\operatorname{HurwitzZeta}(s, a))^{(r)}(s)=\operatorname{HurwitzZeta}(s, a, r)$$
+$$\operatorname{Apply}(\operatorname{Derivative}(s\mapsto\operatorname{HurwitzZeta}(s, a), r), s)=\operatorname{HurwitzZeta}(s, a, r)$$
 
 **Holds when** $s\in\mathbb{C}\land s\ne1\land a\in\mathbb{C}\land\Re(a)\gt0\land r\in\mathbb{N}$.
 **Symbols:** **HurwitzZeta** — Hurwitz zeta function.
@@ -675,7 +675,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\operatorname{KeiperLiLambda}(n)=\frac{1}{n!}(s\mapsto\ln(2\operatorname{RiemannXi}(s/(s-1))))^{(n)}(0)$$
+$$\operatorname{KeiperLiLambda}(n)=\frac{1}{n!}\operatorname{Apply}(\operatorname{Derivative}(s\mapsto\ln(2\operatorname{RiemannXi}(s/(s-1))), n), 0)$$
 
 **Holds when** $n\in\mathbb{N}$.
 **Symbols:** **KeiperLiLambda** — Keiper-Li coefficient.
