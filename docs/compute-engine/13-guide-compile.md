@@ -1021,6 +1021,23 @@ branch has two. Each `?!` asserts that the selected child exists. A node
 with fewer than two children fails the assertion, and the example ignores
 children past the second.
 
+A tuple or dictionary can keep a tree alongside other values. Bind the
+field to a local before testing whether the node has children.
+
+```epsil
+function annotate(t: tree, cost: integer) { {root:t, cost:cost} }
+function score(t: tree) -> integer {
+  let info = annotate(t, 10)
+  let node = info.root
+  if node is list { info.cost + length(node) } else { info.cost }
+}
+```
+
+Here `score(0)` gives 10 and `score([0, 0])` gives 12. A caller can also
+pass the field directly to a function that takes the same tree alias.
+When a branch or a fold replaces the record, the tree field must keep
+that alias. Use `?!` before storing a child that might be missing.
+
 A function can also build a new tree. The result type tells the compiler
 that a list is one node and that each child must be a tree. This example
 swaps the two children at every branch of a binary tree.
@@ -1056,7 +1073,21 @@ gives `1` for `x = 2` and `true` for `x = -2`. The value can be the result,
 the value of a local (`let v = g(x)`), the result of a function, and an
 argument of a parameter of no stated type, of type `any` or of a union type.
 
-A tuple or dictionary can have number, boolean or string fields.
+A positional tuple or dictionary can store a choice in a field. For
+example, with `g` above, `(3, g(x))` returns `[3, 1]` at 2 and `[3, true]`
+at −2. A caller can extract a field and test its type before using it.
+
+```epsil
+function result(x: real) { {score: g(x)} }
+function score(x: real) { let v = result(x).score; if v is boolean { 0 } else { v + 1 } }
+```
+
+Here `score(2)` gives 2 and `score(-2)` gives 0. If two branches return
+dictionaries containing choices, corresponding fields must have the same
+alternatives.
+
+When the tuple or dictionary is itself one of the alternatives, its
+fields must be numbers, booleans or strings.
 For example, with integer `n`, let `v = if n == 1 { (1, 3) } else { [1, 3] }`.
 Then `v is tuple` gives `true` at 1 and `false` at 2. Returning `v` gives an
 ordinary JavaScript array in both cases. The distinction stays inside the
@@ -1151,6 +1182,23 @@ It gives 2. The initial zero keeps the accumulator numeric. A filter
 preserves the original element type, so a later callback still needs
 its own type test before doing arithmetic on a mixed element.
 
+The accumulator itself can also change type in a seeded JavaScript fold.
+This example returns the last integer greater than 3, or `false` when
+there is no match.
+
+```epsil
+function sample(n: integer) {
+  fold((a,i) => if i > 3 { i } else { a }, false, 1..n)
+}
+```
+
+At `n = 0` the empty range leaves the seed unchanged. The result stays
+`false` through 3, then gives 4 at 4 and 5 at 5. The compiler infers
+`boolean | integer` for `a`. It checks that the seed and each step fit
+the same alternatives. You can also carry a choice between a scalar
+and a flat list, or between named tuples with scalar fields. Use
+`is` in the step or on the result to distinguish the alternatives.
+
 For mixed strings and numbers, a callback can use `Length`, `StartsWith`
 or `EndsWith` after testing the element. For example,
 `if v is string { length(v) } else { 0 }` gives 3 for `"a🌱b"` and 0 for
@@ -1237,8 +1285,10 @@ compile(expr, { symbolic: ["a"] }).run({ x: 2, a: -3 });
 
 The symbol needs a declared type (`ce.declare("a", "real")`). A symbol
 whose type was only inferred from an assigned value makes the compilation
-decline. Use `vars` when the input must have a given spelling in the
-emitted code.
+decline. The message of the decline gives that type: name the symbol in the
+`inputs` option with it instead (`inputs: { S: "tuple<real, real, real>" }`
+for a point `S`). Use `vars` when the input must have a given spelling in
+the emitted code.
 
 #### Giving the Types of the Inputs: the `inputs` Option
 
@@ -1519,6 +1569,14 @@ time, gives an array of arrays. Every reader above reads it, a local, an
 arrays. A function declared to return a matrix such as `matrix<real>` must
 produce rows of a uniform width that the compiler can prove. Use
 `list<list<real>>` for a result whose row lengths can differ.
+
+A nonrecursive function can return a numeric matrix directly, with
+inferred or declared dimensions. JavaScript allows a variable row count.
+GLSL requires fixed dimensions and two to four columns. In JavaScript,
+a caller can also use `Transpose` or `Trace` when the body proves that
+all rows have the same width at run time. For example,
+`map(i => 1..n, 1..n)` has that property. In `map(i => 1..i, 1..n)`
+the row length depends on the iteration, so those operations decline.
 
 ```js
 ce.declare("n", "integer");
@@ -2250,6 +2308,50 @@ call is written. A call compiles when the function is:
 - a function defined with `ce.assign()` or `ce.declare()` with a value;
 - a local of a block declared with a function literal as its value;
 - a function literal written at the call site.
+
+On JavaScript you can declare a tuple or record parameter when the
+argument's static type proves the field types. The compiler can also
+prove the length of a returned list when the function preserves the
+length of an argument. If a function takes an untyped parameter, the
+compiler can preserve the integer type when mapping over a list of
+integers or passing a whole list or point whose elements are all
+known to be integers.
+
+```epsil
+function score(p: tuple<integer, boolean>) { if p[2] { p[1] } else { 0 } }
+function read(r: record{a: integer}) { r.a }
+function flip(xs: list<integer>) { reverse(xs) }
+function sample(n: integer) { flip([n,n+1]) }
+```
+
+For integer `n` equal to 3, `score((n,true))` and `read({a:n})` both
+give 3. The compiler can tell that `sample` returns exactly two elements
+because reversing the list preserves its length. At 3 it returns `[4,3]`.
+
+A JavaScript helper can take a list through a generic collection
+parameter. For example, declare `q` as `(collection<unknown>) -> unknown`
+and define `q(v) = Map(Sin, v)`. For `N: list<real>`, the compiler
+can infer that `q(N)` produces a list of reals. You can supply lists
+of different lengths to the same compiled expression.
+
+An unannotated parameter can also take different mixed tuples,
+dictionaries or fixed-size numeric matrices at different calls. The
+JavaScript compiler uses each argument's layout. A function with an
+open result type such as `any` can return a numeric matrix with a known
+row width or a list of strings.
+
+```epsil
+function second(v) { v[2] }
+function next(n: integer) -> real { n + 1 }
+function twice(x: integer) { 2 * x }
+function sample(n: integer) { (second((true,n)), twice(next(n))) }
+```
+
+At 3, the compiled `sample` returns `[3,8]`. The compiler can read the
+second field of the mixed tuple. It can also prove that `next` returns
+an integer, so `twice` accepts the result. This works for nonrecursive
+functions declared to return `real`. A declaration of `complex` still
+selects complex arithmetic.
 
 A user function with an unconstrained result (`any`, `unknown` or `value`)
 can return a flat numeric or boolean list or a list of points when the

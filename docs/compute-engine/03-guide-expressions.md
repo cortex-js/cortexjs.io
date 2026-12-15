@@ -460,6 +460,11 @@ Joining that call with `[3]` using `ListJoin` gives a promised length of
 `3`. When a bound depends on an unavailable value, the length can remain
 unknown.
 
+The same calculation works for a named helper when the engine can read
+its function definition. With `f(lo, hi) = T[lo..hi]` and `T: list<real>`,
+`ListJoin(f(2, 3), f(1, 3))` has `staticShape.count` equal to `5` even
+when the host has yet to supply `T`.
+
 A call of a function that returns a list has no value before it is evaluated,
 but its type gives its shape:
 
