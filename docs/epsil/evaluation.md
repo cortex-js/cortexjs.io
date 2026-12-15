@@ -87,14 +87,38 @@ position past the end, zero or not an integer is the error `out-of-range`
 (`xs[5] = 9` when `xs` has three elements); the length of a string is its
 number of characters. A target with no value is the error
 `assignment-to-list-element`, and a target that is a number is the error
-`incompatible-type` that `replaceAt` gives. A string and
-a tuple are written as `replaceAt` writes them, and give a list: with
+`incompatible-type` that `replaceAt` gives, and so is a target that is a
+tuple: a tuple is a value, not a collection (`p[1] = 5` with `p = (1, 2)`).
+A string is written as `replaceAt` writes it, and gives a list: with
 `s = "abc"`, `s[1] = "z"` gives the list of characters `["z", "b", "c"]`. A
-string position (`xs["a"] = 9`) is the error `assignment-to-list-element`,
-reported before the program runs, because `replaceAt` takes only an integer
-position. A
+string position on a list (`xs["a"] = 9`) is the error `incompatible-type`,
+because `replaceAt` takes only an integer position in a list. A
 position that is a name with no value (`xs[k] = 9` with `k` unknown) leaves
 the write unevaluated, and `xs` holds it.
+
+An entry of a dictionary has the same form, with a string key: `d["k"] = v`
+rebinds `d` to a copy with the entry `k -> v`, as `d = replaceAt(d, "k", v)`
+does. The entry is added when `d` has no key `k`, and its value is replaced
+otherwise. Another name that holds the old dictionary keeps it:
+
+```epsil
+let d = {"a": 1}
+let e = d
+d["b"] = 2
+d["a"] = 5
+(d, e)
+// ➔ ({"a": 5, "b": 2}, {"a": 1})
+```
+
+A local whose first value is a dictionary holds a dictionary of any keys
+later, with values of the widened type of its first values: after
+`let d = {"a": 1}`, `d["b"] = "x"` is an error, and `d` keeps its value.
+Declare the type (`let d: dictionary<number | string> = …`) to hold values of
+more types. A local whose first value is a record with values of several
+types (`{ok: true, x: 1}`) keeps its fields, and a write of another key
+is an error too. A key in a nested target (`d["a"][1] = 9`), and a key with
+no value when the write runs, are the error `assignment-to-list-element`. Each write copies the dictionary, so a write
+costs time in proportion to the number of entries.
 
 Operators never modify what you hand them — `append`, `sort`, `join`,
 `map`, `filter` all return a **new** collection:
@@ -222,15 +246,16 @@ f(a + 1)
 // ➔ Add
 ```
 
-Every parameter of a `hold` function is held (there is no per-parameter
-form), and a parameter read twice is evaluated twice — read it once into a
-`let` when that matters. See
+The `hold` prefix holds every parameter; a `hold` marker on one parameter
+(`f(hold e, n) = …`) holds only that one, and the other arguments are
+evaluated as usual. A held parameter read twice is evaluated twice — read
+it once into a `let` when that matters. See
 [Hold functions](/control-flow/#hold-functions).
 
 ## Collections: literals are values, pipelines are generators
 
-A collection **literal** — a list `[…]`, set `set(…)`, tuple `(…)`, or
-dictionary — evaluates its elements when the statement executes. Assigning
+A collection **literal** — a list `[…]`, set `set(…)` or dictionary — and a
+tuple `(…)` evaluate their elements when the statement executes. Assigning
 one to a variable stores a snapshot of the element *values*:
 
 ```epsil
@@ -580,11 +605,11 @@ function step() {
       let n = 0
       for dy in -1..1 {
         for dx in -1..1 {
-          if dx != 0 || dy != 0 { n += cur[cell(x + dx, y + dy)] }
+          if dx != 0 or dy != 0 { n += cur[cell(x + dx, y + dy)] }
         }
       }
       let alive = cur[cell(x, y)]
-      next[cell(x, y)] = if n == 3 || (alive == 1 && n == 2) { 1 } else { 0 }
+      next[cell(x, y)] = if n == 3 or (alive == 1 and n == 2) { 1 } else { 0 }
     }
   }
   swap(cur, next)
@@ -630,8 +655,10 @@ value produced by an earlier statement would otherwise vanish silently. Each
 a `runtime-error` diagnostic — for example an assignment to an element past
 the end of a list (`xs[5] = 9` when `xs` has three elements), or reassigning
 a library constant such as
-`Pi`. A same-program `const` write rejected during preparation is already
-reported by the static check and is not reported a second time at runtime.
+`Pi`. An error that the static check already reported is not reported a
+second time at runtime: a diagnostic of the check with the same error code and
+the same range stands for both. So `let s = "x"; print(s * 2)` gives one
+diagnostic, on `s`.
 
 The same applies inside a block: a statement of a loop body, a function body
 or an `if` branch whose value is discarded and holds an error is reported, once
@@ -741,13 +768,42 @@ The two kinds of limit end differently:
   after it are not evaluated. Statements that completed before the expiry keep
   their effects. The deadline is checked before every statement (and before
   every statement of the static pass), so a program of many cheap statements
-  is bounded too, not only one whose single statement runs long.
+  is bounded too, not only one whose single statement runs long. A spent
+  **allocation limit** (the `allocationLimit` option: the number of elements
+  that the collections made during the run may have in total) ends the
+  program the same way, with the cause `"allocation-limit"`, and so does a
+  value of a statement over the **element limit** (the `elementLimit`
+  option: the number of elements of the value of each top-level name that a
+  statement writes, or of the value of a statement that writes no name), with
+  the cause `"element-limit"`.
 - A breached **count-based cap** (`iterationLimit`, `recursionLimit`) is
   per-construct: the next statement gets a fresh allowance, so the program
   continues past it. The statement that breached evaluates to the error value,
   and — because a loop is imperative — whatever it assigned before the breach
   stays assigned. A program that reads such a variable afterwards therefore
   sees a *partial* result alongside the `evaluation-canceled` diagnostic.
+
+A program that ends early on a budget (the time budget, the allocation limit,
+the `iterationBudget` of a compiled statement or a step budget of
+`ce.withStepBudget()`)
+keeps the functions that it prepared. The program defines its top-level
+`function` statements before its first statement runs (see the start of this
+page), so a function whose statement comes after the statement that hit the
+budget is defined although its statement did not run, and a later program on
+the same engine can call it:
+
+```ts
+const source = `let s = 0
+while true { s += 1 }
+function g(x) { x + 1 }`;
+executeEpsil(ce, source, { timeLimitMs: 300 }).value.json;
+// ➔ ["Error", "'Timeout exceeded …'", "'timeout'"]
+executeEpsil(ce, "g(2)").value.json;
+// ➔ 3
+```
+
+A budget that expires while the program is prepared, before its first
+statement runs, can leave some of these functions not defined.
 
 An Epsil program has **no iteration limit** by default: a loop runs until it
 ends, and a program that does not end is a valid program. The time budget is

@@ -158,12 +158,6 @@ ce.parse('x') === ce.parse('x'); // ➔ false
 - `isIdenticallyEqual()` checks an identity for every value of the free
   variables. Use it to check that two formulas are equivalent, for example
   a student's answer.
-- `checkIdentity()` gives `{ result: 'identical' | 'different' | 'undecided' }`.
-  For two expressions that differ at a point, `isIdenticallyEqual()` is
-  `undefined`, and `checkIdentity()` is `'different'` with that point:
-  `ce.parse('x+1').checkIdentity(ce.parse('x+2'))` ➔
-  `{ result: 'different', at: { x: 0 } }`. Use it to tell a wrong answer from
-  one that could not be decided.
 - Never compare expressions with `===` or `==`.
 
 ## Variables, Types and Assumptions
@@ -239,6 +233,36 @@ canceled; // ➔ true
 
 `fn` must be synchronous. For asynchronous code, use
 `expr.evaluateAsync({ signal })` with an `AbortSignal`.
+
+## Reading the Arguments of an Epsil Hold Function
+
+An operator that the host declares receives evaluated operands. Declare it
+`lazy: true` to read what an Epsil `hold function` received as written. The
+handler gets the parameter's symbol; `operand.canonical.value` is the held
+argument. A rest parameter (`...args`) holds a `List` of the arguments, and
+each item evaluates with the caller's names:
+
+```js
+ce.declare('HeldArguments', {
+  signature: '(any) -> list',
+  lazy: true,
+  evaluate: ([args]) => {
+    const held = args.canonical.value;
+    held.operator; // ➔ "List"
+    const items = held.ops;
+    return ce.function('List', [...items, ...items.map((x) => x.evaluate())]);
+  },
+});
+const run = executeEpsil(ce, `
+  hold function show(...args) { HeldArguments(args) }
+  let b = 3
+  show(b + 1, 5)
+`);
+run.value; // ➔ [b + 1,5,4,5]
+```
+
+The `lazy` flag of `OperatorDefinition` in the API reference states the
+contract.
 
 ## Common Traps
 

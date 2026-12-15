@@ -114,20 +114,25 @@ _symbol-start_ and _symbol-continue_ follow the Unicode profile described
 under [Symbols](/literals/#symbols). Reserved words are not accepted as
 _inline-symbol_; use the verbatim form.
 
-_escape-expression_ → **`\(`** _expression_ **`)`**
+_escape-expression_ → **`{`** _expression_ **`}`**
 
 _single-line-string_ → **`"`** (_escape-sequence_ | _escape-expression_ |
 _quoted-text-item_)\* **`"`**
 
 _multiline-string_ → **`"""`** _multiline-string-line_ **`"""`**
 
-_extended-string_ → (**`#`**)+ **`"`** (_unicode-char_)\* **`"`** (**`#`**)+
+_extended-string_ → (**`#`**)+ **`"`** (_quoted-text-item_ | U+0022)\* **`"`** (**`#`**)+
 
-The number of trailing **`#`** must match the number of leading **`#`** that
-opened the literal (`#"…"#`, `##"…"##`, …). No escape sequences are applied
-inside an extended string, so it can hold `"` and `\` literally.
+_extended-multiline-string_ → (**`#`**)+ **`"""`** _multiline-string-line_
+**`"""`** (**`#`**)+
 
-_string_ → _single-line-string_ | _multiline-string_ | _extended-string_
+The number of trailing **`#`** must match the number of leading **`#`**.
+A triple quote after the opening hashes begins a multiline string when
+only spaces or tabs follow it on that line. Both extended forms treat
+backslashes and braces literally.
+
+_string_ → _single-line-string_ | _multiline-string_ | _extended-string_ |
+_extended-multiline-string_
 
 String escapes, interpolation, multiline indentation and continuation are
 specified in [Literals](/literals/#strings).
@@ -136,9 +141,9 @@ _parenthesized_ → **`(`** _expression_ **`)`**
 
 _list_ → **`[`** \[(_expression_)#**`,`**\] **`]`** | **`[`** _expression_ _comprehension-clauses_ **`]`**
 
-_dictionary_ → **`{`** \[(_key-value-pair_)#**`,`**\] **`}`** | **`{`** _key-value-pair_ _comprehension-clauses_ **`}`**
+_dictionary_ → **`{`** \[(_dictionary-entry_)#**`,`**\] **`}`** | **`{`** _expression_ **`:`** _expression_ _comprehension-clauses_ **`}`**
 
-_key-value-pair_ → _expression_ **`->`** _expression_
+_dictionary-entry_ → _symbol_ | _expression_ **`:`** _expression_ | **`...`** _expression_
 
 _comprehension-clauses_ → \[**`parallel`**\] **`for`** (_comprehension-clause_)#**`,`**
 
@@ -161,7 +166,17 @@ _expression_) _block_ \[**`else`** (_block_ | _if-expression_)\]
 
 _match-expression_ → **`match`** _expression_ **`{`** _match-case_+ **`}`**
 
-_primary_ → _signed-number_ | _symbol_ | _string_ | _pragma_ |
+_quantity_ → (_binary-number_ | _hexadecimal-number_ | _decimal-number_)
+_horizontal-space_+ _unit-factor_
+(**`*`** _unit-factor_)\* \[**`/`** _unit-factor_\]
+
+_unit-factor_ → _unit-name_ \[(**`^`** | **`**`**) \[**`-`**\] (_digit_)+ | _superscript-integer_\]
+
+The tokens within the unit must touch. A unit name is a case-sensitive
+unit symbol. Words that continue the expression, such as `in` and `if`,
+retain their grammatical role. See [Quantities](/literals/#quantities).
+
+_primary_ → _quantity_ | _signed-number_ | _symbol_ | _string_ | _pragma_ |
 _latex-island_ | _parenthesized_ | _list_ | _dictionary_ |
 _do-block_ | _if-expression_ | _match-expression_
 
@@ -234,9 +249,13 @@ expression, so the math form does not take it; the **`hold`** prefix
 (a contextual keyword — `hold` is an ordinary identifier elsewhere) makes a
 definition whose arguments are bound unevaluated, see
 [Hold functions](/control-flow/#hold-functions); it does not combine
-with a type-parameter clause or a literal parameter. A parameter of a `hold`
-definition may be marked **`bind`** (`hold mySum(body, bind i, n)`): it
-receives a symbol, the bound variable. The _effect-specifier_ slot also
+with a type-parameter clause or a literal parameter. Without the prefix, a
+parameter may be marked **`hold`** (`function plot(hold series, options)`):
+only the arguments of the marked parameters are bound unevaluated, see
+[Held parameters](/control-flow/#held-parameters). A parameter of a
+`hold` definition, or of a definition with a `hold` parameter, may be marked
+**`bind`** (`hold mySum(body, bind i, n)`): it receives a symbol, the bound
+variable. The _effect-specifier_ slot also
 accepts the algebraic words **`commutative`**, **`associative`**,
 **`idempotent`**, **`involution`** (definition attributes, not effects). A
 doc comment (`///` lines or `/** … */`) immediately before a definition is
@@ -247,9 +266,10 @@ _type-declaration_ → **`type`** **`alias`** _symbol_
 **`type`** _symbol_ \[_type-parameter-clause_\] **`=`** _type_
 &nbsp;&nbsp;&nbsp;&nbsp;— both forms take a clause (a variance marker such
 as `out T` is legal only on the bare, nominal, form). The clause names scope
-over the definition only, and each must be used in it. Types are global, so
-a _type-declaration_ is only valid at the top level of a program — inside a
-block or function body it is the `type-declaration-not-top-level` error
+over the definition only, and each must be used in it. A type belongs to
+the scope of its program, not to a block, so a _type-declaration_ is only
+valid at the top level of a program — inside a block or function body it is
+the `type-declaration-not-top-level` error
 
 _while-statement_ → **`while`** (_expression_ | **`let`** _pattern_ **`=`**
 _expression_) _block_
@@ -333,7 +353,7 @@ call/index applies to. The primary forms are:
 - a parenthesized expression: `(2 + 3)`
 - a list: `[1, 2, 3]`
 - a set: `set(1, 2, 3)`
-- a dictionary: `{one -> 1, two -> 2}`
+- a dictionary: `{one: 1, two: 2}`
 - a `do { … }` block expression: `do { let t = 3; t + 1 }`
 - a `$…$` LaTeX island: `$\frac{1}{2}$` — see
   [LaTeX Islands](/literals/#latex-islands)
@@ -351,9 +371,9 @@ f(x, y)
 f()
 ```
 
-An argument may be prefixed with `...` to spread a tuple's elements into the
-call's arguments (`...` is also valid in list and dictionary literals and in
-`set(…)`, where it splices non-tuple collections — see
+An argument may be prefixed with `...` to spread the elements of a tuple or
+of a finite list into the call's arguments (`...` is also valid in list and
+dictionary literals and in `set(…)`, where it splices non-tuple collections — see
 [Spread](/operators/#spread)):
 
 ```epsil
@@ -399,13 +419,13 @@ interest(rate: 0.05, 1000)              // ✘ positional after named
 The names checked are the ones the callee's **declaration** carries — a
 `function` definition's parameters, a
 [named function-type annotation](/declarations/#function-type-annotations-bind-their-parameter-names),
-a lambda that a `let` declares, annotated or not
+a function literal that a `let` declares, annotated or not
 (`let f = (x: number, y: string) => x + 3` then `f(y: "ok", x: 1)`, or
 `let h = (x, y) => x - y` then `h(y: 2, x: 10)`, which is `8`), or a
 protocol member's requirement (both the bare call
 `compare(other: y, self: x)` and the qualified
 `Comparable.compare(other: y, self: x)`, which dispatch on `self`
-wherever it is written). An inline lambda applied directly reads its
+wherever it is written). An inline function literal applied directly reads its
 names from the expression itself — `((x: number) => x + 1)(x: 5)` is
 `6`, and unannotated parameters work there too,
 `((x, y) => x - y)(y: 2, x: 10)` is `8`.
@@ -426,10 +446,10 @@ same type:
 ```epsil
 function scale(x: number, factor: number) -> number { x * factor }
 
-const ns = {S -> scale}
+const ns = {S: scale}
 ns.S(factor: 5, x: 3)              // ➔ 15 — the same as scale(factor: 5, x: 3)
 
-let r: record{S: (x: number, factor: number) -> number} = {S -> scale}
+let r: record{S: (x: number, factor: number) -> number} = {S: scale}
 r.S(factor: 5, x: 3)               // ➔ 15 — names from the type of r
 ```
 
@@ -440,11 +460,11 @@ A parameter without a declared name is positional-only, and a callee
 whose parameter names the engine cannot read cannot take named
 arguments at all: a forward reference (a call *before* the statement
 that pins the callee's signature), a value typed only as `function`,
-or a local of a function body declared with `let` and a lambda, with
+or a local of a function body declared with `let` and a function literal, with
 no type, when an assignment of the body writes the local — after
 `let h = (x, y) => x - y` and `h = (y, x) => x - y`, the call
 `h(x: 1, y: 2)` is an error, because the local can hold either
-lambda; declare the type of the local as a signature with parameter
+function literal; declare the type of the local as a signature with parameter
 names to call it by name. A function can call itself by name in its
 own body with named arguments (`function pw(x, n) { … pw(x, n: n - 1)
 … }`): the names are those of its own parameters. In a later clause of
@@ -520,7 +540,7 @@ statement starts with `.`, so a long chain can be broken before its dots,
 at the top level, inside brackets and in a `match` case body:
 
 ```epsil
-let p = {x -> {y -> 3}}
+let p = {x: {y: 3}}
 p
   .x
   .y
@@ -539,23 +559,36 @@ on the same line (`p .x`) is still a diagnosed stray token.
 - **Tuple**: `(a, b)`. A single parenthesized element, `(a)`, is just the
   parenthesized expression `a`, not a one-element tuple; `()` is a diagnostic
   (`expression-expected`) — there is no empty tuple — **except** immediately
-  before a mapsto arrow, where `() => expr` is a zero-parameter lambda.
-- **Dictionary**: `{k -> v}`; an unquoted key becomes a string key. The empty
-  dictionary is spelled `{}`. (`{->}` is still accepted.) The `key: value` of
-  JSON and Python (`{"a": 1}`) is a `dictionary-arrow-expected` error, with a
-  fixit to `{"a" -> 1}`.
+  before a mapsto arrow, where `() => expr` is a zero-parameter function literal.
+- **Dictionary**: `{k: v}`. An unquoted name is a string key. The empty
+  dictionary is `{}`. A spread merges entries, as in `{...defaults, color: "red"}`.
+  Write `{color, width}` for `{color: color, width: width}`. Shorthand
+  applies to names in literals. In a pattern, write `{color: c}` to bind `c`.
 
-A `{ … }` that is not a block holds `key -> value` pairs, and every element
-must be such a pair (or a `...` spread of a dictionary): `{...d1, ...d2}` is a
-dictionary merge.
+Enclose a key expression in brackets to use its value as a string key.
+Here `property` supplies the key `"color"`, while `width` supplies both a
+key and its value.
 
-A `{` in expression position is therefore **always** a dictionary literal; to open a statement block in expression position, prefix it
-with `do`. `do { … }` is a block expression — a statement sequence whose value
-is its last statement — while a bare `{ … }` stays a dictionary. See
+```epsil
+let property = "color"
+let width = 2
+let style = {[property]: "red", width, opacity: 0.5}
+style.color
+// ➔ "red"
+```
+
+A computed entry merges one pair at its position. If keys collide across a
+merge, the later value wins. Repeating a literal key without an intervening
+merge is an error. Use `:` in dictionary entries, patterns and comprehensions.
+The editor offers a migration edit for the old `->` spelling.
+
+A brace after a function or case arrow opens a block. Parenthesize a
+dictionary at the start of the body: `x => ({value: x})`. Elsewhere use
+`do { … }` to open a block in expression position. See
 [Blocks](/control-flow/#blocks).
 
 ```epsil
-{ one -> 1, two -> 2 }
+{ one: 1, two: 2 }
 ```
 
 ### Comprehensions
@@ -568,7 +601,7 @@ comprehension:
 ```epsil
 [x^2 for x in 1..10 if x % 2 == 1]        // list: [1, 9, 25, 49, 81]
 setFrom([x % 3 for x in 1..10])            // set: Set(0, 1, 2)
-{s -> length(s) for s in ["ab", "cde"]}    // dictionary: {"ab" -> 2, "cde" -> 3}
+{s: length(s) for s in ["ab", "cde"]}    // dictionary: {"ab": 2, "cde": 3}
 ```
 
 Each clause is `binding in collection`, optionally followed by `if guard`;
@@ -596,7 +629,7 @@ A list comprehension is the engine's `Comprehension`, a lazy collection like
 `map`, `filter` and a range: it enumerates when it is indexed, aggregated or
 iterated. A set comprehension deduplicates its values. In a dictionary
 comprehension the key is an **expression** — it is evaluated, and must produce
-a string — unlike the unquoted key of a literal `{one -> 1}`, which is the
+a string — unlike the unquoted key of a literal `{one: 1}`, which is the
 string `"one"`. A repeated key keeps the last value.
 
 The collection and the guard are read above the conditional expression, so a
@@ -611,7 +644,7 @@ The lowering is the engine's `Comprehension` with one `Element` clause per
 [x^2 for x in xs if x > 0]
 // ➔ ["Comprehension", ["Power", "x", 2], ["Element", "x", "xs", ["Greater", "x", 0]]]
 setFrom([x for x in xs])  // ➔ ["setFrom", ["Comprehension", "x", ["Element", "x", "xs"]]]
-{k -> v for (k, v) in ps} // ➔ ["DictionaryFrom", ["Comprehension", ["Tuple", "k", "v"], ["Element", ["Tuple", "k", "v"], "ps"]]]
+{k: v for (k, v) in ps} // ➔ ["DictionaryFrom", ["Comprehension", ["Tuple", "k", "v"], ["Element", ["Tuple", "k", "v"], "ps"]]]
 ```
 
 With `parallel` before the first `for`, the comprehension is a **parallel
@@ -619,8 +652,8 @@ comprehension** (`[f(k) parallel for k in 1..n]`, lowered to
 `ParallelComprehension`): its passes can run in any order. See
 [Parallel loops](/control-flow/#parallel-loops).
 
-Trailing commas are allowed in every collection form (lists, sets, tuples,
-dictionaries, and call/index argument lists) — friendly to notebook editing
+Trailing commas are allowed in lists, sets, tuples, dictionaries, and
+call/index argument lists — friendly to notebook editing
 and diffs:
 
 ```epsil

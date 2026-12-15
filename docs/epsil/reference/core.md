@@ -303,11 +303,27 @@ toUpperCase("abc"[1])
 // ➔ "A"
 ```
 
-A string literal can include the value of an expression with `\(…)`:
+An operation on one string maps over a list of strings: `characters`,
+`graphemeClusters`, `toUpperCase`, `toLowerCase`, `caseFold`, `trim`,
+`trimStart`, `trimEnd`, `unicodeScalars`, `utf8` and `utf16`. A string is
+never split into its characters by this mapping, and the characters to remove
+of `trim` stay one set:
+
+```epsil
+toUpperCase(["ab", "cd"])
+// ➔ ["AB", "CD"]
+```
+
+```epsil
+trim(["-a+", "+b-"], ["-", "+"])
+// ➔ ["a", "b"]
+```
+
+A string literal can include the value of an expression with `{…}`:
 
 ```epsil
 let n = 7
-"n = \(n)"
+"n = {n}"
 // ➔ "n = 7"
 ```
 
@@ -383,10 +399,11 @@ as `(real, integer) -> boolean`.
 
 ### Function literals
 
-A **function literal** is written with `=>`: `x => 2 * x`,
-`(x, y) => 2 * x + y`. Its parameters can have a type, a default value, a
-rest parameter or a tuple pattern: see
-[Anonymous functions](/operators/#anonymous-functions) and
+A **function literal** is a function that is not bound to a name, written
+with `=>`: `x => 2 * x`, `(x, y) => 2 * x + y`. It is often the argument of
+another function, as in `map(x => 2 * x, xs)`. Its parameters can have a
+type, a default value, a rest parameter or a tuple pattern: see
+[Function literals](/operators/#anonymous-functions) and
 [Functions](/control-flow/#functions). The body can be a `do` block, with
 locals, loops and conditionals.
 
@@ -446,13 +463,6 @@ The name of a library function is also a function value:
 // ➔ [[0,0],3]
 ```
 
-### Anonymous functions
-
-A function that is not bound to a name is an **anonymous function**. It is
-often the argument of another function: `map(x => 2 * x, xs)`, or with a
-wildcard, `map(_ * 2, xs)`. See
-[Anonymous functions](/control-flow/#anonymous-functions).
-
 ### Evaluating a function literal
 
 A function literal is applied by a call, or by [`apply`](#apply):
@@ -495,19 +505,32 @@ function that its name denotes where the call is written (see
 
 ### Broadcasting over collections
 
-When a function whose parameters have scalar types is applied to a finite
-list or range, the call is **broadcast**: the function is applied to each
-element, and the result is a list. A function with several parameters is
-applied element by element (zip semantics), and a scalar argument is
-repeated for each element.
+The declared type of a parameter decides how it takes a list argument:
+
+- A parameter declared **`broadcastable<T>`** maps: when its argument is a
+  list or a range, the function is applied to each element, and the result
+  is a list. Inside the body the parameter is a `T`.
+- A parameter with **no declared type** binds its argument whole.
+- A parameter with **another declared type**, such as `real`, accepts only
+  a value of that type: a list is an error.
+
+A function with several `broadcastable<T>` parameters is applied element by
+element (zip semantics). Their lists must have the same length, and a
+scalar argument is repeated for each element.
+
+```epsil
+h(x: broadcastable<number>, y: broadcastable<number>) = x + y
+[h([1, 2, 3], 10), h([1, 2, 3], [10, 20, 30])]
+// ➔ [[11,12,13],[11,22,33]]
+```
+
+A function whose parameter has no declared type still gives a list when its
+body works element by element, as arithmetic does:
 
 ```epsil
 f(x) = x^2 + 1
 [f([1, 2, 3]), f(1..3)]
 // ➔ [[2,5,10],[2,5,10]]
-h(x, y) = x + y
-[h([1, 2, 3], 10), h([1, 2, 3], [10, 20, 30])]
-// ➔ [[11,12,13],[11,22,33]]
 ```
 
 Broadcasting is decided by the **evaluated** argument, not by its written
@@ -516,41 +539,47 @@ that returns a list, broadcasts too.
 
 ```epsil
 lst(n) = [n, -n]
-k(x) = 1 if x > 0 else -1
+k(x: broadcastable<real>) = 1 if x > 0 else -1
 k(lst(3))
 // ➔ [1,-1]
 ```
 
-The type of an application follows the same rule: applied to a list, the
-result is a list of the result type; applied to an argument that may be a
-list, such as a call whose result type is not known, it is
-`broadcastable<R>`. For a function literal, `R` is the type of the body,
-with each parameter typed as the element that the call maps over:
+The type of an application follows the same rule: when a list maps at a
+`broadcastable<T>` parameter, the result is a list of the result type `R`.
+For a function literal, `R` is the type of the body, with each parameter
+typed as `T`:
 
 ```epsil
-f(x, y, z) = (-y, z, x)
+f(
+  x: broadcastable<integer>,
+  y: broadcastable<integer>,
+  z: broadcastable<integer>
+) = (-y, z, x)
 type(f([1, 2], [3, 4], [5, 6]))
-// ➔ TypeFrom("list<tuple<integer, integer, integer>>")
+// ➔ TypeFrom("list<tuple<integer, integer, integer>^2>")
 ```
 
 For a function with a declared signature, `R` is the declared result type.
+Without the `broadcastable<integer>` types, each list binds whole, and
+`f([1, 2], [3, 4], [5, 6])` is the tuple of the three lists,
+`([-3,-4], [5,6], [1,2])`.
 
 ### Tuple arguments
 
-A function whose parameter has a **scalar** type (a number type or
-`boolean`) is also applied to each component of a tuple argument, as
-`sin((a, b))` is `(sin(a), sin(b))`. The result is a tuple, with one
-component type for each component. A component that does not have the
-parameter type is an error in its own component.
+A parameter declared `broadcastable<T>`, where `T` cannot hold a tuple
+(a number type or `boolean`), is also applied to each component of a tuple
+argument, as `sin((a, b))` is `(sin(a), sin(b))`. The result is a tuple,
+with one component type for each component.
 
 ```epsil
-g(u: real) = 2 * u
+g(u: broadcastable<real>) = 2 * u
 [g((a, b)), g([(1, 2), (3, 4)])]
 // ➔ [(2a, 2b),[(2, 4),(6, 8)]]
 ```
 
-A list of tuples is mapped over the list, then over each tuple. A parameter
-with no type, or of type `string`, takes the tuple whole:
+A list of tuples is mapped over the list, then over each tuple. With
+`g(u: real)`, both calls are errors: a strict type accepts no tuple and no
+list. A parameter with no type takes the tuple whole:
 
 ```epsil
 ((u) => 7)((a, b))
@@ -560,29 +589,12 @@ with no type, or of type `string`, takes the tuple whole:
 Compiled code gives the same tuple: an array on the `javascript` target,
 and a `vecN` on the GLSL target.
 
-### Opting out
+### Taking a list whole
 
-To write a function that takes a list whole instead of each element,
-declare the type of its parameter as `list<…>` or another collection type:
-
-```epsil
-len(L: list<number>) = length(L)
-len([1, 2, 3])
-// ➔ 3
-```
-
-The parameter of a function literal with no type annotation has the type
-`unknown`, which is read as a scalar, so the function broadcasts unless its
-body shows that the parameter is a collection.
-
-The body shows it when it passes the parameter to an operator that takes a
-whole collection: `mean`, `median`, `variance`, `standardDeviation`,
-`mode`, `quartiles`, `max`, `min`, `sum`, `product`, `gcd`, `lcm`,
-`flatten`, `listFrom`, `setFrom` or `tupleFrom`. A list argument then binds
-whole. The parameter is followed through element-wise operators
-(`mean(v^2)`, `sin(v)`), and through a call of another function whose
-parameter binds whole, also a function assigned to a local of the body. A
-scalar argument gives the scalar result.
+A parameter with no declared type takes a list whole, so a function that
+passes its parameter to an operator on a whole collection, such as `mean`,
+`sum` or `max`, gets the whole list. A scalar argument gives the scalar
+result:
 
 ```epsil
 h(v) = mean(v^2)
@@ -590,31 +602,18 @@ h(v) = mean(v^2)
 // ➔ [14/3,4]
 [((v) => sum(v^2))([1, 2, 3]), ((v) => max(v))([1, 2, 3])]
 // ➔ [14,3]
-function w(v) { let m = (t) => mean(t); m(v) }
+function w(v) { let u = v; mean(u) }
 w([1, 2, 3])
 // ➔ 2
 ```
 
-Only a use of the parameter itself counts. A local assigned from the
-parameter is not followed, and the function is applied to each element:
+A collection type, such as `list<number>`, also takes the list whole, and
+accepts only a list:
 
 ```epsil
-function w(v) { let u = v; mean(u) }
-w([1, 2, 3])
-// ➔ [1,2,3]
-```
-
-Declare the parameter as a collection to take the list whole. Compiled
-JavaScript follows the same rule.
-
-A function that passes a collection to itself at the position of a
-parameter also takes that parameter whole, and the parameter is inferred as
-`list<any>`:
-
-```epsil
-f(n, s) = s if n == 0 else f(n - 1, [1, 2])
-f(1, [0])
-// ➔ [1,2]
+len(L: list<number>) = length(L)
+len([1, 2, 3])
+// ➔ 3
 ```
 
 ## Working with strings
@@ -677,7 +676,7 @@ point is an error:
 
 ```epsil
 unicodeScalars("\u{D800}")
-// ➔ error: invalid unicode codepoint value: U+D800
+// ➔ error: `U+D800` is not a Unicode code point
 ```
 
 ### The `character` type
@@ -714,11 +713,11 @@ let c: character = "a"
 type(c)
 // ➔ TypeFrom("character")
 let d: character = "ab"
-// ➔ error: Type error: The value "ab" of type "string" is not compatible with the declared type "character" in `let d: character = "ab"`
+// ➔ error: The value `"ab"` of type `string` is not compatible with the declared type `character`
 function f(c: character) { c }
 let s = "a"
 f(s)
-// ➔ error: Type error: expected `character`, got `string` at `s` in `f(s)`
+// ➔ error: Expected `character`, got `string`
 function f(c: character) { c }
 let s = "a"
 f(characterFrom(s))
@@ -977,7 +976,7 @@ it:
 parse(#"\textcolor{blue}{\pi}"#)
 // ➔ pi
 Latex(Hold(Annotated(pi, {"color" -> "blue"})))
-// ➔ "\mathrm{Hold}(\textcolor{blue}{\pi})"
+// ➔ "\operatorname{Hold}(\textcolor{blue}{\pi})"
 ```
 
 When `\textcolor` (or `\color`) wraps an operator alone, such as `=` in
@@ -1000,7 +999,7 @@ formatting.
 
 ```epsil
 Latex(Hold(Text("Hello ", Annotated("world", {"color" -> "blue"}))))
-// ➔ "\mathrm{Hold}(\text{Hello }\textcolor{blue}{\text{world}})"
+// ➔ "\operatorname{Hold}(\text{Hello }\textcolor{blue}{\text{world}})"
 ```
 
 A `String` converts each of its arguments to text and joins them, so the
@@ -1038,7 +1037,7 @@ Return information about an expression as a dictionary: its kind (symbol, consta
 
 ```epsil
 about(pi)
-// ➔ {"name" -> "Pi", "kind" -> "constant", "type" -> "real<3.141592653589793..3.141592653589794>", "description" -> "The constant π ≈ 3.14159, the ratio of a circle's circumference to its diameter.", "examples" -> ["N(Pi)","Cos(Pi)"], "wikidata" -> "Q167"}
+// ➔ {"name": "Pi", "kind": "constant", "type": "real<3.141592653589793..3.141592653589794>", "description": "The constant π ≈ 3.14159, the ratio of a circle's circumference to its diameter.", "examples": ["N(Pi)","Cos(Pi)"], "wikidata": "Q167"}
 ```
 
 The dictionary has these keys, when they apply:
@@ -1099,7 +1098,7 @@ angle(A, B, C)
 Attach metadata or style annotations to an expression.
 
 ```epsil
-Annotated(x^2, {"color" -> "blue"})
+Annotated(x^2, {"color": "blue"})
 // ➔ x^2
 ```
 
@@ -1180,7 +1179,7 @@ A function applied to more arguments than it declares is an
 
 ```epsil
 ((x) => x)(1, 2)
-// ➔ error: Runtime error: unexpected argument
+// ➔ error: Unexpected argument
 ```
 
 Compiled code does not build a function value: a partial application or a
@@ -1345,7 +1344,7 @@ b
 // ➔ 1
 let x: integer = 1
 x = 2.5
-// ➔ error: Static error: `x` has the type `integer`, and the value has the type `2.5` in `x := 2.5`
+// ➔ error: `x` has the type `integer`, and the value has the type `2.5`
 ```
 
 A function is assigned like any other value, `let double = x => 2 * x`, or
@@ -1557,7 +1556,7 @@ of a binder.
 
 ```epsil
 do { c = 5; c * 2 }
-// ➔ error: Static error: `c` is not declared: write `let c = …` in `do {c := 5; c * 2}`
+// ➔ error: `c` is not declared: write `let c = …`
 let c = 1
 do { c = 5; c * 2 }
 // ➔ 10
@@ -1571,9 +1570,9 @@ block runs, also when the assignment is in a branch that is not taken:
 do { let x; x = 3; x * 2 }
 // ➔ 6
 do { let x; x }
-// ➔ error: Runtime error: `x` is read before it has been given a value
+// ➔ error: `x` is read before it has been given a value
 do { let t; if false { t = 1 }; t }
-// ➔ error: Runtime error: `t` is read before it has been given a value
+// ➔ error: `t` is read before it has been given a value
 ```
 
 A local is not read before its declaration. The initial value of a
@@ -1581,7 +1580,7 @@ declaration reads the name outside the block:
 
 ```epsil
 do { y; let y = 1 }
-// ➔ error: Static error: `y` is used before the statement that declares it in this block in `do {y; let y = 1}`
+// ➔ error: `y` is used before the statement that declares it in this block
 let z = 9
 do { let z = z + 1; z }
 // ➔ 10
@@ -1591,7 +1590,7 @@ A second declaration of a name in one block is an error.
 
 ```epsil
 do { let a = 1; let a = 2; a }
-// ➔ error: Static error: variable redeclaration: a in `do {let a = 1; let a = 2; a}`
+// ➔ error: `a` is already declared in this scope. Choose another name. To change the value of a variable, write `a = …`
 ```
 
 An assignment is a statement, never an operand: assignments do not chain.
@@ -1599,7 +1598,7 @@ An assignment is a statement, never an operand: assignments do not chain.
 ```epsil
 let a = 1
 a = a = 2
-// ➔ error: An assignment is a statement, not a value, so assignments do not chain; write two statements, "b := 5; a := b", or "a := (b == 5)" if the comparison was meant
+// ➔ error: Two assignments cannot be chained. Write two statements, `b := 5; a := b`, or `a := (b == 5)` to compare
 ```
 
 A later assignment keeps the type of the local: its declared type, or the
@@ -1609,22 +1608,23 @@ its number of components, whose types are widened. An empty list has
 elements of an unknown type. Another type is an error.
 
 ```epsil
-do { let x = 1; x = "a" }
-// ➔ error: Static error: `x` has the type `number`, and the value has the type `string` in `do {let x = 1; x := "a"}`
+let x = 1
+x = "a"
+// ➔ error: `x` has the type `number`, and the value has the type `string`
 let L = [1, 2]
 L = [1, 2, 3]
 L
 // ➔ [1,2,3]
 let L = [1, 2]
 L = ["a"]
-// ➔ error: Static error: `L` has the type `list<number>`, and the value has the type `list<string^1>` in `L := ["a"]`
+// ➔ error: `L` has the type `list<number>`, and the value has the type `list<string^1>`
 let p = (1, 2)
 p = (3, 4.5)
 p
 // ➔ (3, 4.5)
 let p = (1, 2)
 p = (1, 2, 3)
-// ➔ error: Static error: `p` has the type `tuple<number, number>`, and the value has the type `tuple<integer, integer, integer>` in `p := (1, 2, 3)`
+// ➔ error: `p` has the type `tuple<number, number>`, and the value has the type `tuple<integer, integer, integer>`
 let L = []
 L = ["a"]
 L
@@ -1644,7 +1644,7 @@ function outer() { function inner(x) { x * 3 }; inner(2) }
 outer()
 // ➔ 6
 do { g(2); function g(x) { x + 1 } }
-// ➔ error: Static error: `g` is used before the statement that declares it in this block in `do {g(2); function g(x) {x + 1}}`
+// ➔ error: `g` is used before the statement that declares it in this block
 type(do { function g(x: integer) -> integer { x + 1 }; g })
 // ➔ TypeFrom("(x: integer) -> integer")
 ```
@@ -1806,7 +1806,7 @@ The `canonical` option of `ce.parse()` and `ce.expr()` takes the same forms.
 
 ### caseFold
 
-`(character | string) -> string`
+`(broadcastable<character | string>) -> string`
 
 - argument 1 — The text to fold. Sample: `"Straße"`.
 
@@ -1883,9 +1883,9 @@ characterFrom("👨‍👩‍👧")
 characterFrom("e\u{301}") == characterFrom("é")
 // ➔ true
 characterFrom("ab")
-// ➔ error: Type error: expected `character`, got `string` at `"ab"` in `characterFrom("ab")`
+// ➔ error: Expected `character`, got `string` at `"ab"`
 characterFrom("")
-// ➔ error: Type error: expected `character`, got `string` at `""` in `characterFrom("")`
+// ➔ error: Expected `character`, got `string` at `""`
 ```
 
 One cluster always segments to itself, so `characterFrom(String(c)) == c`
@@ -1920,7 +1920,7 @@ written in this form too.
 
 ### characters
 
-`(character | string) -> list<character>`
+`(broadcastable<character | string>) -> list<character>`
 
 - argument 1 — The text to split; an empty string gives `[]`. Sample: `"héllo"`.
 
@@ -2064,13 +2064,13 @@ x + 1
 // ➔ 5
 let x: integer
 x = 2.5
-// ➔ error: Static error: `x` has the type `integer`, and the value has the type `2.5` in `x := 2.5`
+// ➔ error: `x` has the type `integer`, and the value has the type `2.5`
 let x
 x
-// ➔ error: Runtime error: `x` is read before it has been given a value
+// ➔ error: `x` is read before it has been given a value
 const c = 299792458
 c = 3
-// ➔ error: Static error: cannot assign a value to the constant `c` in `c := 3`
+// ➔ error: Cannot assign a value to the constant `c`
 ```
 
 <MathJson name="Declare">
@@ -2126,7 +2126,7 @@ type string is Copyable
 
 `(string | symbol, members: dictionary<any>?, parents: any?, attributes: dictionary<any>?) scope -> nothing`
 
-Declare a PROTOCOL: a set of function and property requirements a type may declare itself to satisfy. Protocols are engine-global (not lexically scoped) and are NOT types, so this is only valid at the top level of a program. The name is a symbol (or a string); the optional members ride as a dictionary of `member -> ["Pair", "function"|"readonly"|"readwrite", signature]`, with the signature as a type-expression string. A `function` member's first parameter must be typed `Self`, the substitution token standing for the conforming type. A protocol with no members is a SEMANTIC protocol (a marker). An optional third operand `["List", parent, …]` names the protocols this one EXTENDS: a type that conforms to it conforms to each of them, and its implementation block may implement their members. The members operand is then required (`["Dictionary"]` when there are none). An optional fourth operand documents the protocol: `["Dictionary", description: string, members: ["Dictionary", member: string]]` (the `///` comments of an Epsil `protocol` statement); the two operands before it are then required. Evaluates to `nothing`.
+Declare a PROTOCOL: a set of function and property requirements a type may declare itself to satisfy. A protocol is declared in the scope that the program runs in, once per scope, like a type (a program run in an inner scope shadows it there), but it is NOT a type. This is only valid at the top level of a program. The name is a symbol (or a string); the optional members ride as a dictionary of `member -> ["Pair", "function"|"readonly"|"readwrite", signature]`, with the signature as a type-expression string. A `function` member's first parameter must be typed `Self`, the substitution token standing for the conforming type. A protocol with no members is a SEMANTIC protocol (a marker). An optional third operand `["List", parent, …]` names the protocols this one EXTENDS: a type that conforms to it conforms to each of them, and its implementation block may implement their members. The members operand is then required (`["Dictionary"]` when there are none). An optional fourth operand documents the protocol: `["Dictionary", description: string, members: ["Dictionary", member: string]]` (the `///` comments of an Epsil `protocol` statement); the two operands before it are then required. Evaluates to `nothing`.
 
 ```epsil
 protocol Area { function area(self: Self) -> number }
@@ -2140,7 +2140,7 @@ area(square(3))
 
 `(string | symbol, any*) scope -> nothing`
 
-Declare a SUM TYPE: N nominal variants plus the transparent union that names them, in one statement — the lowering of the Epsil sugar `type node = lit(num: number) | plus(op1: node, op2: node)`. The name is a symbol (or a string); each variant is a `["Tuple", name, payload]` pair whose payload is a type string (`"nothing"` for a nullary variant). An optional attributes dictionary at operand 1 — ahead of the variants — carries `typeParams -> "T"` for a generic sum, whose parameters are distributed to each variant by usage. The sum name is forward-registered before the variants are declared, so a payload may name it bare. A variant name that already names a type, is reserved, or is a builtin is rejected and NOTHING is declared. Types are engine-global, so this is only valid at the top level of a program. Evaluates to `nothing`.
+Declare a SUM TYPE: N nominal variants plus the transparent union that names them, in one statement — the lowering of the Epsil sugar `type node = lit(num: number) | plus(op1: node, op2: node)`. The name is a symbol (or a string); each variant is a `["Tuple", name, payload]` pair whose payload is a type string (`"nothing"` for a nullary variant). An optional attributes dictionary at operand 1 — ahead of the variants — carries `typeParams -> "T"` for a generic sum, whose parameters are distributed to each variant by usage. The sum name is forward-registered before the variants are declared, so a payload may name it bare. A variant name that already names a type, is reserved, or is a builtin is rejected and NOTHING is declared. Like `DeclareType`, it declares in the scope that the program runs in, once per scope, and is only valid at the top level of a program. Evaluates to `nothing`.
 
 ```epsil
 type shape = circle(r: number) | square(s: number)
@@ -2154,7 +2154,7 @@ match square(3) {
 
 `(string | symbol, type: string | symbol | type, attributes: dictionary<any>?) scope -> nothing`
 
-Declare a type. Types are engine-global (not lexically scoped), so this is only valid at the top level of a program — inside a block or function body it is an error. The name is a symbol (or a string) and the type a string holding a type expression, e.g. `"tuple<x: integer, y: integer>"`. The type is nominal by default; an optional trailing attributes dictionary with `alias -> True` makes it a structural alias instead, and an additional `typeParams -> "T, U: number"` entry makes it a GENERIC alias whose uses must be applied (`Pair<integer>`). The declaration also mints a value constructor of the same name — `["point", 1, 2]`, an inert tagged value for a nominal type, a checked identity for an alias — except for a `record` body, which mints none. Evaluates to `nothing`.
+Declare a type. The type belongs to the scope that the program runs in, and a name is declared once per scope; a program run in an inner scope may declare the name again, and its type shadows the outer one there. This is only valid at the top level of a program — inside a block or function body it is an error. The name is a symbol (or a string) and the type a string holding a type expression, e.g. `"tuple<x: integer, y: integer>"`. The type is nominal by default; an optional trailing attributes dictionary with `alias -> True` makes it a structural alias instead, and an additional `typeParams -> "T, U: number"` entry makes it a GENERIC alias whose uses must be applied (`Pair<integer>`). The declaration also mints a value constructor of the same name — `["point", 1, 2]`, an inert tagged value for a nominal type, a checked identity for an alias — except for a `record` body, which mints none. Evaluates to `nothing`.
 
 ```epsil
 type point = tuple<x: number, y: number>
@@ -2190,7 +2190,7 @@ Running a program again replaces its own type declarations.
 
 ```epsil
 function f() { type t = integer; 1 }
-// ➔ error: The type "t" is declared inside a block: types are global, so type declarations are only allowed at the top level of a program
+// ➔ error: The type `t` is declared inside a block. Declare a type at the top level of the program
 ```
 
 <MathJson name="DeclareType">
@@ -2296,7 +2296,7 @@ only when it is the prefix of that base: in base 10, `0b101` is an
 [digitsFrom("0b1", 16), digitsFrom("0x1F", 16)]
 // ➔ [177,31]
 digitsFrom("0b101", 10)
-// ➔ error: Runtime error: unexpected digit: b at `b101`
+// ➔ error: Unexpected digit: b at `b101`
 digitsFrom("z", 36)
 // ➔ 35
 digitsFrom("123456789012345678901234567890")
@@ -2308,9 +2308,9 @@ base outside 2 to 36 an `unexpected-base` error.
 
 ```epsil
 digitsFrom("12", 2)
-// ➔ error: Runtime error: unexpected digit: 2 at `2`
+// ➔ error: Unexpected digit: 2 at `2`
 digitsFrom("12", 37)
-// ➔ error: Runtime error: unexpected base: 37 at `37`
+// ➔ error: Unexpected base: 37 at `37`
 ```
 
 See also [`integerString`](#integerstring), [`baseForm`](#baseform) and
@@ -2391,6 +2391,8 @@ Structured error code with optional arguments.
 - argument 1 — The expression to evaluate. Sample: `x + x`.
 
 Evaluate an expression.
+
+As an operand of `isSame`, which compares its operands as written, the expression is evaluated before the comparison: `isSame(evaluate(1 + 1), 2)` is True.
 
 ```epsil
 evaluate(x + x)
@@ -2503,8 +2505,8 @@ MathJSON `FindRoot` · `(equations: any, params: any, options: dictionary?) -> d
 
 - `equations` — An equation, a residual expression read as `= 0`, or a list of either. Sample: `x^2 - 2`.
 - `params` — The list of parameter specs: a symbol, `(a, a0)` with a start value, or `(a, a0, lo, hi)` with bounds. Sample: `[(x, 1)]`.
-- `options` — The options of the search; an unknown key is an error. Sample: `{global -> {x -> [0, 2]}}`.
-  - `global` (`dictionary<list<real>>`) — The parameters (at most two) to search over a range `[lo, hi]` or `[lo, hi, step]` for the lowest sum of squared residuals. Sample: `{x -> [0, 2]}`.
+- `options` — The options of the search; an unknown key is an error. Sample: `{global: {x: [0, 2]}}`.
+  - `global` (`dictionary<list<real>>`) — The parameters (at most two) to search over a range `[lo, hi]` or `[lo, hi, step]` for the lowest sum of squared residuals. Sample: `{x: [0, 2]}`.
 
 FindRoot(equations, params): numerically find parameter values that zero the residuals. `equations` is an equation (`lhs == rhs`), a bare residual expression (read as `= 0`), or a list of either. `params` is a list of specs (a bare symbol, `(a, a0)`, or `(a, a0, lo, hi)` with box constraints), matching `findFit`. Returns a record &#123;parameters, converged, stationary, residualNorm, iterations&#125;.
 
@@ -2516,7 +2518,7 @@ When the residual is above `tolerance`, the residual itself must confirm the Jac
 
 ```epsil
 findRoot(x^2 - 2, [(x, 1)])
-// ➔ {"parameters" -> {"x" -> 1.4142135624638652}, "converged" -> true, "residualNorm" -> 2.567368539985182e-10, "iterations" -> 4, "stationary" -> true}
+// ➔ {"parameters": {"x": 1.4142135624638652}, "converged": true, "residualNorm": 2.567368539985182e-10, "iterations": 4, "stationary": true}
 ```
 
 ### Function
@@ -2547,7 +2549,7 @@ function is applied.
 type((x: integer) => x + 1)
 // ➔ TypeFrom("(x: integer) -> integer")
 ((x: integer) => x + 1)(2.5)
-// ➔ error: Type error: expected `integer`, got `2.5` at `2.5` in `apply((x: integer) => x + 1, 2.5)`
+// ➔ error: Expected `integer`, got `2.5`
 ```
 
 An argument with no value, whose type does not show that it fits, leaves
@@ -2587,7 +2589,7 @@ the float. Compiled code does not make this check.
 ```epsil
 function g(n: integer) -> integer { n / 2 }
 g(5)
-// ➔ error: Runtime error: expected `integer`, got `rational<2.5..2.5>` at `5 / 2`
+// ➔ error: Expected `integer`, got `rational<2.5..2.5>` at `5 / 2`
 function g(n: integer) -> integer { n / 2 }
 N(g(5))
 // ➔ 2.5
@@ -2694,7 +2696,7 @@ are dropped in LaTeX. Wildcards in LaTeX are `\_` and `\operatorname{\_2}`:
 
 ### graphemeClusters
 
-MathJSON `GraphemeClusters` · `(character | string) -> list<character>`
+MathJSON `GraphemeClusters` · `(broadcastable<character | string>) -> list<character>`
 
 - argument 1 — The text to split; an empty string gives `[]`. Sample: `"héllo"`.
 
@@ -2876,7 +2878,7 @@ input("Your name? ")
 
 ### integerString
 
-`(n: broadcastable<integer>, base: broadcastable<integer>?, length: broadcastable<integer>?) -> string`
+`(n: broadcastable<integer>, base: integer?, length: integer?) -> string`
 
 - `n` — The integer; a negative one keeps its sign. Sample: `255`.
 - `base` — The base, from 2 to 36, 10 by default. Sample: `16`.
@@ -2910,7 +2912,7 @@ integerString(-42)
 integerString(30!)
 // ➔ "265252859812191058636308480000000"
 integerString(5, 37)
-// ➔ error: Runtime error: out of range: 2, 36, 37 at `37`
+// ➔ error: Out of range: 2, 36, 37 at `37`
 [integerString(x), integerString(5, b)]
 // ➔ [IntegerString(x),IntegerString(5, b)]
 ```
@@ -3071,9 +3073,9 @@ missing + 1
 
 ### Module
 
-`(symbol) -> unknown`
+`(symbol, string?) -> unknown`
 
-The definition of a name in the standard library, also where a local definition shadows the name
+The definition of a name in the standard library, also where a local definition shadows the name, in the file module whose identity is the second operand, or in the namespace that the second operand, a symbol, names
 
 ```epsil
 Module(Pi)
@@ -3096,7 +3098,7 @@ let pi = 3
 std::pi + pi
 // ➔ 3 + pi
 Module(Floo)
-// ➔ error: not a library name: Floo
+// ➔ error: The standard library has no `Floo`
 ```
 
 <MathJson name="Module">
@@ -3119,13 +3121,13 @@ written `\pi`.
 
 ### N
 
-`(any, (integer | list<number>)?) -> unknown`
+`(any, (real | tuple<+oo | real<1..>, +oo | real>)?) -> unknown`
 
 N(expr): numerically evaluate an expression.
 
-N(expr, precision): evaluate to `precision` significant digits.
+N(expr, precision): truncate the precision to a whole number of significant digits. A precision below 1 uses the engine precision.
 
-N(expr, [precision, accuracy]): evaluate with a precision goal and an accuracy goal.
+N(expr, (precision, accuracy)): truncate precision and round accuracy up. Precision must be at least 1. Use positive infinity for one goal to request only the other. An unresolved precision leaves the call unevaluated.
 
 ```epsil
 N(pi)
@@ -3138,7 +3140,7 @@ N(1/3, 4)
 ```
 
 ```epsil
-N(exp(100), [positiveInfinity, 20])
+N(exp(100), (positiveInfinity, 20))
 // ➔ 2.688117141816135448412625551580013587361111877374192241519160862e+43
 ```
 
@@ -3230,7 +3232,7 @@ gives an `incompatible-type` error for it:
 [2, nothing, 3]
 // ➔ [2,nothing,3]
 1 + nothing
-// ➔ error: Type error: expected `number`, got `nothing` at `nothing` in `1 + nothing`
+// ➔ error: Expected `number`, got `nothing`
 ```
 
 <MathJson name="Nothing">
@@ -3291,9 +3293,9 @@ or `E` exponent) or one of the spellings `oo`, `+oo`, `-oo`, `NaN`,
 [numberFrom("oo"), numberFrom("-oo"), numberFrom("NaN")]
 // ➔ [+oo,-oo,NaN]
 numberFrom("5.")
-// ➔ error: Runtime error: invalid number: 5. at `"5."`
+// ➔ error: Invalid number: 5. at `"5."`
 numberFrom("٣")
-// ➔ error: Runtime error: invalid number: ٣ at `"٣"`
+// ➔ error: Invalid number: ٣ at `"٣"`
 ```
 
 A failure is always an error value, never `NaN`: `NaN` is the result of
@@ -3314,9 +3316,9 @@ With a base (2 to 36), as for `digitsFrom`, only integer numerals are read:
 numberFrom("1010", 2)
 // ➔ 10
 numberFrom("1.5", 16)
-// ➔ error: Runtime error: invalid number: 1.5 at `"1.5"`
+// ➔ error: Invalid number: 1.5 at `"1.5"`
 numberFrom("11", 37)
-// ➔ error: Runtime error: unexpected base: 37 at `37`
+// ➔ error: Unexpected base: 37 at `37`
 ```
 
 See also [`digitsFrom`](#digitsfrom), [`integerString`](#integerstring) and
@@ -3440,7 +3442,7 @@ the mistake.
 
 ```epsil
 padStart("ab", 4, "")
-// ➔ error: Runtime error: unexpected argument
+// ➔ error: Unexpected argument
 ```
 
 Padding counts characters, not display columns: it does not align text in a
@@ -3526,7 +3528,7 @@ perpendicular(l, m)
 
 `(value, function) -> unknown`
 
-Apply a function to a value: `Pipe(x, f)` evaluates to `f(x)`.
+Give a value to a function: `Pipe(x, f)` is `f(x)`. When `x` is a list and `f` takes one of its elements, `f` is applied to each element: `filter(x, f)` when `f` returns a boolean, `map(f, x)` otherwise.
 
 ```epsil
 Pipe([3, 1, 2], sort)
@@ -3538,6 +3540,11 @@ Pipe([3, 1, 2], sort)
 // ➔ 4
 ```
 
+```epsil
+1..20 |> isPrime
+// ➔ [2,3,5,7,11,13,17,19]
+```
+
 The pipeline `|>` is described in [Pipe](/operators/#pipe) and
 [Pipelines](/control-flow/#pipelines). The right-hand side must be a
 function: a number, a string or a boolean is an `incompatible-type` error.
@@ -3547,7 +3554,7 @@ reads a value that is not a function as a constant function.
 
 ```epsil
 5 |> 3
-// ➔ error: Type error: expected `function`, got `3` at `3` in `5 |> 3`
+// ➔ error: Expected `function`, got `3` at `3`
 x |> f
 // ➔ f(x)
 ```
@@ -3560,17 +3567,56 @@ x^2 == 4 |> solve
 // ➔ [2,-2]
 ```
 
+#### A function as a stage
+
+A stage that is a function, a function literal or the name of a function, is
+used as its type and the type of the piped value say. A function that takes
+the piped value as one value is called with it. When the piped value is a
+list or a range and the function takes one of its elements, the function is
+applied to each element: a function that returns a boolean filters, and any
+other function maps.
+
+```epsil
+[1, 2, 3, 4] |> sum
+// ➔ 10
+1..10 |> isPrime
+// ➔ [2,3,5,7]
+[1, 2, 3] |> x => x^2
+// ➔ [1,4,9]
+```
+
+A stage written as a call always means that call. `map(f)` applies `f` to
+each element whatever it returns, `filter(f)` filters, and `f(_)` calls `f`
+with the whole list:
+
+```epsil
+1..5 |> map(isPrime)
+// ➔ [false,true,true,false,true]
+[3, 1, 2] |> (l => (l, l))(_)
+// ➔ ([3,1,2], [3,1,2])
+```
+
+A tuple, a string, a set and a dictionary are always one value.
+
 <MathJson name="Pipe" latex={["\\rhd"]}>
 
-`["Pipe", value, function]` evaluates to `[function, value]`. A call stage
-missing required arguments receives the value as its first argument, and a
-unary function literal maps over a list:
+`["Pipe", value, function]` is the call `[function, value]` when the
+function takes the value as one value. When the value is an indexed
+collection and the function takes one of its elements, it is
+`["Filter", value, function]` for a function that returns a boolean, and
+`["Map", function, value]` for any other function: the result is the lazy
+collection that `Filter` or `Map` gives. A call stage missing required
+arguments receives the value as its first argument:
 
 ```json example
 ["Pipe", ["Range", 1, 10], ["Take", 3]]
 // ➔ ["Take", ["Range", 1, 10], 3]
+["Pipe", ["List", 1, 2, 3, 4], "Sum"]
+// ➔ 10
+["Pipe", ["Range", 1, 10], "IsPrime"]
+// ➔ ["Filter", ["Range", 1, 10], "IsPrime"]
 ["Pipe", ["List", 1, 2, 3], ["Function", ["Power", "x", 2], "x"]]
-// ➔ ["List", 1, 4, 9]
+// ➔ ["Map", ["Function", ["Block", ["Power", "x", 2]], "x"], ["List", 1, 2, 3]]
 ```
 
 In LaTeX, the pipe is `\rhd`, `\triangleright`, `\vartriangleright`, `⊳`
@@ -3582,6 +3628,26 @@ no argument, such as `\ln`, `\lb` or `\sqrt`, is a function value:
 side, is the function of one argument that applies `f` to it.
 
 </MathJson>
+
+### prescript
+
+MathJSON `Prescript` · `(T, any, any) -> T where T`
+
+- argument 1 — The base. Sample: `C`.
+- argument 2 — The script on the lower left, or `Nothing`. Sample: `6`.
+- argument 3 — The script on the upper left, or `Nothing`. Sample: `14`.
+
+Scripts on the left of a base (`{}_{n}C_k`, `{}^{14}_{6}C`) — opaque typed head; not evaluated.
+
+```epsil
+prescript(C, 6, 14)
+// ➔ Prescript(C, 6, 14)
+```
+
+```epsil
+prescript(x, p, nothing)
+// ➔ Prescript(x, p, nothing)
+```
 
 ### prime
 
@@ -3643,7 +3709,7 @@ function g(x) { x + 1 }
 // ➔ 3
 h(2)
 let h = x => x + 1
-// ➔ error: Static error: `h` is used before the statement that declares it in this block in `h(2)`
+// ➔ error: `h` is used before the statement that declares it in this block
 ```
 
 A declaration sets the contract of its variable. Without an annotation, a
@@ -3664,10 +3730,10 @@ f(3)
 // ➔ 6
 let f = x => x + 1
 f = 3
-// ➔ error: Static error: `f` has the type `function`, and the value has the type `3` in `f := 3`
+// ➔ error: `f` has the type `function`, and the value has the type `3`
 const c = 1
 c = 2
-// ➔ error: Static error: cannot assign a value to the constant `c` in `c := 2`
+// ➔ error: Cannot assign a value to the constant `c`
 ```
 
 Two declarations of one name in one program are an error. A declaration
@@ -3677,7 +3743,7 @@ earlier declaration and give the name a new type.
 ```epsil
 let a = 1
 let a = 2
-// ➔ error: Static error: variable redeclaration: a in `let a = 2`
+// ➔ error: `a` is already declared in this scope. Choose another name. To change the value of a variable, write `a = …`
 ```
 
 The value of a program is the value of its last statement, or `nothing`
@@ -3691,7 +3757,7 @@ An assignment to a name that the program does not declare is an error:
 ```epsil
 c = 5
 c
-// ➔ error: Static error: `c` is not declared: write `let c = …` in `c := 5`
+// ➔ error: `c` is not declared: write `let c = …`
 ```
 
 <MathJson name="Program">
@@ -3722,7 +3788,7 @@ scale(5, shift: 1)
 
 `(protocol: string, member: string, arguments: any*) -> unknown`
 
-Invoke a protocol member on a value — the lowering of a QUALIFIED protocol call (`Comparable.compare(x, y)` in Epsil, whose parse, a `MemberCall` on the protocol name, canonicalizes to `apply(field(Comparable, "compare"), x, y)`). The first two operands name the protocol and the member; the rest are the call arguments. Dispatch is dynamic and restricted to the named protocol: the most specific conformance implementation for the runtime type of the first argument is invoked. Several equally specific implementations are `protocol-call-ambiguous`; none is `protocol-implementation-missing`; an argument whose type cannot decide the question leaves the call symbolic.
+Invoke a protocol member on a value — the lowering of a QUALIFIED protocol call (`Comparable.compare(x, y)` or `x.(Comparable.compare)(y)` in Epsil, and `apply(field(Comparable, "compare"), x, y)`, which canonicalize to `ProtocolMember("Comparable", "compare", x, y)`). The first two operands name the protocol and the member; the rest are the call arguments. Dispatch is dynamic and restricted to the named protocol: the most specific conformance implementation for the runtime type of the first argument is invoked. Several equally specific implementations are `protocol-call-ambiguous`; none is `protocol-implementation-missing`; an argument whose type cannot decide the question leaves the call symbolic.
 
 ```epsil
 protocol Negatable { function negated(self: Self) -> Self }
@@ -3801,7 +3867,7 @@ infinite range or collection, and an empty collection are errors.
 
 ```epsil
 random([])
-// ➔ error: Runtime error: out of range: a non-empty collection, []
+// ➔ error: Out of range: a non-empty collection, []
 random([[1, 2], [3, 4]])
 random(interval(-1, 1))
 random([5, 2, 10, 18])
@@ -3845,7 +3911,7 @@ empty list. Only the `k` drawn elements are built, not the domain, so
 withRandomSeed(7, randomChoice(interval(0, 1), 4))
 // ➔ [0.08483070468009213,0.19562714896013578,0.24148300073452322,0.750274109006007]
 randomChoice(1..6, -1)
-// ➔ error: Runtime error: out of range: a count in 0..1000000, -1
+// ➔ error: Out of range: a count in 0..1000000, -1
 ```
 
 <MathJson name="RandomChoice">
@@ -3873,7 +3939,7 @@ randomExpression()
 
 `(any) -> unknown`
 
-Release an expression held by `Hold`
+Release an expression held by `Hold` As an operand of `isSame`, which compares its operands as written, the operand is released and evaluated before the comparison, as with `evaluate`.
 
 ```epsil
 ReleaseHold(Hold(1 + 2))
@@ -3892,6 +3958,8 @@ ReplaceAll(expr, rules): apply one or more replacement rules to `expr`, then eva
 A rule is `Rule(lhs, rhs)`, or `lhs -> rhs` in LaTeX (parsed as `to`; in Epsil `->` builds a dictionary entry, which is not a rule). Several rules may be given as extra arguments or as a `List`/`set` of rules; they are applied simultaneously in a single pass.
 
 A rule whose left side is a sum or a product, with no term or factor that is a wildcard, also replaces some of the terms of a longer sum, or some of the factors of a longer product, and keeps the others, so `replaceAll(a*b*c, Rule(a*b, z))` is `c*z`. Each call replaces one group of terms or factors of a sum or product. A product that has a matrix factor keeps the order of its factors, so it is replaced whole only.
+
+An argument that is a variable with a value is read as its value: after `let e = x + f(x)`, `replaceAll(e, Rule(x, 5))` is `5 + f(5)`, and a variable can hold a rule or a list of rules. A symbol with no value, a mathematical constant such as `pi` and the name of a function stay the symbol.
 
 ```epsil
 replaceAll(x^2 + x, Rule(x, 3))
@@ -4024,7 +4092,17 @@ Solve(equation, unknown): the list of solutions of an equation for the unknown. 
 
 The unknown may be omitted: it defaults to the equation's single free variable, or to `x` when there are several and one of them is `x`.
 
+When no unknown can be chosen, Solve stays unevaluated.
+
+If a host function returns an error while reducing a coefficient, Solve stays unevaluated. An empty list means there are no solutions.
+
+The Lambert forms `p(x)·b^q(x) = c`, with `p` and `q` linear in `x` or `p = a·x^m` and `q = g·x^n + d` (`m` divides `n`), are solved with `lambertW`: `solve(x·e^x == 2, x)` → `[lambertW(2)]`. For an unknown declared `real`, the roots are the principal branch `W₀` and, when `-1/e < z < 0` for the argument `z` of `W`, the branch `W₋₁`, the second real root; there is none for `z < -1/e`. For an unknown with no type, a linear `q` gives the family `lambertW(z, k)` for an integer `k`.
+
 Solve([eq1, eq2, …], [x, y, …]): solve a system of equations; each solution is a tuple of values in the order of the variable list, e.g. Solve([x + y == 3, x - y == 1], [x, y]) → [(2, 1)].
+
+An equation that is a polynomial in `u = x^a`, for a real symbol or an exact constant `a` other than zero, is solved for `u`, then `x = u^(1/a)`: `solve(x^(2a) - 3x^a + 2 == 0, x)` → `[2^(1/a), 1]`.
+
+This substitution gives a root `u` that is not positive only when `|a| ≥ 1` is known from the type or the assumptions of `a`; otherwise it does not apply. For an exponent that is not rational (a symbol, or a constant such as `π`), the roots are the principal values `u^(1/a)`: the other complex roots of `x^a = u` are not given.
 
 ```epsil
 solve(x^2 - 1 == 0, x)
@@ -4032,8 +4110,18 @@ solve(x^2 - 1 == 0, x)
 ```
 
 ```epsil
+solve(x * e^x == 2, x)
+// ➔ [LambertW(2, ArbitraryInteger(1))]
+```
+
+```epsil
 solve([x + y == 3, x - y == 1], [x, y])
 // ➔ [(2, 1)]
+```
+
+```epsil
+solve(x^(2a) - 3x^a + 2 == 0, x)
+// ➔ [2^(1 / a),1]
 ```
 
 `solve(equation, unknown)` is the list of the solutions. The equation is an
@@ -4190,7 +4278,7 @@ API. For a periodic equation, `Solve` gives the families of solutions, and
 
 `(any) -> unknown`
 
-Spread(t): splice the elements of the tuple `t` into the enclosing argument list (Epsil surface syntax: `f(...t)`).
+Spread(t): splice the elements of the tuple or finite list `t` into the enclosing argument list (Epsil surface syntax: `f(...t)`).
 
 A literal tuple splices at canonicalization; a symbolic argument is spliced by the enclosing call at evaluation (step 0 of the evaluate path), which re-validates the resulting arity.
 
@@ -4201,7 +4289,7 @@ max(...(4, 9, 2))
 
 ### String
 
-`(any*) -> string`
+`(broadcastable<any>*) -> string`
 
 A string created by joining its arguments. The arguments are converted to their default string representation.
 
@@ -4327,9 +4415,9 @@ stringCompare("\u{E000}", "\u{1F600}")
 `(any, format: string?) -> string`
 
 - argument 1 — The value to convert; with no format, an integer or a list of integers is read as Unicode scalar values. Sample: `65`.
-- `format` — The format: `"default"`, `"unicode-scalars"`, `"utf-8"` or `"utf-16"`. Sample: `"utf-8"`.
+- `format` — The format: `"default"`, `"unicode-scalars"`, `"utf-8"` or `"utf-16"`; another name is an `expected-value` error. Sample: `"utf-8"`.
 
-StringFrom(value, format?): create a string from `value`. With no format, a number or a list of numbers is read as Unicode scalar values (`stringFrom(65)` is `"A"`), and any other value is printed (`stringFrom(True)` is `"True"`). The formats are `"default"` (print the value), `"unicode-scalars"`, `"utf-8"` and `"utf-16"`.
+StringFrom(value, format?): create a string from `value`. With no format, a number or a list of numbers is read as Unicode scalar values (`stringFrom(65)` is `"A"`), and any other value is printed (`stringFrom(True)` is `"True"`). The formats are `"default"` (print the value), `"unicode-scalars"`, `"utf-8"` and `"utf-16"`; another format name is an `expected-value` error.
 
 ```epsil
 stringFrom(65)
@@ -4365,12 +4453,13 @@ stringFrom(128287, "default")
 ```
 
 A **tuple** of numbers is not decoded, because a tuple holds the coordinates
-of a point. Use a list, or give the `"unicode-scalars"` format.
+of a point. Use a list: convert a tuple with
+[`listFrom`](/reference/collections/#listfrom).
 
 ```epsil
 stringFrom((65, 66))
 // ➔ "(65, 66)"
-stringFrom((65, 66), "unicode-scalars")
+stringFrom(listFrom((65, 66)))
 // ➔ "AB"
 ```
 
@@ -4385,7 +4474,7 @@ stringFrom([72, 101, 108, 108, 111], "utf-8")
 stringFrom([55357, 56607], "utf-16")
 // ➔ "🔟"
 stringFrom("abc", "utf-8")
-// ➔ error: Runtime error: expected `indexed_collection<integer>`, got `string`
+// ➔ error: Expected `indexed_collection<integer>`, got `string`
 ```
 
 <MathJson name="StringFrom">
@@ -4410,14 +4499,14 @@ stringFrom("abc", "utf-8")
 
 ### stringJoin
 
-`(collection<character | string>, separator: (character | string)?) -> string`
+`(list<character | string>, separator: (character | string)?) -> string`
 
-- argument 1 — The finite collection of strings or characters to join; an empty collection gives `""`. Sample: `["a", "b", "c"]`.
+- argument 1 — The finite list of strings or characters to join; an empty list gives `""`. Sample: `["a", "b", "c"]`.
 - `separator` — The text placed between consecutive elements; by default, none. Sample: `"-"`.
 
-StringJoin(xs): join the elements of the finite collection `xs` (strings or characters) into a string.
+StringJoin(xs): join the elements of the finite list `xs` (strings or characters), in order, into a string. A string, a set or a tuple is an `incompatible-type` error: to join the characters of a string `s`, write StringJoin(Characters(s), sep).
 
-StringJoin(xs, sep): the same, with `sep` between consecutive elements. The inverse of StringSplit. An empty collection joins to "", a one-element collection to that element. A non-text element, or a non-finite collection, leaves the expression unevaluated. For variadic concatenation use Join(a, b, …) or string interpolation.
+StringJoin(xs, sep): the same, with `sep` between consecutive elements. The inverse of StringSplit. An empty list joins to "", a one-element list to that element. An element that cannot be text, such as a number, is an `incompatible-type` error; an element that may still be text, or a non-finite list, leaves the expression unevaluated. For variadic concatenation use Join(a, b, …) or string interpolation.
 
 ```epsil
 stringJoin(["a", "b", "c"], "-")
@@ -4455,7 +4544,7 @@ use `String`.
 stringJoin("abc", "-")
 // ➔ "a-b-c"
 stringJoin(characterFrom("a"))
-// ➔ error: Type error: expected `collection<character | string>`, got `character` at `characterFrom("a")` in `stringJoin(characterFrom("a"))`
+// ➔ error: Expected `collection<character | string>`, got `character`
 ```
 
 #### Migrating from the variadic stringJoin
@@ -4522,7 +4611,7 @@ multiply the number of characters.
 stringRepeat("ab", 0)
 // ➔ ""
 stringRepeat("ab", -1)
-// ➔ error: Runtime error: unexpected argument
+// ➔ error: Unexpected argument
 length(stringRepeat("\u{301}", 3))
 // ➔ 1
 ```
@@ -4598,9 +4687,9 @@ expression stays unevaluated.
 stringReplace("a-b-c", "-", "+", 1)
 // ➔ "a+b-c"
 stringReplace("abc", "", "x")
-// ➔ error: Runtime error: unexpected argument
+// ➔ error: Unexpected argument
 stringReplace("abc", "a", "x", 0)
-// ➔ error: Runtime error: unexpected argument
+// ➔ error: Unexpected argument
 stringReplace(x, "a", "b")
 // ➔ StringReplace(x, "a", "b")
 ```
@@ -4728,7 +4817,7 @@ Subtype("integer", "number")
 
 ### symbol
 
-`function`
+`(broadcastable<any>*) -> unknown`
 
 Construct a new symbol with a name formed by concatenating the arguments
 
@@ -4830,7 +4919,7 @@ replaceAll(x^2 + x, to(x, 3))
 
 ### toLowerCase
 
-MathJSON `ToLowerCase` · `(character | string) -> string`
+MathJSON `ToLowerCase` · `(broadcastable<character | string>) -> string`
 
 - argument 1 — The string to convert. Sample: `"Hello World"`.
 
@@ -4843,7 +4932,7 @@ toLowerCase("Hello World")
 
 ### toUpperCase
 
-`(character | string) -> string`
+`(broadcastable<character | string>) -> string`
 
 - argument 1 — The string to convert. Sample: `"straße"`.
 
@@ -4910,7 +4999,7 @@ triangle(A, B, C)
 
 ### trim
 
-`(character | string, chars: (character | collection<character | string> | string)?) -> string`
+`(broadcastable<character | string>, chars: (character | collection<character | string> | string)?) -> string`
 
 - argument 1 — The string to trim. Sample: `"  hi  "`.
 - `chars` — The characters to remove at both ends, as a character, a string or a collection of them; by default, whitespace. Sample: `"-"`.
@@ -4968,7 +5057,7 @@ To remove a literal prefix or suffix, test it with
 
 ### trimEnd
 
-MathJSON `TrimEnd` · `(character | string, chars: (character | collection<character | string> | string)?) -> string`
+MathJSON `TrimEnd` · `(broadcastable<character | string>, chars: (character | collection<character | string> | string)?) -> string`
 
 - argument 1 — The string to trim. Sample: `"  hi  "`.
 - `chars` — The characters to remove at the end, as a character, a string or a collection of them; by default, whitespace. Sample: `"-"`.
@@ -4984,7 +5073,7 @@ trimEnd("hi!!", "!")
 
 ### trimStart
 
-MathJSON `TrimStart` · `(character | string, chars: (character | collection<character | string> | string)?) -> string`
+MathJSON `TrimStart` · `(broadcastable<character | string>, chars: (character | collection<character | string> | string)?) -> string`
 
 - argument 1 — The string to trim. Sample: `"  hi  "`.
 - `chars` — The characters to remove at the start, as a character, a string or a collection of them; by default, whitespace. Sample: `"-"`.
@@ -5079,7 +5168,7 @@ character conforms where a string is declared.
 Typed(2 + 3, integer)
 // ➔ 5
 Typed("s", integer)
-// ➔ error: Runtime error: expected `integer`, got `string` at `s`
+// ➔ error: Expected `integer`, got `string` at `s`
 ```
 
 <MathJson name="Typed">
@@ -5098,7 +5187,7 @@ Prevent an expression from being evaluated
 
 ### unicodeScalars
 
-`(character | string) -> list<integer>`
+`(broadcastable<character | string>) -> list<integer>`
 
 - argument 1 — The string to decompose. Sample: `"A😀"`.
 
@@ -5143,7 +5232,7 @@ See also [`utf8`](#utf8), [`utf16`](#utf16) and
 
 ### utf16
 
-`(character | string) -> list<integer>`
+`(broadcastable<character | string>) -> list<integer>`
 
 - argument 1 — The string to encode. Sample: `"A😀"`.
 
@@ -5181,7 +5270,7 @@ See also [`utf8`](#utf8), [`unicodeScalars`](#unicodescalars) and
 
 ### utf8
 
-`(character | string) -> list<integer>`
+`(broadcastable<character | string>) -> list<integer>`
 
 - argument 1 — The string to encode. Sample: `"A€"`.
 
@@ -5279,7 +5368,7 @@ starts.
 withRandomSeed(42, [random(), random()])
 // ➔ [0.7367300395263549,0.4498528692283148]
 withRandomSeed(oo, random())
-// ➔ error: Runtime error: out of range: a finite real number or a string, +oo
+// ➔ error: Out of range: a finite real number or a string, +oo
 ```
 
 Blocks nest, and the innermost wins. Each block counts its own draws, so a

@@ -61,6 +61,13 @@ Use `-` as the file name to explicitly read standard input:
 npx epsil - < program.epsil
 ```
 
+A program imports from other `.epsil` files with
+`from "./geometry.epsil" import area`. The path is read from the folder of
+the file that writes it; an inline program, standard input and the REPL read
+it from the working folder. Each module runs once, before the program, and
+in the REPL once for the session, until `.clear`. See
+[Importing from a file](/modules/#importing-from-a-file).
+
 The conventional Epsil file extension is `.epsil`. A source file
 can be made directly executable with a hashbang:
 
@@ -120,7 +127,7 @@ where the parser stopped:
 
 ```shell
 $ npx epsil --from latex -e '1+'
-error: Runtime error: unexpected operator at `+`
+error: Unexpected operator at `+`
 ```
 
 In the REPL, `--from latex` makes each entry a LaTeX expression (`.load`
@@ -158,14 +165,15 @@ The compiled route differs from the interpreter in three ways:
   symbolic values, so such a program is a runtime error naming the symbol.
 - **A construct the JavaScript target does not compile is an error.** The
   error names the construct (`Simplify`, a pattern the target has no lowering
-  for) instead of falling back to the interpreter.
+  for) instead of falling back to the interpreter. A program with an `import`
+  is such a program: run it without `--compile`.
 
 ```bash
 $ npx epsil --compile -e 'f(x) = x^2 + 1
 f(3)'
 10
 $ npx epsil --compile -e 'x + 1'
-error: Runtime error: unbound symbol: `x` has no value; a compiled program cannot keep a symbol symbolic
+error: Unbound symbol: `x` has no value; a compiled program cannot keep a symbol symbolic
  --> 1:1
   |
 1 | x + 1
@@ -193,7 +201,10 @@ names (`let k = (n: integer) => n + 1` then `k(1.5)`) — as
 `static-type-error` diagnostics anchored to the offending statement.
 An `Error(…)` value the program itself builds is not reported: errors are
 values. It accepts the same source forms as evaluation: a file,
-`--eval`, or standard input.
+`--eval`, or standard input. The modules that the program imports
+(`from "./geometry.epsil" import area`) are read and checked, and none
+runs: a problem of a module is reported at the `import`, and an imported
+name has the type that the module gives it.
 
 ```shell
 npx epsil check program.epsil
@@ -234,7 +245,7 @@ are 1-based. A `fixits` entry is a replacement (`value`) for the source range
 With `--effects`, `check` also reports what the engine inferred about the
 **effects** of each top-level function the program defines — a `function`
 statement (any of its spellings), or a `let`/`const` whose value is written
-as a lambda. The report goes to standard output, one line per function:
+as a function literal. The report goes to standard output, one line per function:
 
 ```shell
 $ npx epsil check --effects --eval 'function f(x) { Print(x); x + 1 }
@@ -304,7 +315,7 @@ style has no options:
   lists or tuples of them) fills each line instead. When the last argument of
   a call is a list or a function with a body, and the call up to it fits, it
   opens on the line of the call: `map(isValid, [` … `])`,
-  `any(xs, x => do {` … `})`.
+  `any(xs, x => {` … `})`.
 - A long right side of `=` moves to the next line when it fits there whole;
   otherwise it breaks inside its brackets.
 - A chain of operators that does not fit breaks before each operator, so each
@@ -316,7 +327,7 @@ style has no options:
   they stand apart from the body.
 - A body with one statement is on one line when it fits; a body with several
   statements has one statement per line. `else` follows `}` on the same line.
-  A dictionary is written tight against its braces (`{a -> 1}`), a body with a
+  A dictionary is written tight against its braces (`{a: 1}`), a body with a
   space inside them (`{ x + 1 }`).
 - Comments at the end of consecutive lines are aligned. A comment is never
   re-wrapped. At most one blank line separates two statements.
@@ -326,16 +337,16 @@ For example:
 ```shell
 $ cat sample.epsil
 let table = [(1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"), (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")]
-if abs(e[1] - k) < 1e-6 && abs(e[2] - x) < 1e-6 && abs(e[3] - y) < 1e-6 && abs(e[4] - z) < 1e-6 { good = false }
+if abs(e[1] - k) < 1e-6 and abs(e[2] - x) < 1e-6 and abs(e[3] - y) < 1e-6 and abs(e[4] - z) < 1e-6 { good = false }
 $ npx epsil format sample.epsil
 let table = [
   (1000, "M"), (900, "CM"), (500, "D"), (400, "CD"), (100, "C"), (90, "XC"),
   (50, "L"), (40, "XL"), (10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I"),
 ]
 if abs(e[1] - k) < 1e-6
-    && abs(e[2] - x) < 1e-6
-    && abs(e[3] - y) < 1e-6
-    && abs(e[4] - z) < 1e-6 {
+    and abs(e[2] - x) < 1e-6
+    and abs(e[3] - y) < 1e-6
+    and abs(e[4] - z) < 1e-6 {
   good = false
 }
 ```
@@ -383,16 +394,30 @@ let n = Length(xs)
 String(n)
 $ npx epsil fix sample.epsil
 let xs = [3, 1, 4]
-let ok = 1 in xs && !isEmpty(xs)
+let ok = 1 in xs and not isEmpty(xs)
 1..5 |> map(_, k => k % 3)
 let n = length(xs)
 String(n)
 ```
 
+The idiomatic formatter also writes logical operators as words, uses
+shorthand for repeated names in dictionaries (`{color: color}` becomes
+`{color}`), and drops `do` directly after an arrow.
+Plain `epsil format` keeps the original spelling.
+
+When migrating an older program, replace `\(name)` with `{name}` in strings
+and change dictionary entries such as `{color -> "red"}` to `{color: "red"}`
+before running `epsil fix`. Check strings that already contain
+braces. An ordinary string such as `"x^{n}"` now evaluates `n`. For the
+literal text, use `#"x^{n}"#`. Also check functions and cases that return
+dictionaries, especially `() => {}`. Put parentheses around the dictionary
+to keep the old meaning, as in `() => ({})`. The formatter cannot infer which
+meaning you intended.
+
 A call is rewritten only when the program keeps its meaning: after each
 rewrite, the program is parsed again, with its library names resolved as when
 it runs, and it must give the same MathJSON as before. Otherwise the call stays
-as written. `String(n)` stays, because `"\(n)"` is a different expression
+as written. `String(n)` stays, because `"{n}"` is a different expression
 with the same value; `Typed(x, "integer")` stays, because `x` would lose its
 type; `Range(a, b)` becomes `a..b` only when `a` and `b` are integers with
 `a ≤ b`, because with no step `Range(5, 1)` counts down and `5..1` is empty;
@@ -562,7 +587,7 @@ epsil> if x > 0 {
 | Command | Description |
 |:--|:--|
 | `.help` | List the available REPL commands. |
-| `.clear` | Reset to a fresh session. |
+| `.clear` | Reset to a fresh session. The modules that the session imported are read again at their next import. |
 | `.load <file>` | Execute an Epsil source file in the current session. |
 | `.ast` | Toggle [MathJSON](/implementation/) result output. |
 | `.time` | Toggle elapsed-time output. |

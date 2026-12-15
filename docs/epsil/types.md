@@ -53,8 +53,8 @@ the `radius` example below infers `real`.
 Collections carry the type of what is in them, and how many:
 
 ```epsil-live
-(type([1, 2, 3]), type(set(1, 2)), type((1, "a")), type({x -> 1}))
-// ➔ (TypeFrom("vector<integer^3>"), TypeFrom("set<integer>"), TypeFrom("tuple<integer, string>"), TypeFrom("record{x: integer}"))
+(type([1, 2, 3]), type(set(1, 2)), type((1, "a")), type({x: 1}))
+// ➔ (TypeFrom("vector<integer^3>"), TypeFrom("set<integer>"), TypeFrom("tuple<integer, string>"), TypeFrom("record\{x: integer\}"))
 ```
 
 Numeric types form a tower — `integer ⊂ rational ⊂ real ⊂ complex ⊂ number` —
@@ -114,6 +114,39 @@ r                  // Error(ErrorCode("incompatible-type", "integer", "1.5"), �
 
 At a parameter typed `real` or `number`, the body is applied to a name with no
 type and no value: with `function f(x: real) { x^2 }`, `f(x)` gives `x^2`.
+
+The type of a parameter also decides whether a call is applied to each
+element of a list:
+
+- A parameter with **no type** (or `any`, `value`, `expression`, `unknown`)
+  takes its argument whole. A local assigned from it is the same value.
+- A parameter declared **`broadcastable<T>`** is applied to each element of a
+  list. A tuple is passed whole and must be a `T`.
+- Any **other type** is strict: `double([1, 2, 3])` with `x: real` is an
+  `incompatible-type` error.
+- A parameter that is not `broadcastable<T>` takes its argument whole in each
+  call of the map.
+
+A callback of type `(list<real>) -> real` takes a whole list and returns
+one number. A function of type `(broadcastable<real>) -> real` maps over
+the list and returns a list of numbers, so it cannot serve as that callback.
+It can serve as a `(real) -> real` callback or one that also declares
+`(broadcastable<real>) -> real`.
+
+```epsil
+function size(v) { length(v) }
+size([1, 2, 3])   // 3
+
+function w(v) { let u = v; mean(u) }
+w([1, 2, 3])      // 2
+
+function double(x: broadcastable<real>) { 2 * x }
+double([1, 2, 3]) // [2,4,6]
+double((1, 2))    // incompatible-type
+
+function k(xs: list<number>, n: broadcastable<integer>) { mean(xs) + n }
+k([1, 2, 6], [1, 2])   // [4,5]
+```
 
 A list parameter checks the elements that the list holds:
 
@@ -391,6 +424,10 @@ caught. The price is visible in the body: because a `celsius` is not a number,
 the arithmetic needs a [`match`](#values-of-a-new-type-are-opaque) to get at
 the value inside, and the result must be re-tagged on the way out.
 
+The editor also checks declarations. In `let t: celsius = fahrenheit(32)`,
+it reports `incompatible-type` before the program runs. When two modules
+declare types with the same name, the diagnostic names both modules.
+
 Written with aliases instead, the same program computes just as well and
 protects nothing:
 
@@ -483,7 +520,7 @@ the type. This is how a `record`-bodied type gets its constructor:
 
 ```epsil-live
 type circle = record{x: number, y: number, r: number}
-function circle(x, y, r) { {x -> x, y -> y, r -> r} }
+function circle(x, y, r) { {x: x, y: y, r: r} }
 type(circle(1, 2, 3))
 // ➔ TypeFrom("circle")
 ```
@@ -496,7 +533,7 @@ existence, so validation or normalization written there cannot be bypassed:
 ```epsil-live
 type frac = record{n: integer, d: integer}
 function frac(n: integer, d: integer) {
-  {n -> n / gcd(n, d), d -> d / gcd(n, d)}
+  {n: n / gcd(n, d), d: d / gcd(n, d)}
 }
 frac(2, 4) == frac(1, 2)
 // ➔ true
@@ -515,7 +552,7 @@ pt(3)
 A value that already satisfies the definition can be handed to the
 constructor directly — one argument, checked and tagged, body skipped.
 That raw spelling is also how a constructed value prints and reads back
-(`circle(1, 2, 3)` prints as `circle({x -> 1, y -> 2, r -> 3})`), so a
+(`circle(1, 2, 3)` prints as `circle({x: 1, y: 2, r: 3})`), so a
 round trip injects the payload unchanged and a normalizing constructor's
 values stay equal after it.
 
@@ -528,8 +565,8 @@ type:
 
 ```epsil-live
 type circle = record{x: number, y: number, r: number}
-function circle(x, y, r) { {x -> x, y -> y, r -> r} }
-function unit(x: any) { circle({x -> x, y -> 0, r -> 1}) }
+function circle(x, y, r) { {x: x, y: y, r: r} }
+function unit(x: any) { circle({x: x, y: 0, r: 1}) }
 unit(2) == circle(2, 0, 1)
 // ➔ true
 ```
@@ -537,7 +574,7 @@ unit(2) == circle(2, 0, 1)
 `unit("a")` is an `incompatible-type` error when it runs. The keys and the
 other fields must still fit the definition when the program is checked, and
 so must a component typed `any` inside a field, such as `v` in
-`{pos -> (v, 1)}`.
+`{pos: (v, 1)}`.
 
 Because the payload spelling must construct unchanged, a constructor's
 parameters have to be *distinguishable* from the payload itself: a
@@ -616,7 +653,7 @@ access, `p .x` is not; and a number never takes a field — `2.x` is a
 multiplication.)
 
 The **spread** copies the fields of a value of a declared record type into
-a new record: `{...f, kind -> "x"}`. The copy is a plain record, not a
+a new record: `{...f, kind: "x"}`. The copy is a plain record, not a
 value of the declared type, because only the constructor makes a value of
 the type. (`dictionaryFrom`, which the spread is a short form of, also
 reads the fields of such a value in its list.) To get a value of the type,
@@ -624,9 +661,9 @@ give the copy to the constructor, which checks it:
 
 ```epsil-live
 type fig = record{kind: string, size: integer}
-function fig(kind: string, size: integer) { {kind -> kind, size -> size} }
+function fig(kind: string, size: integer) { {kind: kind, size: size} }
 let f = fig("dot", 2)
-let g = fig({...f, kind -> "box"})
+let g = fig({...f, kind: "box"})
 (g.kind, type(g))
 // ➔ ("box", TypeFrom("fig"))
 ```
@@ -664,12 +701,13 @@ point(1, 2) == (1, 2)
 // ➔ false with a nominal-tuple-comparison warning
 ```
 
-### Types are global, and re-running a cell
+### A type belongs to the scope of its program
 
-A type declaration — both the type name and its constructor — is **global**:
-it belongs to the whole program (and to later cells on the same engine), not
-to any block. A type name means the same thing everywhere it appears.
-Consequently a `type` statement is only allowed at the top level of a
+A type declaration — both the type name and its constructor — belongs to
+the **scope the program runs in**, not to a block: the type is visible in
+the whole program, and in the later programs that run in the same scope or
+in a scope nested in it. A type name means the same thing everywhere in the
+program. Consequently a `type` statement is only allowed at the top level of a
 program. Inside a `do` block, a function body, an `if` branch or a loop body
 it is an error:
 
@@ -691,20 +729,46 @@ do { inner(3, 4) }
 // ➔ inner(3, 4)
 ```
 
-Re-running a `type` statement for a name that an earlier `type` statement
-declared **replaces** the earlier definition, constructor included —
-[constructor functions](#constructor-functions) too, since an edited
-definition may invalidate the old body; re-running the whole cell restores
-both. Re-running a `function` statement that declares a constructor
-replaces the constructor. A name declared some other way — a `function` of
-that name *predating* the type, or a type declared by the host
-application — is not replaced: the statement reports an error value and
-declares nothing.
+A name is declared **once per scope**. A second `type` statement for the
+name in the same scope — in the same program or in a later one — is the
+`type-redefinition` error, and the first definition stays:
+
+<!-- epsil-test: expect-diagnostics -->
+
+```epsil
+type point = tuple<x: number, y: number>
+type point = tuple<x: number> // ✘ type-redefinition
+```
+
+A program that the host runs in a scope of its own, nested in another one
+(a notebook that runs each cell in a fresh scope), may declare a name that
+an outer scope declares. Its type is a **new** type, which shadows the outer
+one in that scope and in the scopes nested in it. A type declared earlier
+with the outer one in its definition keeps the outer one, and a value keeps
+its type after the scope that declared the type is gone (it prints by name).
+A scope does not see the types that a sibling scope declares. So re-running a
+cell in a fresh scope declares its types again with no error, while
+re-running it in the same scope is `type-redefinition`.
+
+A later `function` statement that declares a
+[constructor function](#constructor-functions) replaces the constructor. A
+`type` statement for a name declared some other way — a `function` of that
+name *predating* the type, or a type declared by the host application — is
+an error: the statement reports an error value and declares nothing.
 
 A `type` statement registers its name as the program is prepared, which is why
-the statements *after* it — in the same program or in a later cell — can
-annotate with it. A type the host declares on its own is visible to a program
-the same way, constructor and all.
+the statements *after* it — in the same program or in a later program of the
+same scope — can annotate with it. A type the host declares on its own
+(`ce.declareType()`) belongs to the host's current scope, and is visible to a
+program the same way, constructor and all.
+
+A type of a [module](/modules/) belongs to the module.
+`export type Point = …` makes it importable, and
+`from "./geometry.epsil" import Point` gives the type with its constructor:
+a `Point` that the module makes and a `Point` that the program makes are
+values of one type, also when the import renames it (`import Point as P`).
+A type that the module does not export stays private, and a value of it that
+an exported function returns keeps its type.
 
 ## Types with parameters
 
@@ -737,10 +801,9 @@ the body, and applying one without its arguments (a bare `Pair`) is an
 error. Unlike a plain alias, a generic one declares **no**
 [constructor](#constructor-functions) and claims nothing in the value
 namespace: a `function` of the same name is an ordinary function,
-declared before or after. A dependent alias **snapshots** the
-definitions it was built from: re-running the `type` statement for
-`Keyed` leaves `table` as it was until `table`'s own statement is re-run
-too — which re-running the cell does.
+declared before or after. A dependent alias **keeps** the definitions
+it was built from: a program in a nested scope that declares `Keyed` again
+leaves `Table` as it was.
 
 A parameterized **nominal** type takes a clause the same way. The difference is
 what an application means: a nominal type is **opaque**, so `tree<integer>` is
@@ -921,13 +984,13 @@ implicit "for all `T`".
 ## Records and dictionaries
 
 A **record** type lists the fields of its values, and a value has exactly
-those fields: `record{w: real, h: real}` holds `{w -> 2, h -> 3}`, and not
-`{w -> 2, h -> 3, d -> 1}`. The type of a dictionary literal is the record
+those fields: `record{w: real, h: real}` holds `{w: 2, h: 3}`, and not
+`{w: 2, h: 3, d: 1}`. The type of a dictionary literal is the record
 of exactly its keys.
 
 ```epsil-live
 function area(r: record{w: real, h: real}) { r.w * r.h }
-area({w -> 2, h -> 3})
+area({w: 2, h: 3})
 // ➔ 6
 ```
 
@@ -938,7 +1001,7 @@ so `??` supplies a fallback:
 
 ```epsil-live
 function label(r: record{id: integer, name: string?}) { r.name ?? "no name" }
-(label({id -> 1, name -> "a"}), label({id -> 2}))
+(label({id: 1, name: "a"}), label({id: 2}))
 // ➔ ("a", "no name")
 ```
 
@@ -951,20 +1014,26 @@ fields lists the fields of both, and a field that one branch leaves out is
 optional:
 
 ```epsil-live
-function f(c: boolean) { if c { {a -> 1} } else { {a -> 2, b -> "x"} } }
+function f(c: boolean) { if c { {a: 1} } else { {a: 2, b: "x"} } }
 type(f(true))
-// ➔ TypeFrom("record{a: integer, b: string?}")
+// ➔ TypeFrom("record\{a: integer, b: string?\}")
 ```
 
 A record is a value: it does not change. A new field, or a new value for a
-field, is a copy made with the spread (`{...p, z -> 3}`), and
-`deleteAt(p, key)` is a copy without the key. The type of the copy follows:
+field, is a copy made with the spread (`{...p, z: 3}`) or with
+`replaceAt(p, "z", 3)`, and `deleteAt(p, key)` is a copy without the key.
+The assignment `p["z"] = 3` rebinds `p` to the copy that `replaceAt` makes.
+The type of a local whose first value is a record with values that widen to
+one type does not keep the keys: it is the dictionary of that type
+(`let p = {x: 1}` gives `p` the type `dictionary<number>`), so the local
+can hold a copy with other keys. A record with values of several types keeps
+its fields. The type of the copy of a record follows:
 
 ```epsil-live
-let p = {x -> 1, y -> 2}
+const p = {x: 1, y: 2}
 let q = deleteAt(p, "y")
-(q, p, type(q))
-// ➔ ({"x" -> 1}, {"x" -> 1, "y" -> 2}, TypeFrom("record{x: integer}"))
+(q, p, type(deleteAt(p, "y")))
+// ➔ ({"x": 1}, {"x": 1, "y": 2}, TypeFrom("record\{x: integer\}"))
 ```
 
 A **dictionary** has any keys, with values of one type: declare it
@@ -972,14 +1041,14 @@ A **dictionary** has any keys, with values of one type: declare it
 key that it does not have reads as the absent value of `V`:
 
 ```epsil-live
-let counts: dictionary<integer> = {a -> 1}
+let counts: dictionary<integer> = {a: 1}
 (counts["b"], keys(counts))
 // ➔ (NaN, ["a"])
 ```
 
 A record type is a `dictionary<V>` when every field type, optional fields
 too, is a `V`: a function that takes a `dictionary<integer>` takes
-`{a -> 1, b -> 2}`.
+`{a: 1, b: 2}`.
 
 ## Objects
 
@@ -1003,7 +1072,7 @@ deposit(a, 5)
 
 Use a record when the value does not change, and an object when a program
 changes it in place. An assignment to a field of a record is the error
-`immutable-value-assignment`: with `p = {x -> 1}`, `p.x = 2` is refused.
+`immutable-value-assignment`: with `p = {x: 1}`, `p.x = 2` is refused.
 
 The rules of an object type:
 
@@ -1057,7 +1126,7 @@ Three ways read a possibly absent value:
 
 - `x ?? fallback` replaces an absent value;
 - `if isMissing(x) { … } else { … }` branches, and the symbol is known
-  present in the else branch (and after `!isMissing(x) &&` in a condition);
+  present in the else branch (and after `not isMissing(x) and` in a condition);
 - [`x?!`](/operators/#presence-assertion) asserts that `x` is present
   and fails with an `expected-present` error when it is not. Use it where
   absence is a violated precondition rather than a case to handle.
@@ -1143,6 +1212,48 @@ Each arrow points from a subtype to its supertype: every type from `integer`
 up to `complex` holds finite numbers only, and `infinity` and `nan` meet them
 at `number`. `never` has no values and is below every type, including the
 ones not drawn here.
+
+The number tower is one branch of the whole hierarchy. The diagrams below
+show the rest, in four parts; each child is a subtype of its parent. They are
+an overview: parameterized types, unions and intersections are not drawn. The
+[Compute Engine types guide](/compute-engine/guides/types/#type-hierarchy)
+describes each type.
+
+```mermaid
+flowchart TD
+  any --> error & nothing & missing & expression
+  expression --> symbol & function & value
+```
+
+The `value` branch:
+
+```mermaid
+flowchart LR
+  value --> color & regexp & residue & measurement & quantity & type & object & tuple & array & scalar & collection
+```
+
+The `scalar` branch:
+
+```mermaid
+flowchart TD
+  scalar --> boolean & character & number
+  number --> infinity & nan & complex
+  complex --> imaginary & real
+  real --> rational --> integer
+```
+
+The `collection` branch:
+
+```mermaid
+flowchart TD
+  collection --> set & dictionary & indexed_collection
+  dictionary --> record
+  indexed_collection --> string & list
+  list --> range & vector & matrix
+```
+
+`unknown` is not drawn: it marks a type that is still to be inferred, not a
+set of values of its own.
 
 Any two types have a **join** (the narrowest type that covers both — the
 join of `integer` and `real` is `real`) and a **meet** (the widest type

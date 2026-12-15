@@ -53,8 +53,9 @@ precedence (for example `+` and `-`, or `*` and `/`).
 | 20   | Pipe                  | `\|>`  |       | infix  | left          |
 | 20   | Pipe                  | `~>`   |       | infix  | left          |
 | 30   | KeyValuePair          | `->`   | `→`   | infix  | left          |
-| 40   | Or                    | `\|\|` | `⋁`   | infix  | left          |
-| 50   | And                   | `&&`   | `⋀`   | infix  | left          |
+| 40   | Or                    | `or`, `\|\|` | `⋁`   | infix  | left          |
+| 50   | And                   | `and`, `&&`   | `⋀`   | infix  | left          |
+| 55   | Not                   | `not`  |       | prefix |               |
 | 60   | Equal                 | `==`   |       | infix  | n-ary chain   |
 | 60   | Same                  | `===`  |       | infix  | n-ary chain   |
 | 60   | NotEqual              | `!=`   | `≠`   | infix  | n-ary chain   |
@@ -64,7 +65,7 @@ precedence (for example `+` and `-`, or `*` and `/`).
 | 60   | GreaterEqual          | `>=`   | `⩾`   | infix  | n-ary chain   |
 | 60   | Element               | `in`   | `∈`   | infix  | n-ary chain   |
 | 60   | Element (type test)   | `is`   |       | infix  |               |
-| 60   | NotElement            | `!in`  | `∉`   | infix  | n-ary chain   |
+| 60   | NotElement            | `not in`, `!in`  | `∉`   | infix  | n-ary chain   |
 | 65   | Range                 | `..`   | `‥`   | infix  | left          |
 | 70   | Add                   | `+`    |       | infix  | left          |
 | 70   | Subtract              | `-`    | `−`   | infix  | left          |
@@ -109,7 +110,8 @@ bind or pair (`=`, `=>`, `|>`, `->`). See
 ## The whitespace rule
 
 An infix operator must have whitespace on **both** sides or on **neither**
-side. A prefix operator must have **no** whitespace before its operand. These
+side. A prefix symbol must touch its operand, as in `-x` and `!p`.
+Separate the word `not` from a name with a space, as in `not p`. These
 rules let a multi-line program parse deterministically without a separator
 between every expression:
 
@@ -142,8 +144,9 @@ more useful to the author than silently ending the statement.
 
 ## Pipe: `|>` and `~>` {#pipe}
 
-`x |> f` is `f(x)`. Chained, it lets a sequence of transformations be read in
-the order they happen instead of inside-out:
+`x |> f` gives the value `x` to the function `f`: `16 |> sqrt` is `sqrt(16)`.
+Chained, it lets a sequence of transformations be read in the order they
+happen instead of inside-out:
 
 ```epsil-live
 [3, 1, 2] |> sort |> reverse
@@ -177,35 +180,72 @@ piped value goes. A value piped into a call of a
 [protocol function](/protocols/#dot-call) of its type is the
 receiver: `c |> scale(2)` is `c.scale(2)`.
 
-A stage may also be a **lambda**, written inline without parentheses — after
-`|>` the arrow binds tighter than the pipe, and the lambda's body ends at the
-next `|>`. A pipe is a call written the other way round: `xs |> f` is
-`f(xs)`, for a lambda as for a named function. The parameter of the lambda
-receives the piped value **whole**, and the operators of the body decide
-what happens to it: when the piped value is a list (or a range), a body that
-uses its parameter as a **scalar** (`x^2`, `x + 1`) computes each element,
-at every depth of a nested list, because the arithmetic operators do; `_^2`
-is shorthand for such a lambda. A lambda that must run once per element
-uses `map`, or declares its parameter `broadcastable<T>`. The following
-three pipelines are equivalent:
+A stage may also be a **function**: the name of a function (`sort`, `sqrt`),
+or a function literal written inline without parentheses. After `|>` the
+arrow binds tighter than the pipe, and the body of the function literal ends
+at the next `|>`; `_^2` is shorthand for the function literal `x => x^2`.
+
+The types of the piped value and of the function decide how the function is
+used:
+
+1. **The whole value.** A function whose parameter takes the piped value as
+   one value is called with it: `xs |> f` is `f(xs)`. This is the case for a
+   value that is not a list (`16 |> sqrt`), for a parameter declared with a
+   type that admits the value (`l: list<number>`, `x: any`), and for a
+   function literal whose body uses its parameter as a collection
+   (`l => length(l)`, `l => l[1]`). So `xs |> sum` and `xs |> sort` take the
+   whole list.
+2. **Each element.** Otherwise, when the piped value is a list or a range
+   and its elements fit the parameter, the function is applied to each
+   element:
+   - a function that returns a `boolean` **filters**: `xs |> f` is
+     `filter(xs, f)`;
+   - a function that returns any other type **maps**: `xs |> f` is
+     `map(f, xs)`.
+
+   The elements fit a parameter declared with their type (`n: integer`), and
+   a parameter with no declaration that the body does not use as a
+   collection (`n => n^2`, `_ > 2`). An element that the function does not
+   accept is an error in its place in the result:
+   `[1, "a"] |> (n: integer) => n + 1` is `[2, Error(…)]`.
 
 ```epsil-live
-1..oo |> take(_, 10) |> map(_^2, _) |> sum
-// ➔ 385
+1..10 |> n => n % 2 == 1 |> n => n^2 |> sum
+// ➔ 165
 ```
 
-```epsil
-1..oo |> take(10) |> x => x^2 |> sum
-1..oo |> take(10) |> _^2 |> sum
+The first stage is a predicate, so it keeps the odd numbers. The second
+returns a number, so it squares each one. `sum` takes the whole list. A named
+function is used the same way:
+
+```epsil-live
+1..30 |> isPrime
+// ➔ [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]
 ```
+
+A tuple, a string, a set and a dictionary are always one value: only a list,
+a range or another indexed collection is taken one element at a time. When
+the type of the piped value is not known before the program runs (a
+parameter with no declared type), its value decides when the pipe is
+evaluated.
+
+These two rules are shortcuts for the most common uses of a function in a
+pipeline, and they take nothing away. Each use has an explicit spelling, as a
+**call** stage, which always means that call:
+
+| To                                         | Write               | Example                                           |
+| ------------------------------------------ | ------------------- | ------------------------------------------------- |
+| apply `f` to each element, whatever it returns | `xs \|> map(f)`     | `1..5 \|> map(isPrime)` is a list of five booleans |
+| keep the elements that `f` accepts         | `xs \|> filter(f)`  | `1..5 \|> filter(isPrime)` is `[2, 3, 5]`          |
+| call `f` with the whole list               | `xs \|> f(_)`       | `[3, 1, 2] \|> (l => (l, l))(_)` is a pair of lists |
+
+A declared parameter type says the same thing in the function itself:
+`(l: list) => (l, l)` takes the whole list, and `(s: string) => length(s)`
+takes one string of a list of strings.
 
 Note the two readings of `_`: in a **call** stage it is the piped value
 (`take(_, 10)`); in an **operator-written** stage (`_^2`, `_ + 1`) it is the
-parameter of the lambda. A lambda that uses its parameter as a
-**collection** receives the whole value, as the same call would:
-`xs |> l => length(l)` and `xs |> (l: list<number>) => length(l)` are the
-length of `xs`. A named function stage is called the same way: `xs |> sum`
-sums the collection.
+parameter of the function literal.
 
 A pipe hands its stage exactly **one** value, so a stage that declares more
 than one parameter is a `pipe-stage-arity` error rather than a partial
@@ -222,11 +262,12 @@ The fix is the **call** form above, with `_` marking the piped value's slot
 two-parameter `add` is this error, not a partially applied `add`.
 
 When the piped value is a collection whose elements are tuples and you want to
-name their components, `map` a lambda with a **tuple pattern** parameter — the
-extra parentheses are what make it one parameter taking a pair:
+name their components, write a function literal with a **tuple pattern** parameter — the
+extra parentheses are what make it one parameter taking a pair. Each element
+is a pair, so the function is applied to each element:
 
 ```epsil-live
-[(1, 2), (3, 4)] |> map(((p, q)) => p + q)
+[(1, 2), (3, 4)] |> ((p, q)) => p + q
 // ➔ [3, 7]
 ```
 
@@ -236,7 +277,7 @@ operators (Elixir-style). It is left-associative, so `a |> f |> g` is `g(f(a))`:
 
 ```epsil
 a + b |> f       // (a + b) |> f
-a || b |> f      // (a || b) |> f
+a or b |> f      // (a or b) |> f
 let x = a |> f   // let x = (a |> f)
 ```
 
@@ -288,16 +329,9 @@ xs |> f ?? 0     // (xs |> f) ?? 0 — the default is for the pipeline's RESULT
 x => x.a ?? 0   // x => (x.a ?? 0) — the default is inside the body
 ```
 
-Like `|>`, it is looser than `->`, so a dictionary value needs parentheses:
-
-<!-- epsil-test: expect-diagnostics -->
-
-```epsil
-{a -> 1, b -> x ?? 2}
-```
-
-Write `{a -> 1, b -> (x ?? 2)}` instead. It is also looser than `||` and `&&`
-(the C# position), so `a ?? b || c` is `a ?? (b || c)`.
+A dictionary value can be a whole expression, as in `{a: 1, b: x ?? 2}`.
+The `??` operator binds more loosely than `or` and `and`
+(the C# position), so `a ?? b or c` is `a ?? (b or c)`.
 
 ## Presence assertion: `?!` {#presence-assertion}
 
@@ -344,7 +378,7 @@ same test a `match` type pattern performs, and lowers to the same
 
 ```epsil
 x is integer
-x is string && y is boolean
+x is string and y is boolean
 ```
 
 The right operand is a **type name**, not an expression, so a typo is a
@@ -353,15 +387,63 @@ This first version resolves **simple named types** only: a compound type
 (`!error`, `integer | string`, `list<integer>`) parses but reports
 `type-pattern-unsupported`, exactly as the equivalent typed pattern does.
 
+In the branches of `if x is T`, a parameter `x` declared with a union type
+has a narrower type: in the first branch, the part of its type that is `T`;
+in the `else` branch, the other types of the union. So a call in a branch
+checks the argument against that type:
+
+```epsil
+function shape(a: real, opts: dictionary) -> real { a }
+function f(w: real, radius: real | dictionary) -> real {
+  if radius is dictionary { shape(w, radius) } else { w + radius }
+}
+```
+
+Here `radius` is a `dictionary` in the call of `shape` and a `real` in
+`w + radius`. Without the test, `shape(w, radius)` is a static error. The
+narrowing applies only to a parameter that the body of the function never
+assigns, also in a local function, and never uses as the index of a loop.
+
+A `const`, and a `let` that its block never assigns again, also in a local
+function, are narrowed in the same way:
+
+```epsil
+function g(w: real, x: real | dictionary) -> real {
+  let r = x
+  if r is dictionary { shape(w, r) } else { w }
+}
+```
+
+A `let` at the top level of a program is not narrowed: the host or a later
+statement can change its value.
+
+The test narrows in the same way after `and` and `or`, and in the cases of a
+`match`:
+
+```epsil
+function h(w: real, radius: real | dictionary) -> real {
+  match radius {
+    d: dictionary => shape(w, radius)
+    _ => w + radius
+  }
+}
+```
+
+In `radius is dictionary and shape(w, radius) > 0`, `radius` is a `dictionary`
+in the call. After `or`, it has the other types: in
+`radius is real or shape(w, radius) > 0`, it is a `dictionary`. In a `match`,
+the case `d: dictionary` (or `_ if radius is dictionary`) reads `radius` as a
+`dictionary`, and the cases after it read it with the types that are left.
+
 `is` is a **contextual** word, not a reserved one — it is recognized only
 between an operand and a type name, so `let is = 5` and `f(is)` remain legal.
 
 Since `is` and `in` express the same membership test, a program written back
 out from its parsed form uses `in` for both.
 
-## Anonymous functions: `=>` {#anonymous-functions}
+## Function literals: `=>` {#anonymous-functions}
 
-The mapsto operator constructs an anonymous function:
+The mapsto operator constructs a function literal:
 
 ```epsil
 x => x^2
@@ -382,12 +464,12 @@ parentheses. It is still ONE parameter — it takes one argument, a tuple, and
 binds a name to each component:
 
 ```epsil
-[(True, True), (True, False)] |> map(((p, q)) => p && q, _)
+[(True, True), (True, False)] |> map(((p, q)) => p and q, _)
 // ➔ [true, false]
 ```
 
-The doubled parentheses are the whole difference: `(p, q) => p && q` is the
-two-parameter function it has always been, and `((p, q)) => p && q` is the
+The doubled parentheses are the whole difference: `(p, q) => p and q` is the
+two-parameter function it has always been, and `((p, q)) => p and q` is the
 one-parameter function that takes a pair apart. Patterns mix with plain
 parameters and nest, exactly as in
 [`let (a, b) = v`](/declarations/#destructuring-declarations) — bare
@@ -403,7 +485,7 @@ literal or a per-element type annotation is a diagnostic):
 The argument must be a tuple of the pattern's shape; anything else yields an
 error value (`incompatible-type`, or `unevaluated-tuple` for a value that has
 a tuple type but did not evaluate to a tuple), the same one the destructuring
-`let` produces. A destructuring lambda is interpreted, never compiled: no
+`let` produces. A destructuring function literal is interpreted, never compiled: no
 compile target lowers the tuple match, so a compiled context falls back
 rather than emit code that binds the wrong names.
 
@@ -413,7 +495,7 @@ the second argument. Inside a collection operator that never happens: the
 operator decides how many arguments the callback receives (`map` supplies
 one element per source collection, `filter`/`any`/`all`/`count`/`takeWhile`
 supply one, `reduce`/`fold` supply the accumulator and the element), and a
-lambda whose parameter count cannot match is a `callback-arity` error at
+function literal whose parameter count cannot match is a `callback-arity` error at
 parse/canonicalization time rather than a list of leftover closures. The
 message names both sides and, for the pair case, the fix:
 
@@ -436,21 +518,22 @@ not the function value the expression produces.
 The same arrow separates a `match` case's pattern from its body
 (`pattern [if guard] => body`) — one glyph meaning "yields", in both places.
 Nothing is ambiguous: a case reserves the first `=>` at its own level for
-itself, so a pattern and a guard always end there, while a case BODY is an
-ordinary expression in which `=>` builds a lambda:
+itself. A case body can be a block, as in `0 => { 2 }`, or an expression,
+including another function literal. To return a dictionary directly,
+write `0 => ({value: 2})`.
 
 ```epsil
 match n {
-  0 => x => x + 1   // body is the lambda `x => x + 1`
+  0 => x => x + 1   // body is the function literal `x => x + 1`
   n if n > 0 => n   // guard is `n > 0`, body is `n`
 }
 ```
 
-A lambda genuinely wanted inside a pattern or a guard is parenthesized:
+A function literal genuinely wanted inside a pattern or a guard is parenthesized:
 `n if (f => f)(n) => n`.
 
 The Unicode arrows `⇒` (U+21D2) and `↦` (U+21A6) are both accepted as input
-aliases for `=>`. `⇒` is the one the serializer emits — for a lambda and for a
+aliases for `=>`. `⇒` is the one the serializer emits — for a function literal and for a
 `match` case alike — in its fancy-symbol mode; `↦`, the traditional
 mathematical mapsto glyph, is accepted but never produced.
 
@@ -532,8 +615,8 @@ literal** — and the three-dot token is distinct from the range operator
 `..`; anywhere else `...` is a diagnostic. (In a `match` pattern, `...rest`
 is the same idea in reverse: it *collects* the remaining elements.)
 
-In a **call argument list**, `...` spreads a tuple into the call's
-arguments: the tuple's elements become ordinary positional arguments.
+In a **call argument list**, `...` spreads a tuple or a finite list into
+the call's arguments: its elements become ordinary positional arguments.
 
 ```epsil
 f(...t)          // t's elements become f's arguments
@@ -542,9 +625,10 @@ g(...p, ...q)    // several spreads splice in order
 max(...t)        // variadic built-ins accept spreads
 ```
 
-In a call, only **tuples** spread — argument lists are tuple-shaped, so a
-`List` (or any other value) is an `incompatible-type` error. A literal tuple
-splices immediately; a symbolic argument is spliced when the call evaluates,
+In a call, a **tuple** or a finite **list** spreads, so a rest parameter,
+which holds a list, forwards its arguments: `(...args) => g(...args)`.
+Another value (a number, a string) is an `incompatible-type` error. A
+literal tuple splices immediately; a symbolic argument is spliced when the call evaluates,
 and until then the call stays symbolic (the spread never binds positionally
 to a single parameter).
 
@@ -578,8 +662,7 @@ splicing it would quietly discard that; spreading one is a `spread-tuple`
 error. To use a tuple's elements, convert explicitly:
 `[...ListFrom(t), 3]`. A scalar operand is one element (`[...5]` is
 `[5]`), and a string operand contributes its characters (`[..."ab", 1]` is
-`["a", "b", 1]`). Note the mirror-image rule in calls: argument lists are
-tuple-shaped, so there exactly tuples spread.
+`["a", "b", 1]`). In a call, a tuple spreads: see above.
 
 In a **dictionary literal**, `...` merges the entries of a dictionary.
 Entries combine left to right and a **later entry wins** on a key
@@ -587,14 +670,26 @@ collision — so a literal entry after a spread overrides it, the usual
 defaults idiom:
 
 ```epsil-live
-let defaults = {"verbose" -> false, "depth" -> 3}
-{...defaults, "verbose" -> true}
-// ➔ {"verbose" -> true, "depth" -> 3}
+let defaults = {"verbose": false, "depth": 3}
+{...defaults, "verbose": true}
+// ➔ {"verbose": true, "depth": 3}
 ```
 
 (Duplicate **literal** keys are different: they are almost certainly typos,
 so they keep the literal rule — first wins, with a
 `duplicate-dictionary-key` diagnostic.)
+
+The type of a merge is `dictionary<V>`, with `V` the join of the value types
+of its parts (the copy of a value of a declared record type keeps the fields
+of the record), so a dictionary variable can take a merge of itself with a
+new entry:
+
+```epsil-live
+let counts: dictionary<integer> = {"a": 1}
+counts = {...counts, "b": 2}
+counts
+// ➔ {"a": 1, "b": 2}
+```
 
 A brace of only spreads is a dictionary merge. The union of two sets is a
 spread in `set(…)`:
@@ -801,9 +896,12 @@ an invisible multiplication: `x(2+1)` calls `x`, and `(a+b)(2+1)` calls the
 value of `a+b`. Only a *number* on the left means multiplication. See
 [Calls and Indexing](/syntax/).
 
-Whitespace between the number and the symbol suppresses invisible
-multiplication and is instead a statement boundary: `2 1/2` is a diagnostic
-(`unexpected-symbol`), not `2 * (1/2)`.
+Horizontal space between a number and a unit introduces a
+[quantity](/literals/#quantities). Write `2 m` for two metres
+and `2m` or `2 * m` for twice the value of `m`. The slash in `36 km/h`
+belongs to the unit. With spaces, `36 km / h` divides a distance by
+the variable `h`. Two numbers separated by a space, as in `2 1/2`,
+still give an `unexpected-symbol` diagnostic.
 
 ## Chained relational operators
 
@@ -815,37 +913,40 @@ does a chain that mixes operators —
 a < b <= c
 ```
 
-means `a < b && b <= c`. A mixed chain is rewritten into that pairwise
+means `a < b and b <= c`. A mixed chain is rewritten into that pairwise
 conjunction before it is evaluated, so both kinds of chain have the usual
 mathematical chained-comparison semantics. Both kinds also short-circuit like
-`&&`: the operands are evaluated left to right and evaluation stops at the
+`and`: the operands are evaluated left to right and evaluation stops at the
 first adjacent pair that is false, so in `a < b < c` the operand `c` is not
 evaluated when `a < b` is false.
 
 ## Logic operators
 
-- `&&` (`And`), `||` (`Or`), `!` (`Not`), with the fancy Unicode forms `⋀`,
-  `⋁`, `¬`.
-- `&&` binds tighter than `||`, matching the tiers above.
-- Both **short-circuit**: the operands are evaluated left to right and
+Write `and`, `or` and `not` for logic, `x not in xs` for nonmembership
+and `x is not real` for a negative type test. Comparisons bind more
+tightly than `not`, followed by `and`, then `or`. For example, `not x == y`
+means `not (x == y)`. The prefix symbols `!` and `¬` bind more tightly:
+`!x == y` means `(not x) == y`.
+
+- `and` and `or` **short-circuit**: the operands are evaluated left to right and
   evaluation stops at the first operand that decides the result — the first
-  `false` for `&&`, the first `true` for `||`. The remaining operands do not
-  run, so `k <= n && xs[k] > 0` never reads `xs[k]` when `k` is out of range,
-  and `false && f()` never calls `f()`. An operand that fails (its value is
+  `false` for `and`, the first `true` for `or`. The remaining operands do not
+  run, so `k <= n and xs[k] > 0` never reads `xs[k]` when `k` is out of range,
+  and `false and f()` never calls `f()`. An operand that fails (its value is
   an error) does not stop the evaluation, and an operand after it can still
-  decide: with `function g(x) { 1/x }`, `g("a") > 0 || true` is `true`, as
-  `true || g("a") > 0` is, and `g("a") > 0 && false` is `false`. When no
+  decide: with `function g(x) { 1/x }`, `g("a") > 0 or true` is `true`, as
+  `true or g("a") > 0` is, and `g("a") > 0 and false` is `false`. When no
   operand decides, the result is the error of the first operand that
   failed. Because the written order is
-  meaningful, `&&`/`||` operands are never reordered by canonicalization. The
+  meaningful, `and`/`or` operands are never reordered by canonicalization. The
   exception is an element-wise application — an operand that is a list of
-  booleans (`[true, false] && xs`) makes the result a list, cell by cell, and
+  booleans (`[true, false] and xs`) makes the result a list, cell by cell, and
   every operand is then evaluated once.
 
 The word forms `and`, `or`, and `not`, and the equivalence infix operator
 `<=>`, are reserved but not implemented. The token `=>` is not available as
 logical implication: it is the mapsto arrow (see
-[Anonymous functions](#anonymous-functions)), which is also what separates a
+[Function literals](#anonymous-functions)), which is also what separates a
 `match` pattern from its result.
 
 ## The order of the operands of an arithmetic operator
@@ -857,7 +958,7 @@ assigns a variable, and that also reads that variable, is not specified:
 
 ```epsil
 let total: real = 0
-let bump = (t: real) => do { total = total + t; total }
+let bump = (t: real) => { total = total + t; total }
 bump(3) + total     // the value is not specified
 ```
 
@@ -908,7 +1009,7 @@ This is why `=` needs no parentheses to be safe in a condition: `if a = true`
 cannot silently assign, and the C footgun does not exist in Epsil.
 
 As a comparison, `=` binds at the relational tier (60) like `==`, so
-`if x = 5 && y` groups as `(x = 5) && y`. As an assignment it binds loosest
+`if x = 5 and y` groups as `(x = 5) and y`. As an assignment it binds loosest
 (10), taking the whole right-hand side.
 
 Three consequences worth knowing:
@@ -958,8 +1059,8 @@ nested tuples), so a genuine tuple equation with computed components —
 `(x + 1, y) = t` — stays silent.
 
 **A body that is only `name = value` is a warning when nothing reads its value.**
-The body of a `match` case, of a conditional branch or of a lambda is not a
-statement, so its `=` compares, and the variable keeps its value:
+In an expression body, `=` compares and leaves the variable unchanged.
+Inside a block, the same line is an assignment statement.
 
 ```epsil
 let a = 0
@@ -967,25 +1068,25 @@ match 1 { 1 => a = 2 }
 a
 ```
 
-Write `1 => do { a = 2 }` to assign, or `1 => a == 2` if the comparison was
+Write `1 => { a = 2 }` to assign, or `1 => a == 2` if the comparison was
 meant. An element or a field of a variable gets the same warning: write
-`1 => do { a[1] = 2 }` to store an element. A body whose value is read
-(`let r = match k { 1 => a = 2 }`, a lambda passed to `map`), and an equation
+`1 => { a[1] = 2 }` to store an element. A body whose value is read
+(`let r = match k { 1 => a = 2 }`, a function literal passed to `map`), and an equation
 of a free name, of a constant, of a parameter or of a pattern variable, or of
 an element or a field of one, stay silent. See
 [`equation-not-assignment`](/errors/#equation-not-assignment).
 
-**An assignment in a condition is a warning.** `:=` is unconditional, so it
-reaches a condition where a bare `=` no longer can — and Epsil has no
-`if init; cond` form, so the assigned value *is* the test:
+**An assignment in a condition is an error.** `:=` always assigns, so it
+can be written in a condition where a bare `=` compares. An assignment is a
+statement, not a value, and the condition of an `if` or a `while` and a guard
+are operands like any other:
 
 ```epsil
-if flag := true { 1 }   // warning: assign-in-condition
+if flag := true { 1 }   // error: assignment-in-operand
 ```
 
-It is a warning rather than an error, since `:=` is the deliberate spelling.
-It fires only where a value is consumed as a boolean — an `if`/`while`
-condition — not for `f(a := 1)` or `[a := 1]`, which are unambiguous.
+Write `==` to compare, or assign in a statement before the condition. See
+[`assignment-in-operand`](/errors/#assignment-in-operand).
 
 **Serialization uses the explicit spellings.** An expression written back out
 by the formatter or serializer always uses `:=` for assignment and `==` for

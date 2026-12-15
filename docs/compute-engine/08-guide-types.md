@@ -93,7 +93,7 @@ types (see [Kind Types](#kind-types)):
 
 ```mermaid
 flowchart LR
-  value --> color & regexp & residue & measurement & quantity & type & object & array & scalar & collection
+  value --> color & regexp & residue & measurement & quantity & type & object & tuple & array & scalar & collection
 ```
 
 The `scalar` branch:
@@ -112,7 +112,7 @@ The `collection` branch:
 flowchart TD
   collection --> set & dictionary & indexed_collection
   dictionary --> record
-  indexed_collection --> tuple & string & list
+  indexed_collection --> string & list
   list --> range & vector & matrix
 ```
 
@@ -141,7 +141,7 @@ rank (1 or more), so it is not shown as a separate branch.
 `range` is a subtype of `list<integer>`.
 
 **Note:** a `string` is an indexed collection of `character` — it sits beside
-`list`, `tuple` and `range`, not under `scalar`. A `character` (exactly one
+`list` and `range`, not under `scalar`. A `character` (exactly one
 user-perceived character) *is* a scalar, and is a disjoint sibling of
 `string`: neither matches the other. `string` is not `list<character>` either;
 the two are siblings with the same element type, because joining characters
@@ -245,10 +245,10 @@ The Compute Engine supports the following primitive types:
 | `expression`       | The type of a symbolic expression that represents a mathematical object, such as `["Add", 1, "x"]`, a `symbol`, a `function` or a `value`  |
 | `symbol`        | The type of a named object, for example a constant or variable in an expression such as `x` or `alpha` |
 | `function`        | The type of a function literal: an expression that applies some arguments to a body to produce a result, such as `["Function", ["Add", "x", 1], "x"]` |
-| `value`        | A data value: a scalar, collection, object, color, regular expression, or reified type. Excludes functions and symbolic expressions typed as `symbol` or `expression`. |
-| `collection`    | The type of a collection of values: a `list`, a `set`, a `tuple`, a `string`, a `dictionary` or a `record` |
+| `value`        | A data value: a scalar, collection, tuple, object, color, regular expression, or reified type. Excludes functions and symbolic expressions typed as `symbol` or `expression`. |
+| `collection`    | The type of a collection of values: a `list`, a `set`, a `string`, a `dictionary` or a `record`. A `tuple` is not a collection |
 | `array`    | The type of a **mutable array** of any cell type: a sequence of cells that a program writes in place. Not a collection (see [Mutable Arrays](#mutable-arrays)) |
-| `indexed_collection`    | The type of a collection of values that can be accessed by an index: a `tuple`, a `range`, a `string`, a `list`, a `vector`, a `matrix` or a `tensor` |
+| `indexed_collection`    | The type of a collection of values that can be accessed by an index: a `range`, a `string`, a `list`, a `vector`, a `matrix` or a `tensor` |
 | `range`        | The type of an **index span**: a contiguous, ascending run of 1-based collection indexes, such as `["Range", 2, 5]`. A `Range` has this type only when its bounds are integers, at least 1, ascending and one apart — so `["Range", 1, 10, 2]` (stepped) and `["Range", 5, 2]` (descending) are `indexed_collection<integer>` instead. Not a mathematical interval (see `Interval`) |
 | `scalar`        | The type of a single value: a `boolean`, a `character`, or a `number`. A `string` is **not** a scalar — it is an indexed collection of characters |
 | `boolean`       | The type of the symbol `True` or `False`|
@@ -401,8 +401,10 @@ Read more about the **sets** included in the Standard Library <Icon name="chevro
 
 A collection type represents an expression that contains multiple values, such as a list, a set, or a dictionary.
 
-The Compute Engine supports the following collection types: `set`, `tuple`,
+The Compute Engine supports the following collection types: `set`,
 `list` (including `vector`, `matrix` and `tensor`), `record` and `dictionary`.
+A tuple is described in this section too, but it is a value, not a
+collection (see [Tuple](#tuple)).
 
 ### Set
 
@@ -420,8 +422,10 @@ A set can have an infinite number of elements.
 
 ### Tuple
 
-A **tuple** is an indexed collection of values, representing a fixed 
-number of elements.
+A **tuple** is a value made of a fixed number of components, each with its
+own type: a point, a pair of results, a row of data. It is not a collection:
+`tuple<…>` is a subtype of `value`, not of `collection`, and `isCollection`
+is `false` for a tuple.
 
 The type of a tuple is represented by the type expression `tuple<T1, T2, ...>`, 
 where `T1`, `T2`, ... are the types of the elements of the tuple.
@@ -446,6 +450,21 @@ when compared in Unicode Normalization Form C (NFC).
 (See [Naming Constraints for Elements and Arguments](#naming-constraints-for-elements-and-arguments) for rules on element names.)
 
 The elements of a tuple can be accessed with a one-based index or by name.
+`At`, `First`, `Second`, `Third`, `Last` and `Length` read a tuple. The
+collection operators (`Sum`, `Max`, `Mean`, `Sort`, `Reverse`, `Take`,
+`Map`, `Filter`, `Element`, …) refuse a bare tuple with an
+`incompatible-type` error; `ListFrom` converts a tuple to a list:
+
+```js
+ce.box(["At", ["Tuple", 7, 5, 9], 3]).evaluate();      // ➔ 9
+ce.box(["Length", ["Tuple", 7, 5, 7]]).evaluate();     // ➔ 3
+ce.box(["Sum", ["Tuple", 7, 5, 7]]).evaluate();
+// ➔ Error(ErrorCode("incompatible-type", "collection", "tuple<integer, integer, integer>"), (7, 5, 7))
+ce.box(["Sum", ["ListFrom", ["Tuple", 7, 5, 7]]]).evaluate();  // ➔ 19
+```
+
+`Join` takes a tuple as one element: `Join((1, 2), (3, 4))` is
+`[(1, 2), (3, 4)]`.
 
 A tuple of numbers is a **point/vector in ℝⁿ**: arithmetic on it is
 componentwise vector arithmetic and produces a tuple, not a list.
@@ -460,13 +479,25 @@ Adding a scalar to a tuple (`1 + (2,3)`) is an error — a scalar does not
 broadcast into a point — as is multiplying two tuples (there is no implicit
 dot product).
 
+With undeclared coordinates `u` and `v`, the tuple `(u, v)` has type
+`tuple<unknown, unknown>`. Negating the point or multiplying it by
+`-1` gives `(-u, -v)` of type `tuple<number, number>`.
+
 Beside a list, a tuple is one value: it is repeated whole in each element of
 the result, and its components are not paired with the elements of the list.
 
+No function maps over a tuple: a tuple is one value at every parameter, and
+only the point arithmetic, `Abs`, `Hypot`, `Norm`, `Dot`, `Cross`,
+`Distance`, the colour operators and a parameter typed `tuple<…>` take one.
+Apply a function to each component by name, `(Round(P.x), Round(P.y))`, or
+through a list, `TupleFrom(Round(ListFrom(P)))`.
+
 ```js
 ce.parse("[2, 3] \\cdot (1, 2)").evaluate();   // ➔ [(2, 4), (3, 6)]
+ce.parse("\\sin((1, 2))").evaluate();
+// ➔ Error(ErrorCode("incompatible-type", "complex | quantity", "tuple<integer, integer>"), (1, 2))
 ce.box(["Power", ["Tuple", 1, 2], ["List", 3, 4]]).evaluate();
-// ➔ [(1, 8), (1, 16)]
+// ➔ Error(ErrorCode("incompatible-type", "number", "tuple<integer, integer>"), (1, 2))
 ``` A symbol declared with a tuple type participates in vector
 arithmetic symbolically, and its components can be accessed with the
 `.x`/`.y`/`.z` member syntax (`P.x` is `First(P)`).
@@ -669,6 +700,16 @@ where each key is a non-empty string and each value can be any type. Building a
 dictionary with a key that is not a non-empty string — an empty string, a
 number, `Nothing` — is an error rather than a silently dropped entry.
 
+In Epsil, a bare key such as `{color: "red"}` names a field. Brackets
+evaluate a string expression to supply the key. A name on its own is
+shorthand for a field and its value, so `{width}` means `{width: width}`.
+
+```epsil
+let key = "color"
+let width = 2
+{[key]: "red", width}
+```
+
 A concrete **record value** has a known set of keys, while a **dictionary** can
 have keys that are not defined in advance. A record *type* lists the fields a
 value must have; it does not forbid additional fields.
@@ -750,12 +791,13 @@ ce.type("record{red: integer, green: integer}")
 ### Collection
 
 The type `collection` represent any collection of values, such as a `list`, 
-a `set`, a `tuple`, a `string`, a `record` or a `dictionary`.
+a `set`, a `string`, a `record` or a `dictionary`. A `tuple` is not a
+collection.
 
 The type `collection<T>` is a collection of values of type `T`.
 
 The type `indexed_collection<T>` is an indexed collection of values of type `T`,
-such as a `list`, a `tuple`, a `string` (whose elements are `character`s), or 
+such as a `list`, a `string` (whose elements are `character`s), or 
 a `matrix`. It is a subtype of `collection<T>`.
 
 Because `string <: indexed_collection<character>`, a signature or a `where`
@@ -802,8 +844,7 @@ The subtyping rules follow from the meaning "a `T`, or a tensor of `T`":
   broadcasting operator applied to a string receives the whole string, not
   its characters), a tuple is a point (see below for a tuple at a
   `broadcastable<T>` parameter), a set is not indexed, and the type
-  `indexed_collection<T>` also holds tuples, so it does not say that the value
-  is a list
+  `indexed_collection<T>` does not say that the value is a list
 - A list of lists is **not** a `broadcastable<number>`, because its rows can
   have different lengths: `list<list<number>>` does not match
   `broadcastable<number>`, while `matrix<number>` does
@@ -822,6 +863,20 @@ single compiled artifact.
 
 #### A `broadcastable<T>` parameter
 
+A callback of type `(list<real>) -> real` takes a whole list and returns
+one number. A function of type `(broadcastable<real>) -> real` maps over
+the list and returns a list of numbers, so it cannot serve as that callback.
+It can serve as a `(real) -> real` callback or one that also declares
+`(broadcastable<real>) -> real`.
+
+Each argument can play a different role. `IntegerDigits([5, 6], 2)`
+returns `[[1, 0, 1], [1, 1, 0]]`. The numbers vary and the base is
+shared. To vary the base in Epsil, write
+`[2, 10, 16] |> b => integerString(31, b)`, which gives
+`["11111", "31", "1f"]`. In `Quantile([1, 2, 3], [0, 1/2, 1])`, the
+first list is one sample. The three probabilities give its minimum,
+median and maximum, `[1, 2, 3]`.
+
 A parameter declared `broadcastable<T>` is the only parameter that maps a
 function over a list. The declared type of each parameter decides how a
 call binds its argument:
@@ -838,7 +893,7 @@ call binds its argument:
   once per element, each element must be a `T`, and in the body the
   parameter is a `T`. When `T` cannot hold a list, the map goes to the cells
   of a list at every depth; when it can (`broadcastable<value>`), one level
-  down. A tuple maps over its components when `T` cannot hold a tuple. The
+  down. A tuple is not mapped: it is bound whole and must be a `T`. The
   other parameters receive their argument whole in each call, and two lists
   at mapped parameters must have the same length.
 
@@ -847,7 +902,8 @@ ce.assign('g', ce.parse('(A\\colon broadcastable<number>) \\mapsto A^2'));
 ce.parse('g([[1, 2], [3, 4]])').evaluate();   // ➔ [[1, 4], [9, 16]]
 
 ce.assign('d', ce.parse('(u\\colon broadcastable<real>) \\mapsto 2u'));
-ce.parse('d((1, 2))').evaluate();             // ➔ (2, 4)
+ce.parse('d((1, 2))').evaluate();
+// ➔ Error(ErrorCode("incompatible-type", "broadcastable<real>", "tuple<integer, integer>"), (1, 2))
 
 ce.assign('n', ce.box(["Function", ["Length", "x"],
   ["Typed", "x", "'broadcastable<value>'"]]));
@@ -872,9 +928,8 @@ with a list selects a clause for each element.
 An operator defined with a JavaScript `evaluate` handler follows the same
 rule: its handler is called once per element at each parameter that the
 signature declares `broadcastable<T>`, and receives the argument whole at
-every other parameter. The `broadcastable: true` flag of a definition is
-deprecated: it maps every parameter, and the engine warns once for each
-operator that sets it.
+every other parameter. A definition that gives the key `broadcastable`
+throws an error: the signature alone says which parameters map.
 
 Note that a bare undeclared symbol does **not** type as broadcastable: in
 `2x`, the symbol `x` is inferred to be a number by the arithmetic itself.
@@ -895,6 +950,10 @@ The type `array<T>` is an array whose cells hold values of type `T`. The type
 
 `["ArrayFrom", xs, type]` makes an array from a finite collection, or from
 another array. `type` is a string that names the cell type.
+
+When the source is `Repeat(Random(), n)`, each cell gets a separate draw.
+An empty array consumes no draws. This also holds when the expression
+is compiled to JavaScript.
 
 ```js example
 const a = ce.box(
@@ -1502,6 +1561,29 @@ ce.assign("m", ce.box(["Function", ["Map", bump, ["List", 1, 2]]]));
 // ➔ throws: the body writes outside the function ...
 ```
 
+A local function that the body declares and only calls cannot outlive a call
+of the body. When it assigns only parameters and locals that the body
+declares before it, the body needs no `scope` declaration. When the body also
+returns, stores or passes the local function, or calls it from another
+function literal, the rules above apply:
+
+```js
+const local = (...rest) => ["Block",
+  ["Declare", "a", ["Dictionary", ["KeyValuePair", "'value'", 1]]],
+  ["Declare", "add", ["Dictionary", ["KeyValuePair", "'value'",
+    ["Function", ["Assign", "a", ["Add", "a", "n"]]]]]],
+  ...rest];
+
+// Accepted: `w` only calls `add`, which assigns the local `a` of `w`.
+ce.assign("w", ce.box(["Function", local(["add"], ["add"], "a"), "n"]));
+ce.box(["w", 5]).evaluate();
+// ➔ 11
+
+// Refused: `w2` returns `add`, which keeps the binding of `a`.
+ce.assign("w2", ce.box(["Function", local(["add"], "add"), "n"]));
+// ➔ throws: the body writes outside the function ...
+```
+
 Stating the effects explicitly — a non-empty specifier, or the `pure` keyword —
 turns them into a **contract** instead. Every body assigned to the symbol must
 stay within it. Over-declaring is allowed (a pure body satisfies a `scope`
@@ -1528,7 +1610,7 @@ ce.assign("g", ce.box(["Function", ["h", "n"], "n"]));
 
 // Refused: `g` calls `h`, and the new body of `h` draws from the random stream.
 ce.assign("h", ce.box(["Function", ["Add", ["Random"], "n"], "n"]));
-// ➔ throws: Operator Definition "g": the body infers the effects `random`,
+// ➔ throws: Operator Definition `g`: the body infers the effects `random`,
 //   which the declared effects `pure` do not cover
 ce.box(["g", 2]).evaluate().print();
 // ➔ 4
@@ -1822,7 +1904,9 @@ matrix is a list of its rows, so `(x: list<T>) -> T where T` applied to
 `vector<integer^2>`.
 
 `where` is a reserved word in type strings: `ce.declareType("where", …)` is
-a `reserved-type-name` error.
+a `reserved-type-name` error. So is a name that starts with `__solution_`, a
+prefix the engine reserves for its own use:
+`ce.declareType("__solution_y", "integer")` throws.
 
 The prefix spelling `forall T. (T) -> T` was removed in favor of the trailing
 clause. A leftover prefix clause is reported with a migration message naming
@@ -1905,8 +1989,8 @@ one, never variable syntax.
 
 ### Bounds
 
-A variable can declare an **upper bound** with `T: <type>`. Only argument
-types that are a subtype of the bound are accepted, and the variable still
+A variable can declare an **upper bound** with `T: <type>`. An argument
+whose type is a subtype of the bound is accepted, and the variable still
 binds the argument's type *verbatim* — so a bounded identity preserves the
 argument's kind and its dimensions:
 
@@ -1925,6 +2009,32 @@ ce.box(["rev", ["Set", 1, 2]]).isValid; // ➔ false
 ce.box(["rev", ["Set", 1, 2]]).toString();
 // ➔ rev(Error(ErrorCode("incompatible-type", "indexed_collection",
 //      "set<integer>")))
+```
+
+An argument whose type only overlaps the bound (it can hold a value of the
+bound, and other values) is accepted, as at a parameter of the ground type:
+the call is held, and the value is checked against the bound when the call
+is evaluated. An argument whose type has no value in common with the bound is
+an error when the expression is boxed:
+
+```js
+ce.declare("half", {
+  signature: "(x: T) -> T where T: number",
+  evaluate: ([x]) => x.div(2),
+});
+ce.declare("v", "value");
+const call = ce.box(["half", "v"]);
+call.isValid; // ➔ true
+
+ce.assign("v", 6);
+call.evaluate().toString(); // ➔ 3
+
+ce.assign("v", { str: "six" });
+call.evaluate().toString();
+// ➔ Error(ErrorCode("incompatible-type", "number", "string"), "six")
+
+ce.box(["half", { str: "six" }]).toString();
+// ➔ half(Error(ErrorCode("incompatible-type", "number", "string"), "six"))
 ```
 
 An unbounded variable has no bound: `where T` is shorthand for
@@ -1968,10 +2078,9 @@ A **scalar** bound interacts with broadcasting. On an operator that
 broadcasts, a collection argument is admitted against a scalar parameter —
 the bound is checked against the scalar base, as it always was — and the
 variable binds the argument's **element** type; the call's ordinary broadcast
-wrap then puts the argument's shape back on the result. `Conjugate` is
-`(T) -> T where T: number`, `Chop` is `(T, real<0..>?) -> T where T: number`,
-`Remainder` is
-`(T, T) -> T where T: number`:
+wrap then puts the argument's shape back on the result. `Conjugate` and `Chop` broadcast over their first argument, and
+`Remainder` broadcasts over both. The optional second argument to `Chop`
+sets one nonnegative real tolerance for the whole input.
 
 ```js
 ce.box(["Conjugate", ["List", 1, 2, 3]]).type;
@@ -2095,7 +2204,7 @@ type annotation naming a type variable is an unknown-type error:
 
 ```plaintext
 function f<T>(x: T) -> T { let y: T = x; y }
-// ➔ Unknown type "T"
+// ➔ Unknown type `T`
 ```
 
 **The result is a trusted ascription.** Nothing verifies that the body
@@ -2111,7 +2220,7 @@ ce.box(["f", "'a'"]).type; // ➔ "string"
 ce.box(["f", "'a'"]).evaluate().toString(); // ➔ "0"
 ```
 
-A call with a collection argument (a list, a set, a tuple) at a parameter
+A call with a collection argument (a list or a set) or a tuple at a parameter
 that is not `broadcastable<T>` is the exception: the parameter receives the
 collection whole, and the call is typed from the body, with the parameter
 typed as the argument. With the same `f`:
@@ -2948,7 +3057,10 @@ preparation but initializes the slot only when the assignment executes. Branches
 loops and called functions are not searched for initialization. Without an explicit
 annotation or such an initialization, the type stays `unknown` even after a runtime
 write. Reading an uninitialized slot reports `read-before-initialization`.
-Assignments check the fixed contract; evaluation and `N()` never revise it.
+A slot declared with a value is uninitialized until its declaration runs: in
+`let a = g(); let c = 2; function g() { c^2 }`, the call `g()` reads `c` before
+`let c = 2` and reports the same error. A call that assigns `c` before
+`let c = 2` reports it too. Assignments check the fixed contract; evaluation and `N()` never revise it.
 
 Deferred initialization inference also stops at a runtime application, either
 between the declaration and the proposed initialization or inside its right side.
@@ -3012,8 +3124,8 @@ ce.box("P").evaluate();
 
 ce.declare("s", "string");
 ce.assign("s", ce.parse("a + 1"));
-// ➔ throws: The value "a + 1" of type "real" is not compatible with the
-//   type "string"
+// ➔ throws: The value `a + 1` of type `integer` is not compatible with the
+//   type `string`
 ```
 
 Compiled code does not test the value: it reads the symbol as a value of its
@@ -3055,7 +3167,10 @@ error naming the parameter, as a user function does for a parameter of another
 type; a call with `Missing` at a parameter declared as a number or a point
 gives `Missing` without running the body (`((x: integer) ↦ x + 1)(Missing)` is
 `Missing`), also when the parameter has a default value: a default fills only
-an argument that the call leaves out. Numeric and collection
+an argument that the call leaves out. When a named function receives a
+missing point in a partial call, completing the call gives the same type
+(`missing`) and value (`Missing`) as passing all arguments at once.
+Numeric and collection
 operators answer `Missing` instead (`Sin(Missing)` and `Reverse(Missing)` are
 `Missing`; a comparison is `False`), and operators that own their
 absence semantics (`Equal`, `Coalesce`, `IsMissing`) keep their own answers.
@@ -3284,18 +3399,43 @@ ce.declareType(
 );
 ```
 
-Types are **engine-global**: unlike value bindings, they are not lexically
-scoped. A declared type name means the same thing everywhere on the engine,
-for the engine's lifetime. Declaring a name that is already declared is an
-error (a `DeclareType` statement may replace an earlier `DeclareType`
-statement's definition — the notebook re-run flow — but never a host- or
-builtin-declared one).
+A type belongs to the **scope** in which it is declared: the current scope
+of `ce.declareType()`, or the scope a program runs in. It is visible in that
+scope and in the scopes nested in it. A name is declared **once per scope**:
+declaring it again in the same scope throws, and a type is never replaced. A
+scope nested in it may declare the name again: that type is a new type,
+which shadows the outer one until the scope is popped. A value keeps its type
+after the scope of the type is popped, and prints by name.
+
+```js
+ce.declareType("point", "tuple<x: integer, y: integer>");
+ce.declareType("point", "tuple<x: integer>");
+// ➔ throws "The type `point` is already defined"
+
+ce.pushScope();
+ce.declareType("point", "tuple<label: string>");
+const p = ce.box(["point", { str: "a" }]).evaluate();
+ce.popScope();
+
+p.toString();
+// ➔ 'point("a")'
+ce.box(["point", 1, 2]).evaluate().toString();
+// ➔ "point(1, 2)"
+```
+
+A type that is declared with another type in its definition keeps the type
+it named when it was declared, also in a scope that declares that name
+again.
 
 A program can declare its own types with the `["DeclareType"]` operator —
 the MathJSON mirror of `ce.declareType()` — or, in Epsil, with the `type`
-statement. Because types are global, these statement forms are only valid at
-the **top level** of a program: inside a block or a function body they are an
-error and declare nothing. The statement comes in two forms:
+statement. Only a statement of a program declares a type, and only at the
+**top level** of the program: inside a block or a function body the
+statement is an error and declares nothing, and a `["DeclareType"]`
+evaluated outside a `["Program"]` declares nothing and evaluates to the
+error `declaration-outside-program`. A second declaration of a name in one
+scope, by the same program or by a later one, is the error
+`type-redefinition`. The statement comes in two forms:
 
 ```plaintext
 type point = tuple<x: number, y: number>  // nominal
@@ -3400,7 +3540,7 @@ ce.type("value").matches("gf8");      // ➔ false
 ```js
 ce.declare("t", "gf8");
 ce.assign("t", 2);
-// ➔ throws: The value "2" of type "2" is not compatible with the type "gf8"
+// ➔ throws: The value `2` of type `2` is not compatible with the type `gf8`
 ce.type("gf8 | integer").matches("number"); // ➔ false
 ```
 
@@ -3416,8 +3556,8 @@ ce.box(["Quantity", 2, "m"]).type;            // ➔ quantity
 ce.type("measurement").matches("real");       // ➔ false
 ce.declare("s", "real");
 ce.assign("s", ce.box(["Measurement", 2, 0.1]));
-// ➔ throws: The value "2.00 ± 0.10" of type "measurement" is not compatible
-//   with the type "real"
+// ➔ throws: The value `2.00 ± 0.10` of type `measurement` is not compatible
+//   with the type `real`
 ```
 
 The library kinds differ in where their values are accepted:
@@ -3431,9 +3571,10 @@ The library kinds differ in where their values are accepted:
   comparisons, the operators with a `value` parameter, and the operators
   whose parameter type names `quantity`: the 24 trigonometric functions
   (`(complex | quantity) -> number`) and `Abs`
-  (`(complex | infinity | quantity) -> number`). `Abs(-2 m)` is typed
-  `quantity`, and `Sin(30 deg)` is typed `number`. `Floor(2 m)` is an
-  `incompatible-type` error;
+  (`(complex | infinity | quantity | tuple) -> number`). `Abs(-2 m)` is
+  typed `quantity`, and `Sin(30 deg)` is typed `number`. `Floor(2 m)` is an
+  `incompatible-type` error. The `tuple` in the parameter of `Abs` is a
+  point, which `Abs` takes whole: `Abs((3, 4))` is `5`, its norm;
 - an enclosure is an interval that holds one real, and it is accepted
   wherever a real is accepted (a parameter typed `real`, `number` or
   `complex`, not `integer`). The result of an operator whose image can be
@@ -3577,16 +3718,15 @@ as `tuple<integer, integer>`.
   the name is not claimed in the value namespace at all: a function of the
   same name is legal, before or after the alias.
 
-Re-running a `type` statement replaces the alias, clause included, but a
-dependent alias keeps the definition it **snapshotted** when it was declared
-— re-run it too (as re-running a whole notebook cell does) for it to pick up
-the new one.
+A dependent alias keeps the definition it **snapshotted** when it was
+declared: a scope that declares the alias again with another definition does
+not change it.
 
 ### Type Constructors
 
 Declaring a type also declares a **constructor**: an operator of the same
-name that builds values of that type. Like the type itself, the constructor
-is global — its lifetime is the type's. This is what makes a nominal type
+name that builds values of that type. The constructor belongs to the scope
+of the type. This is what makes a nominal type
 inhabitable — without it, the type would be a set with no members.
 
 ```js
@@ -3632,7 +3772,7 @@ ce.box(["circle", 1, 2, 3]).evaluate().type;
 ```
 
 In Epsil the same declaration is
-`function circle(x, y, r) { {x -> x, y -> y, r -> r} }`.
+`function circle(x, y, r) { {x: x, y: y, r: r} }`.
 
 The installed operator is an **overload set**: the user's arm plus an
 automatic **raw-injection** arm — a single argument that already satisfies
@@ -3703,8 +3843,7 @@ the type (see [Kind Types](#kind-types)).
 A type declaration claims **both** namespaces — the type name and the value
 name — atomically. If the global scope already has a value or operator of
 that name, the declaration fails and registers nothing; a system builtin is
-shadowed, not conflicted. Re-declaring a type from a `["DeclareType"]`
-statement replaces its constructor along with its definition.
+shadowed, not conflicted.
 
 ### Nominal Types Are Opaque
 

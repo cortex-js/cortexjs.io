@@ -147,9 +147,9 @@ f(3)
 
 This is the same function as `= (x) => x^2 + 2x + 1`, and the same as the
 definition form `f(x: number) -> number = x^2 + 2x + 1`. The initializer may
-instead be an explicit lambda; the annotation's names must then agree with the
-lambda's (a disagreement is a diagnostic, with a fixit) — or leave the
-annotation's parameters unnamed, and let the lambda name them:
+instead be an explicit function literal; the annotation's names must then agree with the
+function literal's (a disagreement is a diagnostic, with a fixit) — or leave the
+annotation's parameters unnamed, and let the function literal name them:
 
 ```epsil
 const g : (number) -> number = (x) => x + 1
@@ -167,9 +167,9 @@ The names bind only where they are **written**: an annotation through a
 signature has nothing to bind (`const t : () -> number = makeCounter()` keeps
 meaning what it says), and for a curried signature only the **outermost**
 arrow binds — `const add : (x: number) -> (y: number) -> number = (y) => x + y`
-binds `x` around an explicit inner lambda. Generic (a `where` clause), effectful,
+binds `x` around an explicit inner function literal. Generic (a `where` clause), effectful,
 optional/variadic, and partially named signatures do not bind either; give
-those an explicit lambda.
+those an explicit function literal.
 
 ## Reassignment vs. declaration
 
@@ -199,7 +199,9 @@ locals. A binding has a fixed type contract and a separate initialization state:
    before any use, preparation infers its contract from that assignment. Thus
    `let x; x = 1` establishes `number`, but the slot remains uninitialized until
    the assignment runs. A read before initialization is the run-time error
-   `read-before-initialization`.
+   `read-before-initialization`. `let x = v` gives `x` its value only when
+   its statement runs: a function called before that statement and that
+   reads `x` gives the same error, and so does one that assigns `x`.
    Preparation does not search branches, loops or called functions for an
    initializer. An intervening runtime application, or one in the proposed
    later initializer, also stops this inference: `let x; x=1+2` stays unknown;
@@ -235,11 +237,18 @@ locals. A binding has a fixed type contract and a separate initialization state:
 A mutable variable can be assigned again after its declaration, also in a
 branch, a loop body or a nested block. Assignment preserves the binding's
 type. An explicit annotation is its contract; otherwise the initializer's
-type is widened: a number gives `number`, a string or character gives
-`string`, a boolean gives `boolean`, and the elements of a list, set or
-tuple widen the same way. Mutable lists lose fixed lengths; tuples keep their
-arity. An empty list without an annotation has no known element type, and later
-writes do not infer one. Annotate it, for example `let xs: list<real> = []`,
+type is widened: a number gives `number`, a string gives `string`, a
+character gives `character | string`, a boolean gives `boolean`, and the
+elements of a list, set or tuple widen the same way: `let kept =
+characters("ab")` declares `kept` as `list<character | string>`. A character
+is not a string, so `kept` is refused at a parameter typed `list<string>`;
+pass `map(c => String(c), kept)` there. Mutable lists lose fixed lengths;
+tuples keep their arity. A dictionary, and a record whose values widen to one type, give a
+dictionary of that type and lose their keys: `let d = {"a": 1}` declares `d`
+as `dictionary<number>`, so `d["b"] = 2` is valid. A record with values of
+several types (`{ok: true, x: 1}`) keeps its fields, and so does a record
+in a list (`let ps = [{w: 2, h: 3}]`). An empty list without an
+annotation has no known element type, and later writes do not infer one. Annotate it, for example `let xs: list<real> = []`,
 when operations or compilation need that information. So `let s = 0` then
 `s = s + 0.5` is valid, while
 `let s = 0` then `s = "x"` is `assignment-type-mismatch`. A variable whose
@@ -287,6 +296,8 @@ finishes with `1`, because the failed assignment leaves `a` unchanged.
 | `let a: integer; if c { a = 1 }; a`        | `1` when `c` is true, else error: `read-before-initialization` |
 | `let f: (integer) -> integer; function f(x) { x + 1 }; f(2)` | `3` |
 | `let f: (integer) -> integer; f(2)`        | error: `read-before-initialization`    |
+| `let a = g(); let c = 2; function g() { c^2 }; a` | error: `read-before-initialization` |
+| `let a = g(); let c = 2; function g() scope { c = 3; c }; a` | error: `read-before-initialization` |
 | `if c { a = 1 }; a`                        | error: `assignment-to-undeclared-variable` |
 | `do { if c { a = 1 }; a }`                 | error: `assignment-to-undeclared-variable` |
 | `do { let a = 1; a = "x"; a }`             | error: `assignment-type-mismatch`      |
@@ -332,24 +343,44 @@ function bump() scope { n = n + 1; n }
 // ➔ [1, 2, 2]
 ```
 
-A function that passes a lambda to a function that **keeps** it does not
-need the `scope` effect for the assignments of the lambda: they happen when
-the lambda is called, later. Here the host function `register` keeps a
+A local function that the body only calls, and that assigns only names that
+the body declares before it, does not write outside the body. The function
+that holds it needs no effect specifier:
+
+```epsil
+function count(xs) {
+  let n = 0
+  function visit(x) { if x > 0 { n = n + 1 } }
+  for x in xs { visit(x) }
+  n
+}
+count([1, -2, 3])
+// ➔ 2
+```
+
+This does not apply when the body returns or stores the local function,
+passes it to a function, calls it from a function literal, or assigns its
+name: the local function can then outlive the call, and a body that calls it
+or assigns a local that it assigns must declare the `scope` effect.
+
+A function that passes a function literal to a function that **keeps** it does not
+need the `scope` effect for the assignments of the function literal: they happen when
+the function literal is called, later. Here the host function `register` keeps a
 handler and calls it at a click:
 
 ```epsil
 let n = 0
 function later(h) { register([h]) }
-function scene() { later(e => do { n = n + 1 }) }
+function scene() { later(e => { n = n + 1 }) }
 ```
 
-`scene` needs no effect specifier. A lambda given to a function of the
+`scene` needs no effect specifier. A function literal given to a function of the
 program, or to a method of a protocol, counts as an assignment by the caller
 only when the body of that function visibly calls it: with
 `function callIt(g) { g(1) }`, the function
-`function f() { callIt(x => do { n = n + x }) }` must declare `scope`, and so
-must `function f() { map(x => do { n = n + x }, [1, 2]) }`. The type of
-`scene` still has the `scope` effect of its lambda.
+`function f() { callIt(x => { n = n + x }) }` must declare `scope`, and so
+must `function f() { map(x => { n = n + x }, [1, 2]) }`. The type of
+`scene` still has the `scope` effect of its function literal.
 
 The declarations of a program are known when its function bodies are
 prepared, including variables declared later in the text. A function can
@@ -366,7 +397,7 @@ An explicit function-type annotation must admit the function's effects:
 
 ```epsil
 let n = 0
-let bump: () scope -> number = () => do { n = n + 1; n }
+let bump: () scope -> number = () => { n = n + 1; n }
 [bump(), bump(), n]
 // ➔ [1, 2, 2]
 ```
@@ -377,7 +408,7 @@ annotation on the variable, whether it is declared in a program or a block:
 
 ```epsil
 let n = 0
-let bump = () => do { n = n + 1; n }
+let bump = () => { n = n + 1; n }
 [bump(), bump(), n]
 // ➔ [1, 2, 2]
 ```
@@ -402,8 +433,12 @@ block starts: an assignment in the function writes the constant when the
 call comes after the `const`. An assignment to a `let` or a parameter that shadows
 the constant is not reported.
 
-A declaration without an initializer is an error, except for the paired
-top-level function signature described above. For a mutable variable
+A `const` without an initializer is the error `declaration-without-value`:
+no assignment can give the constant a value, so `epsil check` reports
+`const c` and `const c: integer`. A `let` without an initializer is valid:
+`let x: integer` declares `x`, and a later assignment gives it a value. A read
+of `x` before that assignment is the error `read-before-initialization`. For a
+mutable variable
 without an annotation, the initializer determines a widened binding type:
 `let x = 5` declares `x` as `number`, allowing later numeric assignments.
 
@@ -470,6 +505,18 @@ for k in 1..3 {
     t
   }
 }
+```
+
+A function literal in the initializer is different when the initializer does
+not call it: when it is the initializer, or an element of a list, a tuple or a
+dictionary that the initializer makes, its body reads the new local when the
+function is called. A function literal that the initializer calls reads the
+outer value, as the rest of the initializer does:
+
+```epsil
+let t = 5
+do { let t = [t, (n) => t]; t[2](0) }   // the list [5, (n) => t]
+do { let t = map((v) => v + t, [1, 2]); t }   // [6, 7]
 ```
 
 Across programs — a rerun notebook cell or a later REPL line — a top-level

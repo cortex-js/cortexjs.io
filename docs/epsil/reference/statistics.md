@@ -24,7 +24,7 @@ collection of numbers here.
 [mean(1, 2, 3), mean([1, 2, 3]), mean(1..10)]
 // ➔ [2,2,11/2]
 mean([[1, 2], [3, 4]])
-// ➔ error: Type error: expected `collection<number> | distribution | number`, got `matrix<integer^(2x2)>` at `[[1, 2], [3, 4]]` in `mean([[1, 2], [3, 4]])`
+// ➔ error: Expected `collection<number> | collection<tuple> | distribution | number`, got `matrix<integer^(2x2)>`
 ```
 
 Exact data gives an exact result.
@@ -567,19 +567,19 @@ cdf(fRatioDistribution(2, 3), 1.0)
 - `model` — The model, an expression in the variables and the parameters, or a list of models that share parameters. Sample: `a * x + b`.
 - `params` — The parameters, each a symbol, (a, a0) with the start value a0, or (a, a0, lo, hi) with bounds. Sample: `[a, b]`.
 - `vars` — The variables, a symbol or a list of symbols. Sample: `[x]`.
-- `options` — The options of the fit. Sample: `{global -> {a -> [0, 5]}}`.
-  - `global` (`dictionary<list<real>>`) — The parameters (at most two) searched over a range [lo, hi] or [lo, hi, step] for the lowest sum of squared residuals, instead of the local minimum nearest the start. Sample: `{a -> [0, 5]}`.
+- `options` — The options of the fit. Sample: `{global: {a: [0, 5]}}`.
+  - `global` (`dictionary<list<real>>`) — The parameters (at most two) searched over a range [lo, hi] or [lo, hi, step] for the lowest sum of squared residuals, instead of the local minimum nearest the start. Sample: `{a: [0, 5]}`.
 
 Nonlinear least-squares fit of a model to data. FindFit(data, model, params, vars): fit `model` (an expression in `vars` and the parameters) to `data`, a list of (x…, y) tuples or a plain list of y values. Each parameter spec is a bare symbol, (a, a0), or (a, a0, lo, hi) with box constraints. Returns a record &#123;parameters, converged, residualNorm, iterations, standardErrors, covariance, rSquared&#125;. `covariance` is the covariance matrix of the parameters, in the order of `params`: `s² (JᵀJ)⁻¹`, with `J` the Jacobian of the residuals at the returned point, `s² = Σr² / (n − p)`, `n` the number of data rows and `p` the number of free parameters. `standardErrors` has the square root of each diagonal entry, keyed by parameter name as `parameters`. `rSquared` is `1 − Σr² / Σ(y − ȳ)²`, with one mean `ȳ` over every row. A parameter held fixed by its bounds (lo = hi) has a standard error of 0; the linear approximation ignores the bounds of the other parameters, also of one at its bound. The values are computed at the returned point when the fit did not converge. The entries of `standardErrors` and `covariance` are NaN when they are not defined: when n ≤ p, when `J` is numerically rank deficient (for example, with a parameter that the model does not mention), when the fit timed out or has no residual. `rSquared` is NaN when the fit has no residual or every y is the same. `converged` is true at a stationary point of the sum of squared residuals (a minimum of the misfit, which is not zero for noisy data), and at an exact fit: every residual within the engine's tolerance of the terms its own row computes. The joint form takes a list of models and matching datasets sharing parameters. An optional fifth argument is a dictionary of options: `{global: {b: [lo, hi]}}` searches the named parameters (at most two) over the given range for the lowest sum of squared residuals instead of returning the local minimum nearest the start; `iterations` is then the total over every solver run. The search samples each parameter on a grid: a parameter that scales the phase of a periodic function of a variable (`b` in `cos(b x + c)`) gets a point in every basin of the residual, about `π / (span of x)` apart; `{global: {b: [lo, hi, step]}}` sets the step of the grid instead (when the model is linear in the other parameters; otherwise the solver runs from each point of a coarse grid of 24 points, or 6 × 6). A step on the phase `c` of `a cos(b x + c)` keeps it on the grid; without a step the phase is solved by least squares. With more than 300 data rows the grid is scanned on a stratified sample of 300 rows, and the best grid points are then solved again and refined on every row. With a kernel pool on the engine (`ce.workers`), `evaluateAsync()` scans the grid on the workers and gives the record of `evaluate()`; the solver runs stay on the calling thread. The record of `evaluateAsync()` also has `route`: "pool" when the workers scanned the grid, or "calling-thread" with a `reason` ("no-pool", "pool-unusable", "no-global-search", "not-separable", "not-compilable", "pool-declined", "no-points-to-ship", "step-budget", "setup-timeout"). On the calling thread `evaluateAsync()` gives the event loop a turn about every 8 ms, and it keeps the limit of a `withTimeLimit` span that encloses the call.
 
 ```epsil
 findFit([(0, 1), (1, 3), (2, 5)], a * x + b, [a, b], [x])
-// ➔ {"parameters" -> {"a" -> 1.9999999983899441, "b" -> 1.0000000020700244}, "converged" -> true, "residualNorm" -> 2.4123168032968065e-9, "iterations" -> 3, "standardErrors" -> {"a" -> 1.7057655699814258e-9, "b" -> 2.202133881690689e-9}, "covariance" -> [[2.9096361797340587e-18,-2.9096361797340587e-18],[-2.9096361797340587e-18,4.849393632890102e-18]], "rSquared" -> 1}
+// ➔ {"parameters": {"a": 1.9999999983899441, "b": 1.0000000020700244}, "converged": true, "residualNorm": 2.4123168032968065e-9, "iterations": 3, "standardErrors": {"a": 1.7057655699814258e-9, "b": 2.202133881690689e-9}, "covariance": [[2.9096361797340587e-18,-2.9096361797340587e-18],[-2.9096361797340587e-18,4.849393632890102e-18]], "rSquared": 1}
 ```
 
 ```epsil
 findFit([1, 3, 5], a * x + b, [(a, 1), b], [x])
-// ➔ {"parameters" -> {"a" -> 1.9999999999572358, "b" -> -0.9999999999076185}, "converged" -> true, "residualNorm" -> 6.163184317732835e-11, "iterations" -> 4, "standardErrors" -> {"a" -> 4.358029424771468e-11, "b" -> 9.414419552658487e-11}, "covariance" -> [[1.8992420467173935e-21,-3.798484093434787e-21],[-3.798484093434787e-21,8.863129551347842e-21]], "rSquared" -> 1}
+// ➔ {"parameters": {"a": 1.9999999999572358, "b": -0.9999999999076185}, "converged": true, "residualNorm": 6.163184317732835e-11, "iterations": 4, "standardErrors": {"a": 4.358029424771468e-11, "b": 9.414419552658487e-11}, "covariance": [[1.8992420467173935e-21,-3.798484093434787e-21],[-3.798484093434787e-21,8.863129551347842e-21]], "rSquared": 1}
 ```
 
 The **nonlinear least-squares fit** of a model to data. The result is a
@@ -841,9 +841,12 @@ kurtosis([1, 2, 3, 10])
 
 ### linearRegression
 
-`(any+) -> tuple<number, number>`
+`((points: collection<collection<number> | tuple<number, number>>) -> tuple<number, number>) & ((xs: collection<number>, ys: collection<number>) -> tuple<number, number>) & ((points: collection<collection<number> | tuple<number, number>>, variable: number) -> number) & ((xs: collection<number>, ys: collection<number>, variable: number) -> number)`
 
-- arguments 1, … — The data, as two collections of x and y values or one collection of (x, y) pairs with at least two points, then optionally the variable of the fitted line. Sample: `[1, 2, 3]`.
+- `points` — At least two (x, y) pairs. Sample: `[(1, 2), (2, 4), (3, 7)]`.
+- `xs` — The x values of at least two points. Sample: `[1, 2, 3]`.
+- `ys` — One y value for each x. Sample: `[2, 4, 7]`.
+- `variable` — A symbol such as `x` for the variable of the fitted line. Omit it to get the coefficients.
 
 Least-squares linear fit b0 + b1·x. Returns Tuple(b0, b1), or the fitted expression if a trailing variable symbol is given. For the standard errors of the coefficients, fit the line with `FindFit(data, a x + b, [a, b], [x])`.
 
@@ -1099,9 +1102,13 @@ a mean rate `lambda > 0`.
 
 ### polynomialFit
 
-`(any+) -> list<number>`
+`((points: collection<collection<number> | tuple<number, number>>, degree: integer) -> list<number>) & ((xs: collection<number>, ys: collection<number>, degree: integer) -> list<number>) & ((points: collection<collection<number> | tuple<number, number>>, degree: integer, variable: number) -> number) & ((xs: collection<number>, ys: collection<number>, degree: integer, variable: number) -> number)`
 
-- arguments 1, … — The data, as two collections of x and y values or one collection of (x, y) pairs, then the degree, an integer from 0 to 12 and less than the number of points, then optionally the variable of the fitted polynomial. Sample: `[0, 1, 2, 3]`.
+- `points` — The (x, y) pairs to fit. Sample: `[(0, 1), (1, 2), (2, 5), (3, 10)]`.
+- `degree` — An integer from 0 to 12, less than the number of points. Sample: `2`.
+- `xs` — The x values of the points. Sample: `[0, 1, 2, 3]`.
+- `ys` — One y value for each x. Sample: `[1, 2, 5, 10]`.
+- `variable` — A symbol such as `x` for the variable of the fitted polynomial. Omit it to get the coefficients.
 
 Least-squares polynomial fit of the given degree. Returns the ascending coefficient List(c0, …, c_deg), or the fitted expression if a trailing variable symbol is given.
 
@@ -1127,7 +1134,7 @@ polynomialFit([(0, 1), (1, 2), (2, 5), (3, 10)], 2)
 polynomialFit([(0, 1), (1, 2), (2, 5), (3, 10)], 2, x)
 // ➔ x^2 + 1
 polynomialFit([(0, 1), (1, 2)], 2)
-// ➔ error: Runtime error: unexpected argument
+// ➔ error: Unexpected argument
 ```
 
 <MathJson name="PolynomialFit">
@@ -1210,12 +1217,12 @@ $\frac{1}{N} \sum_{i=1}^N (x_i - \mu)^2$.
 
 ### quantile
 
-`(collection<any> | distribution, real<0..1>) -> nan | real | signed_infinity`
+`(collection<number> | distribution, broadcastable<real<0..1>>) -> nan | real | signed_infinity`
 
 - argument 1 — The distribution, or a collection of numbers whose empirical quantile agrees with `Quartiles` at 1/4, 1/2 and 3/4. Sample: `normalDistribution(0, 1)`.
 - argument 2 — The probability p, from 0 to 1; 0 and 1 give the ends of the support, or the least and the greatest datum. Sample: `0.975`.
 
-Quantile (inverse CDF): the least x with CDF(x) ≥ p, for p in [0, 1]. The first argument may also be a data collection, in which case the empirical quantile is returned.
+Quantile (inverse CDF): the least x with CDF(x) ≥ p, for p in [0, 1]. The first argument may also be a data collection, in which case the empirical quantile is returned. A list of probabilities returns one quantile per probability for the same sample or distribution.
 
 ```epsil
 quantile(normalDistribution(0, 1), 0.975)
@@ -1225,6 +1232,11 @@ quantile(normalDistribution(0, 1), 0.975)
 ```epsil
 quantile([1, 2, 3, 4, 5], 1/4)
 // ➔ 3/2
+```
+
+```epsil
+quantile([1, 2, 3], [0, 1/2, 1])
+// ➔ [1,2,3]
 ```
 
 The **quantile** of a distribution, its inverse CDF: the smallest `x` such
@@ -1316,13 +1328,13 @@ Fisher–Yates shuffle of the indexes draws exactly `k` elements, so
 
 ```epsil
 randomSample([1, 2, 3], 4)
-// ➔ error: Runtime error: out of range: a count in 0..3, 4
+// ➔ error: Out of range: a count in 0..3, 4
 randomSample([1, 1, 2], 2) in [[1, 1], [1, 2], [2, 1]]
 // ➔ true
 withRandomSeed(42, randomSample(1..100, 3)) == withRandomSeed(42, randomSample(1..100, 3))
 // ➔ true
 randomSample(interval(0, 1), 2)
-// ➔ error: Type error: expected `indexed_collection`, got `set<real>` at `interval(0, 1)` in `randomSample(interval(0, 1), 2)`
+// ➔ error: Expected `indexed_collection`, got `set<real>`
 ```
 
 `Sample`, with a seed argument, was the previous name: wrap `randomSample` in
@@ -1421,7 +1433,7 @@ standardDeviation(normalDistribution(mu, sigma))
 // ➔ sigma
 ```
 
-<MathJson name="StandardDeviation">
+<MathJson name="StandardDeviation" latex={["stddev"]}>
 
 `["StandardDeviation", collection]`, `["StandardDeviation", distribution]`.
 

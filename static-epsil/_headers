@@ -8,6 +8,16 @@
   # this makes the site's own policy explicit for everything else.
   Strict-Transport-Security: max-age=31536000; includeSubDomains
 
+# Agent discovery (RFC 8288 Link headers) on the home page. The site has no
+# API, so there is no api-catalog or service-desc: /llms.txt is the Markdown
+# index of the documentation (also what `/` returns for
+# `Accept: text/markdown`, see functions/_middleware.js), and /for-agents/ is
+# the reference card written for coding agents.
+/
+  Link: </llms.txt>; rel="describedby"; type="text/markdown"
+  Link: </llms.txt>; rel="alternate"; type="text/markdown"
+  Link: </for-agents/>; rel="service-doc"; type="text/html"
+
 # Docusaurus fingerprints everything under /assets/, so it can be cached hard.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

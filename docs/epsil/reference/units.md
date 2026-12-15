@@ -18,22 +18,275 @@ gives the concepts you need before you read the entries.
 
 ## Writing a unit
 
+Separate a number from its unit with a space. The unit keeps its meaning
+even if a variable has the same name. With no space, `2m` multiplies by
+the variable `m`, as does `2 * m`.
+
+```epsil
+2 m + 30 cm
+// ➔ 2.3 m
+```
+
+Keep the factors of a compound unit together. In `3 kg*m/s^2` all three
+names are units. In `36 km / h` the divisor is a variable. Use one factor
+after the slash, with an integer power if needed. Write `9.81 m/s^2` or
+`9.81 m/s²` for acceleration. In `2 m^2` the power applies to the unit.
+To square the quantity, write `(2 m)^2`.
+
+```epsil
+unitConvert(36 km/h, "m/s")
+// ➔ 10 m/s
+```
+
+## Unit names and abbreviations
+
+Use `inch` or `inches` after a number. The word `in` in `2 in [1, 2]`
+still tests membership. You can also use an alias as a target unit.
+
+```epsil
+unitConvert(2 feet, inches)
+// ➔ 24 in
+```
+
+```epsil
+unitConvert(60 mph, "km/h")
+// ➔ 96.56064 km/h
+```
+
+```epsil
+unitConvert(1 rpm, "deg/s")
+// ➔ 6 deg/s
+```
+
+| Input spelling | Canonical unit |
+| --- | --- |
+| `inch` or `inches`, `foot` or `feet`, `yard`, `mile` | `in`, `ft`, `yd`, `mi` |
+| `meter`, `metre`, `centimeter`, `centimetre`, `kilometer`, `kilometre` | `m`, `cm`, `km` |
+| `liter`, `litre`, `l`, `ml` | `L` for litres and `mL` for millilitres |
+| `gallon`, `quart`, `pint`, `cups` | `gal`, `qt`, `pt`, `cup` (US volume) |
+| `ounce`, `pound`, `gram`, `kilogram` | `oz`, `lb`, `g`, `kg` |
+| `second`, `minute`, `hour`, `day`, `week` | `s`, `min`, `h`, `d`, `wk` |
+| `degree`, `dollar`, `cents` | `deg`, `USD`, `cent` |
+| `mph`, `rpm` | `mi/h`, `turn/min` |
+
+The English names accept singular and plural forms. Spellings are
+case-sensitive. Write `miles/hour` or `mph` for miles per hour. A power
+on `mph` or `rpm` applies to the entire rate. The formatter preserves
+your spelling and the result uses canonical symbols.
+
+## Temperature differences
+
+Use `degC`, `degF` or `K` for a temperature reading. Use `deltaK` or
+`deltaF` for a change in temperature. The spellings `deltaC`, `deltaT`,
+`Δ°C` and `ΔK` mean `deltaK`. The spelling `Δ°F` means `deltaF`.
+
+Subtracting two readings gives a difference on the first reading's
+scale. Adding or subtracting a difference keeps the reading's unit.
+Only the size of a degree matters for a difference.
+
+```epsil
+68 degF - 10 degC
+// ➔ 18 deltaF
+```
+
+```epsil
+20 degC + 5 deltaF
+// ➔ 205/9 degC
+```
+
+```epsil
+unitConvert(10 deltaC, deltaF)
+// ➔ 18 deltaF
+```
+
+Adding readings on offset scales still gives a sum in kelvin.
+For conversion, `K` can describe a reading or a difference. Use
+`deltaK` to keep a difference explicit. Converting it directly to
+`degC` or `degF` gives an error.
+
+## Information and data rates
+
+One byte (`B`) is eight bits (`bit`). You can also write `byte`,
+`bytes` and `bits`. Case matters. `Mb` means `Mbit`, while `MB`
+means a million bytes. Decimal multiples start at `k` (1000) and
+binary multiples start at `Ki` (1024). Use `MiB` for 1024² bytes.
+
+```epsil
+unitConvert(1 MiB, MB)
+// ➔ 1.048576 MB
+```
+
+```epsil
+unitConvert(100 Mbit/s, "MB/s")
+// ➔ 12.5 MB/s
+```
+
+```epsil
+1 GiB / (128 MiB/s)
+// ➔ 8 s
+```
+
+Information is the ninth exponent of every dimension vector, after
+currency. A data rate therefore has a different dimension from frequency.
+
+```epsil
+unitDimension("MiB/s")
+// ➔ [0,0,-1,0,0,0,0,0,1]
+```
+
+## Radians and daltons
+
+Radians (`rad`) and daltons (`Da`) accept SI prefixes. Case matters.
+For example, `mrad` means milliradians and `Mrad` means megaradians.
+
+```epsil
+unitConvert(1000 mrad, rad)
+// ➔ 1 rad
+```
+
+Trigonometric functions scale prefixed angles to radians. Here the angle
+is exactly π/2 radians.
+
+```epsil
+sin(quantity(500 * pi, mrad))
+// ➔ 1
+```
+
+Use `kDa` for kilodaltons, a unit of mass.
+
+```epsil
+unitConvert(1 kDa, Da)
+// ➔ 1000 Da
+```
+
+## US and imperial volume
+
+Use `flOzUS` for a US fluid ounce. The symbol `oz` measures mass.
+The names `gal` and `gallon` mean the US liquid gallon. Use `galImp`
+for the imperial gallon.
+
+```epsil
+unitConvert(128 flOzUS, gal)
+// ➔ 1 gal
+```
+
+```epsil
+unitConvert(1 galImp, L)
+// ➔ 4.54609 L
+```
+
+## Force and mass
+
+Use `lbf` (pound-force) and `kgf` (kilogram-force) for the weight of one
+pound or one kilogram under standard gravity. Use `lb` and `kg` for mass.
+
+```epsil
+unitConvert(1 lbf, N)
+// ➔ 4.4482216152605 N
+```
+
+```epsil
+unitConvert(1 kgf, N)
+// ➔ 9.80665 N
+```
+
+For pounds-force per square inch, use `inch` in a literal because `in`
+tests membership.
+
+```epsil
+unitConvert(1 lbf/inch^2, psi)
+// ➔ 1 psi
+```
+
+## Energy and electric charge
+
+A watt-hour (`Wh`) measures energy. An ampere-hour (`Ah`) measures electric
+charge. Both take SI prefixes, and case matters. A milliwatt-hour is
+`mWh`, while a megawatt-hour is `MWh`.
+
+```epsil
+unitConvert(1 MWh, "kWh")
+// ➔ 1000 kWh
+```
+
+```epsil
+unitConvert(2500 mAh, Ah)
+// ➔ 2.5 Ah
+```
+
+To compute energy from charge at a constant voltage, multiply by the
+voltage before converting to watt-hours.
+
+```epsil
+unitConvert(2500 mAh * 4 V, Wh)
+// ➔ 10 Wh
+```
+
+## Choosing a conversion target
+
+Omit the second argument of `unitConvert` to use the preferred metric
+unit. The source unit determines the target, so a distance in miles
+always converts to kilometres, even for a symbolic distance.
+
+```epsil
+unitConvert(5 mi)
+// ➔ 8.04672 km
+```
+
+```epsil
+unitConvert(60 mph)
+// ➔ 96.56064 km/h
+```
+
+Give a target to override the default.
+
+```epsil
+unitConvert(5 mi, m)
+// ➔ 8046.72 m
+```
+
+| Source unit | Default target |
+| --- | --- |
+| `in` (inch) | `cm` |
+| `ft`, `yd` | `m` |
+| `mi`, `nmi` | `km` |
+| `kn`, `mi/h` (mph) | `km/h` |
+| `acre` | `ha` |
+| `oz` | `g` |
+| `lb` | `kg` |
+| `gal`, `galImp`, `qt` | `L` |
+| `pt`, `cup`, `flOzUS`, `tbsp`, `tsp` | `mL` |
+| `lbf`, `kgf` | `N` |
+| `psi`, `atm`, `mmHg` | `kPa` |
+| `hp` | `kW` |
+| `cal`, `kcal` | `J`, `kJ` respectively |
+| `degF` | `degC` |
+| `deltaF` | `deltaK` |
+
+In a product, quotient or power, each factor keeps its exponent.
+For example, `ft/s` becomes `m/s` and `ft^2` becomes `m^2`.
+Other registered units keep their spelling, including `km` and `h`.
+Supply a target for currency, compound units containing `degF` or `kn`,
+and ratios whose target factors would cancel completely, such as `ft/yd`.
+An unknown unit has no default.
+
+## Unit arguments
+
+Use `quantity` for a computed magnitude. In a unit argument, a local
+binding takes precedence over an alias. A quoted unit such as `"inches"`
+or a literal such as `2 inches` works even with a variable named `inches`.
+
 A unit is a name such as `m`, `km` or `h`, or a product, quotient or power
 of names. Each unit operand of `quantity`, `unitConvert`, `isCompatibleUnit`
 and `unitDimension` also accepts a string, which is read as a unit:
 `"km/h"`, `"m/s^2"`, `"kg*m"`.
 
-```epsil
-unitConvert(quantity(36, "km/h"), "m/s")
-// ➔ 10 m/s
-```
-
-Write a unit as a string when its name is also the name of a function, such
-as `min` (minute) or `lb` (pound): a bare `min` is the function `min`, not
-the unit.
+In a unit operand, a name is the unit also when it is the name of a
+function, such as `min` (minute) or `lb` (pound). In another place, a bare
+`min` is the function `min`.
 
 ```epsil
-unitConvert(quantity(2, h), "min")
+unitConvert(quantity(2, h), min)
 // ➔ 120 min
 ```
 
@@ -45,21 +298,22 @@ In Epsil, write a unit as a name or as a string: `quantity(3, m)`,
 name is not a variable: it is not declared, and it does not need a value.
 
 The unit arguments of `unitConvert`, `isCompatibleUnit` and
-`unitDimension` are names or strings too. Four unit symbols cannot be
-written as a name: `in` is a reserved word, and `min`, `lb` and `arcsec` are
-the names of library functions. Write them as a string:
+`unitDimension` are names or strings too. In a unit argument, a name is the
+unit, also when it is the name of a library function, such as `min`, `lb` or
+`arcsec`. The unit `in` cannot be written as a name, because `in` is a
+reserved word. Write it as a string, `"in"`:
 
 ```epsil
-unitConvert(quantity(2, "h"), "min")
+unitConvert(quantity(2, h), min)
 // ➔ 120 min
-[isCompatibleUnit("min", s), unitConvert(quantity(1, "lb"), oz)]
+[isCompatibleUnit(min, s), unitConvert(quantity(1, lb), oz)]
 // ➔ [true,16 oz]
 quantity(1, lb)
-// ➔ 1 Lb
+// ➔ 1 lb
 ```
 
-The vector of `unitDimension` has eight exponents: the seven SI base
-dimensions, in the order of the table below, and a currency dimension.
+Every `unitDimension` vector has nine exponents. The first seven follow
+the SI base units below. Currency comes eighth and information ninth.
 
 ### SI base units
 
@@ -190,8 +444,12 @@ isError(unitConvert(quantity(2, ug), g))
 | `bar`     | Pressure    | 10^5 Pa              |
 | `cal`     | Energy      | 4.184 J              |
 | `kWh`     | Energy      | 3.6e6 J              |
-| `degC`    | Temperature | K - 273.15           |
-| `degF`    | Temperature | (K - 459.67) x 5/9   |
+| `degC`    | Temperature | (x + 273.15) K       |
+| `degF`    | Temperature | (x + 459.67) × 5/9 K |
+| `deltaK`  | Temperature difference | 1 K |
+| `deltaF`  | Temperature difference | 5/9 K |
+| `bit`     | Information | Base unit of information |
+| `B`       | Information | 8 bit |
 | `USD`     | Currency    | (currency dimension) |
 | `cent`    | Currency    | 0.01 USD             |
 
@@ -200,12 +458,32 @@ isError(unitConvert(quantity(2, ug), g))
 `gal`, `qt`, `pt` and `cup` are the US liquid measures. `USD` and `cent` are
 the only units of the currency dimension.
 
-`degC` and `degF` convert with an offset and a scale, not with a scale
-alone. `unitConvert` applies both:
+In the temperature formulas, *x* is the reading in `degC` or `degF`.
+Converting a reading to kelvin accounts for the zero of its scale.
 
 ```epsil
 [unitConvert(quantity(100, degC), K), unitConvert(quantity(212, degF), degC)]
 // ➔ [373.15 K,100 degC]
+```
+
+A difference uses only the size of a degree. The aliases `deltaC`,
+`deltaT`, `Δ°C` and `ΔK` all resolve to `deltaK`. Use `deltaF` or `Δ°F`
+for a difference in Fahrenheit degrees.
+
+### Bits, bytes and transfer rates
+
+Write `bit` or `bits` for bits and `B`, `byte` or `bytes` for bytes.
+Case matters. `Mb` is short for `Mbit` (megabit), while `MB` means
+megabyte. Decimal multiples start at `k` and increase by factors of
+1000. Binary multiples start at `Ki` and increase by factors of 1024.
+
+```epsil
+[unitConvert(1 MB, B), unitConvert(1 MiB, B)]
+// ➔ [1000000 B,1048576 B]
+unitConvert(100 Mbit/s, "MB/s")
+// ➔ 12.5 MB/s
+1 GiB / (128 MiB/s)
+// ➔ 8 s
 ```
 
 ### Angular units
@@ -257,7 +535,7 @@ such as `percent`:
 [unitConvert(quantity(10, dB), Np), unitConvert(quantity(20, dB), Np)]
 // ➔ [1.151292546497023 Np,2.302585092994046 Np]
 unitConvert(quantity(10, dB), percent)
-// ➔ error: Runtime error: expected `percent`, got `dB`
+// ➔ error: Expected `percent`, got `dB`
 ```
 
 ## Physics constants
@@ -379,15 +657,24 @@ isCompatibleUnit("km", "s")
 // ➔ false
 ```
 
-Two units are compatible when they have the same dimension vector (see
-[`unitDimension`](#unitdimension)). The units are unit symbols or compound
-units, written as names or as strings.
+Two units are compatible if they can be converted to one another.
+They must have the same [dimension vector](#unitdimension). A data rate
+and a frequency differ in the information exponent. Even with equal
+dimensions, a temperature difference cannot convert directly to a
+Celsius or Fahrenheit reading, and a logarithmic level cannot convert
+to a percentage.
 
 ```epsil
 [isCompatibleUnit(m, km), isCompatibleUnit(m, s), isCompatibleUnit(J, eV)]
 // ➔ [true,false,true]
 isCompatibleUnit(m/s, km/h)
 // ➔ true
+isCompatibleUnit("Mbit/s", Hz)
+// ➔ false
+[isCompatibleUnit(deltaK, deltaF), isCompatibleUnit(deltaK, degF)]
+// ➔ [true,false]
+[isCompatibleUnit(K, degC), isCompatibleUnit(K, deltaK)]
+// ➔ [true,true]
 ```
 
 <MathJson name="IsCompatibleUnit">
@@ -433,8 +720,8 @@ quantity(1, "kg/(m*s^2)")
 
 #### Arithmetic on quantities
 
-A sum or a difference of quantities of the same dimension is expressed in
-the unit with the largest scale factor. A sum or a difference of quantities
+Except for temperature readings, a sum or difference uses the unit with
+the largest scale factor. A sum or a difference of quantities
 of different dimensions is an `incompatible-type` error.
 
 ```epsil
@@ -443,7 +730,21 @@ quantity(12, cm) + quantity(1, m)
 quantity(1, km) - quantity(1, m)
 // ➔ 0.999 km
 quantity(5, m) + quantity(3, s)
-// ➔ error: Runtime error: expected `m`, got `s`
+// ➔ error: Expected `m`, got `s`
+```
+
+Subtracting two temperature readings gives `deltaF` when the first
+reading is in `degF` and `deltaK` for Celsius or kelvin. Adding or
+subtracting a difference keeps the reading's scale. Adding two readings
+involving `degC` or `degF` gives their sum in kelvin.
+
+```epsil
+30 degC - 20 degC
+// ➔ 10 deltaK
+68 degF - 10 degC
+// ➔ 18 deltaF
+20 degC + 5 deltaF
+// ➔ 205/9 degC
 ```
 
 A product or a quotient combines the units. A unit symbol that appears in
@@ -467,7 +768,7 @@ magnitude:
 // ➔ [9 m^2,6 m,3 m]
 ```
 
-Quantities of the same dimension compare by their values in a common unit:
+Quantities with compatible units compare by their values in a common unit.
 
 ```epsil
 [quantity(100, cm) == quantity(1, m), quantity(10, m) > quantity(5, ft)]
@@ -581,12 +882,17 @@ quantityUnit(quantity(9.8, m/s^2))
 
 ### unitConvert
 
-`(quantity: value, unit: value) -> value`
+`(quantity: value, unit: value?) -> value`
 
 - `quantity` — The quantity to convert. Sample: `quantity(5, km)`.
-- `unit` — The target unit, a unit name or a string such as `"km/h"`; a unit of another dimension is an error. Sample: `"m"`.
+- `unit` — A compatible target unit such as `m` or `"km/h"`. Omit it to use the preferred metric unit for the source, for example `km` for `mi`. Sample: `"m"`.
 
-Convert a quantity to a different compatible unit
+Convert a quantity to a specified unit or its preferred metric unit
+
+```epsil
+unitConvert(quantity(5, mi))
+// ➔ 8.04672 km
+```
 
 ```epsil
 unitConvert(quantity(5, km), m)
@@ -598,10 +904,24 @@ unitConvert(quantity(1, h), "min")
 // ➔ 60 min
 ```
 
-The target unit is a unit symbol or a compound unit, written as a name or
+Omit the target to use the [preferred metric unit](#choosing-a-conversion-target).
+The source unit determines the result unit, even when the magnitude is
+symbolic. In a compound unit, each factor converts separately.
+
+```epsil
+unitConvert(quantity(x, mi))
+// ➔ 1.609344 * x km
+unitConvert(60 mph)
+// ➔ 96.56064 km/h
+```
+
+An explicit target is a unit symbol or a compound unit, written as a name or
 as a string (see [Supported units](#supported-units)). A conversion to a unit of
-another dimension is an `incompatible-type` error. The temperature units
-`degC`, `degF` and `K` convert with an offset.
+another dimension is an `incompatible-type` error. A conversion between a temperature
+difference and a reading in `degC` or `degF` also gives this error.
+Kelvin (`K`) can represent either a reading or a difference. Use
+`deltaK` to keep a difference explicit. It is the default target for
+`deltaF`.
 
 ```epsil
 unitConvert(quantity(1500, m), km)
@@ -610,12 +930,17 @@ unitConvert(quantity(36, km/h), m/s)
 // ➔ 10 m/s
 unitConvert(quantity(100, degC), degF)
 // ➔ 212 degF
+unitConvert(18 deltaF)
+// ➔ 10 deltaK
+unitConvert(1 deltaF, deltaK)
+// ➔ 5/9 deltaK
 isError(unitConvert(quantity(5, m), s))
 // ➔ true
 ```
 
 An exact magnitude stays exact when the conversion multiplies it by an
-integer. Otherwise the magnitude of the result is a float. A unit with an
+integer. Temperature differences also preserve exact fractional scale
+factors. Other conversions give a floating-point magnitude. A unit with an
 exact scale converts by its exact factor, so 12 in is exactly 1 ft. A
 complex magnitude keeps its imaginary part:
 
@@ -630,15 +955,19 @@ unitConvert(quantity(180, deg), rad)
 
 <MathJson name="UnitConvert">
 
-`["UnitConvert", quantity, unit]`. The target unit is not evaluated.
+Use `["UnitConvert", quantity]` for the preferred metric unit or
+`["UnitConvert", quantity, unit]` to specify a target. Only the quantity
+is evaluated.
 
 ```json example
+["UnitConvert", ["Quantity", 5, "mi"]]
+// ➔ ["Quantity", 8.04672, "km"]
 ["UnitConvert", ["Quantity", 1500, "m"], "km"]
 // ➔ ["Quantity", 1.5, "km"]
 ["UnitConvert", ["Quantity", 36, ["Divide", "km", "h"]], ["Divide", "m", "s"]]
-// ➔ ["Quantity", 10, ["Divide", "m", "s"]]
+// ➔ ["Quantity", {"num": "10.0"}, ["Divide", "m", "s"]]
 ["UnitConvert", ["Quantity", 5, "m"], "s"]
-// ➔ ["Error", "'incompatible-type'"]
+// ➔ ["Error", ["ErrorCode", "'incompatible-type'", "'s'", "'m'"]]
 ```
 
 </MathJson>
@@ -647,30 +976,34 @@ unitConvert(quantity(180, deg), rad)
 
 `(value) -> value`
 
-- argument 1 — The unit, a unit name or a string such as `"km/h"`; the result lists its exponents of length, mass, time, current, temperature, amount, luminous intensity and currency. Sample: `"N"`.
+- argument 1 — The unit, a unit name or a string such as `"km/h"`; the result lists its exponents of length, mass, time, current, temperature, amount, luminous intensity, currency and information. Sample: `"N"`.
 
 Return the dimension vector of a unit
 
 ```epsil
 unitDimension(N)
-// ➔ [1,1,-2,0,0,0,0,0]
+// ➔ [1,1,-2,0,0,0,0,0,0]
 ```
 
 ```epsil
 unitDimension("km/h")
-// ➔ [1,0,-1,0,0,0,0,0]
+// ➔ [1,0,-1,0,0,0,0,0,0]
 ```
 
-The dimension vector has eight exponents:
-`[length, mass, time, current, temperature, amount, luminosity, currency]`.
+The nine exponents always appear in this order.
+
+`[length, mass, time, current, temperature, amount, luminosity, currency, information]`
+
 The first seven are the SI base dimensions. The unit is a unit symbol or a
 compound unit, written as a name or as a string.
 
 ```epsil
 [unitDimension(m), unitDimension(N), unitDimension(V)]
-// ➔ [[1,0,0,0,0,0,0,0],[1,1,-2,0,0,0,0,0],[2,1,-3,-1,0,0,0,0]]
+// ➔ [[1,0,0,0,0,0,0,0,0],[1,1,-2,0,0,0,0,0,0],[2,1,-3,-1,0,0,0,0,0]]
 [unitDimension(m/s^2), unitDimension(rad), unitDimension(USD)]
-// ➔ [[1,0,-2,0,0,0,0,0],[0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,1]]
+// ➔ [[1,0,-2,0,0,0,0,0,0],[0,0,0,0,0,0,0,0,0],[0,0,0,0,0,0,0,1,0]]
+unitDimension("MiB/s")
+// ➔ [0,0,-1,0,0,0,0,0,1]
 ```
 
 <MathJson name="UnitDimension">
@@ -679,7 +1012,7 @@ compound unit, written as a name or as a string.
 
 ```json example
 ["UnitDimension", "V"]
-// ➔ ["List", 2, 1, -3, -1, 0, 0, 0, 0]
+// ➔ ["List", 2, 1, -3, -1, 0, 0, 0, 0, 0]
 ```
 
 </MathJson>

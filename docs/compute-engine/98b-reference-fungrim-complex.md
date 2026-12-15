@@ -8,7 +8,7 @@ slug: /compute-engine/reference/fungrim-complex/
 Part of the [Fungrim Identities](/compute-engine/reference/fungrim/) reference — **36 identities** for complex numbers.
 
 :::info[Generated reference]
-This page is generated from the compiled Fungrim artifact by `scripts/fungrim/gen-reference-doc.ts` (upstream snapshot `9ac399f742e3`, translator `grim2mathjson 0.1.0`). Do not edit it by hand. The corpus is MIT-licensed; see `data/fungrim/LICENSE`.
+This page is generated from the compiled Fungrim artifact by `scripts/fungrim/gen-reference-doc.ts` (upstream snapshot `6d46503fddb5`, translator `grim2mathjson 0.1.0`). Do not edit it by hand. The corpus is MIT-licensed; see `data/fungrim/LICENSE`.
 :::
 
 ## Contents
@@ -19,24 +19,24 @@ This page is generated from the compiled Fungrim artifact by `scripts/fungrim/ge
 
 ## Complex parts
 
-$$\arg(-\imaginaryI)=-(\frac{\pi}{2})$$
+$$\arg(-\imaginaryI)=-\frac{\pi}{2}$$
 
 Used by the Compute Engine for simplification.
 [`089f85` · Fungrim entry ↗](https://fungrim.org/entry/089f85)
 
 ---
 
-$$\mathrm{sgn}(x)=\begin{cases}1&x\gt0\\-1&x\lt0\\0&x=0\end{cases}$$
+$$\operatorname{sgn}(x)=\begin{cases}1&x\gt0\\-1&x\lt0\\0&x=0\end{cases}$$
 
-**Holds when** $x\in\R$.
+**Holds when** $x\in\mathbb{R}$.
 Used by the Compute Engine for simplification.
 [`18d335` · Fungrim entry ↗](https://fungrim.org/entry/18d335)
 
 ---
 
-$$\mathrm{sgn}(z)=\frac{z}{\vert z\vert}$$
+$$\operatorname{sgn}(z)=\frac{z}{\left|z\right|}$$
 
-**Holds when** $z\in\C\setminus\lbrace0\rbrace$.
+**Holds when** $z\in\mathbb{C}\setminus\lbrace0\rbrace$.
 Used by the Compute Engine for simplification.
 [`26565c` · Fungrim entry ↗](https://fungrim.org/entry/26565c)
 
@@ -44,48 +44,48 @@ Used by the Compute Engine for simplification.
 
 $$\Re(z)=\frac{z+\overline{z}}{2}$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`3866dc` · Fungrim entry ↗](https://fungrim.org/entry/3866dc)
 
 ---
 
-$$\vert x+y\imaginaryI\vert=\sqrt{x^2+y^2}$$
+$$\left|x+y\imaginaryI\right|=\sqrt{x^2+y^2}$$
 
-**Holds when** $x\in\R\land y\in\R$.
+**Holds when** $x\in\mathbb{R}\land y\in\mathbb{R}$.
 Used by the Compute Engine for simplification.
 [`4f0049` · Fungrim entry ↗](https://fungrim.org/entry/4f0049)
 
 ---
 
-$$\mathrm{sgn}(z)=\exp(\imaginaryI\arg(z))$$
+$$\operatorname{sgn}(z)=\exponentialE^{\imaginaryI\arg(z)}$$
 
-**Holds when** $z\in\C\setminus\lbrace0\rbrace$.
+**Holds when** $z\in\mathbb{C}\setminus\lbrace0\rbrace$.
 Used by the Compute Engine for simplification.
 [`54340e` · Fungrim entry ↗](https://fungrim.org/entry/54340e)
 
 ---
 
-$$\mathrm{Csgn}(z)=\begin{cases}\mathrm{sgn}(\Im(z))&\Re(z)=0\\\mathrm{sgn}(\Re(z))&\top\end{cases}$$
+$$\operatorname{Csgn}(z)=\begin{cases}\operatorname{sgn}(\Im(z))&\Re(z)=0\\\operatorname{sgn}(\Re(z))&\top\end{cases}$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 **Symbols:** **Csgn** — Real-valued sign function for complex numbers.
 Used by the Compute Engine for simplification.
 [`59a5d6` · Fungrim entry ↗](https://fungrim.org/entry/59a5d6)
 
 ---
 
-$$\arg(z)=-(\imaginaryI\ln(\mathrm{sgn}(z)))$$
+$$\arg(z)=-(\imaginaryI\ln(\operatorname{sgn}(z)))$$
 
-**Holds when** $z\in\C\setminus\lbrace0\rbrace$.
+**Holds when** $z\in\mathbb{C}\setminus\lbrace0\rbrace$.
 Used by the Compute Engine for simplification.
 [`60772e` · Fungrim entry ↗](https://fungrim.org/entry/60772e)
 
 ---
 
-$$\vert\overline{z}\vert=\vert z\vert$$
+$$\left|\overline{z}\right|=\left|z\right|$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`6a894d` · Fungrim entry ↗](https://fungrim.org/entry/6a894d)
 
@@ -100,7 +100,7 @@ Used by the Compute Engine for simplification.
 
 $$\arg(cz)=\arg(z)$$
 
-**Holds when** $z\in\C\setminus\lbrace0\rbrace\land c\in\lparen0, \infty\rparen$.
+**Holds when** $z\in\mathbb{C}\setminus\lbrace0\rbrace\land c\in\lparen0, \infty\rparen$.
 Used by the Compute Engine for simplification.
 [`8cac46` · Fungrim entry ↗](https://fungrim.org/entry/8cac46)
 
@@ -108,15 +108,15 @@ Used by the Compute Engine for simplification.
 
 $$\Re(x+y\imaginaryI)=x$$
 
-**Holds when** $x\in\R\land y\in\R$.
+**Holds when** $x\in\mathbb{R}\land y\in\mathbb{R}$.
 Used by the Compute Engine for simplification.
 [`8e6867` · Fungrim entry ↗](https://fungrim.org/entry/8e6867)
 
 ---
 
-$$\vert ab\vert=\vert a\vert\vert b\vert$$
+$$\left|ab\right|=\left|a\right|\left|b\right|$$
 
-**Holds when** $a\in\C\land b\in\C$.
+**Holds when** $a\in\mathbb{C}\land b\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`98efc1` · Fungrim entry ↗](https://fungrim.org/entry/98efc1)
 
@@ -131,7 +131,7 @@ Used by the Compute Engine for simplification.
 
 $$\overline{x+y\imaginaryI}=x-y\imaginaryI$$
 
-**Holds when** $x\in\R\land y\in\R$.
+**Holds when** $x\in\mathbb{R}\land y\in\mathbb{R}$.
 Used by the Compute Engine for simplification.
 [`acda23` · Fungrim entry ↗](https://fungrim.org/entry/acda23)
 
@@ -139,7 +139,7 @@ Used by the Compute Engine for simplification.
 
 $$\arg(x+y\imaginaryI)=\arctan(y, x)$$
 
-**Holds when** $x\in\R\land y\in\R$.
+**Holds when** $x\in\mathbb{R}\land y\in\mathbb{R}$.
 Used by the Compute Engine for simplification.
 [`b2a880` · Fungrim entry ↗](https://fungrim.org/entry/b2a880)
 
@@ -147,15 +147,15 @@ Used by the Compute Engine for simplification.
 
 $$\Im(x+y\imaginaryI)=y$$
 
-**Holds when** $x\in\R\land y\in\R$.
+**Holds when** $x\in\mathbb{R}\land y\in\mathbb{R}$.
 Used by the Compute Engine for simplification.
 [`ba6d81` · Fungrim entry ↗](https://fungrim.org/entry/ba6d81)
 
 ---
 
-$$z\overline{z}=\vert z\vert^2$$
+$$z\overline{z}=\left|z\right|^2$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`bcd22f` · Fungrim entry ↗](https://fungrim.org/entry/bcd22f)
 
@@ -168,9 +168,9 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\mathrm{Csgn}(z)=\frac{\sqrt{z^2}}{z}$$
+$$\operatorname{Csgn}(z)=\frac{\sqrt{z^2}}{z}$$
 
-**Holds when** $z\in\C\setminus\lbrace0\rbrace$.
+**Holds when** $z\in\mathbb{C}\setminus\lbrace0\rbrace$.
 **Symbols:** **Csgn** — Real-valued sign function for complex numbers.
 Used by the Compute Engine for simplification.
 [`e9465d` · Fungrim entry ↗](https://fungrim.org/entry/e9465d)
@@ -179,7 +179,7 @@ Used by the Compute Engine for simplification.
 
 $$\Im(z)=\frac{z-\overline{z}}{2\imaginaryI}$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`f1a29b` · Fungrim entry ↗](https://fungrim.org/entry/f1a29b)
 
@@ -187,25 +187,25 @@ Used by the Compute Engine for simplification.
 
 ## Complex plane
 
-$$\mathrm{BernsteinEllipse}(\rho)=\mathrm{Map}(\theta\mapsto\frac{1}{2}(\rho\exp(\imaginaryI\theta)+\exp(-(\imaginaryI\theta))/\rho), \lbrack0, 2\pi\rparen)$$
+$$\operatorname{BernsteinEllipse}(\rho)=\operatorname{Map}(\theta\mapsto\frac{1}{2}(\rho\exponentialE^{\imaginaryI\theta}+\exponentialE^{-(\imaginaryI\theta)}/\rho), \lbrack0, 2\pi\rparen)$$
 
-**Holds when** $\rho\in\R\land\rho\gt1$.
+**Holds when** $\rho\in\mathbb{R}\land\rho\gt1$.
 Used by the Compute Engine for simplification.
 [`40baa9` · Fungrim entry ↗](https://fungrim.org/entry/40baa9)
 
 ---
 
-$$\mathrm{OpenDisk}(z, r)=\mathrm{Filter}(\C, t\mapsto\vert z-t\vert\lt r)$$
+$$\operatorname{OpenDisk}(z, r)=\operatorname{Filter}(\mathbb{C}, t\mapsto\left|z-t\right|\lt r)$$
 
-**Holds when** $z\in\C\land r\in\R\land r\gt0$.
+**Holds when** $z\in\mathbb{C}\land r\in\mathbb{R}\land r\gt0$.
 Used by the Compute Engine for simplification.
 [`c98bad` · Fungrim entry ↗](https://fungrim.org/entry/c98bad)
 
 ---
 
-$$\mathrm{ClosedDisk}(z, r)=\mathrm{Filter}(\C, t\mapsto\vert z-t\vert\le r)$$
+$$\operatorname{ClosedDisk}(z, r)=\operatorname{Filter}(\mathbb{C}, t\mapsto\left|z-t\right|\le r)$$
 
-**Holds when** $z\in\C\land r\in\R\land r\ge0$.
+**Holds when** $z\in\mathbb{C}\land r\in\mathbb{R}\land r\ge0$.
 Used by the Compute Engine for simplification.
 [`d1cf0c` · Fungrim entry ↗](https://fungrim.org/entry/d1cf0c)
 
@@ -213,16 +213,16 @@ Used by the Compute Engine for simplification.
 
 ## Imaginary unit
 
-$$\mathrm{sgn}(\imaginaryI)=\imaginaryI$$
+$$\operatorname{sgn}(\imaginaryI)=\imaginaryI$$
 
 Used by the Compute Engine for simplification.
 [`09c107` · Fungrim entry ↗](https://fungrim.org/entry/09c107)
 
 ---
 
-$$\imaginaryI^{z}=\cos(\frac{\pi z}{2})+\sin(\frac{\pi z}{2})\imaginaryI$$
+$$\imaginaryI^{z}=\cos(\frac{\pi}{2}z)+\sin(\frac{\pi}{2}z)\imaginaryI$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`15f92d` · Fungrim entry ↗](https://fungrim.org/entry/15f92d)
 
@@ -242,7 +242,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\Im(\mathrm{Digamma}(\imaginaryI))=\frac{1}{2}(\pi\coth(\pi)+1)$$
+$$\Im(\operatorname{Digamma}(\imaginaryI))=\frac{1}{2}(\pi\coth(\pi)+1)$$
 
 Used by the Compute Engine for simplification.
 [`3ac0ce` · Fungrim entry ↗](https://fungrim.org/entry/3ac0ce)
@@ -263,38 +263,38 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\vert\imaginaryI\vert=1$$
+$$\left|\imaginaryI\right|=1$$
 
 Used by the Compute Engine for simplification.
 [`65bbd6` · Fungrim entry ↗](https://fungrim.org/entry/65bbd6)
 
 ---
 
-$$\vert\Gamma(\imaginaryI)\vert=\sqrt{\frac{\pi}{\sinh(\pi)}}$$
+$$\left|\Gamma(\imaginaryI)\right|=\sqrt{\frac{\pi}{\sinh(\pi)}}$$
 
 Used by the Compute Engine for simplification.
 [`9c93bb` · Fungrim entry ↗](https://fungrim.org/entry/9c93bb)
 
 ---
 
-$$\imaginaryI^{\imaginaryI}=\exp(-(\frac{\pi}{2}))$$
+$$\imaginaryI^{\imaginaryI}=\exponentialE^{-\frac{\pi}{2}}$$
 
 Used by the Compute Engine for simplification.
 [`a39534` · Fungrim entry ↗](https://fungrim.org/entry/a39534)
 
 ---
 
-$$\imaginaryI^{n}=\begin{cases}1&\mathrm{CongruentMod}(n, 0, 4)\\\imaginaryI&\mathrm{CongruentMod}(n, 1, 4)\\-1&\mathrm{CongruentMod}(n, 2, 4)\\-\imaginaryI&\mathrm{CongruentMod}(n, 3, 4)\end{cases}$$
+$$\imaginaryI^{n}=\begin{cases}1&\operatorname{CongruentMod}(n, 0, 4)\\\imaginaryI&\operatorname{CongruentMod}(n, 1, 4)\\-1&\operatorname{CongruentMod}(n, 2, 4)\\-\imaginaryI&\operatorname{CongruentMod}(n, 3, 4)\end{cases}$$
 
-**Holds when** $n\in\Z$.
+**Holds when** $n\in\mathbb{Z}$.
 Used by the Compute Engine for simplification.
 [`c12a41` · Fungrim entry ↗](https://fungrim.org/entry/c12a41)
 
 ---
 
-$$\imaginaryI^{z}=\exp(\frac{\pi\imaginaryI z}{2})$$
+$$\imaginaryI^{z}=\exponentialE^{\frac{\pi\imaginaryI z}{2}}$$
 
-**Holds when** $z\in\C$.
+**Holds when** $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`f8a56f` · Fungrim entry ↗](https://fungrim.org/entry/f8a56f)
 

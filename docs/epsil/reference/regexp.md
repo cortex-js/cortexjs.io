@@ -130,7 +130,7 @@ pattern, and `"a.c"` would stop meaning `a.c`.
 type(regExp(#"[0-9]+"#))
 // ➔ TypeFrom("regexp")
 isMatch("abc", "b")
-// ➔ error: Type error: expected `regexp`, got `string` at `b` in `isMatch("abc", "b")`
+// ➔ error: Expected `regexp`, got `string`
 ```
 
 A pattern that is not valid is an error where it is written, not at the
@@ -138,7 +138,7 @@ first match.
 
 ```epsil
 regExp(#"[0-9"#)
-// ➔ error: Runtime error: invalid value: not a valid regular expression at `"[0-9"`
+// ➔ error: Invalid value: not a valid regular expression at `"[0-9"`
 ```
 
 #### Flags
@@ -156,7 +156,7 @@ isMatch("ABC", regExp("b", "i"))
 isMatch("a\nb", regExp("a.b", "s"))
 // ➔ true
 regExp("a", "g")
-// ➔ error: Runtime error: invalid value: the 'g' flag carries mutable match state and is not allowed on a value; use StringMatchAll at `"g"`
+// ➔ error: Invalid value: the `g` flag carries mutable match state and is not allowed on a value; use `StringMatchAll` at `"g"`
 ```
 
 Two patterns are the same value when their pattern text and their flags are
@@ -232,7 +232,7 @@ The record holds `match`, `range`, `groups` and `names`; the result is `nothing`
 
 ```epsil
 stringMatch("abc123def", regExp("[0-9]+"))
-// ➔ {"match" -> "123", "range" -> Range(4, 6), "groups" -> [], "names" -> {->}}
+// ➔ {"match": "123", "range": Range(4, 6), "groups": [], "names": {}}
 ```
 
 | Field | Value |
@@ -301,7 +301,7 @@ Each record has the same shape as `stringMatch`.
 
 ```epsil
 stringMatchAll("a1b22c333", regExp("[0-9]+"))
-// ➔ [{"match" -> "1", "range" -> Range(2, 2), "groups" -> [], "names" -> {->}},{"match" -> "22", "range" -> Range(4, 5), "groups" -> [], "names" -> {->}},{"match" -> "333", "range" -> Range(7, 9), "groups" -> [], "names" -> {->}}]
+// ➔ [{"match": "1", "range": Range(2, 2), "groups": [], "names": {}},{"match": "22", "range": Range(4, 5), "groups": [], "names": {}},{"match": "333", "range": Range(7, 9), "groups": [], "names": {}}]
 ```
 
 ```epsil

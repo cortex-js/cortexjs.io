@@ -38,11 +38,23 @@ value the call dispatches on. Writing the first parameter without a type
 means the same thing (`function compare(self, other: Self)`); explicitly
 typing it as anything else is the `protocol-self-required` error.
 
-Protocols are engine-global, like [named types](/types/): a protocol
-declared anywhere is visible everywhere after, and declaring one inside a
-local scope is `protocol-scope-invalid`. Re-executing a `protocol`
-statement — the notebook pattern — replaces the previous declaration and
-revalidates every implementation against the new requirements.
+A protocol belongs to the scope its program runs in, like a
+[named type](/types/): it is visible in the whole program and in the
+later programs of that scope and of the scopes nested in it, and declaring
+one inside a block or a function body is `protocol-scope-invalid`. A name is
+declared once per scope: a second `protocol` statement for the name in the
+same scope, in the same program or in a later one, is
+`protocol-redefinition`. A program that runs in a nested scope may declare
+the name again; that protocol is a new one, which shadows the outer one in
+that scope, and a protocol that extends the outer one keeps it.
+
+A [module](/modules/) exports a protocol with
+`export protocol Shape {…}`, and its functions one by one
+(`export Shape, area`). A program that
+imports `Shape` conforms its own types to it, and the conformances that the
+module declares come with their types. A program cannot conform an imported
+type to an imported protocol (`protocol-conformance-not-owned`): only the
+module that declares one of them can.
 
 A protocol may also be empty. Such a **marker protocol** documents a
 semantic promise rather than an operation set, and a bare conformance
@@ -144,11 +156,26 @@ area(Circle(1)) == pi
 ```
 
 Conformance may also be declared **ahead of** its implementation — declare
-in one statement (or one notebook cell), implement in a later one. Until
+in one statement, implement in a later one (in a later program only when the
+type or the protocol is declared at the root: a program declares a
+conformance only for a type or a protocol that it declares, or that is
+declared at the root, and otherwise the conformance is
+`protocol-conformance-not-owned`). Until
 the implementation arrives the conformance is *pending*: each program run
 that leaves it pending ends with a `protocol-implementation-pending`
 warning, and dispatching through it produces the ordinary
 `protocol-implementation-missing` error value.
+
+A program in a nested scope can give a type and a protocol declared at the
+root an implementation of its own, through a protocol that it declares and
+that extends the root protocol: with `protocol Size` and
+`type integer is Size { function size(self) -> integer { 1 } }` at the root,
+a program in a scope pushed by the host that runs
+`protocol BigSize extends Size {}` and
+`type integer is BigSize { function size(self) -> integer { 5 } }` makes
+`size(3)` give `5` in that scope and the scopes nested in it. The
+implementation belongs to `BigSize`: the root's conformance is unchanged,
+and `size(3)` is `1` again after the host pops the scope.
 
 An implementation block is checked as it lands: a member the protocol does
 not declare is `protocol-member-unknown` (with a "did you mean"), a missing
@@ -157,7 +184,8 @@ match the requirement — after substituting the conforming type for `Self` —
 is `protocol-signature-mismatch`. Parameter types may be *wider* than the
 requirement and the result *narrower*; parameter names are not significant
 for matching. Implementing the same protocol twice for one type in a single
-program is `protocol-implementation-duplicate`; a later run replaces.
+program is `protocol-implementation-duplicate`; a later program that may
+declare the conformance replaces the implementation.
 
 ### Conforming a sum type {#conforming-a-sum-type}
 
@@ -195,9 +223,9 @@ Three rules follow from that:
   block is a second implementation of that variant:
   `protocol-implementation-duplicate`, naming the variant. Nothing is
   registered — the sum spelling is all or nothing.
-- A variant the sum gains **later** — a second `type shape = … | triangle`
-  statement in a later program or notebook cell — is given the same
-  implementation as it is declared.
+- A sum declared again in a nested scope (`type shape = … | triangle`) is a
+  new type with new variants, and the conformance of the outer `shape` does
+  not apply to them: declare the conformance for the new sum.
 - A generic sum (`type tree<T> = leaf | node(value: T, kids: list<tree<T>>)`)
   cannot be written this way: each variant is declared with only the type
   parameters its own payload uses, so there is no one spelling that fits
@@ -236,7 +264,8 @@ The rules:
 
 - **Parents first.** A parent must be declared before the protocol that
   extends it; an unknown parent is `protocol-unknown`, and a protocol cannot
-  extend itself through its parents (`protocol-extends-cycle`). A parent
+  extend itself (`protocol-unknown`, or `protocol-extends-cycle` in a nested
+  scope where the name is an outer protocol). A parent
   may be listed even when another parent already extends it (a diamond is
   allowed).
 - **One block for the hierarchy.** The block of `type T is FloorOrder { … }`
@@ -255,19 +284,14 @@ The rules:
   reach a member of the same name (`protocol-extends-member-conflict`).
   Two protocols that are not related may still share a member name, as
   before.
-- **An extension is never removed.** Running a `protocol` statement again
-  can add parents, and every type that conforms to the protocol then
-  conforms to the new parents too; it cannot drop one
-  (`protocol-extends-removal`). Start a new engine to drop it.
+- **A protocol keeps its parents.** A protocol is declared once per scope,
+  so its parents and members do not change. A protocol of the same name
+  declared in a nested scope is a new protocol, with the parents its own
+  statement lists.
 - **A qualified name names the protocol that declares the member.**
   `PartialOrder.compare` and `x.(PartialOrder.compare)(y)` reach `compare`;
   `FloorOrder.compare` is `protocol-member-unknown`, with the hint "write
   `PartialOrder.compare`".
-
-When an edited program moves a member from a protocol to its parent, run
-the parent's statement first, then the descendant's statement without the
-member. Until the descendant's statement runs, the end of each run reports
-`protocol-extends-member-conflict` for it.
 
 ## Calling a protocol function
 
@@ -291,7 +315,11 @@ declared, `describe(3)` still answers `"a number"` — an `integer` *is* a
 specific implementation, and values that are integers get it. (Two
 conformances whose types overlap without one containing the other are
 rejected — `protocol-conformance-overlap` — because a value in the
-intersection would have no best implementation.)
+intersection would have no best implementation. Values that hold no element
+other than empty lists do not count: `list<string>` and `list<integer>` share
+only `[]`, `list<list<string>>` and `list<list<integer>>` share only values
+such as `[[]]`, so both conformances of each pair are accepted, and a call on
+such a value is `protocol-call-ambiguous`.)
 
 Calling a protocol function on a value with **no** applicable
 implementation produces the `protocol-implementation-missing` error value;
@@ -361,8 +389,23 @@ parameter with no declared type is placed by the value it receives: in
 `function f(s) { s |> map(k => k) }`, the call `f(Stack(1, []))` calls the
 member `map` of `Stack`, and `f([1, 2])` calls the library function.
 Another piped expression whose type is not known, such as `s[1]` or
-`g(s)`, is placed as the library function places it: write `s[1].map(f)`,
-or declare the type.
+`g(s)`, is placed by its value: in
+`function f(s) { s[1] |> map(k => k) }`, the call `f([Stack(1, [])])` calls
+the member, and `f([[1, 2]])` calls the library function.
+
+A call that names its arguments takes the names of the function that it
+calls. With the member `take(self: Self, n: integer)`,
+`take([1, 2, 3], count: 2)` is `[1, 2]`, as without the protocol, and
+`take([1, 2, 3], n: 2)` is an `argument-name-unknown` error. A first
+argument of a conforming type takes the names of the member:
+`take(s, n: 2)`. When the type of the first argument is not known (an
+untyped parameter), or when a value of that type can conform (`list`, when
+`list<integer>` conforms), the call takes the names of the member, because
+the argument can conform when the call runs, and else the names of the
+library function: in `function f(s) { take(s, count: 2) }`, `f([1, 2, 3])`
+is `[1, 2]`. Such a call reaches the library function also when the
+argument conforms when the call runs. The capitalized name
+`Take(s, count: 2)` always calls the library function.
 
 Two situations take the bare name away. A definition of your own of the
 same name (a `function`, a `let`, a parameter) that is lexically visible
@@ -405,6 +448,10 @@ functions in both spellings, and the call dispatches on the argument bound
 to the declared first parameter wherever it is written:
 `tag(prefix: "n", self: 5)` and `Tagged.tag(prefix: "n", self: 5)` both
 dispatch on `5`.
+
+A qualified name chooses among the implementations that the scope of the
+call sees, as the unqualified name does: in the scope of the example above,
+`Size.size(3)` is `5`, and so is `f(3)` after `let f = Size.size`.
 
 ### The dot form: `c.area()` {#dot-call}
 
@@ -455,9 +502,9 @@ A `color` has built-in members: the fields `r`, `g`, `b`, `l`, `c`, `h`,
 ([the fields of a color](/reference/colors/#the-fields-of-a-color)).
 A built-in member wins over a protocol member of the same name that a
 program declares on `color`, as a field does. So a program can declare a
-protocol function `update` for its own types, and `c.update({l -> 0.8})` on a
+protocol function `update` for its own types, and `c.update({l: 0.8})` on a
 color is still the built-in one. When the value before the dot has no
-declared type (`v => v.update({alpha -> 0.5})`), the call is decided when the
+declared type (`v => v.update({alpha: 0.5})`), the call is decided when the
 function is called: the built-in member for a color, the protocol function
 for a value of another type. The type of such a call is `unknown`, and the
 count of its arguments is checked when it is called.
@@ -495,7 +542,7 @@ A `get` implementation takes `self` and returns the property's type. A
 protocol Nameable { readwrite name: string }
 
 type Person = object{first: string, last: string} is Nameable {
-  get name(self) -> string { "\(self.first) \(self.last)" }
+  get name(self) -> string { "{self.first} {self.last}" }
   set name(self, value: string) -> Person {
     self.first = value
     self
@@ -577,6 +624,25 @@ unless `string` is made `Summable` too. The conformance is recursive for
 free — `list<list<integer>>` conforms because `list<integer>` does, as the
 second call shows.
 
+In the body of a member, the type of a local or of a type test (`x is T`)
+can name a clause variable or `Self`. Each call reads them at its receiver: for a `list<list<integer>>`,
+`T` is `list<integer>` and `Self` is `list<list<integer>>`.
+
+```epsil
+protocol Describe { function describe(self: Self) -> string }
+type integer is Describe { function describe(self) -> string { "integer" } }
+
+type list<T> is Describe where T is Describe {
+  function describe(self: list<T>) -> string {
+    let first: T = self[1]
+    describe(first)
+  }
+}
+
+describe([[1, 2], [3]])
+// ➔ "integer"
+```
+
 ### No effect specifiers on a conditional member
 
 A member of a **conditional** conformance may not carry an
@@ -656,13 +722,15 @@ grouped by when they fire:
   `protocol-self-required`, `protocol-scope-invalid`,
   `protocol-name-expected` (no protocol name after `extends` or a comma),
   `protocol-unknown` (a parent that is not a declared protocol),
-  `protocol-extends-cycle`, `protocol-extends-removal`,
+  `protocol-extends-cycle`,
   `protocol-member-inherited` (a member an ancestor already declares),
   `protocol-extends-member-conflict` (two protocols of one hierarchy declare
-  the same member name; also reported at the end of a run after a
-  replacement causes it, until it is resolved).
+  the same member name),
+  `protocol-redefinition` (a second declaration of the name in one scope).
 - **Conforming**: `protocol-conformance-target-invalid`,
   `protocol-target-unknown`, `protocol-conformance-overlap`,
+  `protocol-conformance-not-owned` (a program that declares neither the
+  type nor the protocol, and neither is declared at the root),
   `protocol-implementation-split` (an implementation block on a
   multi-protocol `is A & B` — provide one block per protocol),
   `protocol-requires-object` (the mutability gate: a protocol that can

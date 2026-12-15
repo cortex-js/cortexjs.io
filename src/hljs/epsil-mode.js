@@ -7,8 +7,8 @@ Category: scientific
 
 Grammar validation
 ------------------
-Last validated: 2026-11-30 against the Epsil grammar shipped in
-`src/epsil/`. That day added the active words `import` and `export`; the
+Last validated: 2026-12-13 for raw multiline strings. The 2026-11-30 pass
+added the active words `import` and `export`; the
 contextual `from`, `as` and `all` of those statements are not painted
 (this mode has no statement context). The 2026-09-05 pass added the Unicode notations the lexer learned:
 superscripts end a symbol and are styled as operators (`x²`), the subscript
@@ -33,7 +33,8 @@ Tables cross-checked against source:
                      (Factorial), plus `|>`/`~>` (Pipe), `**` (Power), `!in`
                      (NotElement) and the fancy-Unicode aliases.
   - lexer.ts       — number literals (decimal / `0x` hex / `0b` binary with `_`
-                     digit separators), `"…"` / `"""…"""` / `#"…"#` strings,
+                     digit separators), ordinary and extended strings in
+                     single-line and multiline form,
                      `` `…` `` verbatim symbols, `$…$` LaTeX islands, `#…`
                      pragmas, and line + nested block comments.
   - characters.ts  — `isBreak` / `isIdentifierContinueProhibited`, the tables
@@ -133,6 +134,7 @@ export const KEYWORDS_LIST = [
   // an identifier everywhere else, like `type`.
   'parallel',
   // ACTIVE_WORDS — the heads and word operators the parser claims.
+  'and',
   'break',
   'const',
   'continue',
@@ -145,6 +147,8 @@ export const KEYWORDS_LIST = [
   'import',
   'in',
   'match',
+  'not',
+  'or',
   'protocol',
   'while',
 ];
@@ -281,21 +285,39 @@ const NUMBER = {
   ],
 };
 
+// A unit shares the number style. Keep spaced operators and word
+// operators outside the literal, as in `36 km / h` and `2 in xs`.
+const UNIT_FACTOR =
+  /(?!and\b|not\b|or\b|in\b|if\b|is\b|else\b|for\b|where\b|otherwise\b|parallel\b|do\b|while\b|match\b|break\b|continue\b|const\b|function\b|protocol\b|import\b|export\b|true\b|false\b|oo\b|NaN\b|Infinity\b|Indeterminate\b)(?:A\u030A|[a-zA-ZµμΩÅΩÅ])+(?:(?:\^|\*\*)-?[0-9][0-9_]*|⁻?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)?/;
+const QUANTITY = {
+  className: 'number',
+  relevance: 0,
+  variants: NUMBER.variants.map(({ match }) => ({
+    match: concat(
+      match,
+      /[ \t\u00a0\u2009\u202f]+/,
+      UNIT_FACTOR,
+      '(?:[*/]',
+      UNIT_FACTOR,
+      ')*'
+    ),
+  })),
+};
+
 // String escape sequences: `\0 \\ \t \n \r \" \'`, `\u{1F600}`, and `\uXXXX`.
 const ESCAPED_CHARACTER = {
   className: 'char.escape',
   variants: [
-    { match: /\\[0\\tnr"']/ },
+    { match: /\\[0\\bfnrst"'{}]/ },
     { match: /\\u\{[0-9a-fA-F]{1,8}\}/ },
     { match: /\\u[0-9a-fA-F]{4}/ },
   ],
 };
 
-// A `\(…)` interpolation embeds an expression inside a string.
 const INTERPOLATION = {
   className: 'subst',
-  begin: /\\\(/,
-  end: /\)/,
+  begin: /\{/,
+  end: /\}/,
   contains: ['self'],
 };
 
@@ -315,6 +337,18 @@ const STRING = {
       illegal: /\n/,
       contains: [ESCAPED_CHARACTER, INTERPOLATION],
     },
+    // Match the same run of hashes even if the body includes triple quotes.
+    {
+      'begin': /(#+)"""(?=[ \t]*$)/,
+      'end': /"""(#+)/,
+      'on:begin': (match, response) => {
+        response.data.hashes = match[1];
+      },
+      'on:end': (match, response) => {
+        if (match[1].length < response.data.hashes.length)
+          response.ignoreMatch();
+      },
+    },
     // Extended raw string `#"…"#` / `##"…"##` (no escape processing). The
     // opening/closing hash runs must match; highlight.js cannot backreference
     // the begin capture in `end`, so the common single/double-hash forms are
@@ -331,13 +365,15 @@ const STRING = {
 };
 
 // A LaTeX island `$…$`. `\$` escapes a literal `$` inside the island so it does
-// not close it.
+// not close it, and it is the only escape: `scanLatexIsland` in `lexer.ts` reads
+// `\\$` as `\` then `\$`, and `\frac` is plain LaTeX. An island can span several
+// lines (`scanLatexIsland` does not stop at a line break), so the mode has no
+// `illegal: /\n/`.
 const LATEX_ISLAND = {
   className: 'string',
   begin: /\$/,
   end: /\$/,
-  illegal: /\n/,
-  contains: [{ className: 'char.escape', match: /\\./ }],
+  contains: [{ className: 'char.escape', match: /\\\$/ }],
   relevance: 10,
 };
 
@@ -469,6 +505,7 @@ export default function (hljs) {
       META,
       STRING,
       LATEX_ISLAND,
+      QUANTITY,
       NUMBER,
       KEYWORD,
       CONSTANT,

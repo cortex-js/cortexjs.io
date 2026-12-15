@@ -10,7 +10,7 @@ collection of numbers here.
 [mean(1, 2, 3), mean([1, 2, 3]), mean(1..10)]
 // ➔ [2,2,11/2]
 mean([[1, 2], [3, 4]])
-// ➔ error: Type error: expected `collection<number> | distribution | number`, got `matrix<integer^(2x2)>` at `[[1, 2], [3, 4]]` in `mean([[1, 2], [3, 4]])`
+// ➔ error: Expected `collection<number> | collection<tuple> | distribution | number`, got `matrix<integer^(2x2)>`
 ```
 
 Exact data gives an exact result.
@@ -304,7 +304,7 @@ polynomialFit([(0, 1), (1, 2), (2, 5), (3, 10)], 2)
 polynomialFit([(0, 1), (1, 2), (2, 5), (3, 10)], 2, x)
 // ➔ x^2 + 1
 polynomialFit([(0, 1), (1, 2)], 2)
-// ➔ error: Runtime error: unexpected argument
+// ➔ error: Unexpected argument
 ```
 
 ### MathJSON
@@ -393,13 +393,13 @@ Fisher–Yates shuffle of the indexes draws exactly `k` elements, so
 
 ```epsil
 randomSample([1, 2, 3], 4)
-// ➔ error: Runtime error: out of range: a count in 0..3, 4
+// ➔ error: Out of range: a count in 0..3, 4
 randomSample([1, 1, 2], 2) in [[1, 1], [1, 2], [2, 1]]
 // ➔ true
 withRandomSeed(42, randomSample(1..100, 3)) == withRandomSeed(42, randomSample(1..100, 3))
 // ➔ true
 randomSample(interval(0, 1), 2)
-// ➔ error: Type error: expected `indexed_collection`, got `set<real>` at `interval(0, 1)` in `randomSample(interval(0, 1), 2)`
+// ➔ error: Expected `indexed_collection`, got `set<real>`
 ```
 
 `Sample`, with a seed argument, was the previous name: wrap `randomSample` in

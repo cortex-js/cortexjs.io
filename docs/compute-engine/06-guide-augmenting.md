@@ -42,6 +42,15 @@ Learn more about **types**.<Icon name="chevron-right-bold" />
 To provide a more explicit definition for the symbol, you can [define it
 using a LaTeX](#definitions-using-latex) expression, or an [explicit declaration](#explicit-declarations) using the `ce.declare()` method.
 
+### Redefining the Name of a Library Function
+
+A function that you define with the name of a library function, such as
+`Sqrt` or `Sin`, replaces it in its scope. The rules of `D` and `Integrate`
+build their results by name, so in that scope a derivative or an integral of
+another library function can contain your function: with your own `Sqrt`
+defined as `y ↦ y + 100`, the derivative of `Arcsin(x)` is `1/(101 − x²)`.
+Give your functions names that the library does not use.
+
 ### Declarations are Scoped
 
 The declaration of a symbol is done within a **lexical scope**. A scope 
@@ -406,6 +415,34 @@ ce.declare("double", { evaluate: (args) => args[0].mul(2) }, { extend: true });
 ce.declare("double", { evaluate: ([x]) => x.mul(2) }, { extend: true });
 ```
 
+**`Solve`, `NSolve`, `Integrate`, `Limit`, `Series`, `Expand`, `Factor`,
+`Together` and the polynomial operators read the value of a call of your
+function.** These operators work on an expression as it is written. Before
+they start, they evaluate a call of a function declared with a JavaScript
+`evaluate` handler, when the call has no symbol in its arguments, so they see
+the expression that the call stands for:
+
+```js
+const cell = ce.parse("3x^2 - 2x - 4");
+ce.declare("Out", { signature: "(integer) -> any", evaluate: () => cell });
+
+ce.box(["Solve", ["Out", 2], "x"]).evaluate().toString();
+// ➔ [1/3 + sqrt(13)/3,1/3 - sqrt(13)/3]
+// With no unknown written, the unknown is read from the value of the call
+ce.box(["Solve", ["Out", 2]]).evaluate().toString();
+// ➔ [1/3 + sqrt(13)/3,1/3 - sqrt(13)/3]
+ce.box(["Integrate", ["Out", 2], "x"]).evaluate().toString();
+// ➔ x^3 - x^2 - 4x
+ce.box(["Expand", ["Multiply", "x", ["Out", 2]]]).evaluate().toString();
+// ➔ 3x^3 - 2x^2 - 4x
+ce.box(["PolynomialDegree", ["Out", 2], "x"]).evaluate().toString();
+// ➔ 2
+```
+
+A call with a symbol in its arguments stays as it is: `Out(n)`, also when `n`
+has a value. So does a call of a function that is not pure (`pure: false`, or declared with an
+effect), and a call whose handler returns `undefined`, `NaN` or an error.
+
 **A handler must not evaluate the expression that contains its call**, for
 example an expression that your code keeps in a variable. The engine does not
 detect this, and the result is not specified. With `evaluateAsync()`, the
@@ -432,7 +469,7 @@ nested call starts a new evaluation of `node`, which calls the handler again,
 without end.
 
 **A name is declared once per scope.** Declaring it again throws
-`The symbol "double" is already declared in this scope`. This also applies
+``The symbol `double` is already declared in this scope``. This also applies
 when the first declaration had no `signature`: an `evaluate` handler alone, a
 flag such as `lazy`, or a description is enough to make the name taken. To
 change an existing definition, pass a patch with only the fields to change and
@@ -442,7 +479,7 @@ the option `{ extend: true }`:
 // On a new engine, the first declaration of the name
 ce.declare("double", { evaluate: ([x]) => x.mul(2) });
 
-// Throws: The symbol "double" is already declared in this scope
+// Throws: The symbol `double` is already declared in this scope
 ce.declare("double", { evaluate: ([x]) => x.mul(3) });
 
 // Replaces the definition with one that has the new handler
@@ -578,10 +615,27 @@ ce.box(["scale", ["List", 1, 2, 3], ["List", 1, 2]]).evaluate();
 // ➔ an incompatible-type error: `factor` is a number
 ```
 
-The `broadcastable: true` flag of a definition, which maps every parameter,
-is deprecated: declare `broadcastable<T>` at each parameter that maps
-instead. The flag still works, and the engine warns once for each operator
-that sets it.
+The signature alone says which parameters map. A definition that gives the
+key `broadcastable`, with `true` or with `false`, throws an error: declare
+`broadcastable<T>` at each parameter that maps instead.
+
+To ask whether an operator maps every collection operand element by element,
+call `mapsEveryOperand()` with its definition:
+
+```js
+import { mapsEveryOperand } from "@cortex-js/compute-engine";
+mapsEveryOperand(ce.lookupDefinition("Sin").operator);
+// ➔ true
+mapsEveryOperand(ce.lookupDefinition("Max").operator);
+// ➔ false
+mapsEveryOperand(ce.lookupDefinition("scale").operator);
+// ➔ false: `factor` takes its argument whole
+```
+
+It is `true` for a library operator whose every parameter is declared
+`broadcastable<T>`, and for an operator with an `evaluate` handler whose every
+parameter is declared `broadcastable<T>` with a `T` that holds neither a list
+nor a tuple.
 
 The optional `description` and `keywords` properties make a definition easier
 to discover with `ce.searchDefinitions()`. The search includes definition
@@ -668,6 +722,11 @@ See `FunctionDefinition` for more details on the other handlers and
 properties that can be provided when defining a function.
 
 ### Validating custom canonical handlers
+
+When the engine boxes a call, it passes the operator name at the call site
+as `options.operator` to the `canonical` handler. If you import `area` as
+`measure`, the handler receives `measure`. Use that name when rebuilding the
+call so it keeps the same binding in the importing scope.
 
 A custom `canonical` handler participates in expression construction before an
 `evaluate` handler runs. It must not assume that signature validation has
@@ -1425,14 +1484,14 @@ rule, when:
   `resultType` that the library left out, or another `admittedAs`. Such a field would change the arithmetic of every value and
   every symbol of the library type.
 
-After a kind is declared, its type can be declared again only as a nominal
-type defined as exactly `value`, with no type parameters and with
-`{ mint: false }` (a `DeclareType` statement that runs again); any other
-declaration of that type name is refused.
+After a kind is declared, its type cannot be declared again in the same
+scope. A nested scope may declare the name again: that type is a new type,
+and the values of the kind keep the kind type.
 
 #### Scopes
 
-The kind types are engine-wide, as all types are. The hooks belong to the
+A kind type belongs to the scope in which it is declared, as all types do.
+The hooks belong to the
 operator definition: a head declared with a kind in a nested scope keeps
 its hooks for its values after the scope is popped, and a head of the same
 name declared in another scope with other hooks does not change the values
@@ -1452,7 +1511,7 @@ expression that may hold a number or a value of a kind (a parameter typed
 ce.declare("g", "gf8");
 const f = compile(ce.parse("g + \\operatorname{GF8}(2)"));
 f.success;  // ➔ false
-f.error;    // ➔ "Could not compile: g: the input g of type gf8"
+f.error;    // ➔ "Could not compile: g: the input `g` of type `gf8`"
 ```
 
 Of the library kinds, only `Enclosure` compiles, on the `interval-js` target
@@ -1705,8 +1764,8 @@ f.run({ x: { lo: 0, hi: 1 } });
 ce.box(["Add", ["Sin", ["Enclosure", 0, 1]], 1]).N();
 // ➔ Enclosure(1, 1.841470984807897)
 compile(ce.parse("x + 1"), { to: "javascript", fallback: false });
-// ➔ throws a CompileDeclineError: Could not compile: x: the input x of
-//   type enclosure
+// ➔ throws a CompileDeclineError: Could not compile: x: the input `x` of
+//   type `enclosure`
 ```
 
 The runner checks the value of each input whose type can hold an
@@ -1762,6 +1821,14 @@ The callbacks are trusted like any host handler: the engine checks that every
 required function is given and that no unknown one is, but it cannot check
 the callbacks against the signatures. A second implementation of the same
 protocol for the same type throws (`protocol-implementation-duplicate`).
+
+A type and a protocol belong to the scope in which they are declared, and
+each host call is a program of its own. A conformance is declared by the
+program that declares the type or the protocol, or for a type and a protocol
+declared at the root: in a scope from `ce.pushScope()`, a
+`ce.declareProtocolImplementation()` for a type and a protocol that other
+calls declared in that scope throws (`protocol-conformance-not-owned`).
+Declare them at the root, or in one Epsil program with `executeEpsil()`.
 
 `ce.conformsTo(type, protocol)` answers whether a type conforms, without
 calling anything. A conformance declared for a type holds for its subtypes:
@@ -2635,9 +2702,12 @@ ce.parse('K_0 := 0').evaluate();  // Sequence finalized here
 ce.parse('K_{5}').evaluate();  // → 5
 ```
 
-**How it works:** The system detects sequence definitions by checking if the
-right-hand side contains self-references (like `L_{n-1}` when defining `L_n`).
-Assignments without self-references are treated as function definitions instead:
+**How it works:** While `F` is not a sequence, `F_0 := 0` defines the name
+`F_0`, and a recurrence makes the names `F_0`, `F_1`, … of its scope its base
+cases. The system detects a recurrence by checking if the right-hand side
+contains self-references (like `L_{n-1}` when defining `L_n`). An assignment
+whose subscript is a symbol that the right-hand side uses, with no
+self-reference, defines a function instead:
 
 ```js
 // This defines a function f(x) = x², not a sequence
@@ -2645,19 +2715,22 @@ ce.parse('f_x := x^2').evaluate();
 ce.parse('f_{3}').evaluate();  // → 9
 ```
 
+Any other subscripted target is a name: `x_1 := 5` defines `x_1`, and
+`m_e := 9.11 \times 10^{-31}` defines `m_e` and leaves `m` unchanged.
+
 ### Sequence Status and Introspection
 
 You can query the status of sequence definitions and inspect defined sequences:
 
 ```js
 // Check if a sequence is fully defined
-ce.parse('F_0 := 0').evaluate();
-ce.getSequenceStatus('F');
-// → { status: 'pending', hasBase: true, hasRecurrence: false, baseIndices: [0] }
-
 ce.parse('F_n := F_{n-1} + F_{n-2}').evaluate();
 ce.getSequenceStatus('F');
-// → { status: 'complete', hasBase: true, hasRecurrence: true, baseIndices: [0] }
+// → { status: 'pending', hasBase: false, hasRecurrence: true, baseIndices: [], variable: 'n' }
+
+ce.parse('F_0 := 0').evaluate();
+ce.getSequenceStatus('F');
+// → { status: 'complete', hasBase: true, hasRecurrence: true, baseIndices: [0], variable: 'n' }
 
 // For non-sequences:
 ce.getSequenceStatus('x');
@@ -2825,8 +2898,40 @@ operator for differentiation and compilation: after
 `D(sqrt(sin(x)), x)` is `cos(x) / (2sqrt(sin(x)))`. The rule: a definition of
 a library name is the library operator when its `evaluate`, `canonical`,
 `compile`, `derivative` and `evaluateAsync` handlers are the same function
-objects as the library's, and its `lazy` and `broadcastable` flags have the
-same values.
+objects as the library's, its `lazy` flag has the same value, and it maps
+every operand when the library operator does (`mapsEveryOperand()`).
+
+A copy maps over a list as the original does while the types of its
+parameters are the same. A copy with other parameter types is decided by its
+own signature: after
+`ce.declare('S', { ...ce.lookupDefinition('Sin').operator, name: 'S', signature: '(number) -> number' })`,
+`S([1, 2])` is an `incompatible-type` error.
+
+An extension that adds an overload with `addSignature` keeps the mapping when
+no parameter of the added overload takes a list or a tuple whole
+(`'(string) -> number'`). An added overload that takes one whole
+(`'(list<real>) -> real'`) ends the mapping: the handler receives each
+collection argument whole.
+
+To add trailing options to an operator and keep the mapping of its first
+operand, declare that parameter `broadcastable<T>` in the added overload:
+after
+`ce.declare('IsPrime', { addSignature: '(broadcastable<number>, any*) -> boolean' }, { extend: true })`,
+`IsPrime([5, 7])` is `[True, True]` and `IsPrime([5, 8], x)` is
+`[True, False]`: the first operand maps, and the trailing operands are taken
+whole. A position maps when an overload declares it `broadcastable<T>` and no
+other overload can take a list there whole. With
+`'(number, any*) -> boolean'`, `any*` takes a list whole, so the mapping ends
+and `IsPrime([5, 7])` is an `incompatible-type` error.
+
+An extension is refused when an overload declares a position
+`broadcastable<T>` and the extended operator would take a list whole there:
+another overload takes a list at that position, two overloads declare
+different element types there, or the overloads have different result types.
+A call that resolves to that overload would otherwise give the list whole to
+the handler. With `H` declared `(list<number>) -> number`,
+`ce.declare('H', { addSignature: '(broadcastable<number>, string) -> number' }, { extend: true })`
+throws, and the old definition stays.
 
 A copy declared under another name keeps that name. After
 `const { name, ...sin } = ce.lookupDefinition('Sin').operator; ce.declare('MySin', sin)`,
@@ -2835,7 +2940,9 @@ A copy declared under another name keeps that name. After
 **To change part of a definition**, pass `{ extend: true }` as the third
 argument of `ce.declare()`. The engine builds a new definition from the visible
 one and the fields of the patch. A field the patch does not name keeps its
-value. A field the patch names replaces the old value. This works for a name
+value. A field the patch names replaces the old value. A patch that replaces
+`evaluate` also drops the old `evaluateAsync` and `evaluateMod`, unless it
+gives its own: `evaluateAsync()` then runs the new `evaluate`. This works for a name
 declared in the same scope, where a plain `ce.declare()` throws, and for a
 standard operator.
 
@@ -2863,6 +2970,39 @@ a value, or a function defined by clauses. An expression boxed before the
 extension keeps the old definition. The third argument can also be
 `{ scope, extend }`; a scope alone as the third argument works as before.
 
+**A patch that replaces `evaluate` can call the one it replaces.** The handler
+receives the `evaluate` handler of the extended definition as
+`options.inherited` (`undefined` when it has none). It answers the calls it
+changes and passes the others on:
+
+```js
+ce.declare("Gamma", {
+  // ComplexInfinity at -1, the library value elsewhere
+  evaluate: (ops, options) =>
+    ops[0].is(-1) ? ce.ComplexInfinity : options.inherited?.(ops, options),
+}, { extend: true });
+
+ce.box(["Gamma", -1]).evaluate();  // ➔ ~oo
+ce.box(["Gamma", 5]).evaluate();   // ➔ 24
+```
+
+When two extensions stack, the `inherited` of the second is the handler of the
+first. A patch that replaces `evaluateAsync` also receives
+`options.inheritedAsync`: the `evaluateAsync` handler of the extended
+definition, or its `evaluate` handler when it has none. An `evaluate` given as
+a MathJSON function literal has no options. To reach the library from one,
+declare a copy of the definition without its `name` under another name, and
+call that name:
+
+```js
+const { name, ...gamma } = ce.lookupDefinition("Gamma").operator;
+ce.declare("GammaLib", gamma);
+ce.declare("Gamma", {
+  evaluate: ["Function",
+    ["If", ["Equal", "x", -1], "ComplexInfinity", ["GammaLib", "x"]], "x"],
+}, { extend: true });
+```
+
 **A patch that replaces `evaluate` and compiling.** Such a definition is no
 longer the library's, so `compile()` calls its `evaluate` as a function of the
 host. The field `compile` of the patch keeps the library lowering:
@@ -2874,11 +3014,13 @@ host. The field `compile` of the patch keeps the library lowering:
   lowering of that call.
 
 ```js
-const beta = ce.lookupDefinition("Beta").operator.evaluate;
+ce.declare("s", "real");
+ce.declare("a", "real");
+
 ce.declare("Beta", {
   // 0 at a pole of Beta, the library value elsewhere
   evaluate: (ops, options) =>
-    ops[0].is(0) ? ce.number(0) : beta(ops, options),
+    ops[0].is(0) ? ce.number(0) : options.inherited?.(ops, options),
   compile: "inherit",
 }, { extend: true });
 compile(ce.box(["Beta", "s", "a"])).code;  // ➔ "_SYS.ir.beta(_.s, _.a)"
@@ -3001,6 +3143,19 @@ ce.box(['DefineFunction', 'f',
 console.log(ce.box(['f', ['Add', 'a', 1]]).evaluate().toString());
 // ➔ Add            (without the attribute: Integer — f receives 4)
 ```
+
+**A `lazy` operator of the host reads the held arguments.** When the body of
+a hold function passes one of its parameters to an operator declared with
+`lazy: true`, the handler receives the parameter's symbol. It reads the held
+argument with `operand.canonical.value`. A rest parameter holds a `List` of
+the arguments as written: with the Epsil function
+`hold function plot(...args) { Draw(args) }`, the call
+`plot(histogram(rolls, 1), 5)` gives `Draw` the list
+`["List", ["Histogram", "rolls", 1], 5]`. Each item evaluates with the
+caller's names; a local of a calling function is replaced by its value. An
+operator that is not `lazy` receives the evaluated list instead, with the
+counts of the histogram. The `lazy` flag of `OperatorDefinition` in the API
+reference states this contract.
 
 The same attributes dictionary carries the other definition attributes:
 

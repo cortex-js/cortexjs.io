@@ -58,7 +58,7 @@ let x = 5                 // mutable declaration
 const tau = 6.28          // immutable; reassigning yields an Error value
 x = x + 3                 // assignment: a bare `=` assigns only as a STATEMENT
 f(x) = x^2                // function definition, math style
-let square = x => x^2    // anonymous function ("=>" is the lambda arrow)
+let square = x => x^2    // function literal ("=>" is its arrow)
 cube : (x: number) -> number = x^3   // a named function-type annotation binds x
 function g(n) {           // function definition, block style
   let t = n + 1           // blocks are lexically scoped
@@ -66,6 +66,7 @@ function g(n) {           // function definition, block style
 }
 hold h(e) = head(e)       // hold: arguments arrive UNEVALUATED (h(x + 1) ➔ Add)
 hold mySum(body, bind i, n) = sum(body, (i, 1, n))  // bind: a bound-variable slot; mySum(k^2, k, 3) ➔ 14
+p(hold e, n) = [head(e), n]  // hold marker: only e is held, n is evaluated and type-checked; p(x + 1, 1 + 1) ➔ [Add, 2]
 function op(a, b) commutative associative -> number { a + b }  // algebraic words in the specifier slot
 /// A doc comment right before a definition is its description (About, hover)
 let parity = "even" if x % 2 == 0 else "odd"  // conditional expression; if is also an expression: if c { a } else { b }
@@ -85,8 +86,9 @@ g(x) + f(2)
   `let n: integer = 4`, `f(x: real) -> real = x^2`. Parameter types are
   enforced at call time.
 - **Collections**: list `[1, 2, 3]`, set `set(1, 2, 3)`, tuple `(1, 2)`,
-  dictionary `{one -> 1, two -> 2}`, empty dictionary `{}` (`{1, 2, 3}` is
-  an error: write `set(1, 2, 3)`). Access dictionaries with `d["key"]`; identifier-shaped keys also
+  dictionary `{one: 1, two: 2}`, empty dictionary `{}` (`{1, 2, 3}` is
+  an error: write `set(1, 2, 3)`). In literals, `{color}` means `{color: color}`
+  and `{[key]: value}` evaluates `key` to a string. Access dictionaries with `d["key"]`; identifier-shaped keys also
   have the shorthand `d.key`. Tuples index like lists (`p[1]` is the first
   component); a matrix (list of lists)
   indexes as `m[2, 1]` or `m[2][1]`.
@@ -96,10 +98,11 @@ g(x) + f(2)
   assigned in place (`a.balance = a.balance + 5`, not `+=`); every name that
   holds the object sees the change, and `==` is identity. A field of a
   record cannot be assigned (`immutable-value-assignment`).
-- **Spread**: in a call argument list, `...t` splices a **tuple**'s elements
-  in as positional arguments (`f(...p)`, `max(...t)`, `g(1, ...p, ...q)`).
-  Tuples only — spreading a list is an `incompatible-type` error — and `...`
-  is valid nowhere else.
+- **Spread**: in a call argument list, `...t` splices the elements of a
+  **tuple** or of a finite **list** in as positional arguments (`f(...p)`,
+  `max(...t)`, `g(1, ...p, ...q)`, `(...args) => g(...args)`); another
+  value is an `incompatible-type` error. In a list literal, `...xs` splices
+  a collection; a tuple is a `spread-tuple` error there.
 - **Destructuring**: `let (q, r) = divmod(17, 5)` binds a tuple's components
   (`const` makes them constants; `_` skips a position; patterns nest). Tuples
   only, ≥ 2 elements, initializer required; a shape mismatch is an Error
@@ -108,14 +111,14 @@ g(x) + f(2)
   writes anything, so `(a, b) := (b, a)` swaps. It must be `:=` — a
   statement-leading `(a, b) = …` is a comparison, and is diagnosed.
 - **Block in expression position**: `do { … }` (a bare `{ … }` in expression
-  position is always a set/dictionary literal).
+  position is a dictionary, except after `=>` where it opens a block).
 - **LaTeX islands**: `$\frac{1}{2}$` splices parsed LaTeX into the expression
   (available in the CLI and any host that injects a LaTeX parser).
 
 **Operator precedence**, loosest → tightest: `:=` · `=>` · `??` (coalesce) ·
-`|>` (pipe) · `->` (key-value) · `a if c else b` (conditional) · `||` · `&&` ·
+`|>` (pipe) · `->` (key-value) · `a if c else b` (conditional) · `or` · `and` · `not` ·
 comparisons
-`== != < <= > >= === in !in is` (chainable: `1 < 2 < 3`) · `..` (range) ·
+`== != < <= > >= === in not in is is not` (chainable: `1 < 2 < 3`) · `..` (range) ·
 `+ -` · `* / %` · unary `- !` · `^`/`**` (right-associative) · postfix `!`.
 Calls `f(x)` and indexing `xs[i]` bind tightest of all. A bare `=` has no
 fixed tier: it binds like `:=` when it assigns and like `==` when it compares.
@@ -137,18 +140,19 @@ actually happens → write instead:**
 | `cond ? a : b` | Parse diagnostic | `a if cond else b`, or `if cond { a } else { b }` — both are expressions |
 | `elif` | Parse diagnostic | `else if` |
 | `return` | Reserved word, **not implemented** | A block's value is its last expression |
-| `break` / `continue` | Work as expected inside a `while`/`for` body; the loop context resets at every function and lambda boundary | *(nothing to change)* |
+| `break` / `continue` | Work as expected inside a `while`/`for` body; the loop context resets at every function and function literal boundary | *(nothing to change)* |
 | `print(x)` | Inert unknown call; nothing prints | The program's value is its **last statement** |
 | `len(xs)` | Inert + did-you-mean | `length(xs)` |
 | `s[0]` / `len(s)` on a string | Works — a string is a collection of its characters (grapheme clusters), 1-based | `s[1]`, `length(s)` |
-| `"a" + "b"` | Error values inside an `Add` | `"\(a) and \(b)"` interpolation, or `join(a, b)` |
+| `"a" + "b"` | Error values inside an `Add` | `"{a} and {b}"` interpolation, or `join(a, b)` |
 | `xs[2] = 9` | Works, as a rebinding: `xs = replaceAt(xs, 2, 9)`. Collections are immutable values, so another name that holds the old list keeps it | *(nothing to change)* |
+| `d["k"] = 9` | Works, as a rebinding: `d = replaceAt(d, "k", 9)` adds the entry or replaces its value. Each write copies the dictionary | *(nothing to change)* |
 | A buffer written in place (`bytearray`, a NumPy array) | A list is rebuilt at each element write | An array: `let a = arrayFrom(repeat(0, n), "integer<0..255>")`, then `a[i] = v` stores in place, and every name that holds `a` sees it. Not a collection: `sum(listFrom(a))` ([Arrays](/evaluation/#arrays)) |
-| `and` / `or` / `not` | Parse diagnostics (reserved words) | `&&`, `\|\|`, `!` |
+| `and` / `or` / `not` | Work as in Python | `and`, `or`, `not` |
 | `x**0.5` habits: `x^1/2` | Parses as `(x^1)/2` — precedence, not a root | `sqrt(x)` or `x^(1/2)` |
 | `math.floor`, `np.mean` | No namespaces; the library needs no import | Everything is global: `floor`, `mean`, `sin`, … |
 | `for` loop building a value | Loops are for **effect**; their value is `nothing` | Accumulate into a `let`, or use `map`/`filter`/`reduce` |
-| f-strings / template literals | Backtick is the verbatim-symbol quote; `${}` invalid | `"x is \(x)"` works in any string |
+| f-strings / template literals | Backtick is the verbatim-symbol quote; `${}` invalid | `"x is {x}"` works in any string |
 
 Comfortable habits that **do** transfer: `**` is an accepted alias of `^`
 (both right-associative, `2^3^2` → `512`); `%` is `Mod` with the sign
@@ -176,12 +180,17 @@ functions, and a hand-written loop for one of them is longer and slower.
    broadcasts, evaluate it on a short list.
 3. **A pipeline**: `map(f, xs)` and `filter(xs, pred)` (note the argument
    order of each), `count`, `fold`, `reduce`, chained with `|>`. A pipe stage
-   that is a one-parameter lambda takes the whole list or range, and its body
-   maps where its operators broadcast, so it needs no `map`:
-   `xs |> x => x^2` and `xs |> _^2` are `xs^2`. A lambda whose parameter is
-   declared `broadcastable<number>` is applied to each element. In an
+   that is a function (a name or a one-parameter function literal) is used as
+   its type says. A function that takes the list as one value is called with
+   it (`xs |> sum`, `xs |> l => length(l)`, `xs |> (l: list) => …`). A
+   function of one element is applied to each element: it filters when it
+   returns a boolean (`xs |> x => x > 2`, `xs |> isPrime`) and maps otherwise
+   (`xs |> x => x^2`, `xs |> _^2`). A parameter with no declared type that
+   the body does not use as a collection is a parameter of one element. To
+   say which one you mean, write a call stage: `xs |> map(f)`,
+   `xs |> filter(f)`, or `xs |> f(_)` for the whole list. In an
    operator-written stage (`_^2`, `_ + 1`) `_` is the parameter of that
-   lambda; in a call stage (`take(_, 10)`, `length(_)`) `_` is the whole piped
+   function literal; in a call stage (`take(_, 10)`, `length(_)`) `_` is the whole piped
    value.
 4. **A loop**, for an effect (a `print`, a write to an array) or for a state
    whose next value depends on the previous one and whose number of turns is
@@ -227,11 +236,11 @@ More pairs:
 |:--|:--|
 | builds the list of the squares of 1…10 | `(1..10)^2` |
 | adds `1/k` for `k` from 1 to 10 | `sum(1 / (1..10))` |
-| counts the primes `p ≤ 100` with `p % 4 == 1` | `count(1..100, p => isPrime(p) && Mod(p, 4) == 1)` |
+| counts the primes `p ≤ 100` with `p % 4 == 1` | `count(1..100, p => isPrime(p) and Mod(p, 4) == 1)` |
 | keeps the multiples of 3 up to 20 | `filter(1..20, k => Mod(k, 3) == 0)` |
 
 ```epsil
-(sum(1 / (1..10)), count(1..100, p => isPrime(p) && Mod(p, 4) == 1))
+(sum(1 / (1..10)), count(1..100, p => isPrime(p) and Mod(p, 4) == 1))
 // ➔ (7381/2520, 11)
 ```
 
@@ -245,7 +254,7 @@ Exactness and numeric approximation:
 ```epsil
 let exact = 1/3 + 1/6      // stays the exact rational 1/2
 let sym = sqrt(2) * sqrt(2) // symbolic radicals reduce exactly
-"\(exact), \(sym), \(N(pi, 10))"
+"{exact}, {sym}, {N(pi, 10)}"
 // ➔ "1/2, 2, 3.141592654"
 ```
 
@@ -327,7 +336,7 @@ Dictionaries (string keys; dot access is shorthand for identifier-shaped
 keys):
 
 ```epsil
-let d: dictionary<number> = {one -> 1, two -> 2}
+let d: dictionary<number> = {one: 1, two: 2}
 (d.two, d["two"], isMissing(d.missing), Coalesce(d.missing, 0))
 // ➔ (2, 2, true, 0)
 ```
@@ -352,9 +361,10 @@ search by concept with `epsil doc <keywords>`.
   `Range(a, b, step)`.
 - **Strings**: `characters`, `stringSplit(s)` (splits on whitespace by
   default), `String(x)`, `join(a, b)` to concatenate strings,
-  `StringJoin(xs, sep?)` to join ONE collection with an optional separator
-  (a string subject means its characters, so `stringJoin("ab", "cd")` is
-  `"acdb"`, not `"abcd"` — use `join` or `"\(a)\(b)"` to concatenate).
+  `StringJoin(xs, sep?)` to join ONE list with an optional separator (a
+  string subject is a type error, so `stringJoin("ab", "cd")` is refused —
+  use `join` or `"{a}{b}"` to concatenate, and
+  `stringJoin(characters(s), sep)` for the characters of `s`).
   Substring search is `rangeOf(s, needle)` (a span, or `missing`),
   `containsSequence`, `startsWith`, `endsWith` — `c in s` is *character*
   membership. Also `StringReplace(s, target, replacement, count?)`,
@@ -420,8 +430,9 @@ sort([3, 1, 4, 1, 5], (a, b) => a > b)
   — except for a `hold` function (`hold f(e) = …`), which receives the
   expression as written and evaluates it wherever the body reads it
   (call-by-name: `hold twice(e) = e + e` evaluates `e` twice; `let v = e`
-  once). Every parameter of a hold function is held; there is no
-  per-parameter form.
+  once). The prefix holds every parameter; a `hold` marker on a parameter
+  (`f(hold e, n) = …`) holds only that one, and the other arguments are
+  evaluated and type-checked as in an ordinary function.
 - **Binder variables stay symbolic**: `D(expr, x)` and `integrate(expr, x)`
   treat `x` symbolically even if `x` has an assigned value; the *result*
   then evaluates with the value. So `let x = 2` followed by
@@ -431,15 +442,15 @@ sort([3, 1, 4, 1, 5], (a, b) => a > b)
   `let G = sin(x); integrate(G, x)` is `-cos(x)`. The `x` in the value is
   the variable of `D`. A sum or a product does not read it: its index does
   not reach into the value of another variable.
-- **Interpolating a collection broadcasts**: `"\(expr)"` with a list-valued
+- **Interpolating a collection broadcasts**: `"{expr}"` with a list-valued
   `expr` maps the string over the elements, yielding a *list of strings*
-  (`"n = \([1, 2])"` → `["n = 1", "n = 2"]`), not one string containing the
+  (`"n = {[1, 2]}"` → `["n = 1", "n = 2"]`), not one string containing the
   list. Interpolate scalars only.
 - **Only the last statement's value is returned.** An error value in an
   earlier statement also emits a `runtime-error` diagnostic so it can't vanish
   silently.
 - **Boolean inference is sticky**: using a bare undeclared symbol as a
-  boolean operand (`&&`/`||`/`!`) types it `boolean` for the engine's
+  boolean operand (`and`/`or`/`not`) types it `boolean` for the engine's
   lifetime; a later numeric use of the same symbol errors.
 - **`3!^2` is a diagnostic** — the lexer reads `!^` as one operator token.
   Space it: `3! ^ 2`.

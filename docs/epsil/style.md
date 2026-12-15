@@ -12,6 +12,20 @@ The idioms of well-written Epsil, in one place. Each rule says what to write,
 why, and where the full reference is. Every example on this page is executed
 by the documentation test, so the code is current.
 
+## Expressions
+
+Write logical conditions with `and`, `or` and `not`. Use a block for a
+function body with local variables. A dictionary at the start of an
+expression body needs parentheses, as in `x => ({value: x})`.
+
+```epsil
+let describe = n => {
+  let small = n >= 0 and n < 10
+  {label: "n = {n}", small: small}
+}
+describe(3).label
+```
+
 ## Declarations
 
 **`const` for what is fixed, `let` for what varies.** A `const` reports an
@@ -93,7 +107,7 @@ odd(n) = false if n == 0 else even(n - 1)
 // ➔ [true, true]
 ```
 
-**A lambda is for an argument.** Write `x => x^2` where a function is passed
+**A function literal is for an argument.** Write `x => x^2` where a function is passed
 along and a name would add nothing; name a function you call more than once.
 
 See [Functions](/control-flow/#functions).
@@ -114,8 +128,10 @@ fold((acc, k) => acc + 1/k, 0, 1..10)
 // ➔ 7381/2520
 ```
 
-**Mark the piped slot with `_`.** `xs |> f` passes the value as the only
-argument; when the function takes several, `_` says which.
+**Mark the piped slot with `_`.** `xs |> f` gives the value to the function
+`f`, whole or one element at a time as the type of `f` says (see
+[Pipe](/operators/#pipe)); when the function takes several arguments,
+write a call, and `_` says which slot the value fills.
 
 **Pipelines are lazy; materialize where you stand.** `Range`, `map`,
 `filter`, `take`, `drop`, and `join` are generators that enumerate when they
@@ -155,7 +171,7 @@ thousand elements, write the pipeline instead.
 ```epsil
 let seen = []
 for word in ["a", "b", "a"] {
-  if !(word in seen) { seen = join(seen, [word]) }
+  if word not in seen { seen = join(seen, [word]) }
 }
 seen
 // ➔ ["a", "b"]
@@ -285,13 +301,13 @@ See [`match`](/control-flow/#match).
 
 ## Strings
 
-**Interpolate scalars.** `"\(expr)"` splices the value of `expr`; a
+**Interpolate scalars.** `"{expr}"` splices the value of `expr`; a
 collection-valued `expr` maps the string over its elements and yields a
 list of strings, which is rarely what was meant.
 
 ```epsil
 let n = 3
-"n = \(n), n² = \(n^2)"
+"n = {n}, n² = {n^2}"
 // ➔ "n = 3, n² = 9"
 ```
 

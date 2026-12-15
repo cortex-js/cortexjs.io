@@ -12,7 +12,7 @@ date: Last Modified
 ---
 # Special functions
 
-The 25 definitions of the special functions library, each with its Epsil spelling, its MathJSON name, its signature and its full description.
+The 27 definitions of the special functions library, each with its Epsil spelling, its MathJSON name, its signature and its full description.
 
 ## Infinite and NaN arguments
 
@@ -304,7 +304,7 @@ non-integer order is a type error.
 [clausenCl(41, 1), clausenCl(0, 1), clausenCl(2, x)]
 // ➔ [ClausenCl(41, 1),ClausenCl(0, 1),ClausenCl(2, x)]
 clausenCl(1/2, 1)
-// ➔ error: Type error: expected `integer`, got `rational<0.5..0.5>` at `1 / 2` in `clausenCl(1 / 2, 1)`
+// ➔ error: Expected `integer`, got `rational<0.5..0.5>`
 ```
 
 At the zeros θ = π/3 and θ = 5π/3 of `clausenCl(1, θ)`, the value is an
@@ -549,6 +549,27 @@ N(ellipticPi(1/2, pi/4, 1/2))
 // ➔ 0.919022739165696990399
 ```
 
+### expIntegralE
+
+MathJSON `ExpIntegralE` · `(n: broadcastable<complex | infinity>, z: broadcastable<complex | infinity>) -> number`
+
+- `n` — The order. Sample: `2`.
+- `z` — The argument. Sample: `1`.
+
+Generalized exponential integral Eₙ(z) = ∫₁^∞ exp(−zt) t^(−n) dt for positive real z.
+
+Numeric evaluation supports real orders at positive real arguments and integer orders on the upper edge of the negative real cut.
+
+```epsil
+expIntegralE(3, 0)
+// ➔ 1/2
+```
+
+```epsil
+N(expIntegralE(2, 1))
+// ➔ 0.148495506775922047918
+```
+
 ### expIntegralEi
 
 MathJSON `ExpIntegralEi` · `(broadcastable<complex | infinity>) -> number`
@@ -734,9 +755,28 @@ See also: [Hypergeometric function](https://en.wikipedia.org/wiki/Hypergeometric
 
 </MathJson>
 
+### hypergeometricPFQ
+
+MathJSON `HypergeometricPFQ` · `(upper: list<complex>, lower: list<complex>, z: complex) -> number`
+
+- `upper` — Numerator parameters. Sample: `[1, 1, 1]`.
+- `lower` — Denominator parameters. Sample: `[2, 2]`.
+- `z` — Series argument. Sample: `1/2`.
+
+Generalized hypergeometric function with two parameter lists.
+
+The series accepts a real or complex argument, real upper parameters and positive real lower parameters.
+
+With one more upper than lower parameter, a nonterminating series requires |z| &lt; 1. Slower series can stay symbolic.
+
+```epsil
+N(hypergeometricPFQ([1, 1, 1], [2, 2], 1/2))
+// ➔ 1.16448105293002501181
+```
+
 ### jacobiTheta
 
-`(j: broadcastable<number>, z: broadcastable<complex | infinity>, tau: broadcastable<complex | infinity>, r: broadcastable<number>?) -> number`
+`(j: number, z: broadcastable<complex | infinity>, tau: broadcastable<complex | infinity>, r: number?) -> number`
 
 - `j` — The index j of the function, 1, 2, 3 or 4; another value stays unevaluated. Sample: `3`.
 - `z` — The argument z; θ₃ and θ₄ have period 1 in z. Sample: `0`.
@@ -1120,9 +1160,9 @@ radians in every angular unit.
 
 ```epsil
 sphericalHarmonicY(1, 0, theta, phi)
-// ➔ cos(theta) * sqrt(3 / (4pi))
+// ➔ (sqrt(3) * cos(theta)) / (2sqrt(pi))
 sphericalHarmonicY(2, 1, theta, phi)
-// ➔ -3sin(theta) * cos(theta) * e^(i * phi) * sqrt(5 / (24pi))
+// ➔ (-sqrt(30) * sin(theta) * cos(theta) * e^(i * phi)) / (4sqrt(pi))
 sphericalHarmonicY(1, 0, 0.5, 0)
 // ➔ 0.428789044141835793788
 N(sphericalHarmonicY(2, 1, 0.7, 0.3))

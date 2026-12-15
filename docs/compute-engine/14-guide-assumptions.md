@@ -435,6 +435,29 @@ Use `And` to add several compatible assumptions in a single call.
 ce.assume(["And", ["Greater", "x", 0], ["Less", "x", 1]]); // 0 < x < 1
 ```
 
+### Disjunctions
+
+Use `Or` to assume that at least one of several propositions holds. The
+disjunction is stored as a whole: `ce.verify()` proves it, and proves a
+disjunction with more disjuncts.
+
+```js
+ce.assume(["Or", ["NotEqual", "x", 0], ["NotEqual", "y", 0]]); // ➔ "ok"
+ce.verify(["Or", ["NotEqual", "x", 0], ["NotEqual", "y", 0]]).value; // ➔ true
+```
+
+A disjunct that the other assumptions make false is left out:
+
+```js
+ce.assume("a > 0");
+ce.assume("a < 0 \\lor b > 0");
+ce.verify("b > 0").value; // ➔ true
+```
+
+A disjunction gives no bound, sign or type to its symbols. A disjunction
+that contains a quantifier (`ForAll`, `Exists`), and a negation (`Not`), are
+not accepted: `ce.assume()` returns `"not-a-predicate"`.
+
 ### Excluding Values from a Domain
 
 `Element` and `NotElement` describe the domain of a symbol. Combine `Element`

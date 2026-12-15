@@ -110,7 +110,12 @@ only. An infinity is a `number`, but it is not a `real`:
 // ➔ [false, true]
 ```
 
-A complex number is written with the imaginary unit `i`. The square root of a
+The default imaginary unit is `i`. When the host sets
+`ce.latexOptions = { imaginaryUnit: "j" }`, programs use `j` for the
+imaginary unit and can use `i` as a variable. A local declaration can
+shadow the letter. Printed complex values follow the setting.
+
+The square root of a
 negative number is imaginary, and the real root of a negative number is real:
 
 ```epsil
@@ -214,6 +219,14 @@ step is `10^-n`:
 ```epsil
 [floor(226, 10), ceil(226, 10), truncate(-226, 10), round(226, 10), round(3.14159, 1/100)]
 // ➔ [220, 230, -220, 230, 157/50]
+```
+
+The step is a single value shared by every element of the input. To round
+one number at several scales, pipe the steps into a function.
+
+```epsil
+[1, 10, 100] |> step => round(226, step)
+// ➔ [226, 230, 200]
 ```
 
 There are two remainders. `a % b` (`Mod`) takes the sign of the divisor `b`.
@@ -331,7 +344,7 @@ category.
 
 ### abs
 
-`(broadcastable<complex | infinity | quantity>) -> number`
+`(broadcastable<complex | infinity | quantity | tuple>) -> number`
 
 - argument 1 — The number; a complex number gives its modulus. Sample: `-3`.
 
@@ -418,7 +431,7 @@ r
 
 ### Add
 
-`(value+) -> value`
+`(broadcastable<value>+) -> value`
 
 Sum of two or more values.
 
@@ -441,7 +454,7 @@ shape. See
 [7, 11] + 3
 // ➔ [10,14]
 [1, 2] + [1, 2, 3]
-// ➔ error: Static error: incompatible dimensions at `2 vs 3` in `[1, 2] + [1, 2, 3]`
+// ➔ error: Incompatible dimensions at `2 vs 3`
 ```
 
 The elements can be symbols, and exact elements, such as rationals and
@@ -461,7 +474,7 @@ A tuple and a list cannot be added:
 (1, 2, 3) + (3, 5, 6)
 // ➔ (4, 7, 9)
 (1, 2) + [3, 4]
-// ➔ error: Type error: expected `tuple`, got `list<number>` in `(1, 2) + [3, 4]`
+// ➔ error: Expected `tuple`, got `list<number>`
 ```
 
 <MathJson name="Add" latex={["+"]}>
@@ -1058,7 +1071,7 @@ N(catalanConstant)
 
 ### ceil
 
-`(x: broadcastable<real | signed_infinity | ~oo>, step: broadcastable<real>?) -> real | signed_infinity | ~oo`
+`(x: broadcastable<real | signed_infinity | ~oo>, step: real?) -> real | signed_infinity | ~oo`
 
 - `x` — The number to round up. Sample: `2.3`.
 - `step` — The step whose multiple is the result, 1 by default; a negative step acts as its magnitude, and 0 gives NaN. Sample: `10`.
@@ -1074,10 +1087,10 @@ Rounds a number up to the next largest integer, or with a step to the least mult
 
 ### chop
 
-`(x: T, tolerance: real<0..>?) -> T where T: number`
+`(x: broadcastable<T>, tolerance: real<0..>?) -> T where T: number`
 
 - `x` — The number, or a collection of numbers, whose tiny parts are set to zero; the real and imaginary parts of a complex number are chopped separately. Sample: `3 + 1e-15i`.
-- `tolerance` — The largest magnitude that is set to zero; by default the tolerance of the engine, 1e-10. Sample: `0.01`.
+- `tolerance` — One nonnegative real threshold for all elements. By default, the tolerance of the engine is used (1e-10). Sample: `0.01`.
 
 Replace tiny numeric values with zero.
 
@@ -1116,7 +1129,7 @@ can be infinite. All three arguments are required.
 [clamp(4.2, -1, 1), clamp(-5, 0, oo), clamp(100, 0, 11)]
 // ➔ [1,0,11]
 clamp(0.42)
-// ➔ error: Static error: a required argument is missing in `clamp(0.42)`
+// ➔ error: A required argument is missing
 ```
 
 <MathJson name="Clamp">
@@ -1134,12 +1147,12 @@ clamp(0.42)
 
 ### complex
 
-MathJSON `Complex` · `(real: number, imaginary: number) -> complex`
+MathJSON `Complex` · `(real: nan | real | signed_infinity, imaginary: nan | real | signed_infinity) -> number`
 
 - `real` — The real part. Sample: `3`.
 - `imaginary` — The imaginary part. Sample: `4`.
 
-Construct a complex number from real and imaginary parts. Converted directly to a BoxedNumber during boxing; this entry exists so `operatorInfo("Complex")` returns a signature.
+Construct a complex number from real-valued components. The positional shorthand Complex(y) uses 0 for the real part of a scalar and multiplies a collection by i.
 
 ```epsil
 [complex(3, 4), complex(1, -2)]
@@ -1161,7 +1174,7 @@ Complex infinity, a single unsigned infinity in the complex plane.
 
 ### complexRoots
 
-`(broadcastable<complex>, broadcastable<integer>) -> list<number>`
+`(broadcastable<complex>, integer) -> list<number>`
 
 - argument 1 — The number whose roots are returned. Sample: `8`.
 - argument 2 — The number of roots, a positive integer; the list starts at the principal root and goes counterclockwise. Sample: `3`.
@@ -1198,7 +1211,7 @@ unevaluated.
 
 ```epsil
 complexRoots(1, 0)
-// ➔ error: Runtime error: evaluation error: the arguments do not satisfy the precondition of ComplexRoots
+// ➔ error: Evaluation error: the arguments do not satisfy the precondition of ComplexRoots
 complexRoots(i, 2)
 // ➔ [(0.7071067811865476 + 0.7071067811865475i),(-0.7071067811865477 - 0.7071067811865475i)]
 complexRoots(x, 2)
@@ -1221,7 +1234,7 @@ See also: [n-th root](https://en.wikipedia.org/wiki/Nth_root),
 
 ### conjugate
 
-`(T) -> T where T: number`
+`(broadcastable<T>) -> T where T: number`
 
 - argument 1 — The number, or a collection of numbers. Sample: `3 + 4i`.
 
@@ -1553,13 +1566,14 @@ Factorial function: the product of all positive integers less than or equal to n
 // ➔ [120,2432902008176640000]
 ```
 
-For a non-integer `n`, `n!` is `gamma(n + 1)`. An exact non-integer
-argument stays symbolic, and `N` or a float argument gives the value to the
-engine precision:
+For a non-integer `n`, `n!` is `gamma(n + 1)`. At an exact half-integer,
+`n!` is an exact multiple of `sqrt(pi)`. Another exact non-integer argument
+stays symbolic, and `N` or a float argument gives the value to the engine
+precision:
 
 ```epsil
 [(5/2)!, N((5/2)!), 2.5!]
-// ➔ [(5/2)!,3.32335097044784255118,3.32335097044784255118]
+// ➔ [15/8 * sqrt(pi),3.32335097044784255118,3.32335097044784255118]
 ```
 
 At a negative integer, `n!` is a pole:
@@ -1629,7 +1643,7 @@ Epsil has no `!!` operator: write `factorial2(n)`.
 
 ```epsil
 5!!
-// ➔ error: Unexpected symbol "!!"
+// ➔ error: Unexpected symbol `!!`
 ```
 
 See also: [Double factorial](https://en.wikipedia.org/wiki/Double_factorial).
@@ -1647,7 +1661,7 @@ See also: [Double factorial](https://en.wikipedia.org/wiki/Double_factorial).
 
 ### floor
 
-`(x: broadcastable<real | signed_infinity | ~oo>, step: broadcastable<real>?) -> real | signed_infinity | ~oo`
+`(x: broadcastable<real | signed_infinity | ~oo>, step: real?) -> real | signed_infinity | ~oo`
 
 - `x` — The number to round down. Sample: `2.7`.
 - `step` — The step whose multiple is the result, 1 by default; a negative step acts as its magnitude, and 0 gives NaN. Sample: `10`.
@@ -1943,7 +1957,7 @@ Heaviside step function.
 
 ### hurwitzZeta
 
-MathJSON `HurwitzZeta` · `(broadcastable<complex | infinity>, broadcastable<complex | infinity>, broadcastable<integer>?) -> number`
+MathJSON `HurwitzZeta` · `(broadcastable<complex | infinity>, broadcastable<complex | infinity>, integer?) -> number`
 
 - argument 1 — The exponent s; s = 1 is a pole. Sample: `2`.
 - argument 2 — The shift a; 0 or a negative integer is a pole when the real part of s is positive. Sample: `2`.
@@ -2162,7 +2176,7 @@ Least Common Multiple
 
 ### lambertW
 
-`(z: broadcastable<complex | infinity>, branch: broadcastable<integer>?) -> number`
+`(z: broadcastable<complex | infinity>, branch: integer?) -> number`
 
 - `z` — The argument; on the principal branch the value is real for z ≥ -1/e. Sample: `1`.
 - `branch` — The branch: 0, the default, is the principal branch, and -1 the other real branch, for -1/e ≤ z &lt; 0. Sample: `-1`.
@@ -2225,7 +2239,7 @@ integers, a swap is not an error: `lambertW(1, 2)` is $W_2(1)$ and
 
 ```epsil
 lambertW(-1, -0.1)
-// ➔ error: Type error: expected `integer`, got `-0.1` at `-0.1` in `lambertW(-1, -0.1)`
+// ➔ error: Expected `integer`, got `-0.1`
 N(lambertW(1, 2))
 // ➔ (-2.401585104868003 + 10.77629951611507i)
 N(lambertW(2, 1))
@@ -2415,7 +2429,7 @@ N(machineEpsilon)
 
 - arguments 1, … — A number, or a collection or an interval whose elements are compared; with no argument the result is NaN. Sample: `3`.
 
-Maximum of two or more numbers.
+Maximum of the supplied values, or NaN when there are none.
 
 ```epsil
 [max(3, 7, 2), max([3, 7, 2])]
@@ -2482,11 +2496,11 @@ N(measurement(5, 0.2) * measurement(3, 0.4))
 
 ### min
 
-`(value+) -> number`
+`(value*) -> number`
 
-- arguments 1, … — A number, or a collection or an interval whose elements are compared. Sample: `3`.
+- arguments 1, … — A number, or a collection or an interval whose elements are compared; with no argument the result is NaN. Sample: `3`.
 
-Minimum of two or more numbers.
+Minimum of the supplied values, or NaN when there are none.
 
 ```epsil
 [min(3, 7, 2), min([3, 7, 2])]
@@ -2526,7 +2540,7 @@ the smallest known number are removed.
 
 ### Mod
 
-`(broadcastable<real>, broadcastable<real>, broadcastable<real>?) -> real`
+`(broadcastable<real>, broadcastable<real>, real?) -> real`
 
 Modulo: the remainder of the floored division of x by y. The sign of the result follows the sign of the divisor y (floored-division convention, matching most CAS). For a truncated/round-to-nearest remainder, see `remainder`.
 
@@ -2675,7 +2689,7 @@ A fraction written in the call is not reduced first. With `gcd`, this tells
 whether a fraction is in lowest terms:
 
 ```epsil
-[gcd(numeratorDenominator(4/5)), gcd(numeratorDenominator(8/10))]
+[gcd(...numeratorDenominator(4/5)), gcd(...numeratorDenominator(8/10))]
 // ➔ [1,2]
 ```
 
@@ -2695,14 +2709,16 @@ denominator, so it can be the arguments of another function.
 
 ### PlusMinus
 
-`(T, U) -> tuple<T, U> where T: value, U: value`
+`(value, value) -> list`
 
 Plus or Minus
 
 ```epsil
 PlusMinus(1, 0.1)
-// ➔ (0.9, 1.1)
+// ➔ [0.9,1.1]
 ```
+
+<MathJson name="PlusMinus" latex={["\\pm"]} />
 
 ### polyGamma
 
@@ -2711,7 +2727,7 @@ MathJSON `PolyGamma` · `(order: broadcastable<integer>, broadcastable<complex |
 - `order` — The order m of the derivative, 0 for the digamma function; a call with one argument is the digamma of that argument. Sample: `1`.
 - argument 2 — The argument; the function has poles at 0 and at the negative integers. Sample: `2`.
 
-Polygamma function, the n-th derivative of the digamma function
+The n-th derivative of the digamma function for n ≥ 0. Order −1 gives LogGamma. Orders −2 through −5 integrate LogGamma repeatedly from zero on the positive real axis.
 
 ```epsil
 N(polyGamma(2, 1))
@@ -2959,7 +2975,7 @@ number `numerator/denominator`.
 
 ### rationalize
 
-MathJSON `Rationalize` · `(x: broadcastable<real>, tolerance: broadcastable<real<0..>>?) -> rational`
+MathJSON `Rationalize` · `(x: broadcastable<real>, tolerance: real<0..>?) -> rational`
 
 - `x` — The real number to approximate. Sample: `sqrt(3)`.
 - `tolerance` — The largest error allowed; by default about 1e-15, the precision of a machine float. Sample: `0.01`.
@@ -3025,7 +3041,7 @@ real(e^(i * pi / 3))
 
 ### remainder
 
-MathJSON `Remainder` · `(T, T) -> T where T: number`
+MathJSON `Remainder` · `(broadcastable<T>, broadcastable<T>) -> T where T: number`
 
 - argument 1 — The dividend. Sample: `7`.
 - argument 2 — The divisor; a divisor of 0 gives NaN. Sample: `3`.
@@ -3053,7 +3069,7 @@ n-th root of a value.
 
 ### round
 
-`(x: broadcastable<real | signed_infinity | ~oo>, step: broadcastable<real>?) -> real | signed_infinity | ~oo`
+`(x: broadcastable<real | signed_infinity | ~oo>, step: real?) -> real | signed_infinity | ~oo`
 
 - `x` — The number to round; a tie rounds away from zero. Sample: `3.14159`.
 - `step` — The step whose nearest multiple is returned; by default 1. Its sign is ignored, and a step of 0 gives NaN. Sample: `1/100`.
@@ -3224,7 +3240,7 @@ also when it is the only element.
 [sum([(1, 2), (3, 4)]), sum([[1, 2], [3, 4]])]
 // ➔ [(4, 6),[4,6]]
 sum([True])
-// ➔ error: Runtime error: expected `number`, got `boolean` at `True`
+// ➔ error: Expected `number`, got `boolean` at `True`
 ```
 
 An argument that is not a collection, with no index, is one term. With no
@@ -3464,7 +3480,7 @@ N(trigamma(1))
 
 ### truncate
 
-MathJSON `Truncate` · `(x: broadcastable<real | signed_infinity | ~oo>, step: broadcastable<real>?) -> real | signed_infinity | ~oo`
+MathJSON `Truncate` · `(x: broadcastable<real | signed_infinity | ~oo>, step: real?) -> real | signed_infinity | ~oo`
 
 - `x` — The number to truncate. Sample: `2.7`.
 - `step` — The step whose multiple is returned; by default 1. Its sign is ignored, and a step of 0 gives NaN. Sample: `10`.

@@ -279,6 +279,21 @@ console.log(ce.parse('\\pi').N().json);
 
 The default precision is 21.
 
+For probabilities very close to one, pass the arithmetic to the engine.
+JavaScript rounds `1 - 1e-18` to `1` before the engine can read the difference.
+With an exact probability, `Quantile` can use the upper tail even when the
+probability rounds to one in machine arithmetic.
+
+```js example
+const probability = ['Subtract', 1, ['Power', 10, -18]];
+ce.box(['Quantile', ['BinomialDistribution', 100, ['Rational', 1, 2]], probability]).N().re; // ➔ 91
+ce.box(['Quantile', ['GeometricDistribution', ['Rational', 1, 2]], probability]).N().re; // ➔ 59
+```
+
+For quadratic polynomials with real roots of very different magnitudes,
+`PolynomialRoot` computes the smaller magnitude using a form of the
+quadratic formula that avoids subtracting two nearly equal numbers.
+
 **To set the precision to the default value**, use `ce.precision = "auto"`.
 
 **To request a specific precision for a single evaluation**, use the `N`
@@ -296,6 +311,19 @@ working precision, so `["Add", ["N", "Pi", 30], 1]` evaluates to
 `4.14159265358979323846`. The reference page for
 [`N`](/compute-engine/reference/core/#n) describes the precision and accuracy
 goals `["N", expr, ["List", p, a]]`.
+
+Near a positive or negative zero, real `Digamma` uses extra working digits
+to recover precision lost when subtracting nearly equal values. For negative
+arguments, it estimates that loss from the two terms of the reflection formula.
+For an exact rational argument it recomputes the quotient at the higher
+precision. If the precision limit is reached before the requested digits
+can be resolved, the call stays unevaluated.
+
+A special function of a complex argument (`Digamma`, `Gamma`, `Zeta`,
+`HurwitzZeta`) is computed in machine floating point. Its value has about 16
+correct digits at every precision, and so does an expression that uses it:
+with `ce.precision = 50`, `Digamma(2 + i) + π` displays 50 digits in its real
+part, of which about 16 are correct.
 
 :::info[Each engine has its own precision]
 The precision of an engine applies to the computations of that engine only.
@@ -530,8 +558,9 @@ within the tolerance).
 By default, the tolerance is $ 10^{-10} $.
 
 The `Chop` function replaces a number of a small magnitude with 0 (the float
-`0.0` for a float operand: `Chop(1e-12)` is `0.0`). A second operand gives
-another tolerance for one call: `Chop(x, 0.01)`.
+`0.0` for a float operand: `Chop(1e-12)` is `0.0`). An optional second operand sets one nonnegative real
+tolerance for the entire input. For example,
+`Chop([0.008, 0.006, 0.004], 0.006)` gives `[0.008, 0, 0]`.
 
 **The comparisons do not use the tolerance.** `=`, `\ne`, `<`, `\le`, `>`,
 `\ge` and the methods `isEqual()`, `isLess()` and the others compare two

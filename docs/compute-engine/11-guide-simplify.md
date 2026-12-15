@@ -178,6 +178,19 @@ The `Factor` function currently supports:
   $ x^3 - 6x^2 + 11x - 6 \to (x-1)(x-2)(x-3) $ and
   $ x^4 + 4 \to (x^2-2x+2)(x^2+2x+2) $)
 - **Content extraction**: Extracts GCD of integer coefficients first (e.g., $ 6x^2 + 12x + 6 \to 6(x+1)^2 $)
+- **Polynomials in several unknowns with rational coefficients**: a
+  factorization into factors that are irreducible over the rationals. The
+  polynomial is split into the factors that are common to its coefficients
+  in each unknown and into its repeated factors, and each of these factors
+  is then split by a Kronecker substitution
+  (e.g., $ x^2y + 2xy + x + 2 \to (x+2)(xy+1) $,
+  $ x^3y + 2x^2y^2 + xy^3 + x^2 + 2xy + y^2 \to (xy+1)(x+y)^2 $ and
+  $ x^2 + 2xy + y^2 + 3x + 3y + 2 \to (x+y+1)(x+y+2) $). The substitution
+  makes a polynomial in one unknown of degree $ (d_1+1)\cdots(d_n+1) - 1 $,
+  where $ d_i $ is the degree in the $ i $-th unknown. A factor whose
+  substitution has a degree over 512, or needs more than the work limit, is
+  kept as it is: the expanded form of $ (x^6+y^6+z^6+xyz)(x^4y^4-z^4+3) $
+  (degree 1330) stays expanded.
 - **Other expressions**: structural methods, such as perfect square trinomials
   $ a^2 \pm 2ab + b^2 \to (a \pm b)^2 $ and differences of squares
   $ a^2 - b^2 \to (a-b)(a+b) $
@@ -267,7 +280,9 @@ evaluate('\\operatorname{PartialFraction}(\\frac{3x+5}{(x+1)^2}, x)').latex;
 
 This supports distinct and repeated linear factors, irreducible quadratic factors, and improper fractions (polynomial division is performed first). `Apart` is available as an alias for `PartialFraction`.
 
-When a `Divide` expression has a denominator already in factored form (a product or power), `simplify()` automatically applies partial fraction decomposition if the result is simpler. This means `\frac{1}{(x+1)(x+2)}` is automatically simplified without needing to call `PartialFraction` explicitly.
+When a `Divide` expression has a denominator already in factored form (a product or power), `simplify()` applies partial fraction decomposition if the result is simpler: `\frac{2x+3}{(x+1)(x+2)}` becomes `\frac{1}{x+1}+\frac{1}{x+2}`. A quotient whose decomposition is not simpler is kept: `\frac{1}{(x+1)(x+2)}`.
+
+In the other direction, `simplify()` puts a small sum of polynomial quotients over one denominator, and cancels the common factors, if the result is simpler: `\frac{1}{x}+\frac{1}{y}` becomes `\frac{x+y}{xy}`. A sum whose quotient is not simpler is kept: `\frac{1}{x+1}+\frac{1}{x+2}`. To put any sum of quotients over one denominator, use `Together`.
 
 <ReadMore path="/compute-engine/reference/arithmetic/" > Read more about
 <strong>Polynomial Arithmetic</strong> <Icon name="chevron-right-bold" /></ReadMore>
@@ -382,6 +397,18 @@ ce.parse('\\sqrt{y^2}').simplify().latex;
 
 ce.parse('|y|').simplify().latex;
 // ➔ "-y"
+```
+
+For real $x$, $\ln(\exp(x))$ simplifies to $x$. For a complex variable,
+the principal logarithm has imaginary part in $(-\pi, \pi]$, so the
+composition stays intact. For example, substituting $4i$ after simplification
+gives $(4-2\pi)i$.
+
+```javascript
+ce.declare('z', 'complex');
+const expr = ce.expr(['Ln', ['Exp', 'z']]);
+expr.simplify().subs({ z: ce.expr(['Complex', 0, 4]) }).N().im;
+// ➔ -2.2831853071795867
 ```
 
 Logarithms are combined or split only when their arguments are known to be
@@ -723,11 +750,11 @@ loadIntegrationRules(ce);
 const expr = ce.parse("\\int (3x^2+2x+1)\\,dx");
 for (const step of expr.explain("Integrate").steps)
   console.log(step.value.latex, "—", step.description);
-// ➔ \int\!1\,\mathrm{d}x+\int\!2x\,\mathrm{d}x+\int\!3x^2\,\mathrm{d}x — Integrate term by term: ∫(u+v) dx = ∫u dx + ∫v dx
-// ➔ x+\int\!2x\,\mathrm{d}x+\int\!3x^2\,\mathrm{d}x — The integral of a constant: ∫c dx = c·x
-// ➔ x+2\int\!x\,\mathrm{d}x+\int\!3x^2\,\mathrm{d}x — Move the constant factor out of the integral
-// ➔ x^2+x+\int\!3x^2\,\mathrm{d}x — The integral of the variable: ∫x dx = x²/2
-// ➔ x^2+x+3\int\!x^2\,\mathrm{d}x — Move the constant factor out of the integral
+// ➔ \int\!1\, \differentialD x+\int\!2x\, \differentialD x+\int\!3x^2\, \differentialD x — Integrate term by term: ∫(u+v) dx = ∫u dx + ∫v dx
+// ➔ x+\int\!2x\, \differentialD x+\int\!3x^2\, \differentialD x — The integral of a constant: ∫c dx = c·x
+// ➔ x+2\int\!x\, \differentialD x+\int\!3x^2\, \differentialD x — Move the constant factor out of the integral
+// ➔ x^2+x+\int\!3x^2\, \differentialD x — The integral of the variable: ∫x dx = x²/2
+// ➔ x^2+x+3\int\!x^2\, \differentialD x — Move the constant factor out of the integral
 // ➔ x^3+x^2+x — Apply integration rule 1.1.1.1#15 (Rubi)
 ```
 
@@ -744,7 +771,7 @@ the value:
 const expr = ce.parse("\\int_0^1 x^2\\,dx");
 for (const step of expr.explain("Integrate").steps)
   console.log(step.value.latex, "—", step.description);
-// ➔ \int\!x^2\,\mathrm{d}x — Find the antiderivative of the integrand
+// ➔ \int\!x^2\, \differentialD x — Find the antiderivative of the integrand
 // ➔ \frac{x^3}{3} — Apply integration rule 1.1.1.1#15 (Rubi)
 // ➔ \left.\left(\frac{x^3}{3}\right)\right|_{0}^{1} — Apply the Fundamental Theorem of Calculus: ∫ᵃᵇ f dx = F(b) − F(a)
 // ➔ \frac{1^3}{3}-\frac{0^3}{3} — Evaluate the antiderivative at the bounds

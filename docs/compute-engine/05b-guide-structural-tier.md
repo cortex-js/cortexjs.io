@@ -221,17 +221,19 @@ a promise that it never changes.
    ce.parse('1^M').json;                                // ➔ ["Power", 1, "M"]
    ```
 
-6. **Literal normalization.** `Negate(2)` becomes `-2`; a literal
-   a literal `a + bi` becomes `Complex(a, b)`. The `Complex` fold
-   requires **both** parts to be literal — a symbolic imaginary term stays a
-   product.
+6. **Literal normalization.** `Negate(2)` becomes `-2`. A literal
+   `a + bi` becomes `Complex(a, b)` when both components can be stored in
+   one number. `Complex` takes real-valued components and preserves the
+   existing signed-infinity and NaN cases. A non-real component gives an
+   `incompatible-type` error. A written symbolic imaginary term such as
+   `i b` stays a product.
 
    ```ts
    ce.parse('-2', { form: 'raw' }).json;    // ➔ ["Negate", 2]
    ce.parse('-2').json;                          // ➔ -2
 
    ce.parse('2+3\\imaginaryI').json;             // ➔ ["Complex", 2, 3]
-   ce.parse('\\imaginaryI b').json;              // ➔ ["Multiply", "ImaginaryUnit", "b"]
+   ce.parse('\\imaginaryI b').json;              // ➔ ["Multiply", ["Complex", 0, 1], "b"]
    ```
 
 7. **Symbol resolution.** Constant symbols resolve at canonicalization, not

@@ -11,6 +11,7 @@
 // Page metadata comes from the docs plugin rather than from globbing `docs/`,
 // so pages added later are picked up with no change to this plugin.
 
+import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 
@@ -84,6 +85,50 @@ function flattenSidebars(sidebars) {
   return order;
 }
 
+const SKILLS_SCHEMA = "https://schemas.agentskills.io/discovery/0.2.0/schema.json";
+
+/**
+ * Publish pages as Agent Skills, per the Agent Skills Discovery RFC v0.2.0
+ * (https://github.com/cloudflare/agent-skills-discovery-rfc):
+ *
+ *   /.well-known/agent-skills/<name>/SKILL.md   the page, with the YAML front
+ *                                               matter a skill needs
+ *   /.well-known/agent-skills/index.json        the list of skills, each with
+ *                                               the SHA-256 of its SKILL.md
+ *
+ * A client rejects a skill whose bytes do not match the digest, so the digest
+ * is computed from the exact bytes written. Root-relative links are made
+ * absolute: an agent keeps a skill away from the site.
+ */
+async function writeAgentSkills(outDir, skills, emitted, siteUrl, absolute) {
+  const root = path.join(outDir, ".well-known", "agent-skills");
+  const index = { $schema: SKILLS_SCHEMA, skills: [] };
+  for (const { name, permalink, description } of skills) {
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) || name.length > 64)
+      throw new Error(`[llms-txt] agent skill name "${name}" is not lowercase letters, digits and hyphens`);
+    if (!description || description.length > 1024)
+      throw new Error(`[llms-txt] agent skill "${name}" needs a description of at most 1024 characters`);
+    const page = emitted.find((p) => p.permalink === permalink);
+    if (!page) throw new Error(`[llms-txt] agent skill "${name}": no page at ${permalink}`);
+
+    const body = page.body.replace(/\]\(\/(?!\/)/g, `](${siteUrl.replace(/\/$/, "")}/`);
+    const content =
+      `---\nname: ${name}\ndescription: ${JSON.stringify(description)}\n---\n\n` +
+      `<!-- ${absolute(page.permalink)} -->\n\n${body}\n`;
+    const bytes = Buffer.from(content, "utf8");
+    await fs.mkdir(path.join(root, name), { recursive: true });
+    await fs.writeFile(path.join(root, name, "SKILL.md"), bytes);
+    index.skills.push({
+      name,
+      type: "skill-md",
+      description,
+      url: `/.well-known/agent-skills/${name}/SKILL.md`,
+      digest: `sha256:${createHash("sha256").update(bytes).digest("hex")}`,
+    });
+  }
+  await fs.writeFile(path.join(root, "index.json"), `${JSON.stringify(index, null, 2)}\n`, "utf8");
+}
+
 export default function llmsTxtPlugin(context, options = {}) {
   const { siteConfig, siteDir } = context;
   const bundleExclude = options.bundleExclude ?? BUNDLE_EXCLUDE;
@@ -96,6 +141,10 @@ export default function llmsTxtPlugin(context, options = {}) {
   // to the per-section bundles. Off unless a site asks for it: on a
   // multi-product site it would be an unusable several-megabyte file.
   const fullBundle = options.fullBundle ?? null;
+
+  // Pages published as Agent Skills (`/.well-known/agent-skills/`, see
+  // writeAgentSkills): [{ name, permalink, description }]. None by default.
+  const agentSkills = options.agentSkills ?? [];
 
   // Captured in allContentLoaded (which runs before postBuild) because that is
   // the only lifecycle where another plugin's loaded content is visible.
@@ -203,6 +252,10 @@ export default function llmsTxtPlugin(context, options = {}) {
         await fs.writeFile(target, content, "utf8");
         emitted.push({ ...page, relPath, body });
       }
+
+      // --- agent skills --------------------------------------------------------
+      if (agentSkills.length > 0)
+        await writeAgentSkills(outDir, agentSkills, emitted, siteUrl, absolute);
 
       // --- per-section bundles ---------------------------------------------
       const sections = new Map();

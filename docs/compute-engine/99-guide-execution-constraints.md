@@ -126,6 +126,14 @@ engine versions: tune the budget by measuring, and keep a `withTimeLimit` span
 outside it. A spent budget throws a `CancellationError` with
 `cause: "step-budget"` and the span's `label` as its `attribution`.
 
+Each term that a `Sum` or a `Product` evaluates one by one is at least one
+step, so a budget bounds the number of such terms, and with it the memory of
+an exact sum whose terms do not combine. A sum of a list of machine numbers
+that is added as a whole counts fewer steps. A term whose cost grows with the
+running value counts more steps: the running value of
+`\prod_{k=1}^{10000} (1+\frac{1}{k^2})` is an exact fraction of thousands of
+digits, and a budget of 20,000 steps stops it.
+
 ### Derivative budgets
 
 The search for the closed form of a derivative takes time in proportion to
@@ -191,6 +199,51 @@ compilation to JavaScript uses a numeric derivative. Nothing is thrown.
   engine state. Like a step, a node is an opaque unit that is not comparable
   across engine versions: size the budget again on a new version, by reading
   `nodes - ce.derivativeNodesLeft` in a span with a large budget.
+
+### Allocation limits
+
+`ce.withAllocationLimit({ elements, label }, fn)` runs `fn` with a limit on
+the number of elements of the collections it makes, in total. Use it when you
+evaluate input you did not write, for example a function that a document
+defines, applied to the answer of a reader: a loop that doubles a list can
+use up the memory before a time limit stops it.
+
+Each boxed collection that `fn` makes is charged its number of elements: the
+operands of a list, a tuple or another function expression, the code units of
+a string, the cells of an array, the entries of a dictionary, the fields of an
+object. A lazy `Join` is charged the elements of its operands, as if it copied
+them. The charge is the total of what the span made, not the size of what is
+still alive. A collection that compiled code makes is not charged.
+
+Over the limit, `fn` throws a `CancellationError` with
+`cause: "allocation-limit"` and the span's `label` as its `attribution`. The
+span checks the limit again when `fn` returns, so a collection that is the
+last thing `fn` makes is refused too.
+
+```js
+const { value: check } = executeEpsil(
+  ce,
+  `function check(d) {
+     let xs = [1]; for i in 1..22 { xs = join(xs, xs) }; length(xs)
+   }; check`,
+  { allocationLimit: 1_000_000 }
+);
+
+try {
+  ce.withAllocationLimit({ elements: 1_000_000, label: "my-app:check" }, () =>
+    ce.function("Apply", [check, ce.number(3)]).evaluate()
+  );
+} catch (e) {
+  console.log(e.cause);       // ➔ "allocation-limit"
+  console.log(e.attribution); // ➔ "my-app:check"
+}
+```
+
+The `allocationLimit` option of `executeEpsil()` bounds the run only, not a
+later call of a function that the run defined. Spans nest: a collection counts
+against every enclosing limit, so a nested span cannot raise the limit of an
+enclosing span or run. `elements` must be a non-negative integer no larger
+than `Number.MAX_SAFE_INTEGER`.
 
 ### Reading the state of the current span
 
@@ -355,13 +408,43 @@ The count is the total of what the run makes, not the size of what is still in
 memory: a collection that the program makes and then drops counts too, so
 `xs = append(xs, i)` repeated `n` times counts about `n²/2` elements. A lazy
 collection counts only the elements that are made: `sum(join(xs, xs))` reads
-the elements one at a time and makes no list. A collection is counted when it
+the elements one at a time and makes no list. But a `join` that is evaluated,
+as in `ys = join(xs, xs)`, counts the elements of its operands, also when it
+keeps them in a lazy view and copies none: such views can share their
+operands, so `xs = join(xs, xs)` repeated `n` times counts about `2ⁿ⁺¹`
+elements. A collection is counted when it
 is made, so one operation can make one collection past the limit before the
 run ends; `arrayFrom` and `stringRepeat` check the limit before they allocate.
 On `executeEpsilAsync()`, the collections that another evaluation on the engine
 makes while the run waits count too.
-The collections that the code of a compiled statement makes (the `compile` and `compile-only` modes) are not
-counted.
+
+Only the `interpret` mode counts: compiled code does not count the collections
+that it makes, so `allocationLimit` with the `compile` or `compile-only` mode
+throws an `Error`. A limit of `Infinity` sets no limit and is accepted in each
+mode.
+
+The option `elementLimit` bounds the size of each value that the program
+keeps, not the total that it makes. After each top-level statement, the run
+counts the elements of the value of each top-level name that the statement
+declares or assigns, or the value of the statement when it writes no name. An
+operand of a list or a tuple is one element, and the operands of a nested list
+or tuple count too: `[(1, 2), (3, 4)]` has 6 elements. Another collection
+counts its number of elements. Over the limit, the statement gets the error
+value `["Error", message, "element-limit"]` and no later statement runs, so a
+program cannot make a large list and then make it small again:
+
+```js
+const result = executeEpsil(ce, 'let L = [1, 2, 3, 4, 5, 6]\nL = [1]\nL', {
+  mode: 'compile',
+  elementLimit: 5,
+});
+result.value.op2.string;
+// ➔ "element-limit"
+```
+
+The check is in each mode. In the `compile` and `compile-only` modes, it counts
+the JavaScript arrays that compiled code made, with no conversion. It runs
+between statements: it does not stop a statement while it makes a large list.
 
 ## Asynchronous Evaluation
 

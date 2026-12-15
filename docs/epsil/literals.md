@@ -64,8 +64,11 @@ claims.
 
 **Words the grammar claims** — the only ones a plain symbol may not spell —
 are the literals `true`, `false`, `Infinity`, `oo`, `NaN`, `Indeterminate`, and the active
-keywords and word operators `break`, `const`, `continue`, `do`, `else`,
+keywords and word operators `and`, `not`, `or`, `break`, `const`, `continue`, `do`, `else`,
 `export`, `for`, `function`, `if`, `import`, `in`, `match`, `protocol`, `while`.
+
+To keep a name that now spells an operator, enclose it in backticks,
+as in ``let `and` = 2``.
 
 Every other reserved word listed below is an ordinary identifier today: it can
 name a binding, be assigned to, be a `=>` parameter, and be called. The words
@@ -168,6 +171,45 @@ value of the literal.
 +03.14_15_92_65
 ```
 
+## Quantities
+
+A number followed by one or more spaces or tabs and a unit is a
+quantity. Keep the unit on the same line. A comment cannot take the
+place of the space. Unit names are case-sensitive. Common names and
+abbreviations work too, including `2 inches`, `60 mph` and `1 rpm`.
+Unit symbols use the same Unicode NFC normalization as other names.
+For example, both `1 Ω` and `1 Ω` denote one ohm.
+
+```epsil
+unitConvert(36 km/h, "m/s")
+// ➔ 10 m/s
+```
+
+Keep the operators inside a unit together. `2 m^2` gives two square
+metres and `(2 m)^2` gives four. A name that follows the number
+directly is a multiplier. An unknown unit, as in `2 x`, gives an
+`unknown-unit` diagnostic.
+
+The space selects the unit even when a local variable has the same
+name. After `let m = 3`, `2 m` still means two metres. Write `2 * m`
+or `2m` to multiply by the variable and get `6`.
+
+The magnitude is a single number. Write `1e3 m` or `quantity(10^3, "m")`
+for a thousand metres. In `1/2 m` the entire quantity `2 m` is the
+divisor. Write `0.5 m` for half a metre.
+
+A leading minus on a temperature reading belongs to the number.
+A temperature difference changes the reading by the same amount
+above and below zero.
+
+```epsil
+-10 degC + 5 deltaK
+// ➔ -5 degC
+```
+
+See [Writing a unit](/reference/units/#writing-a-unit) for products,
+quotients and the `quantity` function.
+
 ## Strings
 
 ### Single Line String
@@ -185,6 +227,7 @@ RETURN**, **U+2028 LINE SEPARATOR** or **U+2029 PARAGRAPH SEPARATOR**).
 Inside a string, backslash `\` (**U+005C REVERSE SOLIDUS**) is the escape
 character:
 
+- `\{` and `\}` are literal braces
 - `\0` is the NULL character (**U+0000**)
 - `\\` is a backslash character
 - `\'` is a single quote character
@@ -235,7 +278,7 @@ feeds, all of the line breaks in the string will be the same.
 If a line of a multiline string ends with a `\` character, the next line is
 considered a continuation and the string will include neither the `\` nor the
 new line characters. Any whitespace between the backslash and the line break is
-also omitted. This continuation form applies to multiline strings.
+also omitted. This continuation form applies only to ordinary multiline strings.
 
 ```epsil
 let hello = """
@@ -261,25 +304,25 @@ excluded from all the lines before it.
 
 ### Interpolated Strings
 
-A single-line string or a multiline string can include interpolated expressions
-that are indicated by an expression in parentheses after a backslash (**U+005C
-REVERSE SOLIDUS**). The interpolated expression can contain a string literal,
-but can’t contain an unescaped backslash, or a **new line character** (**U+000A
-LINE FEED**, **U+000D CARRIAGE RETURN**, **U+2028 LINE SEPARATOR**, **U+2029
-PARAGRAPH SEPARATOR**)
+In a single-line or multiline string, enclose an expression in braces
+to insert its value. Keep each expression on one line. It can include nested strings and balanced
+braces. Write `\{` and `\}` for literal braces, or use an extended string
+such as `#"x^{2}"#`. The old `\(expression)` spelling is a syntax error.
+The editor offers a fix to replace the delimiters.
 
 ```epsil
 "1 2 3"
-"1 2 \("3")"
-"1 2 \(3)"
-"1 2 \(1 + 2)"
+"1 2 {"3"}"
+"1 2 {3}"
+"1 2 {1 + 2}"
 ```
 
 ### Extended String Literal
 
-An extended string literal contains no escape sequences and is delimited by one
-or more `#` characters and a quotation mark. Extended strings are single-line;
-a line break before the matching delimiter is an error.
+An extended (raw) string keeps backslashes and braces as written. It has
+no escape sequences, interpolation or line continuation. Put one or more
+`#` characters before the opening quote and the same number after the closing
+quote. With one quote at each end, the string must fit on one line.
 
 ```epsil
 #"There is no escaping now"#
@@ -287,9 +330,20 @@ a line break before the matching delimiter is an error.
 ##"As many # as one needs"##
 ```
 
-These strings are useful for text containing characters such as quotation marks
-or backslash that would otherwise need to be escaped, leading to the
-[Leaning Tootpick Syndrome](https://en.wikipedia.org/wiki/Leaning_toothpick_syndrome).
+For several lines of literal text, put `#"""` at the end of the opening
+line and `"""#` on the closing line. The indentation and line breaks follow
+the [multiline string rules](#multi-line-string-literals). A backslash at
+the end of a line stays in the string along with the line break.
+
+```epsil
+let formula = #"""
+  \frac{a}{b}
+  x^{n + 1}
+  """#
+formula
+```
+
+To include `"""#` in the text, use `##"""` and `"""##` as the delimiters.
 
 ## LaTeX Islands
 

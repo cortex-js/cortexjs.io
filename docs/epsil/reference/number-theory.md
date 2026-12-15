@@ -24,9 +24,9 @@ a non-finite argument is a type error, not a symbolic or an infinite result:
 
 ```epsil
 nthPrime(+oo)
-// ➔ error: Type error: expected `integer`, got `+oo` at `positiveInfinity` in `nthPrime(Infinity)`
+// ➔ error: Expected `integer`, got `+oo`
 integerSqrt(NaN)
-// ➔ error: Type error: expected `integer`, got `NaN` at ``NaN`` in `integerSqrt(NaN)`
+// ➔ error: Expected `integer`, got `NaN`
 ```
 
 This is the check that rejects a non-integer, and it reports the same error.
@@ -35,7 +35,7 @@ applied.
 
 ```epsil
 integerSqrt(2.5)
-// ➔ error: Type error: expected `integer`, got `2.5` at `2.5` in `integerSqrt(2.5)`
+// ➔ error: Expected `integer`, got `2.5`
 ```
 
 ## Congruences
@@ -120,14 +120,13 @@ everywhere: `root(-2, 3)` is the real cube root and `root(-2, 6)` the
 principal sixth root. Several numbered roots of one irreducible polynomial
 are read in its splitting field.
 
-Anything else stays unevaluated, with its argument as written: two radicals
-of different bases (`sqrt(2) + sqrt(3)`), a transcendental number, a float,
-a field of degree above 12, or a polynomial whose irreducibility the
-factorization does not prove.
+Anything else stays unevaluated, with its argument as written: a
+transcendental number, a float, a field of degree above 12, or a polynomial
+whose irreducibility the factorization does not prove.
 
 ```epsil
 minimalPolynomial(sqrt(2) + sqrt(3), x)
-// ➔ MinimalPolynomial(sqrt(2) + sqrt(3), x)
+// ➔ x^4 - 10x^2 + 1
 minimalPolynomial(pi, x)
 // ➔ MinimalPolynomial(pi, x)
 ```
@@ -146,7 +145,7 @@ category.
 
 ### algebraicNumberNorm
 
-`(number) -> number`
+`(broadcastable<number>) -> number`
 
 - argument 1 — The algebraic number, a polynomial in one generator (a radical of a rational, `i`, the golden ratio or a `PolynomialRoot`); another value stays unevaluated. Sample: `1 + sqrt(2)`.
 
@@ -181,7 +180,7 @@ N(algebraicNumberNorm(1/2 + root(2, 3)))
 
 ### algebraicNumberTrace
 
-`(number) -> number`
+`(broadcastable<number>) -> number`
 
 - argument 1 — The algebraic number, a polynomial in one generator (a radical of a rational, `i`, the golden ratio or a `PolynomialRoot`); another value stays unevaluated. Sample: `1 + sqrt(2)`.
 
@@ -324,7 +323,7 @@ See also: [Catalan number](https://en.wikipedia.org/wiki/Catalan_number).
 
 ### chineseRemainder
 
-`(residues: collection<any>, moduli: collection<any>, lower: integer?) -> integer`
+`(residues: collection<integer>, moduli: collection<integer>, lower: integer?) -> integer`
 
 - `residues` — The integer residues, one for each modulus. Sample: `[2, 3, 2]`.
 - `moduli` — The integer moduli, as many as residues; they need not be coprime, and an inconsistent system stays unevaluated. Sample: `[3, 5, 7]`.
@@ -374,7 +373,7 @@ See also: [Chinese remainder theorem](https://en.wikipedia.org/wiki/Chinese_rema
 
 ### continuedFraction
 
-`(x: broadcastable<real>, count: broadcastable<integer>?) -> list<integer | list<integer>>`
+`(x: broadcastable<real>, count: integer?) -> list<integer | list<integer>>`
 
 - `x` — The finite real number to expand. Sample: `sqrt(2)`.
 - `count` — The largest number of terms, at least 1; a periodic expansion is then written out term by term. Sample: `5`.
@@ -437,7 +436,7 @@ See also: [Continued fraction](https://en.wikipedia.org/wiki/Continued_fraction)
 
 ### digitCount
 
-`(n: broadcastable<integer>, base: broadcastable<integer>?, digit: broadcastable<integer>?, length: broadcastable<integer>?) -> integer | list<integer>`
+`(n: broadcastable<integer>, base: integer?, digit: broadcastable<integer>?, length: integer?) -> integer | list<integer>`
 
 - `n` — The integer whose digits are counted; its sign is ignored. Sample: `122`.
 - `base` — The base, at least 2; 10 by default. Sample: `10`.
@@ -486,7 +485,7 @@ unevaluated.
 
 ### digitSum
 
-`(n: broadcastable<integer>, base: broadcastable<integer>?, count: broadcastable<integer>?) -> integer`
+`(n: broadcastable<integer>, base: integer?, count: broadcastable<integer>?) -> integer`
 
 - `n` — The integer whose digits are summed; its sign is ignored. Sample: `1234`.
 - `base` — The base, at least 2; 10 by default. Sample: `10`.
@@ -527,7 +526,7 @@ digitSum(255, 16)
 
 ### dirichletCharacter
 
-`(k: broadcastable<integer>, j: broadcastable<integer>, n: broadcastable<integer>) -> number`
+`(k: integer, j: integer, n: broadcastable<integer>) -> number`
 
 - `k` — The modulus of the character, at least 1. Sample: `5`.
 - `j` — The index of the character, from 1 (the principal character) to φ(k); another one stays unevaluated. Sample: `2`.
@@ -571,7 +570,7 @@ dirichletCharacter(5, 2, [1, 2, 3, 4, 5])
 
 ### dirichletL
 
-`(k: broadcastable<integer>, j: broadcastable<integer>, s: broadcastable<number>) -> number`
+`(k: integer, j: integer, s: broadcastable<number>) -> number`
 
 - `k` — The modulus of the character, at least 1. Sample: `4`.
 - `j` — The index of the character, from 1 (the principal character) to φ(k). Sample: `2`.
@@ -637,7 +636,7 @@ dirichletL(1009, 2, 2)
 - argument 1 — The divisor; 0 divides only 0. Sample: `3`.
 - argument 2 — The integer to test for divisibility. Sample: `12`.
 
-`divides(a, b)` returns `True` if `a` divides `b` (i.e. `b` is an integer multiple of `a`), corresponding to the notation `a ∣ b`. Both operands are integers; a symbolic operand keeps the relation unevaluated.
+`divides(a, b)` returns `True` if `a` divides `b` (i.e. `b` is an integer multiple of `a`), corresponding to the notation `a ∣ b`. Both operands are integers. A symbolic operand keeps the relation unevaluated, unless the form of `b` shows a multiple of `a`: `divides(a, a·b)` is `True` for integers `a` and `b`.
 
 ```epsil
 divides(3, 12)
@@ -661,7 +660,7 @@ integer is a type error.
 divides(a, b)
 // ➔ Divides(a, b)
 divides(2.5, 5)
-// ➔ error: Type error: expected `integer`, got `2.5` at `2.5` in `divides(2.5, 5)`
+// ➔ error: Expected `integer`, got `2.5`
 ```
 
 <MathJson name="Divides" latex={["\\mid"]}>
@@ -888,31 +887,37 @@ See also: [Eulerian number](https://en.wikipedia.org/wiki/Eulerian_number).
 
 ### extendedGCD
 
-`(broadcastable<integer>, broadcastable<integer>, broadcastable<integer>*) -> tuple`
+`(broadcastable<integer>, broadcastable<integer>*) -> tuple`
 
-- argument 1 — The first integer; its Bézout coefficient is the second entry of the result. Sample: `12`.
-- argument 2 — The second integer; its Bézout coefficient is the third entry of the result. Sample: `18`.
-- arguments 3, … — A further integer; its Bézout coefficient follows those of the integers before it. Sample: `27`.
+- argument 1 — The first integer; its Bézout coefficient is the first entry of the coefficient list. Sample: `12`.
+- arguments 2, … — A further integer; its Bézout coefficient follows those of the integers before it in the coefficient list. Sample: `18`.
 
-Return the extended GCD of `a` and `b` as a tuple `(g, x, y)` where `g = gcd(a, b)` is non-negative and `a·x + b·y = g` (Bézout coefficients). With more operands, `ExtendedGCD(a₁, …, aₙ)` is the tuple `(g, x₁, …, xₙ)` with `g = gcd(a₁, …, aₙ)` and `Σ aᵢ·xᵢ = g`.
+Return the extended GCD of integers `a₁, …, aₙ` as a tuple `(g, [x₁, …, xₙ])`: `g = gcd(a₁, …, aₙ)` is non-negative and the list holds the Bézout coefficients, with `Σ aᵢ·xᵢ = g`. For one integer the result is `(|a|, [sign a])`, and `(0, [0])` for zero.
 
 ```epsil
 extendedGCD(12, 18)
-// ➔ (6, -1, 1)
+// ➔ (6, [-1,1])
 ```
 
 ```epsil
 extendedGCD(12, 18, 27)
-// ➔ (3, 4, -4, 1)
+// ➔ (3, [4,-4,1])
 ```
 
-240 · (-9) + 46 · 47 is 2, the GCD of 240 and 46:
+```epsil
+extendedGCD(-12)
+// ➔ (12, [-1])
+```
+
+`extendedGCD(a₁, …, aₙ)` is `(g, [x₁, …, xₙ])`, where `g` is the GCD of
+the arguments and a₁·x₁ + … + aₙ·xₙ = g. 240 · (-9) + 46 · 47 is 2, the GCD
+of 240 and 46:
 
 ```epsil
 extendedGCD(240, 46)
-// ➔ (2, -9, 47)
+// ➔ (2, [-9,47])
 extendedGCD(-12, 18)
-// ➔ (6, 1, 1)
+// ➔ (6, [1,1])
 ```
 
 See also: [Extended Euclidean algorithm](https://en.wikipedia.org/wiki/Extended_Euclidean_algorithm).
@@ -1075,7 +1080,7 @@ N(fromDigits([1, 2, 3], pi))
 
 ### integerDigits
 
-`(n: broadcastable<integer>, base: broadcastable<integer>?, length: broadcastable<integer>?) -> list<integer>`
+`(n: broadcastable<integer>, base: integer?, length: integer?) -> list<integer>`
 
 - `n` — The integer whose digits are listed; its sign is ignored. Sample: `255`.
 - `base` — The base, at least 2; 10 by default. Sample: `16`.
@@ -1639,7 +1644,7 @@ See also: [Lucas number](https://en.wikipedia.org/wiki/Lucas_number).
 
 `(a: number, variable: any) -> expression`
 
-- `a` — The algebraic number, a polynomial in one generator (a radical of a rational, `i`, the golden ratio or a `PolynomialRoot`); another value stays unevaluated. Sample: `sqrt(2)`.
+- `a` — The algebraic number: a polynomial in one generator (a radical of a rational, `i`, the golden ratio or a `PolynomialRoot`), or a sum, product, quotient or rational power of such numbers; another value stays unevaluated. Sample: `sqrt(2)`.
 - `variable` — The variable of the polynomial. Sample: `x`.
 
 The minimal polynomial of the algebraic number a in x: primitive over ℤ, positive leading coefficient.
@@ -1652,6 +1657,11 @@ minimalPolynomial(sqrt(2), x)
 ```epsil
 minimalPolynomial(1 + root(2, 3), x)
 // ➔ x^3 - 3x^2 + 3x - 3
+```
+
+```epsil
+minimalPolynomial(sqrt(2) + sqrt(3), x)
+// ➔ x^4 - 10x^2 + 1
 ```
 
 `minimalPolynomial(a, x)` is the minimal polynomial of the algebraic number
@@ -1975,7 +1985,7 @@ See also: [Prime number](https://en.wikipedia.org/wiki/Prime_number).
 
 ### numberFieldDiscriminant
 
-`(number) -> integer`
+`(broadcastable<number>) -> integer`
 
 - argument 1 — The algebraic number that generates the field, a polynomial in one generator (a radical of a rational, `i`, the golden ratio or a `PolynomialRoot`); another value stays unevaluated. Sample: `sqrt(2)`.
 
@@ -2011,7 +2021,7 @@ numberFieldDiscriminant(polynomialRoot(x^4 - 2, x, 1)^2)
 
 ### numberFieldIntegralBasis
 
-`(number) -> list<number>`
+`(broadcastable<number>) -> list<number>`
 
 - argument 1 — The algebraic number that generates the field, a polynomial in one generator (a radical of a rational, `i`, the golden ratio or a `PolynomialRoot`); another value stays unevaluated. Sample: `sqrt(2)`.
 
@@ -2040,7 +2050,7 @@ numberFieldIntegralBasis(root(19, 3))
 
 ### numberFieldSignature
 
-`(number) -> list<integer>`
+`(broadcastable<number>) -> list<integer>`
 
 - argument 1 — The algebraic number that generates the field, a polynomial in one generator (a radical of a rational, `i`, the golden ratio or a `PolynomialRoot`); another value stays unevaluated. Sample: `sqrt(2)`.
 
@@ -2176,7 +2186,7 @@ polynomialRoot(t^3 - t - 1, t)^3
 N(polynomialRoot(t^2 - 2, t))
 // ➔ PolynomialRoot(t^2 - 2, t)
 polynomialRoot(t^2 - 1, t)
-// ➔ error: Runtime error: invalid algebraic generator
+// ➔ error: Invalid algebraic generator
 ```
 
 <MathJson name="PolynomialRoot">

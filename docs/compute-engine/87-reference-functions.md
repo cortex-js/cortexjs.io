@@ -18,7 +18,7 @@ reference-details/README.md.
   anchors={{
     "function-literals": "/reference/core/#function-literals",
     "shorthand-function-literals": "/reference/core/#shorthand-function-literals",
-    "anonymous-functions": "/reference/core/#anonymous-functions",
+    "anonymous-functions": "/reference/core/#function-literals",
     "evaluating-a-function-literal": "/reference/core/#evaluating-a-function-literal",
     "closures": "/reference/core/#closures",
     "broadcasting-over-collections": "/reference/core/#broadcasting-over-collections",

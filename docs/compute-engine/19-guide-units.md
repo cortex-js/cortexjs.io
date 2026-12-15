@@ -93,6 +93,18 @@ and `UnitDimension` accept a string too:
 ["Quantity", 120, "min"]
 ```
 
+In [Epsil](/literals/#quantities), put a space between a number and
+its unit. Keep a compound unit together. For example,
+`unitConvert(36 km/h, "m/s")` gives `10 m/s`. The expression `2 m` means
+two metres, while `2m` multiplies by the variable `m`. For inches, write
+`2 inches` or `quantity(2, "in")`. The word `in` still tests membership.
+
+Epsil recognizes [unit names and abbreviations](/reference/units/#unit-names-and-abbreviations)
+in literals and unit arguments. For example, `unitConvert(1 mile, feet)`
+gives `5280 ft` and `unitConvert(1 rpm, "deg/s")` gives `6 deg/s`.
+Use canonical symbols in MathJSON. The Epsil input `60 mph` represents
+`["Quantity", 60, ["Divide", "mi", "h"]]` after evaluation.
+
 In Epsil, a name in a unit operand is the unit also when it is the name of a
 function, such as `min` (minute) or `lb` (pound):
 `unitConvert(quantity(2, h), min)` gives `120 min`. In another place, a bare
@@ -168,6 +180,11 @@ console.log(parse('\\si{MHz}'));
 
 ### English Unit Words
 
+The LaTeX and Epsil parsers share the same single-word aliases. For
+example, `2\mathrm{rpm}` gives `["Quantity", 2, ["Divide", "turn", "min"]]`.
+The spellings `l` and `ml` give `L` and `mL`. In LaTeX text, `per` can
+also separate the numerator and denominator of a unit.
+
 Common measurement words spelled out in `\text{...}` — singular or plural, such
 as inches, feet, miles, gallons, pounds, minutes, hours, meters, liters, degrees
 — are normalized to their canonical unit symbols at the parse boundary,
@@ -205,8 +222,9 @@ console.info(parse('9.8\\,\\mathrm{m/s^{2}}').latex);
 
 ### Addition and Subtraction
 
-Operands must have compatible dimensions. The result is expressed in the unit
-with the largest scale factor:
+Operands must have compatible dimensions. Except for
+[temperatures](#temperature-conversion), the result uses the unit with
+the largest scale factor.
 
 ```live
 console.log(evaluate(['Add', ['Quantity', 12, 'cm'], ['Quantity', 1, 'm']]));
@@ -285,7 +303,24 @@ console.log(evaluate(['Power', ['Quantity', 3, 'm'], 2]));
 
 ## Unit Conversion
 
-Use `UnitConvert` to convert a quantity to a different compatible unit:
+With one argument, `UnitConvert` chooses a preferred metric unit based on
+the source unit. Miles always convert to kilometres, even for a symbolic
+distance. In a speed such as miles per hour, the hour stays the same.
+
+```live
+console.log(evaluate(['UnitConvert', ['Quantity', 5, 'mi']]));
+// → ["Quantity", 8.04672, "km"]
+
+console.log(evaluate(['UnitConvert', ['Quantity', 60, ['Divide', 'mi', 'h']]]));
+// → ["Quantity", 96.56064, ["Divide", "km", "h"]]
+```
+
+Units such as metres and kilometres keep their original scale. Currency,
+unknown units, compound units containing Fahrenheit or knots, and ratios
+such as `ft/yd` whose converted factors cancel require a target. See the
+[default conversion table](/reference/units/#choosing-a-conversion-target).
+
+Give a compatible second argument to choose the target yourself.
 
 ```live
 console.log(evaluate(['UnitConvert', ['Quantity', 1500, 'm'], 'km']));
@@ -320,6 +355,41 @@ console.log(evaluate(['UnitConvert', ['Quantity', 32, 'degF'], 'degC']));
 console.log(evaluate(['UnitConvert', ['Quantity', 0, 'K'], 'degC']));
 // → ["Quantity", -273.15, "degC"]
 ```
+
+A temperature difference uses `deltaK` or `deltaF`. A rise of one degree
+Celsius is one kelvin, so `deltaC` and `deltaT` both resolve to `deltaK`.
+A difference has no offset. Subtracting readings gives a difference on
+the first scale. Adding a difference keeps the reading's scale.
+
+```live
+console.log(evaluate(['Subtract', ['Quantity', 68, 'degF'], ['Quantity', 10, 'degC']]));
+// → ["Quantity", 18, "deltaF"]
+
+console.log(evaluate(['Add', ['Quantity', 20, 'degC'], ['Quantity', 18, 'deltaF']]));
+// → ["Quantity", 30, "degC"]
+```
+
+The sum of two readings involving `degC` or `degF` is still expressed in
+kelvin. The unit `K` can represent a reading or a difference in conversions.
+Use `deltaK` to preserve the distinction. Direct conversion between a
+difference and a reading in `degC` or `degF` gives an error.
+
+### Information and Data Rates
+
+One byte (`B`) equals eight bits (`bit`). Both units take decimal prefixes
+such as `k`, `M` and `G`, and binary prefixes such as `Ki`, `Mi` and `Gi`.
+A megabyte is 1000² bytes and a mebibyte is 1024² bytes.
+
+```live
+console.log(evaluate(['UnitConvert', ['Quantity', 1, 'MiB'], 'B']));
+// → ["Quantity", 1048576, "B"]
+
+console.log(evaluate(['UnitConvert', ['Quantity', 1, 'MiB'], 'MB']));
+// → ["Quantity", 1.048576, "MB"]
+```
+
+Information has its own dimension, so `Mbit/s` converts to `MB/s` and
+cannot convert to `Hz`.
 
 ### Logarithmic Units
 
@@ -382,18 +452,24 @@ console.log(evaluate(['IsCompatibleUnit',
 
 ### Dimension Vectors
 
-Every unit maps to a 7-element dimension vector over the SI base dimensions:
-`[length, mass, time, current, temperature, amount, luminosity]`.
+`UnitDimension` returns nine exponents. The first seven give the SI base
+dimensions in order of length, mass, time, electric current, temperature,
+amount of substance and luminous intensity. The eighth represents currency
+and the ninth represents information.
 
-Use `UnitDimension` to retrieve it. Both simple symbols and compound
-expressions are supported:
+For example, acceleration is length divided by time squared, so its length
+exponent is 1 and its time exponent is −2. A US dollar has only the currency
+exponent set to 1.
 
 ```live
 console.log(evaluate(['UnitDimension', 'm']));
-// → [1, 0, 0, 0, 0, 0, 0]
+// → [1, 0, 0, 0, 0, 0, 0, 0, 0]
 
 console.log(evaluate(['UnitDimension', ['Divide', 'm', ['Power', 's', 2]]]));
-// → [1, 0, -2, 0, 0, 0, 0]
+// → [1, 0, -2, 0, 0, 0, 0, 0, 0]
+
+console.log(evaluate(['UnitDimension', 'USD']));
+// → [0, 0, 0, 0, 0, 0, 0, 1, 0]
 ```
 
 ## Angular Units and Trigonometry
@@ -409,7 +485,8 @@ console.log(evaluate(['Cos', ['Quantity', 200, 'grad']]));
 // → -1
 ```
 
-Supported angular units: `deg`, `rad`, `grad`, `turn`, `arcmin`, `arcsec`.
+Trigonometric functions accept `deg`, `rad`, `grad`, `turn`, `arcmin`, `arcsec`
+and radians with SI prefixes. For example, `1 mrad` is `0.001 rad`.
 
 ### Degrees-Minutes-Seconds (DMS) Notation
 
@@ -477,6 +554,15 @@ written with `\pm`. It parses to a `Measurement` expression:
 ```live
 console.log(ce.parse("5.1 \\pm 0.2").json);
 // ➔ ["Measurement", 5.1, 0.2]
+```
+
+To read `\pm` as two values instead, as in the quadratic formula, parse with
+the option `plusMinus: "branches"`. Then `p \pm q` is `["PlusMinus", p, q]`,
+which evaluates to the list `[p - q, p + q]`:
+
+```live
+console.log(ce.parse("3 \\pm 2", { plusMinus: "branches" }).evaluate().toString());
+// ➔ [1,5]
 ```
 
 The uncertainty **propagates through arithmetic** using standard independent,
@@ -630,14 +716,33 @@ enhancement.
 All SI prefixes from quetta (10^30) to quecto (10^-30) are supported on base
 and named derived units. For example: `km`, `mg`, `GHz`, `kN`, `nA`.
 
+SI prefixes also apply to radians (`rad`), daltons (`Da`), watt-hours (`Wh`)
+and ampere-hours (`Ah`). For example, `1 kDa` is `1000 Da`.
+One watt-hour is 3600 joules and one ampere-hour is 3600 coulombs.
+For example, `1 mAh` is `3.6 C`. To convert charge to energy at a constant
+voltage, multiply the charge by the voltage.
+
 ### Non-SI Units
 
-Time: `min`, `h`, `d` | Length: `in`, `ft`, `mi`, `au` |
-Mass: `t`, `lb`, `oz`, `Da` | Volume: `L`, `gal` |
-Energy: `eV`, `cal`, `kWh` | Pressure: `atm`, `bar` |
-Area: `ha` | Temperature: `degC`, `degF` |
+Time: `min`, `h`, `d`, `wk`, `yr` (Julian year) |
+Length: `in`, `ft`, `yd`, `mi`, `nmi`, `au`, `ly`, `Å` |
+Mass: `t`, `lb`, `oz`, `Da` | Force: `lbf`, `kgf` |
+Volume: `L`, `galImp` (imperial), `gal`, `qt`, `pt`, `cup`, `flOzUS`, `tbsp`, `tsp` (US) |
+Speed: `kn` | Power: `hp` |
+Energy: `eV`, `cal`, `kcal`, `Wh`, `kWh` | Electric charge: `Ah`, `mAh` |
+Pressure: `atm`, `bar`, `psi`, `mmHg` |
+Area: `ha`, `acre` | Temperature: `degC`, `degF`, `deltaK`, `deltaF` |
 Angle: `deg`, `rad`, `grad`, `turn`, `arcmin`, `arcsec` |
 Other: `percent`, `ppm`, `dB`, `Np`
+
+A US liquid gallon (`gal`) holds 128 US fluid ounces (`flOzUS`), or
+3.785411784 L. An imperial gallon (`galImp`) holds 4.54609 L.
+Use `oz` for an ounce of mass.
+
+Pound-force (`lbf`) and kilogram-force (`kgf`) measure the weight of a pound
+and a kilogram under standard gravity. One pound-force is exactly
+4.4482216152605 N and one kilogram-force is exactly 9.80665 N. The mass
+units `lb` and `kg` cannot be converted directly to newtons.
 
 
 <ReadMore path="/compute-engine/reference/units/" >

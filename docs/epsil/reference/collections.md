@@ -25,7 +25,7 @@ element types.
 | list         | `[1, 2, 3]`            | Elements in order, read by index. Duplicates are allowed.  |
 | set          | `set(1, 2, 3)`         | Unique elements, not in order.                              |
 | tuple        | `(1, "a")`             | A fixed number of elements, each with its own type.         |
-| dictionary   | `{"a" -> 1, "b" -> 2}` | Key-value pairs. The keys are strings.                      |
+| dictionary   | `{"a": 1, "b": 2}` | Key-value pairs. The keys are strings.                      |
 | range        | `1..10`                | Numbers from a start to an end, with an optional step.      |
 | string       | `"hello"`              | The characters of the text, in order.                       |
 
@@ -87,7 +87,7 @@ finite collection: `-1` is the last element, `-2` the element before it.
 ```
 
 ```epsil
-{a -> 1, b -> 2}["b"]
+{a: 1, b: 2}["b"]
 // ➔ 2
 ```
 
@@ -228,8 +228,8 @@ with a fixed set of known keys has a record type, such as
 such as `vector<integer^3>`.
 
 ```epsil
-(type([1, 2, 3]), type(set(1, 2)), type((1, "a")), type({x -> 1}))
-// ➔ (TypeFrom("vector<integer^3>"), TypeFrom("set<integer>"), TypeFrom("tuple<integer, string>"), TypeFrom("record{x: integer}"))
+(type([1, 2, 3]), type(set(1, 2)), type((1, "a")), type({x: 1}))
+// ➔ (TypeFrom("vector<integer^3>"), TypeFrom("set<integer>"), TypeFrom("tuple<integer, string>"), TypeFrom("record\{x: integer\}"))
 ```
 
 When the elements have different types, the element type is their union:
@@ -247,7 +247,7 @@ such as a list, a tuple, a range or a string.
 
 Many operations take a function: a predicate for `filter`, `any` or
 `countIf`, a key for `sort` or `groupBy`, a reducer for `reduce`. You can
-write it as an anonymous function, `x => x > 5`, or as an expression with the
+write it as a function literal, `x => x > 5`, or as an expression with the
 placeholder `_`, `_ > 5`:
 
 ```epsil
@@ -681,7 +681,7 @@ Coalesce(["a", "b"][99], "none")
 let ps = [(1, 2)]; [isMissing(ps[5]), Coalesce(ps[9], (0, 0))]
 // ➔ [true,(0, 0)]
 let ps = [(1, 2)]; AssertPresent(ps[5])
-// ➔ error: Runtime error: expected present at `At("ps", 5)`
+// ➔ error: Expected present at `At("ps", 5)`
 let ps = [(1, 2)]; pointX(ps[5])
 // ➔ NaN
 ```
@@ -903,7 +903,7 @@ contains([1, 2, 3], 2)
 // ➔ true
 ```
 
-Over a list or a tuple, the comparison is structural identity, as for
+Over a list, the comparison is structural identity, as for
 [`isSame`](/reference/relop/#issame). To test a predicate instead of one
 value, use [`any`](#any).
 
@@ -1010,11 +1010,11 @@ containsSequence("abc", "")
 
 ### count
 
-`(xs: collection<any>, element: any?, levels: any?) -> infinity | integer`
+`(xs: collection<any>, element: any?, levels: (+oo | integer<1..> | list<+oo | integer<0..>^1> | list<+oo | integer<0..>^2>)?) -> infinity | integer`
 
 - `xs` — The collection; with no other argument, the result is its number of elements, `+oo` for an unbounded one. Sample: `[1, 2, 1, 3, 1]`.
 - `element` — The value to count, compared structurally, or a predicate that each counted element satisfies. Sample: `1`.
-- `levels` — The levels of a nested list to count in, with a value to count: `n` for the levels 1 to `n`, `[n]` for the level `n` only, `[from, to]` for a range. Sample: `2`.
+- `levels` — A positive integer `n` counts levels 1 through `n`. Use `[n]` for one level or `[from, to]` for an inclusive range. List endpoints may also be zero (the whole list). Use `+oo` for no upper bound. Sample: `2`.
 
 `count(xs)`: the number of elements in the collection.
 
@@ -1225,8 +1225,8 @@ deleteAt([1, 2, 3, 4], 2)
 ```
 
 ```epsil
-deleteAt({a -> 1, b -> "x"}, "b")
-// ➔ {"a" -> 1}
+deleteAt({a: 1, b: "x"}, "b")
+// ➔ {"a": 1}
 ```
 
 The collection is not changed. An index out of range, or a symbol, leaves
@@ -1268,10 +1268,10 @@ type(deleteAt({a -> 1, b -> "x"}, "b"))
 
 `(tuple<string, unknown>*) -> dictionary`
 
-A collection of key -&gt; value entries with string keys (`{x -> 1, y -> 2}` in Epsil).
+A collection of entries with string keys (`{x: 1, y: 2}` in Epsil).
 
 ```epsil
-{"a" -> 1, "b" -> 2}["b"]
+{"a": 1, "b": 2}["b"]
 // ➔ 2
 ```
 
@@ -1285,7 +1285,7 @@ Create a dictionary from the elements of a collection of (key, value) pairs.
 
 ```epsil
 dictionaryFrom([("a", 1), ("b", 2)])
-// ➔ {"a" -> 1, "b" -> 2}
+// ➔ {"a": 1, "b": 2}
 ```
 
 The collection must be a finite collection of `(key, value)` pairs, each key
@@ -1306,16 +1306,17 @@ let defaults = {"verbose" -> False, "depth" -> 2}
 {...defaults, "verbose" -> True}
 // ➔ {"verbose" -> true, "depth" -> 2}
 {"a" -> 1, "a" -> 2}
-// ➔ error: duplicate dictionary key: a
+// ➔ error: The key `a` is in this dictionary twice. Remove one of the two entries
 ```
 
 There is no `recordFrom`: a record and a dictionary differ only in their
-type. The type of a `dictionaryFrom` call is `dictionary`; a literal with
-the same entries is a record.
+type. The type of a `dictionaryFrom` call is a `dictionary`, whose values
+have the union of the types of the values; a literal with the same entries
+is a record.
 
 ```epsil
 type(dictionaryFrom([("a", 1), ("b", "x")]))
-// ➔ TypeFrom("dictionary")
+// ➔ TypeFrom("dictionary<integer | string>")
 type({"a" -> 1, "b" -> "x"})
 // ➔ TypeFrom("record{a: integer, b: string}")
 ```
@@ -1605,7 +1606,7 @@ The set of all real numbers, including infinities.
 
 `(value: any, field: string) -> unknown`
 
-- `value` — The record, the dictionary, or the value of a nominal type with named fields. Sample: `{x -> 1, y -> 2}`.
+- `value` — The record, the dictionary, or the value of a nominal type with named fields. Sample: `{x: 1, y: 2}`.
 - `field` — The name of the field. Sample: `"y"`.
 
 Return the named field of a value: `p.x` in Epsil.
@@ -1619,7 +1620,7 @@ A field name that is not in a record/named-tuple definition is a static defect (
 Record types are closed: on an operand of a record type, a field name that the type does not list is refused when the expression is boxed (`unknown-field`). An optional field (`b: string?`) that the value leaves out reads as the absent value of its type: `missing`, or `NaN` for a numeric field.
 
 ```epsil
-{x -> 1, y -> 2}.y
+{x: 1, y: 2}.y
 // ➔ 2
 ```
 
@@ -1634,10 +1635,10 @@ Circle(2).radius
 // ➔ 2
 type Circle = tuple<radius: number>
 Circle(2).area
-// ➔ error: Runtime error: `area` is not a field at `Circle(2)`
+// ➔ error: `area` is not a field at `Circle(2)`
 type Circle = tuple<radius: number>
 first(Circle(2))
-// ➔ error: Type error: expected `indexed_collection`, got `Circle` at `Circle(2)` in `first(Circle(2))`
+// ➔ error: Expected `indexed_collection | tuple`, got `Circle`
 ```
 
 On an operand whose type is unknown, `Field` stays symbolic:
@@ -1678,12 +1679,12 @@ filter([1, 2, 3, 4, 5, 6], x => x % 2 == 0)
 // ➔ [2,4,6]
 ```
 
-An indexed collection (a list, a tuple or a range) gives a `list` of the
+An indexed collection (a list or a range) gives a `list` of the
 elements that are kept, never the shape or the length of the source, since
 filtering changes the length. A set gives a set.
 
 ```epsil
-[filter((5, 2, 10), _ < 10), filter(1..6, isPrime)]
+[filter([5, 2, 10], _ < 10), filter(1..6, isPrime)]
 // ➔ [[5,2],[2,3,5]]
 filter(set(5, 2, 10, 18), _ < 10)
 // ➔ Set(2, 5)
@@ -1693,7 +1694,7 @@ The predicate must return a boolean:
 
 ```epsil
 filter([1, 2, 3], x => x)
-// ➔ error: Type error: expected `(integer) any -> boolean`, got `(x: integer) -> integer` at `Function(do {x}, x)` in `filter([1, 2, 3], Function(x, x))`
+// ➔ error: Expected `(integer) any -> boolean`, got `(x: integer) -> integer` at `Function(do {x}, x)`
 ```
 
 <MathJson name="Filter">
@@ -1752,12 +1753,14 @@ Coalesce(find([5, 2, 10, 18], _ > 100), 0)
 
 ### first
 
-`(xs: indexed_collection<any>, default: any?) -> any`
+`(xs: indexed_collection<any> | tuple, default: any?) -> any`
 
 - `xs` — The list or string. Sample: `[7, 8, 9]`.
 - `default` — The result for an empty collection; without it, an empty collection gives the absent value of its elements, `NaN` for numbers and `Missing` otherwise. Sample: `0`.
 
-The first element of a collection.
+The first element of an indexed collection or tuple.
+
+The call stays unevaluated while the source could still resolve to an indexed collection or tuple.
 
 ```epsil
 first([7, 8, 9])
@@ -1880,7 +1883,7 @@ Partition the collection into a dictionary of lists based on the key returned by
 
 ```epsil
 groupBy(["apple", "fig", "pear", "kiwi"], length)
-// ➔ {"3" -> ["fig"], "4" -> ["pear","kiwi"], "5" -> ["apple"]}
+// ➔ {"3": ["fig"], "4": ["pear","kiwi"], "5": ["apple"]}
 ```
 
 The keys of a dictionary are strings, so the key that the function returns
@@ -2187,13 +2190,15 @@ take(iterate(x => [x]), 2)
 
 ### join
 
-`((T+) -> T where T: string) & ((collection<any>*) -> collection)`
+`((T+) -> T where T: string) & (((collection<any> | tuple)*) -> collection) & (((character | collection<any> | tuple)*) -> collection)`
 
 - arguments 1, … — A collection or string whose elements are spliced into the result (strings alone give their concatenation), or another value, such as a tuple, added as one element. Sample: `"ab"`.
 
 Join the elements of some collections into a flat collection.
 
 A tuple operand is appended as a single element, not spliced.
+
+An operand typed as a tuple only because a coordinate is not known yet, such as `pointList(pointX(p), 0, pointY(p))` with `p` not declared, is read by its value: a list of points is spliced.
 
 A scalar operand is appended as a single element too: `join([1, 2], 3)` is `[1, 2, 3]`.
 
@@ -2289,19 +2294,19 @@ A key/value pair
 
 ```epsil
 Dictionary(KeyValuePair("a", 1), KeyValuePair("b", 2))
-// ➔ {"a" -> 1, "b" -> 2}
+// ➔ {"a": 1, "b": 2}
 ```
 
 ### keys
 
 `(dictionary<any>) -> list<string>`
 
-- argument 1 — The dictionary whose keys are listed. Sample: `{"a" -> 1, "b" -> 2}`.
+- argument 1 — The dictionary whose keys are listed. Sample: `{"a": 1, "b": 2}`.
 
 Return a list of the keys of a dictionary.
 
 ```epsil
-keys({"a" -> 1, "b" -> 2})
+keys({"a": 1, "b": 2})
 // ➔ ["a","b"]
 ```
 
@@ -2326,12 +2331,14 @@ keys({"b" -> 1, "a" -> 2})
 
 ### last
 
-`(xs: indexed_collection<any>, default: any?) -> any`
+`(xs: indexed_collection<any> | tuple, default: any?) -> any`
 
 - `xs` — The collection or string. Sample: `[7, 8, 9]`.
 - `default` — The value returned when the collection is empty; without it, an empty collection gives the absent value of its elements, `NaN` for numbers and `Missing` otherwise. Sample: `0`.
 
-The last element of a collection.
+The last element of an indexed collection or tuple.
+
+The call stays unevaluated while the source could still resolve to an indexed collection or tuple.
 
 ```epsil
 last([7, 8, 9])
@@ -2385,7 +2392,7 @@ length(1..oo)
 length(x)
 // ➔ Length(x)
 length(5)
-// ➔ error: Runtime error: expected `collection`, got `5` at `5`
+// ➔ error: Expected `collection`, got `5` at `5`
 ```
 
 The length of `Missing` is `Missing`. A list that holds `Missing` keeps its
@@ -2516,7 +2523,7 @@ itself.
 [..."ab", "c"]
 // ➔ ["a","b","c"]
 [...(1, 2)]
-// ➔ error: Runtime error: spread tuple at `(1, 2)`
+// ➔ error: Spread tuple at `(1, 2)`
 [...5, 6]
 // ➔ [5,6]
 ```
@@ -2612,7 +2619,7 @@ listFrom(1..oo)
 
 ### ListJoin
 
-`(collection<any>*) -> list`
+`(((collection<any> | tuple)*) -> list) & (((character | collection<any> | tuple)*) -> list)`
 
 Join the elements of some collections into a list.
 
@@ -2664,7 +2671,7 @@ parameters cannot match it is a `callback-arity` error before evaluation.
 
 ```epsil
 map((p, q) => p + q, [1, 2, 3])
-// ➔ error: Static error: Map calls its callback with 1 argument (each element of the collection); `(p, q) => p + q` declares 2 parameters in `map(Function(p + q, p, q), [1, 2, 3])`
+// ➔ error: Map calls its callback with 1 argument (each element of the collection); `(p, q) => p + q` declares 2 parameters
 ```
 
 The same rule holds for every function that takes a callback:
@@ -2735,6 +2742,30 @@ map((x: integer) => x > 0, [1, Missing])
 ```
 
 </MathJson>
+
+### matrixSpace
+
+MathJSON `MatrixSpace` · `(set<number>, integer<1..>, integer<1..>) -> set`
+
+- argument 1 — The set of the entries. Sample: `realNumbers`.
+- argument 2 — The number of rows. Sample: `2`.
+- argument 3 — The number of columns. Sample: `3`.
+
+The set of the matrices with `m` rows and `n` columns whose entries are elements of a number set.
+
+`matrixSpace(realNumbers, m, n)` is ℝ^&#123;m×n&#125;, written `\mathbb{R}^{m\times n}`.
+
+A dimension is a positive integer or a symbol. `Element(A, matrixSpace(F, m, n))` is `True` for a matrix of that shape whose entries are in `F`, and `False` for a matrix of another shape, or with an entry that is not in `F`. A symbol is decided from its type when the type settles the answer.
+
+```epsil
+matrixSpace(realNumbers, 2, 3)
+// ➔ MatrixSpace(realNumbers, 2, 3)
+```
+
+```epsil
+Element([[1, 2], [3, 4]], matrixSpace(realNumbers, 2, 2))
+// ➔ true
+```
 
 ### maxBy
 
@@ -2932,7 +2963,7 @@ The set of all non-positive real numbers.
 Test whether a value is not an element of a collection.
 
 ```epsil
-4 !in set(1, 2, 3)
+4 not in set(1, 2, 3)
 // ➔ true
 ```
 
@@ -3277,7 +3308,7 @@ error.
 
 ```epsil
 randomShuffle(1..2000000)
-// ➔ error: Runtime error: out of range: a collection of at most 1000000 elements, 2000000
+// ➔ error: Out of range: a collection of at most 1000000 elements, 2000000
 ```
 
 A permutation of a string is a string, built from the characters of the
@@ -3504,9 +3535,9 @@ rangeOf(xs, [1, 2], last(r) + 1)
 rangeOf([9, 7, 5, 3], [3], 5)
 // ➔ missing
 rangeOf([9, 7, 5, 3], [7], 0)
-// ➔ error: Runtime error: out of range: an index of 1 or more, 0
+// ➔ error: Out of range: an index of 1 or more, 0
 rangeOf([9, 7, 5, 3], [])
-// ➔ error: Runtime error: out of range: a non-empty needle, []
+// ➔ error: Out of range: a non-empty needle, []
 rangeOf(1..oo, [7, 5])
 // ➔ RangeOf(1..oo, [7,5])
 ```
@@ -3721,17 +3752,20 @@ take(repeat(7), 3) == take(cycle([7]), 3)
 
 ### replaceAt
 
-`((xs: indexed_collection<T>, index: integer, element: T) -> list<T> where T: any) & ((xs: indexed_collection<any>, index: integer, integer, any+) -> list<any>)`
+`((xs: indexed_collection<T>, index: integer, element: T) -> list<T> where T: any) & ((xs: indexed_collection<any>, index: integer, integer, any+) -> list<any>) & ((xs: dictionary<any>, key: string, element: any) -> dictionary<any>)`
 
-- `xs` — The collection; a string gives a list of its characters. Sample: `[1, 2, 3]`.
+- `xs` — The collection; a string gives a list of its characters. A dictionary or a record gives a dictionary. Sample: `[1, 2, 3]`.
 - `index` — The 1-based position of the element to replace; a negative index counts from the end. With more positions, the position in the outermost level. Sample: `2`.
 - `element` — The new element. Sample: `20`.
+- `key` — The key of the entry to write in a dictionary or a record; an entry is added when there is none. Sample: `"b"`.
 
 Return a copy of the indexed collection with the element at the 1-based `index` replaced by `element`.
 
 A negative index counts from the end. An out-of-range, zero, or non-integer index leaves the expression unevaluated.
 
 With more than one position, as `At` takes them, the last operand is the value, and each position selects one level of a nested collection (e.g., a matrix).
+
+On a dictionary or a record, `replaceAt(d, key, value)` returns a copy with the entry `key -> value`: the entry is added when `d` has no entry of the string `key`, and its value is replaced otherwise; `d` does not change.
 
 ```epsil
 replaceAt([1, 2, 3], 2, 20)
@@ -3741,6 +3775,11 @@ replaceAt([1, 2, 3], 2, 20)
 ```epsil
 replaceAt([[1, 2], [3, 4]], 2, 1, 9)
 // ➔ [[1,2],[9,4]]
+```
+
+```epsil
+replaceAt({a: 1}, "b", 2)
+// ➔ {"a": 1, "b": 2}
 ```
 
 The collection is not changed. An index out of range, or a symbol, at any
@@ -3753,7 +3792,7 @@ replaceAt([[1, 2], [3, 4]], -1, -1, 9)
 replaceAt([[1, 2], [3, 4]], 5, 1, 9)
 // ➔ ReplaceAt([[1,2],[3,4]], 5, 1, 9)
 replaceAt([1, 2, 3], 1, 1, 9)
-// ➔ error: Runtime error: expected `indexed_collection<integer>`, got `1` at `1`
+// ➔ error: Expected `indexed_collection<integer>`, got `1` at `1`
 ```
 
 A replacement does not change the length of a list. When the value fits the
@@ -3977,13 +4016,13 @@ reverse([1, 2, 3])
 ```
 
 A list keeps its type, its shape included: a `vector<3>` reversed is a
-`vector<3>`. A string gives a string. Any other indexed collection, such as a
-tuple or a range, gives a `list` of the same elements: a reversed tuple would
-have its element types in the wrong order, and a reversed range is
-descending, which the `range` type excludes.
+`vector<3>`. A string gives a string. A range gives a `list` of the same
+elements: a reversed range is descending, which the `range` type excludes. A
+tuple is not a collection and is refused: convert it with
+[`listFrom`](#listfrom) first.
 
 ```epsil
-[reverse("abc"), reverse((1, "a", 2)), reverse(1..4)]
+[reverse("abc"), reverse(listFrom((1, "a", 2))), reverse(1..4)]
 // ➔ ["cba",[2,"a",1],[4,3,2,1]]
 type(reverse([1, 2, 3]))
 // ➔ TypeFrom("vector<integer^3>")
@@ -4111,11 +4150,13 @@ scan([1, 2, 3, 4], (a, b) => a + b, 100)
 
 ### second
 
-`(xs: indexed_collection<any>) -> any`
+`(xs: indexed_collection<any> | tuple) -> any`
 
 - `xs` — The collection; one with fewer than two elements gives `Missing`, or `NaN` when its elements are numbers. Sample: `[7, 8, 9]`.
 
-The second element of a collection.
+The second element of an indexed collection or tuple.
+
+The call stays unevaluated while the source could still resolve to an indexed collection or tuple.
 
 ```epsil
 second([7, 8, 9])
@@ -4349,7 +4390,7 @@ and gives a string.
 sort("dcba")
 // ➔ "abcd"
 sort(set(3, 1, 2))
-// ➔ error: Type error: expected `indexed_collection`, got `set<integer>` at `set(1, 2, 3)` in `sort(set(3, 1, 2))`
+// ➔ error: Expected `indexed_collection`, got `set<integer>`
 ```
 
 #### The order function
@@ -4595,7 +4636,7 @@ The other functions that take a spec read it the same way, step included.
 sum(k, (k, 1, 10, 2))
 // ➔ 25
 integrate(x, (x, 0, 1, 2))
-// ➔ error: Type error: incompatible type: tuple<symbol, any, any> at `(x, 0, 1, 2)` in `integrate(x, (x, 0, 1, 2))`
+// ➔ error: Incompatible type: tuple<symbol, any, any>
 ```
 
 <MathJson name="Table">
@@ -4781,11 +4822,13 @@ tally([5, 2, 10, 18, 5, 2, 5])
 
 ### third
 
-`(xs: indexed_collection<any>) -> any`
+`(xs: indexed_collection<any> | tuple) -> any`
 
 - `xs` — The collection; one with fewer than three elements gives `Missing`, or `NaN` when its elements are numbers. Sample: `[7, 8, 9]`.
 
-The third element of a collection.
+The third element of an indexed collection or tuple.
+
+The call stays unevaluated while the source could still resolve to an indexed collection or tuple.
 
 ```epsil
 third([7, 8, 9])
@@ -4921,12 +4964,12 @@ unique("abcab")
 
 `(dictionary<any>) -> list`
 
-- argument 1 — The dictionary whose values are listed, in the order of its entries. Sample: `{"a" -> 1, "b" -> 2}`.
+- argument 1 — The dictionary whose values are listed, in the order of its entries. Sample: `{"a": 1, "b": 2}`.
 
 Return a list of the values of a dictionary.
 
 ```epsil
-values({"a" -> 1, "b" -> 2})
+values({"a": 1, "b": 2})
 // ➔ [1,2]
 ```
 
@@ -4943,6 +4986,29 @@ The values are in the iteration order of the dictionary, the order of the
 ```
 
 </MathJson>
+
+### vectorSpace
+
+MathJSON `VectorSpace` · `(set<number>, integer<1..>) -> set`
+
+- argument 1 — The set of the entries. Sample: `realNumbers`.
+- argument 2 — The number of entries. Sample: `3`.
+
+The set of the vectors with `n` entries that are elements of a number set.
+
+`vectorSpace(realNumbers, n)` is ℝ^n, written `\mathbb{R}^n`.
+
+The dimension is a positive integer or a symbol. `Element(v, vectorSpace(F, n))` is `True` for a list or a tuple of `n` entries in `F`: the point `(1, 2)` is an element of ℝ^2. It is `False` for another length, a matrix, or an entry that is not in `F`. A symbol is decided from its type when the type settles the answer.
+
+```epsil
+vectorSpace(realNumbers, 3)
+// ➔ VectorSpace(realNumbers, 3)
+```
+
+```epsil
+Element([1, 2, 3], vectorSpace(realNumbers, 3))
+// ➔ true
+```
 
 ### zip
 

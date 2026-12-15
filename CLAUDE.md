@@ -68,7 +68,13 @@ differ. See "The two-site split" below.
   submodule of the `cortex-js.github.io` repository), which GitHub Pages serves.
   `scripts/stage.sh` writes the `CNAME`; `scripts/deploy.sh` commits and pushes.
 - epsil.dev: `build-epsil/` is uploaded directly to a Cloudflare Pages project
-  by `scripts/deploy-epsil.sh` (wrangler). Nothing is committed.
+  by `scripts/deploy-epsil.sh` (wrangler). Nothing is committed. Wrangler
+  also uploads `functions/` from the repo root as a Pages Function:
+  `functions/_middleware.js` answers a page request that prefers
+  `Accept: text/markdown` with the page's `.md` copy (`/` gets `/llms.txt`).
+  Each request it handles is a Workers request, so `static-epsil/_routes.json`
+  excludes the static files; a new top-level static file or directory belongs
+  in its `exclude` list. Test it with `npx wrangler pages dev build-epsil`.
 
 A release is `npm run stage && npm run deploy`. `stage` builds both sites and
 `deploy` publishes both — epsil.dev first, because that is the step that fails
@@ -174,6 +180,31 @@ To try a change without the full build, run
 `node plugins/epsil-search/build-index.mjs build-epsil` on an existing build
 and serve `build-epsil/`. A query that lands in the wrong place is usually
 fixed with an alias, or with `keywords` on the definition upstream.
+
+### Agent Skills on epsil.dev
+
+The `agentSkills` option of `plugins/llms-txt` in `docusaurus.epsil.config.ts`
+publishes the two agent cards (`/for-agents/`, `/compute-engine/for-agents/`)
+as `/.well-known/agent-skills/<name>/SKILL.md`, with an `index.json` that
+carries the SHA-256 of each file (Agent Skills Discovery RFC v0.2.0). Both are
+written at build time from the page's Markdown, so a change to a card needs
+no change here; the skill's `description` in the config is what an agent
+reads before it decides to load the card.
+
+### WebMCP tools on epsil.dev
+
+`src/epsil-webmcp/index.js`, a client module of the epsil.dev build only,
+registers WebMCP tools for an agent in the visitor's browser: `search_docs`
+and `lookup_symbol` (the search files above), `get_page_markdown` and
+`open_page`, and `check_epsil`, `format_epsil`, `fix_epsil` and
+`evaluate_epsil`, which load the engine from the playground's URL at their
+first call. The Epsil tools return what the MCP tools of the `epsil` command
+line return (`src/cli/mcp.ts` in compute-engine), diagnostics with their
+fixits and notes included. A browser without
+`document.modelContext` or `navigator.modelContext` skips it. The dev server
+does not serve the `.md` copies, so test the tools against a build served by
+`npx wrangler pages dev`, with a stand-in `navigator.modelContext` that
+records each `registerTool` call.
 
 The knowledge-base bundles (`kb-epsil.md`, `kb-cortex.md`, `llms-epsil.txt`,
 `llms-cortex.txt`) are still published on mathlive.io, copied from
