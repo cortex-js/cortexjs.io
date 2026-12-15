@@ -443,6 +443,17 @@ A call with a symbol in its arguments stays as it is: `Out(n)`, also when `n`
 has a value. So does a call of a function that is not pure (`pure: false`, or declared with an
 effect), and a call whose handler returns `undefined`, `NaN` or an error.
 
+`D`, `Integrate`, `Solve` and `Limit` do not run the handler of a function that
+is not pure: when their operand calls one, directly or in the body of a user
+function, they stay unevaluated. `NIntegrate` and `NLimit` still evaluate the
+function at sample points.
+
+```js
+ce.declare("Out", { signature: "(integer) -> any", pure: false, evaluate: () => ce.parse("x^2") });
+ce.box(["D", ["Multiply", "x", ["Out", 2]], "x"]).evaluate().toString();
+// ➔ D(x * Out(2), x)
+```
+
 **A handler must not evaluate the expression that contains its call**, for
 example an expression that your code keeps in a variable. The engine does not
 detect this, and the result is not specified. With `evaluateAsync()`, the
