@@ -296,32 +296,55 @@ ce.infer([ce.parse("u + 1")]);
 An expression reads a declaration made after it was created: after
 `ce.declare("x", "string")`, the `x` of `expr` above has the type `string`.
 
-An inferred type can be adjusted later as further information is provided.
-However, if the type is provided in the declaration, the type cannot be
-changed later.
+## Migrating existing assignments
 
+If your code reuses a name for different kinds of values, check the **second
+assignment**. The first value assigned with `ce.assign()` establishes the
+variable's type, even if an earlier use suggested a different type. Compatible
+changes are still allowed. For example, assigning `4` and then `4.5` widens
+the numeric type.
 
+```js
+ce.assign("n", ce.string("abc"));
+ce.assign("n", 4); // throws TypeCompatibilityError
+```
+
+The failed assignment leaves `n` holding `"abc"`. Evaluating a MathJSON
+`Assign` expression reports an `incompatible-type` error in the result.
+
+**If both kinds of value are intentional**, declare a union before the first
+assignment. In a fresh scope, write
+
+```js
+ce.declare("n", "string | number");
+ce.assign("n", ce.string("abc"));
+ce.assign("n", 4);
+```
+
+**If the name now means something different**, remove its binding in the
+current scope and start again.
+
+```js
+ce.undeclare("n");
+ce.assign("n", 4);
+```
+
+`ce.undeclare()` requires a local binding. If an enclosing scope also
+declares the name, its declaration becomes visible again.
+
+If an expression already contains a type error, [box the original input
+again](/compute-engine/guides/evaluate/#rechecking-a-boxed-error) to check it
+against the new binding.
 
 ## Forgetting a Symbol
 
-**To _reset_ what is known about a symbol** use the `ce.forget()` function.
+Use `ce.assign("n", undefined)` to clear the value while keeping the type.
+Use `ce.forget("n")` to also remove [assumptions](/compute-engine/guides/assumptions/)
+about `n` in the current scope. Both keep the declaration, so neither lets you
+switch from a string to a number.
 
-The `ce.forget()` function will remove any
-[assumptions](/compute-engine/guides/assumptions) associated with a symbol, and
-remove its value. However, the symbol will remain declared, since other
-expressions may depend on it.
-
-**To forget about a specific symbol**, pass the name of the symbol as an
-argument to `ce.forget()`.
-
-**To forget about all the symbols in the current scope**, use `ce.forget()`
-without any arguments.
-
-:::info[Note]
-Note that only symbols in the current scope are forgotten. If assumptions about
-the symbol existed in a previous scope, those assumptions will be in effect when
-returning to the previous scope.
-:::
+With no arguments, `ce.forget()` clears assumptions in the current scope.
+Assigned values remain in place.
 
 ## Temporary Names
 

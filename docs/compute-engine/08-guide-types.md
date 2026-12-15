@@ -241,7 +241,7 @@ The Compute Engine supports the following primitive types:
 | `nothing`       | The type whose only member is the symbol `Nothing`; the unit type                                             |
 | `missing`       | The type whose only member is the symbol `Missing`; a position-preserving absent value. It can be inferred, but a declaration cannot name it |
 | `never`       | The type that has no values; the empty type or **bottom type**. It is a subtype of every type, which is why the empty collection — whose elements are drawn from no values at all — types as `list<never>` and is a member of every list type |
-| `unknown`       | An inference marker: a type still to be inferred, which each assignment or use refines. As a set of values it restricts nothing (every type is a subtype of it), and it proves no contract (it is a subtype only of `any` and itself). |
+| `unknown`       | An inference marker: a type still to be inferred, which uses can suggest and the first assignment establishes. As a set of values it restricts nothing (every type is a subtype of it), and it proves no contract (it is a subtype only of `any` and itself). |
 | `expression`       | The type of a symbolic expression that represents a mathematical object, such as `["Add", 1, "x"]`, a `symbol`, a `function` or a `value`  |
 | `symbol`        | The type of a named object, for example a constant or variable in an expression such as `x` or `alpha` |
 | `function`        | The type of a function literal: an expression that applies some arguments to a body to produce a result, such as `["Function", ["Add", "x", 1], "x"]` |
@@ -1538,9 +1538,6 @@ ce.assign("h", ce.box(["Function", ["Add", "n", 1], "n"]));
 ce.box(["g", 2]).evaluate().print();
 // ➔ 3
 ```
-
-This mirrors how the rest of the type system treats inference: an inferred type
-is flexible and revisable, a declared one is enforced.
 
 ### Overload Sets
 
@@ -2926,11 +2923,16 @@ initialization contracts described below:
   to `a: list` leaves `a`'s type `list`, even though the value's own type is
   the much more precise `vector<integer^3>`. An assignment that
   violates the contract (`a = 42`) is an `incompatible-type` error.
-- An **inferred** type — produced by the engine from evidence — is
-  **revisable**. It follows each assignment: after `b = [1, 2, 3]` an
-  undeclared `b` types `vector<integer^3>`; after `b = ["x", "y"]` it types
-  `list<string^2>`. Inference is never a trap: a new assignment or a new use
-  re-infers.
+- An **inferred** type can come from how you use a symbol. Its first
+  assignment can override that inference. Once you assign a value, later
+  assignments must be compatible. A numeric type can widen, and a list
+  can change length. To alternate between strings and numbers,
+  [declare a union before assigning](/compute-engine/guides/symbols/#migrating-existing-assignments).
+
+A `Block` or `Program` can replace a function defined outside it. If the
+last expression calls that function, the previous function's result type
+may no longer apply. The sequence can report `unknown` before evaluation.
+An explicit signature on the name still constrains the replacement.
 
 A Program or Block variable has a fixed contract even when its type was inferred.
 Preparation uses its initialization without executing it: mutable numeric values
@@ -2970,10 +2972,7 @@ ce.assign("y", ce.parse("x + 1"));
 ce.expr("y").type;
 // ➔ "number"
 
-ce.assign("x", 2);
-ce.expr("y").type;
-// ➔ "integer": the type of x + 1 for an integer x
-
+// The first assignment to x overrides the type suggested by x + 1.
 ce.assign("x", ce.parse("[1, 2]"));
 ce.expr("y").type;
 // ➔ "vector<integer^2>"
@@ -3025,10 +3024,9 @@ and the element slot is a placeholder that refines from evidence: `a: list`
 holding `[1, 2, 3]` reports `list<integer>` — the element type came
 from the assignment, while rank and length stay open (you wrote `list`, so
 list-ness of any shape is what you chose). The refinement never hardens:
-`a = ["x"]` re-refines to `list<string>`, exactly as an unannotated
-variable would re-infer, and `a = 42` is still rejected against the `list`
-contract. An *explicit* element type (`list<integer>`, `list<any>`) is a
-full contract and never moves. For non-collection loose annotations the
+`a = ["x"]` re-refines to `list<string>`, and `a = 42` is still rejected
+against the `list` contract. An *explicit* element type (`list<integer>`,
+`list<any>`) is a full contract and never moves. For non-collection loose annotations the
 same principle applies at whole-type granularity: `x: unknown` behaves
 like no annotation at all, while `x: any` is a fixed contract.
 
@@ -3077,7 +3075,7 @@ Inference writes happen at these moments:
 
 1. **Assignment to an undeclared symbol** (or one declared `unknown`): the
    value's type — widened per the table above — becomes the symbol's
-   inferred type, and each later assignment re-infers.
+   inferred type. Later assignments can widen it within compatible types.
 2. **Argument positions**: passing an `unknown`-typed symbol to a typed
    parameter requires the parameter's type of the symbol (see the `f(n)`
    examples above). This includes *forwarding* through user functions: in

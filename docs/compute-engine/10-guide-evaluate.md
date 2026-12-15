@@ -358,6 +358,36 @@ Name binding is done during canonicalization. If name binding failed, the
 <ReadMore path="/compute-engine/guides/expressions/#errors" > Read more about the
 <strong>errors</strong> <Icon name="chevron-right-bold" /></ReadMore>
 
+### Rechecking a boxed error
+
+A valid reference to a variable reads its current value when you evaluate
+the expression. But if boxing replaced an argument with an error, changing
+the variable leaves that error in place. Keep the original input so you can
+parse it again.
+
+```js
+ce.declare("n", "string | number");
+ce.assign("n", ce.string("abc"));
+const source = "n-1";
+const expr = ce.parse(source);
+
+ce.assign("n", 4);
+expr.isValid;                           // false
+expr.evaluate().operator;               // "Error"
+ce.parse(source).evaluate().toString(); // "3"
+```
+
+For MathJSON, call `ce.expr(originalMathJSON)` again. The boxed expression's
+`.json` already contains the error. Boxing can also choose an operator based
+on the types available at the time. For example, absolute value bars around
+a string become a character count. Rebox the original input to choose the
+operator again after a [change of type](/compute-engine/guides/symbols/#migrating-existing-assignments).
+
+Replacing a function can change which arguments it accepts. If a boxed
+call failed because `m` held `1.5` at an integer parameter, replacing the
+function body while keeping that integer parameter preserves the error.
+A replacement that accepts real numbers can make the call valid again.
+
 ### Bound Variables and Assigned Values
 
 Some operators **bind** a variable of their own: `D`, `Integrate`, `Limit`,
@@ -482,8 +512,8 @@ ce.withValues({ a: 1 }, () => ce.parse('f(2)').evaluate()).print();
 // ➔ 3
 ```
 
-A value is checked as `ce.assign()` checks it: a value that the declared type
-of the symbol does not admit throws. The value `undefined` gives the symbol no
+`ce.withValues()` checks each value as `ce.assign()` does and throws if a
+value is incompatible. The value `undefined` gives the symbol no
 value while `fn` runs, but a value that an assumption gives
 (`ce.assume(ce.parse('a = 3'))`) still applies. A constant, a symbol bound to a
 function definition, a value that is a function, and a value that `ce.assign()`
