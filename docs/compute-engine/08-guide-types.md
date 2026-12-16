@@ -1802,7 +1802,10 @@ evaluates to it. A list held by a symbol is checked when the call is
 evaluated, so the check reads the value that the symbol holds then. A `NaN`
 element is accepted at `list<real>` and `list<integer>`, as a `NaN` argument
 is at `real` and `integer`: `h([1, NaN])` gives `1`. A `Missing` element and
-an element with no value are not refused.
+an element with no value are not refused. The same holds for a field of a
+record and an element of a tuple: at a parameter typed `record{a: real}`, the
+record `{a: NaN}` is accepted, and at `tuple<real, real>`, the tuple
+`(1, NaN)`. The other fields and elements are still checked.
 
 ## Generic Signatures
 

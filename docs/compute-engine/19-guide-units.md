@@ -93,6 +93,19 @@ and `UnitDimension` accept a string too:
 ["Quantity", 120, "min"]
 ```
 
+In these three operators, a name bound to a value (a variable, the parameter
+of a function) gives the unit of its value, also when the name is the name of
+a unit. A name with no value is the unit of that name:
+
+```json example
+["Block",
+  ["Declare", "u", "'string'"],
+  ["Assign", "u", "'m'"],
+  ["UnitConvert", ["Quantity", 2, "km"], "u"]]
+// evaluates to:
+["Quantity", 2000, "m"]
+```
+
 In [Epsil](/literals/#quantities), put a space between a number and
 its unit. Keep a compound unit together. For example,
 `unitConvert(36 km/h, "m/s")` gives `10 m/s`. The expression `2 m` means

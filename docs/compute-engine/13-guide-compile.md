@@ -1950,6 +1950,26 @@ compile(ce.box(['IntegerDigits', 'n'])).run({ n: 2 ** 60 });
 //   safe integer range of compiled code
 ```
 
+The bitwise operators `BitAnd`, `BitOr`, `BitXor`, `BitNot`, `BitShiftLeft`
+and `BitShiftRight` compile to `javascript`. A negative integer is read in
+two's complement, as the interpreter reads it, and an operand is not cut to
+32 bits. They compute with the integer that the double holds: for exact
+values beyond the safe integer range, use the `bigint` mode:
+
+```javascript
+ce.declare('a', 'integer');
+ce.declare('b', 'integer');
+compile(ce.box(['BitXor', 'a', 'b'])).run({ a: 6, b: 3 });
+// ➔ 5
+compile(ce.box(['BitAnd', 'a', 0xff])).run({ a: -12 });
+// ➔ 244
+compile(ce.box(['BitXor', 'a', 'b']), { mode: 'bigint' }).run({
+  a: 2n ** 100n,
+  b: 1n,
+});
+// ➔ 1267650600228229401496703205377n
+```
+
 ### Colors
 
 A compiled color has the color space of the interpreter's value and an
