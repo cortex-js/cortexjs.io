@@ -1201,6 +1201,18 @@ ce.expr(['Count', M]).evaluate();
 To operate on the scalar entries instead, flatten the matrix first:
 `['Count', ['Flatten', M]]` is 6.
 
+An index that is a list or a range selects several rows, and the indices
+after it read each selected row. So a range of rows followed by a column
+number is a column:
+
+```js example
+ce.expr(['At', M, ['Range', 1, 2], 3]).evaluate();
+// → [3, 6] (column 3)
+
+ce.expr(['At', M, ['List', 2, 1], ['List', 1, 3]]).evaluate();
+// → [[4, 6], [1, 3]] (rows 2 and 1, columns 1 and 3)
+```
+
 ## Practical Examples
 
 ### Creating Special Matrices
