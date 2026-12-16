@@ -171,7 +171,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(\operatorname{DedekindEta}(\tau)^2(33(\tau\mapsto\operatorname{DedekindEta}(\tau))^{\doubleprime}(\tau)^2+\operatorname{DedekindEta}(\tau)(\tau\mapsto\operatorname{DedekindEta}(\tau))^{(4)}(\tau))-18{(\tau\mapsto\operatorname{DedekindEta}(\tau))^{\prime}(\tau)}^4+12\operatorname{DedekindEta}(\tau)(\tau\mapsto\operatorname{DedekindEta}(\tau))^{\doubleprime}(\tau)(\tau\mapsto\operatorname{DedekindEta}(\tau))^{\prime}(\tau)^2)-28\operatorname{DedekindEta}(\tau)^2(\tau\mapsto\operatorname{DedekindEta}(\tau))^{\tripleprime}(\tau)(\tau\mapsto\operatorname{DedekindEta}(\tau))^{\prime}(\tau)=0$$
+$$(\operatorname{DedekindEta}(\tau)^2(33(\tau\mapsto\operatorname{DedekindEta}(\tau))^{\doubleprime}(\tau)^2+\operatorname{DedekindEta}(\tau)\operatorname{Apply}(\operatorname{Derivative}(\tau\mapsto\operatorname{DedekindEta}(\tau), 4), \tau))-18{(\tau\mapsto\operatorname{DedekindEta}(\tau))^{\prime}(\tau)}^4+12\operatorname{DedekindEta}(\tau)(\tau\mapsto\operatorname{DedekindEta}(\tau))^{\doubleprime}(\tau)(\tau\mapsto\operatorname{DedekindEta}(\tau))^{\prime}(\tau)^2)-28\operatorname{DedekindEta}(\tau)^2(\tau\mapsto\operatorname{DedekindEta}(\tau))^{\tripleprime}(\tau)(\tau\mapsto\operatorname{DedekindEta}(\tau))^{\prime}(\tau)=0$$
 
 **Holds when** $\Im(\tau)\gt0$.
 Used by the Compute Engine for simplification.
@@ -847,7 +847,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(\tau\mapsto\operatorname{JacobiTheta}(j, z, \tau, s))^{(r)}(\tau)=\frac{\operatorname{JacobiTheta}(j, z, \tau, 2r+s)}{(4\pi\imaginaryI)^{r}}$$
+$$\operatorname{Apply}(\operatorname{Derivative}(\tau\mapsto\operatorname{JacobiTheta}(j, z, \tau, s), r), \tau)=\frac{\operatorname{JacobiTheta}(j, z, \tau, 2r+s)}{(4\pi\imaginaryI)^{r}}$$
 
 **Holds when** $j\in\lbrace1, 2, 3, 4\rbrace\land z\in\mathbb{C}\land\Im(\tau)\gt0\land r\in\mathbb{N}\land s\in\mathbb{N}$.
 Used by the Compute Engine for simplification.
@@ -1494,7 +1494,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(30{(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau))^{\prime}(\tau)}^3-15(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau))^{(0)}(\tau)(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau))^{\prime}(\tau)(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau))^{\doubleprime}(\tau)+(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau))^{(0)}(\tau)^2(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau))^{\tripleprime}(\tau))^2+32((\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau))^{(0)}(\tau)(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau))^{\doubleprime}(\tau)-3(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau))^{\prime}(\tau)^2)^3+\pi^2((\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau))^{(0)}(\tau)(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau))^{\doubleprime}(\tau)-3(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau))^{\prime}(\tau)^2)^2{(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau))^{(0)}(\tau)}^{10}=0$$
+$$(30{(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau))^{\prime}(\tau)}^3-15\operatorname{Apply}(\operatorname{Derivative}(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau), 0), \tau)(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau))^{\prime}(\tau)(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau))^{\doubleprime}(\tau)+\operatorname{Apply}(\operatorname{Derivative}(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau), 0), \tau)^2(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau))^{\tripleprime}(\tau))^2+32(\operatorname{Apply}(\operatorname{Derivative}(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau), 0), \tau)(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau))^{\doubleprime}(\tau)-3(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau))^{\prime}(\tau)^2)^3+\pi^2(\operatorname{Apply}(\operatorname{Derivative}(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau), 0), \tau)(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau))^{\doubleprime}(\tau)-3(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau))^{\prime}(\tau)^2)^2\operatorname{Apply}(\operatorname{Derivative}(\tau\mapsto\operatorname{JacobiTheta}(j, 0, \tau), 0), \tau)^{10}=0$$
 
 **Holds when** $j\in\lbrace1, 2, 3, 4\rbrace\land\Im(\tau)\gt0$.
 Used by the Compute Engine for simplification.
@@ -1598,7 +1598,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(z\mapsto\operatorname{JacobiTheta}(j, z, \tau))^{(r)}(z)=\operatorname{JacobiTheta}(j, z, \tau, r)$$
+$$\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{JacobiTheta}(j, z, \tau), r), z)=\operatorname{JacobiTheta}(j, z, \tau, r)$$
 
 **Holds when** $j\in\lbrace1, 2, 3, 4\rbrace\land z\in\mathbb{C}\land\Im(\tau)\gt0\land r\in\mathbb{N}$.
 Used by the Compute Engine for simplification.

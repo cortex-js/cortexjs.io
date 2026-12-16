@@ -433,7 +433,7 @@ $$\operatorname{Digamma}(\frac{1}{6})=-(\sqrt{3}\pi)/2-\operatorname{EulerGamma}
 
 ---
 
-$$(z\mapsto\operatorname{PolyGamma}(m, z))^{(n)}(z)=\operatorname{PolyGamma}(m+n, z)$$
+$$\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{PolyGamma}(m, z), n), z)=\operatorname{PolyGamma}(m+n, z)$$
 
 **Holds when** $n\in\mathbb{N}\land m\in\mathbb{N}\land z\in\mathbb{C}\land z\notin\mathbb{Z}_{\le0}$.
 Used by the Compute Engine for simplification.
@@ -465,7 +465,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\operatorname{PolyGamma}(m, z)=\frac{(-1)^{m+1}}{m!}(\frac{1}{mz^{m}}+\frac{1}{2z^{m+1}}+\sum_{n=1}^{N_{\mathrm{var}}-1}\frac{\operatorname{RisingFactorial}(m+1, 2n-1)}{(2n)!}\frac{\operatorname{BernoulliB}(2n)}{z^{m+2n}})+(z\mapsto\operatorname{StirlingSeriesRemainder}(N_{\mathrm{var}}, z))^{(m+1)}(z)$$
+$$\operatorname{PolyGamma}(m, z)=\frac{(-1)^{m+1}}{m!}(\frac{1}{mz^{m}}+\frac{1}{2z^{m+1}}+\sum_{n=1}^{N_{\mathrm{var}}-1}\frac{\operatorname{RisingFactorial}(m+1, 2n-1)}{(2n)!}\frac{\operatorname{BernoulliB}(2n)}{z^{m+2n}})+\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{StirlingSeriesRemainder}(N_{\mathrm{var}}, z), m+1), z)$$
 
 **Holds when** $m\in\mathbb{N}^*\land z\in\mathbb{C}\setminus\lparen-\infty, 0\rbrack\land N_{\mathrm{var}}\in\mathbb{N}$.
 **Symbols:** **RisingFactorial** — Rising factorial; **StirlingSeriesRemainder** — Remainder term in the Stirling series for the logarithmic gamma function.
@@ -482,7 +482,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\operatorname{PolyGamma}(m, 1-z)=(-1)^{m}(\operatorname{PolyGamma}(m, z)+\pi(z\mapsto\cot(\pi z))^{(m)}(z))$$
+$$\operatorname{PolyGamma}(m, 1-z)=(-1)^{m}(\operatorname{PolyGamma}(m, z)+\pi\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\cot(\pi z), m), z))$$
 
 **Holds when** $m\in\mathbb{N}\land z\in\mathbb{C}\land z\notin\mathbb{Z}$.
 Used by the Compute Engine for simplification.
@@ -583,7 +583,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(z\mapsto\operatorname{Digamma}(z))^{(n)}(z)=\operatorname{PolyGamma}(n, z)$$
+$$\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{Digamma}(z), n), z)=\operatorname{PolyGamma}(n, z)$$
 
 **Holds when** $n\in\mathbb{N}\land z\in\mathbb{C}\land z\notin\mathbb{Z}_{\le0}$.
 Used by the Compute Engine for simplification.
@@ -864,7 +864,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\operatorname{PolyGamma}(m, z)=(z\mapsto\operatorname{GammaLn}(z))^{(m+1)}(z)$$
+$$\operatorname{PolyGamma}(m, z)=\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{GammaLn}(z), m+1), z)$$
 
 **Holds when** $m\in\mathbb{N}\land z\in\mathbb{C}\land z\notin\mathbb{Z}_{\le0}$.
 Used by the Compute Engine for simplification.

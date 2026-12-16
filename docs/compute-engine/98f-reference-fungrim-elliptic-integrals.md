@@ -75,7 +75,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(x\mapsto\operatorname{AGM}(1, x))^{(n)}(1)=\frac{(-1)^{n}n!}{8^{n}}\operatorname{SloaneA}(\text{060691}, n)$$
+$$\operatorname{Apply}(\operatorname{Derivative}(x\mapsto\operatorname{AGM}(1, x), n), 1)=\frac{(-1)^{n}n!}{8^{n}}\operatorname{SloaneA}(\text{060691}, n)$$
 
 **Holds when** $n\in\mathbb{N}$.
 **Symbols:** **SloaneA** — Sequence X in Sloane's OEIS.

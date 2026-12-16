@@ -58,7 +58,7 @@ Used by the Compute Engine for simplification and equation solving.
 
 ---
 
-$$(z\mapsto\exponentialE^{z})^{(n)}(z)=\exponentialE^{z}$$
+$$\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\exponentialE^{z}, n), z)=\exponentialE^{z}$$
 
 **Holds when** $z\in\mathbb{C}\land n\in\mathbb{N}$.
 Used by the Compute Engine for simplification.
@@ -304,7 +304,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(z\mapsto\arctan(z))^{(n)}(z)=\frac{(-1)^{n}(n-1)!}{2\imaginaryI}(\frac{1}{(z+\imaginaryI)^{n}}-\frac{1}{(z-\imaginaryI)^{n}})$$
+$$\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\arctan(z), n), z)=\frac{(-1)^{n}(n-1)!}{2\imaginaryI}(\frac{1}{(z+\imaginaryI)^{n}}-\frac{1}{(z-\imaginaryI)^{n}})$$
 
 **Holds when** $n\in\mathbb{N}^*\land z\in\mathbb{C}\land\imaginaryI z\notin\lparen-\infty, -1\rbrack\cup\lbrack1, \infty\rparen$.
 Used by the Compute Engine for simplification.
@@ -435,7 +435,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(z\mapsto\arctan(z))^{(n)}(z)=\frac{(n-1)!}{\sqrt{1+z^2}^{n+1}}\operatorname{ChebyshevU}(n-1, -\frac{z}{\sqrt{1+z^2}})$$
+$$\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\arctan(z), n), z)=\frac{(n-1)!}{\sqrt{1+z^2}^{n+1}}\operatorname{ChebyshevU}(n-1, -\frac{z}{\sqrt{1+z^2}})$$
 
 **Holds when** $n\in\mathbb{N}^*\land z\in\mathbb{C}\land\imaginaryI z\notin\lparen-\infty, -1\rbrack\cup\lbrack1, \infty\rparen$.
 **Symbols:** **ChebyshevU** — Chebyshev polynomial of the second kind.
@@ -698,7 +698,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(z\mapsto\operatorname{W}(z))^{(r)}(0)=(-r)^{r-1}$$
+$$\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{W}(z), r), 0)=(-r)^{r-1}$$
 
 **Holds when** $r\in\mathbb{N}^*$.
 Used by the Compute Engine for simplification.
@@ -967,7 +967,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(z\mapsto\operatorname{sinc}(z))^{(n)}(0)=\begin{cases}\frac{(-1)^{\lfloor n/2\rfloor}}{n+1}&\operatorname{IsEven}(n)\\0&\operatorname{IsOdd}(n)\end{cases}$$
+$$\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{sinc}(z), n), 0)=\begin{cases}\frac{(-1)^{\lfloor n/2\rfloor}}{n+1}&\operatorname{IsEven}(n)\\0&\operatorname{IsOdd}(n)\end{cases}$$
 
 **Holds when** $n\in\mathbb{N}$.
 Used by the Compute Engine for simplification.
@@ -1138,7 +1138,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$z\times(n^2+5n+6)\frac{(z\mapsto\operatorname{sinc}(z))^{(n+3)}(z)}{(n+3)!}+(n^2+5n+6)\frac{(z\mapsto\operatorname{sinc}(z))^{(n+2)}(z)}{(n+2)!}+z\frac{(z\mapsto\operatorname{sinc}(z))^{(n+1)}(z)}{(n+1)!}+\frac{1}{n!}(z\mapsto\operatorname{sinc}(z))^{(n)}(z)=0$$
+$$z\times(n^2+5n+6)\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{sinc}(z), n+3), z)}{(n+3)!}+(n^2+5n+6)\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{sinc}(z), n+2), z)}{(n+2)!}+z\frac{\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{sinc}(z), n+1), z)}{(n+1)!}+\frac{1}{n!}\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\operatorname{sinc}(z), n), z)=0$$
 
 **Holds when** $z\in\mathbb{C}\land n\in\mathbb{N}$.
 Used by the Compute Engine for simplification.
@@ -1329,7 +1329,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(z\mapsto\sin(z))^{(r)}(z)=\sin(z+\frac{\pi r}{2})$$
+$$\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\sin(z), r), z)=\sin(z+\frac{\pi r}{2})$$
 
 **Holds when** $z\in\mathbb{C}\land r\in\mathbb{N}$.
 Used by the Compute Engine for simplification.
@@ -1440,7 +1440,7 @@ Used by the Compute Engine for expansion.
 
 ---
 
-$$(z\mapsto\sin(z))^{(r+2)}(z)=-(z\mapsto\sin(z))^{(r)}(z)$$
+$$\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\sin(z), r+2), z)=-\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\sin(z), r), z)$$
 
 **Holds when** $z\in\mathbb{C}\land r\in\mathbb{N}$.
 Used by the Compute Engine for simplification.
@@ -1565,7 +1565,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(z\mapsto\sin(z))^{(r+4)}(z)=(z\mapsto\sin(z))^{(r)}(z)$$
+$$\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\sin(z), r+4), z)=\operatorname{Apply}(\operatorname{Derivative}(z\mapsto\sin(z), r), z)$$
 
 **Holds when** $z\in\mathbb{C}\land r\in\mathbb{N}$.
 Used by the Compute Engine for simplification.
@@ -1764,7 +1764,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(z\mapsto\sqrt{z})^{(r)}(z)=(-1)^{r}\operatorname{RisingFactorial}(-\frac{1}{2}, r)z^{r-\frac{1}{2}}$$
+$$\operatorname{Apply}(\operatorname{Derivative}(z\mapsto z^{1/2}, r), z)=(-1)^{r}\operatorname{RisingFactorial}(-\frac{1}{2}, r)z^{r-\frac{1}{2}}$$
 
 **Holds when** $z\in\mathbb{C}\setminus\lparen-\infty, 0\rbrack\land r\in\mathbb{N}$.
 **Symbols:** **RisingFactorial** — Rising factorial.

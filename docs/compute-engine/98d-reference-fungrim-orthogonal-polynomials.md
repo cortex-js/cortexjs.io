@@ -55,7 +55,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(x\mapsto\operatorname{ChebyshevT}(n, x))^{(r)}(x)=\frac{\operatorname{RisingFactorial}(n, r)\operatorname{RisingFactorial}(n-r+1, r)}{(2r-1)!!}\operatorname{Hypergeometric2F1}(r+n, r-n, \frac{1}{2}+r, \frac{1-x}{2})$$
+$$\operatorname{Apply}(\operatorname{Derivative}(x\mapsto\operatorname{ChebyshevT}(n, x), r), x)=\frac{\operatorname{RisingFactorial}(n, r)\operatorname{RisingFactorial}(n-r+1, r)}{(2r-1)!!}\operatorname{Hypergeometric2F1}(r+n, r-n, \frac{1}{2}+r, \frac{1-x}{2})$$
 
 **Holds when** $n\in\mathbb{Z}\land r\in\mathbb{N}\land x\in\mathbb{C}\land(r\le n\lor x\ne-1)$.
 **Symbols:** **ChebyshevT** — Chebyshev polynomial of the first kind; **RisingFactorial** — Rising factorial.
@@ -208,7 +208,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(x\mapsto\operatorname{ChebyshevT}(n, x))^{(r)}(x)=\frac{\sqrt{\pi}}{(x-1)^{r}}\operatorname{Hypergeometric3F2Regularized}(1, -n, n, \frac{1}{2}, 1-r, \frac{1-x}{2})$$
+$$\operatorname{Apply}(\operatorname{Derivative}(x\mapsto\operatorname{ChebyshevT}(n, x), r), x)=\frac{\sqrt{\pi}}{(x-1)^{r}}\operatorname{Hypergeometric3F2Regularized}(1, -n, n, \frac{1}{2}, 1-r, \frac{1-x}{2})$$
 
 **Holds when** $n\in\mathbb{Z}\land r\in\mathbb{N}\land x\in\mathbb{C}\setminus\lbrace-1, 1\rbrace$.
 **Symbols:** **ChebyshevT** — Chebyshev polynomial of the first kind.
@@ -335,7 +335,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(x\mapsto\operatorname{ChebyshevU}(n, x))^{(r)}(x)=\frac{\operatorname{RisingFactorial}(n+1, r+1)\operatorname{RisingFactorial}(n-r+1, r)}{(2r+1)!!}\operatorname{Hypergeometric2F1}(r+n+2, r-n, \frac{3}{2}+r, \frac{1-x}{2})$$
+$$\operatorname{Apply}(\operatorname{Derivative}(x\mapsto\operatorname{ChebyshevU}(n, x), r), x)=\frac{\operatorname{RisingFactorial}(n+1, r+1)\operatorname{RisingFactorial}(n-r+1, r)}{(2r+1)!!}\operatorname{Hypergeometric2F1}(r+n+2, r-n, \frac{3}{2}+r, \frac{1-x}{2})$$
 
 **Holds when** $n\in\mathbb{Z}\land r\in\mathbb{N}\land x\in\mathbb{C}\land(r\le n\lor x\ne-1)$.
 **Symbols:** **ChebyshevU** — Chebyshev polynomial of the second kind; **RisingFactorial** — Rising factorial.
@@ -353,7 +353,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(x\mapsto\operatorname{ChebyshevT}(n, x))^{(r)}(1)=\frac{\operatorname{RisingFactorial}(n, r)\operatorname{RisingFactorial}(n-r+1, r)}{(2r-1)!!}$$
+$$\operatorname{Apply}(\operatorname{Derivative}(x\mapsto\operatorname{ChebyshevT}(n, x), r), 1)=\frac{\operatorname{RisingFactorial}(n, r)\operatorname{RisingFactorial}(n-r+1, r)}{(2r-1)!!}$$
 
 **Holds when** $n\in\mathbb{Z}\land r\in\mathbb{N}$.
 **Symbols:** **ChebyshevT** — Chebyshev polynomial of the first kind; **RisingFactorial** — Rising factorial.
@@ -362,7 +362,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(x\mapsto\operatorname{ChebyshevU}(n, x))^{(r)}(1)=\frac{\operatorname{RisingFactorial}(n+1, r+1)\operatorname{RisingFactorial}(n-r+1, r)}{(2r+1)!!}$$
+$$\operatorname{Apply}(\operatorname{Derivative}(x\mapsto\operatorname{ChebyshevU}(n, x), r), 1)=\frac{\operatorname{RisingFactorial}(n+1, r+1)\operatorname{RisingFactorial}(n-r+1, r)}{(2r+1)!!}$$
 
 **Holds when** $n\in\mathbb{Z}\land r\in\mathbb{N}$.
 **Symbols:** **ChebyshevU** — Chebyshev polynomial of the second kind; **RisingFactorial** — Rising factorial.
@@ -452,7 +452,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$(x\mapsto\operatorname{ChebyshevU}(n, x))^{(r)}(x)=\frac{\sqrt{\pi}(n+1)}{2(x-1)^{r}}\operatorname{Hypergeometric3F2Regularized}(1, -n, n+2, \frac{3}{2}, 1-r, \frac{1-x}{2})$$
+$$\operatorname{Apply}(\operatorname{Derivative}(x\mapsto\operatorname{ChebyshevU}(n, x), r), x)=\frac{\sqrt{\pi}(n+1)}{2(x-1)^{r}}\operatorname{Hypergeometric3F2Regularized}(1, -n, n+2, \frac{3}{2}, 1-r, \frac{1-x}{2})$$
 
 **Holds when** $n\in\mathbb{Z}\land r\in\mathbb{N}\land x\in\mathbb{C}\setminus\lbrace-1, 1\rbrace$.
 **Symbols:** **ChebyshevU** — Chebyshev polynomial of the second kind.
@@ -593,7 +593,7 @@ Used by the Compute Engine for simplification.
 
 ---
 
-$$\operatorname{LegendrePolynomial}(n, z)=\frac{(t\mapsto(t^2-1)^{n})^{(n)}(z)}{2^{n}n!}$$
+$$\operatorname{LegendrePolynomial}(n, z)=\frac{\operatorname{Apply}(\operatorname{Derivative}(t\mapsto(t^2-1)^{n}, n), z)}{2^{n}n!}$$
 
 **Holds when** $n\in\mathbb{N}$ &nbsp;_or_&nbsp; $z\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
