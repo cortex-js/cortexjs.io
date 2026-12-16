@@ -3248,7 +3248,7 @@ the one-clause `Which`: `If(c, t)` compiles on every target and returns
 `NaN` when `c` is false (`[NaN, NaN]` for a point).
 
 When the branch is a list, such as a restriction of a list of curves, the
-`If` compiles on `javascript` and `interval-js` (and on GLSL for a list of
+`If`, or a `Which` of one clause and no `True` clause, compiles on `javascript` and `interval-js` (and on GLSL for a list of
 stated length) where `At`, `First` or `Last` reads an element, where `Max`,
 `Min` or `Sum` reduces the list, or where arithmetic changes it before one of
 these reads it. The element is `NaN` where `c` is false. This holds also when
