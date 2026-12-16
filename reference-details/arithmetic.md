@@ -706,6 +706,16 @@ evaluated. A power of `i` uses the exponent modulo 4.
 // ➔ [1,i]
 ```
 
+A finite base to the power `0` is `1`, and `0^0` is `1` too, as in a power
+series or a polynomial written from its term of degree 0. An infinite base to
+the power `0` is `NaN`, and `0` to a negative power is `~oo`. A limit does not
+use the value of `0^0` (see `limit`).
+
+```epsil
+[0^0, oo^0, 0^(-1), (0..2)^0]
+// ➔ [1,NaN,~oo,[1,1,1]]
+```
+
 A power with an infinite operand gives its limit. A base whose absolute value
 is more than 1 raised to `∞` gives `∞`, and a base whose absolute value is
 less than 1 gives `0`. The engine compares the base with 1 by its exact

@@ -607,6 +607,15 @@ gives a numeric approximation; `nLimit` computes one directly.
 // ➔ [+oo,-oo]
 ```
 
+A limit does not use the value `1` of `0^0`: in a limit, `0^0` is an
+indeterminate form. The limit of `x^x` at 0 from above is 1, and the limit of
+`0^x` is 0.
+
+```epsil
+[N(limit(x^x, x, 0, 1)), N(limit(0^x, x, 0, 1)), 0^0]
+// ➔ [1,0,1]
+```
+
 ### MathJSON
 
 `["Limit", f, value]`, `["Limit", expr, var, value]`. The form with a
