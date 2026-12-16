@@ -1509,6 +1509,13 @@ one of these types is the host's array of arrays. So is such a list read by a
 user function as a free input, a part of a tuple input
 (`tuple<integer, list<list<integer>>>`) and a typed parameter of `Apply`.
 
+A record field declared as a list of numeric lists can also supply rows
+of different lengths when the compiler can verify each row. An empty
+row still counts as one row. In Epsil a local table can start with
+`let a:list<list<real>> = []` or a single numeric row and grow by
+appending longer rows. Use the explicit type for an empty table because
+a bare `[]` starts a flat list of integers.
+
 To get the length of each row, pass `Length` directly to `Map`. Other
 unary callbacks include `Sum`, `Mean`, `Reverse` and `Unique`. You can
 also use `Length` as the sort key. For example, with `g` declared as
@@ -1930,6 +1937,13 @@ compile(ce.box(['PadStart', 's', 'n', { str: '0' }])).run({ s: '7', n: -1 });
 // ➔ throws RangeError: PadStart: n must be a non-negative integer
 ```
 
+On JavaScript, the optional third argument of `IntegerDigits` sets the
+width from 0 through 1,000,000. For example,
+`IntegerDigits(-259, 256, 4)` gives `[0, 0, 1, 3]`. Shorter widths
+keep the least significant digits. A negative or excessive literal
+width prevents compilation. An invalid computed width throws a
+`RangeError`.
+
 The integer operations `Mod` and `GCD` compile, and compute with doubles: an
 operand beyond the safe integer range (±2^53) is not checked. `IntegerDigits`,
 `FromDigits`, `DigitSum`, `Divisors`, `PrimeFactors`, `Sigma0`, `IsOdd`,
@@ -2320,6 +2334,17 @@ function is assigned, so no call of it is compiled: with `h` declared
 an `incompatible-type` error (see
 [Typed Function Literals](/compute-engine/guides/types/#typed-function-literals)).
 
+On JavaScript, a local initialized with an integer can stay an integer
+through a loop when every assignment preserves that type. For example,
+`let x = 0` followed by `while x < n { x = x + 1 }` can supply an
+integer result. A write of `x / 2` can make the local real, even if a
+particular call only visits even values.
+
+The compiler can also infer an integer result from a helper such as
+`degree(p: list<number>) = length(p) - 1`. When only some parameters
+have annotations, the compiler can specialize an unannotated parameter
+for a number at one call and a whole list at another.
+
 ### Function Values
 
 Compiled code calls a function only when it can see the function where the
@@ -2328,6 +2353,24 @@ call is written. A call compiles when the function is:
 - a function defined with `ce.assign()` or `ce.declare()` with a value;
 - a local of a block declared with a function literal as its value;
 - a function literal written at the call site.
+
+JavaScript compilation follows type aliases for list, tuple and record
+results, including inferred results. You can also use an alias for a
+record parameter. The argument must establish the field types and the
+body must still satisfy its declared result.
+
+A nonempty list of numeric rows can supply the element type when a
+function takes the list whole. For example, with
+`function sums(a) { map(p => sum(p), a) }`, the call
+`sums([[1,2],[3]])` gives `[3,3]`. The rows can have different lengths.
+An operation that requires a matrix still needs proof of a common width.
+
+A named function can get that proof from its argument. For example,
+with `function mv(a: list<list<real>>) { matrixMultiply(a, [1,2]) }`,
+the JavaScript compiler accepts `mv([[1,2],[3,4]])` and gives `[5,11]`.
+The argument must establish at least one row and a common row length.
+The call `mv([[1],[2,3]])` still declines. For a rectangular input
+whose dimensions are known only at run time, declare `matrix<real>`.
 
 On JavaScript you can declare a tuple or record parameter when the
 argument's static type proves the field types. The compiler can also
@@ -4791,6 +4834,9 @@ The benchmarks test the same mathematical expressions across different targets:
 
 **Precision:** Compiled functions use machine-precision (64-bit) floating-point
 arithmetic only. Arbitrary-precision and symbolic calculations are not available.
+Rounding can change the outcome of an exact zero test. For example, a
+tiny residual in polynomial division can make a repeated factor disappear.
+Use the interpreter when an algorithm depends on exact cancellation.
 
 **Complex numbers:** The JavaScript target supports complex arithmetic when the
 expression involves complex-valued operands (e.g., `i`, complex-typed symbols).
