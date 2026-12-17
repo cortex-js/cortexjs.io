@@ -2723,6 +2723,28 @@ The compiler records the numeric constants and any named callback
 in `symbolDeps`. Mutable variables, constants local to a call and
 symbolic values still cause a decline.
 
+A callback can also be a field of a named record supplied when you
+compile the call. Here the compiler can see the spring's force law.
+
+```js
+const spring = executeEpsil(ce, `
+type model = record{name: string, force: function}
+function model(name: string, force: function) { {name, force} }
+function sample(m: model, x) { m.force(x) }
+model("spring", q => -2*q)
+`).value;
+const call = ce.function('sample', [spring, ce.number(3)]);
+compile(call, { fallback: false }).run(); // ➔ -6
+```
+
+The field must hold a pure function literal with plain parameters
+and no result annotation. Its body can read its parameters and built-ins.
+The receiving function can read other fields, but it must call the
+function field directly with the right number of arguments. Returning
+the callback, passing the whole record on, or supplying the record only
+at run time still declines. A record type alone does not identify the
+function to call.
+
 Supply a named callback at the entry to the
 compiled program. A free function name passed as an argument inside a
 user function is a capture and does not compile. Each different callback
