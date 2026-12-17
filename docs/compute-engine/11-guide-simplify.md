@@ -282,7 +282,7 @@ This supports distinct and repeated linear factors, irreducible quadratic factor
 
 When a `Divide` expression has a denominator already in factored form (a product or power), `simplify()` applies partial fraction decomposition if the result is simpler: `\frac{2x+3}{(x+1)(x+2)}` becomes `\frac{1}{x+1}+\frac{1}{x+2}`. A quotient whose decomposition is not simpler is kept: `\frac{1}{(x+1)(x+2)}`.
 
-In the other direction, `simplify()` puts a small sum of polynomial quotients over one denominator, and cancels the common factors, if the result is simpler: `\frac{1}{x}+\frac{1}{y}` becomes `\frac{x+y}{xy}`. A sum whose quotient is not simpler is kept: `\frac{1}{x+1}+\frac{1}{x+2}`. To put any sum of quotients over one denominator, use `Together`.
+In the other direction, `simplify()` puts a small sum of polynomial quotients over one denominator, and cancels the common factors, if the result is simpler: `\frac{1}{x}+\frac{1}{y}` becomes `\frac{x+y}{xy}`. A sum whose quotient is not simpler is kept: `\frac{1}{x+1}+\frac{1}{x+2}`. A term whose numerator or denominator holds a quotient is put over one denominator first: `\frac{x}{\frac{x}{y}+1}-\frac{y}{\frac{y}{x}+1}` becomes `0`. To put any sum of quotients over one denominator, use `Together`.
 
 <ReadMore path="/compute-engine/reference/arithmetic/" > Read more about
 <strong>Polynomial Arithmetic</strong> <Icon name="chevron-right-bold" /></ReadMore>
@@ -548,8 +548,9 @@ Each rule applies specific identities:
 - **Sum-to-product**: `sin(x) + sin(y)` → `2sin((x+y)/2)cos((x-y)/2)`
 - **Morrie's law**: `cos(x)cos(2x)cos(4x)` → `sin(8x)/(8sin(x))`
 
-**Odd and even functions.** When the argument is `-x` or a negative number,
-`simplify()` moves the sign out of an odd function (`Sin`, `Tan`, `Cot`,
+**Odd and even functions.** When the argument is `-x`, a negative number, or
+an expression written with a minus sign in front (`-2x`, `-a - c`,
+`(-a - c)/d`), `simplify()` moves the sign out of an odd function (`Sin`, `Tan`, `Cot`,
 `Csc`, `Sinh`, `Tanh`, `Arcsin`, `Arctan`, `Arsinh`, `Erf`, `Erfi`,
 `SinIntegral`, `FresnelS`, `FresnelC`, …) and drops it for an even function
 (`Cos`, `Sec`, `Cosh`, `Sech`). Terms of a sum that differ only by this sign
@@ -566,6 +567,12 @@ ce.parse('\\sinh(x) + \\sinh(-x)').simplify();
 // ➔ 0
 
 ce.parse('\\operatorname{erf}(-x) + \\operatorname{erf}(x)').simplify();
+// ➔ 0
+
+ce.parse('\\sin(-2x)').simplify();
+// ➔ -sin(2x)
+
+ce.parse('\\operatorname{erf}(\\frac{a+c}{d}) + \\operatorname{erf}(\\frac{-a-c}{d})').simplify();
 // ➔ 0
 ```
 

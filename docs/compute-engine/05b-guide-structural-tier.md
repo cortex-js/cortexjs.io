@@ -386,13 +386,13 @@ ce.expr(['Sin', 1], { form: 'structural' }).operatorDefinition?.name;
 
 ## Bound-Symbol Equality
 
-This section describes the **Structural** tier of comparison — `Same` and
-`expr.isSame()`. See
+The JavaScript method `expr.isSame()` compares the supplied expressions.
+`Same` (Epsil `===`) compares evaluated values. It compares names inside
+two library `Hold` quotations by spelling, even if only one quotation
+acquired bindings during construction. The JavaScript method keeps
+binding identity inside quotations too. See
 [Comparing Expressions](/compute-engine/guides/symbolic-computing/#comparing-expressions)
-for the three tiers and how they differ. This contract is a property of
-binder identity, not of value following, so it is **unchanged** by the
-equality-tier semantics: the arithmetic and prover tiers do not enter into
-it.
+for the three tiers.
 
 **Bound-symbol equality is per-binder-instance.** Each canonicalization of a
 binder mints fresh bindings, so the `n` of one `Sum` and the `n` of a

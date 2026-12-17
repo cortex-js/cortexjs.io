@@ -93,6 +93,19 @@ and `UnitDimension` accept a string too:
 ["Quantity", 120, "min"]
 ```
 
+In all four operators a unit name is literal, even if a variable has the
+same name. Use `Evaluate` to read a unit from a variable. Here the value of
+`u` supplies the target unit.
+
+```json example
+["Block",
+  ["Declare", "u", "'string'"],
+  ["Assign", "u", "'m'"],
+  ["UnitConvert", ["Quantity", 2, "km"], ["Evaluate", "u"]]]
+// evaluates to:
+["Quantity", 2000, "m"]
+```
+
 In [Epsil](/literals/#quantities), put a space between a number and
 its unit. Keep a compound unit together. For example,
 `unitConvert(36 km/h, "m/s")` gives `10 m/s`. The expression `2 m` means
