@@ -2731,14 +2731,18 @@ const spring = executeEpsil(ce, `
 type model = record{name: string, force: function}
 function model(name: string, force: function) { {name, force} }
 function sample(m: model, x) { m.force(x) }
-model("spring", q => -2*q)
+const stiffness = 2
+model("spring", q => -stiffness*q)
 `).value;
 const call = ce.function('sample', [spring, ce.number(3)]);
 compile(call, { fallback: false }).run(); // ➔ -6
 ```
 
 The field must hold a pure function literal with plain parameters
-and no result annotation. Its body can read its parameters and built-ins.
+and no result annotation. It can read its parameters, built-ins and
+the same finite real constants as a callback passed directly. Here
+`stiffness` is a constant. Changing its declaration to `let` would
+make the compiler decline.
 The receiving function can read other fields, but it must call the
 function field directly with the right number of arguments. Returning
 the callback, passing the whole record on, or supplying the record only
