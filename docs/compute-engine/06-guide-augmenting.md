@@ -170,12 +170,14 @@ console.log(ce.parse("s").evaluate());
 // ➔ s + 1
 ```
 
-**To store an expression as inert data**, without capturing or resolving
-anything, wrap it in `Hold`: the value of the symbol is then the held
-expression itself, which stays unchanged under evaluation.
+**To store an expression as inert data**, use `ce.hold(body)`. This
+also preserves literal `Evaluate` and `ReleaseHold` calls in saved data.
+For a saved MathJSON quotation `["Hold", body]`, pass the body alone.
+To run the constructor and its escapes, use
+`ce.box(["Hold", body]).evaluate()`.
 
 ```js
-ce.assign("a", ce.box(["Hold", ["Add", "p", 5]]));
+ce.assign("a", ce.hold(["Add", "p", 5]));
 ce.parse("p := 2").evaluate();
 console.log(ce.parse("a").evaluate());
 // ➔ Hold(p + 5)
@@ -557,10 +559,9 @@ and `isNumber()` guards — the same narrowing the `Power` handler uses.
 **`expression.ops[i]` is not always the provenance of `args[i]`.** The
 evaluated arguments are produced by a pass that reindexes them: it flattens an
 **associative** operator (`f(a, f(b, c))` arrives as three arguments, one more
-than the node has), it unwraps `ReleaseHold` (so `expression.ops[i]` is the
-wrapper rather than what was evaluated), and it drops an argument whose
+than the node has), and it drops an argument whose
 evaluation yields nothing. The positional correspondence holds only for a
-non-associative operator with no `ReleaseHold` and no dropped argument. If your
+non-associative operator with no dropped argument. If your
 handler indexes into `expression.ops`, treat
 `expression.ops.length !== args.length` as "no provenance available" and fall
 back.

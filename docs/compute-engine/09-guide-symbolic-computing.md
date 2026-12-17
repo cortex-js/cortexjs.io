@@ -68,7 +68,7 @@ most powerful and most expensive:
 
 | Tier | Method | Operator | Notation | Answers |
 | :--- | :--- | :--- | :--- | :--- |
-| Syntactic | `isSame()` | `Same` | `===`, `≣` (Epsil) | Always `True` or `False` |
+| Structural | `isSame()` | `Same` on values, `IsSame` on syntax | `===`, `isSame(a, b)` (Epsil) | `True` or `False` for present, valid operands |
 | Arithmetic | `isEqual()` | `Equal` | `=`, `==` (Epsil) | `True`, `False`, or undetermined |
 | Identity | `isIdenticallyEqual()` | `IdenticallyEqual` | `\equiv`, `≡` | `True`, `False`, or undetermined |
 
@@ -78,8 +78,24 @@ Each tier answers a different question: "are these the same expression?",
 "do these have the same value?", and "are these the same function of their
 free variables?".
 
-The operator, its LaTeX/Epsil notation and its JavaScript method share the
-same semantics at each tier.
+For structural equality, choose what to compare.
+
+- `Same` (Epsil `===`) evaluates each operand once from left to right and
+  compares the resulting values. A list counts as one value.
+- `IsSame` (Epsil `isSame(a, b)`) compares expressions as written. This
+  includes names of parameters and loop variables. Inside either operand,
+  `Evaluate` inserts a value and `ReleaseHold` splices quoted syntax. For
+  example, `["IsSame", ["ReleaseHold", ["Hold", ["Add", 1, 2]]], 3]`
+  gives `False` because the left side is the written sum.
+- The JavaScript method `lhs.isSame(rhs)` compares the two expressions you
+  give it, without evaluating them.
+
+With `x` assigned the value `3`, `["Same", "x", 3]` evaluates to `True` and
+`["IsSame", "x", 3]` to `False`. To compare canonical forms without reading
+assignments, use `canonicalForm(Hold(x + 0)) === Hold(x)` in Epsil. It gives
+`true` because canonicalization removes the zero and returns `Hold(x)`.
+For a stored quotation, `canonicalForm(evaluate(h))` works on the contents
+as stored. Any substitutions made during assignment have already occurred.
 
 ### Syntactic Equality: `isSame()`
 
@@ -385,8 +401,8 @@ that require evaluation, such as `\sin(\pi)`.
 | `lhs.match(rhs) !== null`                | Pattern match                          |
 | `ce.expr(["Equal", lhs, rhs]).evaluate()` | Synonym for `lhs.isEqual(rhs)`                |
 | `ce.expr(["IdenticallyEqual", lhs, rhs]).evaluate()` | Synonym for `lhs.isIdenticallyEqual(rhs)` |
-| `ce.expr(["IsSame", lhs, rhs]).evaluate()` | Synonym for `lhs.isSame(rhs)`, comparing the operands as written (they are not canonicalized). An operand wrapped in `Evaluate` is compared by its value: `["IsSame", ["Evaluate", ["Add", 1, 1]], 2]` is `True` |
-| `ce.expr(["Same", lhs, rhs]).evaluate()`  | Synonym for `lhs.isSame(rhs)` (Epsil `===`). Always decides. In the body of a function literal or a binder (`Sum`, a loop), a parameter or a binder variable is replaced by its argument first, so `["Any", ["List", 1, 2, 3], ["Function", ["Same", "e", 2], "e"]]` is `True`. |
+| `ce.expr(["IsSame", lhs, rhs]).evaluate()` | Compares the supplied syntax. `Evaluate` inserts a value. `ReleaseHold` splices syntax. |
+| `ce.expr(["Same", lhs, rhs]).evaluate()` | Compares the evaluated values structurally (Epsil `===`). |
 
 </div>
 

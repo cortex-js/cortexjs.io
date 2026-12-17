@@ -963,7 +963,7 @@ flowchart TD
   canon -- no --> err["error: canonicalize first"]
   canon -- yes --> lazy{"f is lazy?"}
   lazy -- yes --> assoc
-  lazy -- no --> args["evaluate each argument, left to right<br/>a held argument, or a Hold, stays symbolic<br/>a Sequence result is spliced in; an empty one is dropped"]
+  lazy -- no --> args["evaluate each argument, left to right<br/>a quotation runs only its escapes<br/>a Sequence result is spliced in; an empty one is dropped"]
   args --> assoc{"f is associative?"}
   assoc -- yes --> flat["flatten: f(f(a, b), c) → f(a, b, c)"]
   assoc -- no --> apply
@@ -983,14 +983,25 @@ flowchart TD
       function. If it wasn't held, the result of evaluating the expression would
       be used, not the symbolic expression.
 
-      Alternatively, using the `Hold` function will prevent its argument from
-      being evaluated. Conversely, the `ReleaseHold` function will force an
-      evaluation.
+      `Hold` quotes its argument. Active escapes run once, in written
+      order, when the quotation is constructed. A nested quotation keeps
+      its own escapes for later. `Evaluate` inserts the computed value.
+      For example, `["Hold", ["Add", 1, ["Evaluate", ["Add", 2, 3]]]]`
+      gives `["Hold", ["Add", 1, 5]]`. A call to `ReleaseHold` inside
+      that syntax inserts the contents of a quotation without running
+      them. The same rules apply inside either argument of `IsSame`.
 
-      `IsSame` compares its arguments as written, so
-      `["IsSame", ["Add", 1, 1], 2]` is `False`. An argument of `IsSame`
-      wrapped in `ReleaseHold` or `Evaluate` is evaluated before the
-      comparison: `["IsSame", ["Evaluate", ["Add", 1, 1]], 2]` is `True`.
+      The free variables of a quotation are the names read by its
+      active escapes. For example, `["Hold", ["Add", "x", ["Evaluate",
+      "y"]]]` has the free variable `y` when both names are unassigned.
+      Use `.symbols` to inspect all names. Explicit `.subs()` can also
+      replace a name in quoted syntax.
+
+      In a value argument, `ReleaseHold` releases one layer and evaluates
+      the contents. For example, `["Tuple", 0, ["ReleaseHold", ["Hold",
+      ["Add", 2, 3]]]]` evaluates to `["Tuple", 0, 5]`.
+      `Same` evaluates each argument once and compares the resulting values.
+
       Another lazy function, such as `Block` or `Sum`, evaluates such an
       argument itself, when it evaluates its other arguments: after the
       statements before it, or for each value of the index.
