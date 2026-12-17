@@ -426,9 +426,9 @@ ce.parse('\\int x^2 \\,dx').evaluate().print();
 // ➔ x^3/3     (not 125/3)
 ```
 
-Every **other** symbol in the expression is **free**: its value always applies
-under evaluation. So with `a := 3` as well, `\frac{d}{dx}(a\,x^2)` is `6x` —
-the free `a` resolves, the bound `x` does not.
+Symbolic `D` and `Integrate` keep free names literal too. With `a := 3`,
+the derivative of `a·x²` with respect to `x` is `2a·x`. Write `Evaluate(a)`
+in the formula to use the value of `a` and get `6x`.
 
 The variable position in `D`, `Integrate`, `Series` and the explicit
 variable form of `Limit` accepts a computed symbol. In a fresh engine,
@@ -448,6 +448,12 @@ The target of `ReplaceAll` also accepts an explicit request. With
 `x` assigned 3, `['ReplaceAll', ['Power', 'x', 2], ['Rule', 'x', 5]]`
 gives 25. Wrapping the target in `['Evaluate', ['Power', 'x', 2]]`
 gives 9 because the rule sees the value of the power.
+
+Escapes work inside the target and the pattern, before canonicalization.
+`Evaluate` inserts a value. `ReleaseHold` splices one layer of syntax.
+For example, with `x` still assigned 3, a target of
+`['ReleaseHold', ['Hold', ['Power', 'x', 2]]]` lets the rule replace
+`x` and gives 25. A stored `Rule` prepares its pattern once.
 
 Function parameters follow the same rule. To match the argument bound to
 `e`, use `['Evaluate', 'e']` as the target. A parameter on the left of
@@ -471,84 +477,42 @@ ce.box(['Integrate', ['Power', 'x', 2], 'x']).evaluate().print();
 // ➔ 1/3 * x^3
 ```
 
-`D`, `Integrate`, `Limit` and `Series` work on a formula, and their variable is
-a variable of that formula. When a free symbol holds a formula in that
-variable, they work on its value, and the variable's name in the value denotes
-their variable. `ND`, `NIntegrate` and `NLimit` read the body of their function
-argument in the same way. `Sum`, `Product` and the other operators that iterate
-over an index do not: their index does not reach into the value of another
-symbol, also when the sum is the operand of `D` or `Integrate`.
+### Using a stored formula
+
+A name in a symbolic derivative or integral denotes the written symbol.
+Use `Evaluate` to insert the value of a variable or a function parameter.
+These examples start with a fresh engine.
 
 ```js
 ce.assign('G', ce.parse('\\sin(x)'));
-ce.parse('\\frac{d}{dx} G').evaluate().print();
+ce.box(['D', 'G', 'x']).evaluate().print();
+// ➔ 0
+ce.box(['D', ['Evaluate', 'G'], 'x']).evaluate().print();
 // ➔ cos(x)
-
-ce.parse('\\int G \\,dx').evaluate().print();
+ce.box(['Integrate', 'G', 'x']).evaluate().print();
+// ➔ G * x
+ce.box(['Integrate', ['Evaluate', 'G'], 'x']).evaluate().print();
 // ➔ -cos(x)
-
-ce.parse('\\lim_{x \\to 0} G').evaluate().print();
-// ➔ 0
-
-ce.box(['ND', ['Function', 'G', 'x'], 1]).N().print();
-// ➔ 0.5403023058595877
-
-ce.box(['NIntegrate', ['Function', 'G', 'x'], 0, 1]).N().print();
-// ➔ 0.45969769413186035
-
-ce.parse('\\sum_{x=1}^{3} G').evaluate().print();
-// ➔ 3sin(x)
-
-ce.parse('\\int_0^1 \\left(\\sum_{x=1}^{3} G\\right) dx').evaluate().print();
-// ➔ 3 - 3cos(1)
 ```
 
-A symbol that holds a formula can also be the whole operand, with no variable
-written. The operand is then read as the formula, and the variable is chosen
-from the symbols of the formula, as for a formula written in place. A symbol
-that names a function (`Sin`, or `g` after `g(t) := t^2`) keeps its meaning:
-its parameter is the variable.
+When you omit the differentiation variable, the engine looks at the
+prepared formula. `D(G)` differentiates `G` with respect to itself
+and gives `1`.
+
+`Evaluate` reads the value before the calculus operator binds its
+variable. To preserve a formula even when its variables have values,
+store it with `Hold` and splice it with `ReleaseHold`.
 
 ```js
-ce.parse('\\int_0^1 G').N().print();
-// ➔ 0.45969769413186035 ± 0.00000000000000041
-
-ce.parse('\\int G').evaluate().print();
-// ➔ -cos(x)
-
-ce.box(['Limit', 'G', 0]).evaluate().print();
-// ➔ 0
-
-ce.box(['ND', 'G', 1]).N().print();
-// ➔ 0.5403023058595877
-
-ce.box(['NIntegrate', 'G', 0, 1]).N().print();
-// ➔ 0.45969769413186035
+ce.assign('x', 5);
+ce.assign('p', ce.box(['Hold', ['Power', 'x', 2]]));
+ce.box(['D', ['ReleaseHold', 'p'], 'x']).evaluate().print();
+// ➔ 2x
 ```
 
-The same applies when the symbol is a part of the operand. A symbol that holds
-a formula is not chosen as the variable: the variable is chosen from the
-symbols of its formula and the other symbols of the operand. Assign the
-formula before you parse or box the expression, because the variable is
-chosen at that time.
-
-```js
-ce.parse('\\int_0^1 G + x').evaluate().print();
-// ➔ 3/2 - cos(1)
-
-ce.box(['ND', ['Multiply', 2, 'G'], 1]).N().print();
-// ➔ 1.0806046117191754
-```
-
-When the symbol is read inside an inner integral, limit or derivative, that
-operator uses the variable of the formula, and an outer operator with no
-variable written chooses its variable from the other symbols. In this double
-integral, the inner integral is over `x` and the outer integral is over `y`:
-
-```js
-ce.parse('\\int_0^1\\int_0^1 G y').evaluate().print();
-// ➔ 1/2 - 1/2 * cos(1)
-```
+`Limit`, `Series`, `ND`, `NIntegrate` and `NLimit` still look up
+stored formulas. With `G` defined as above, `ND(G, 1)` computes
+the slope of the sine function at 1.
 
 `D`, `Integrate`, `Limit`, `Solve` and `NSolve` read the body of a function
 that the formula calls in the same way: a symbol of the body with the name of
@@ -990,6 +954,11 @@ flowchart TD
       gives `["Hold", ["Add", 1, 5]]`. A call to `ReleaseHold` inside
       that syntax inserts the contents of a quotation without running
       them. The same rules apply inside either argument of `IsSame`.
+
+      Assignment and function return preserve the names in a quotation.
+      With `x` assigned 3, `["Hold", ["List", "x", ["Evaluate", "x"]]]`
+      gives `["Hold", ["List", "x", 3]]`. On release, the first element
+      uses the binding of `x` in the releasing scope.
 
       The free variables of a quotation are the names read by its
       active escapes. For example, `["Hold", ["Add", "x", ["Evaluate",
