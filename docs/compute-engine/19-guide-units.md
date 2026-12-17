@@ -93,15 +93,15 @@ and `UnitDimension` accept a string too:
 ["Quantity", 120, "min"]
 ```
 
-In these three operators, a name bound to a value (a variable, the parameter
-of a function) gives the unit of its value, also when the name is the name of
-a unit. A name with no value is the unit of that name:
+In all four operators a unit name is literal, even if a variable has the
+same name. Use `Evaluate` to read a unit from a variable. Here the value of
+`u` supplies the target unit.
 
 ```json example
 ["Block",
   ["Declare", "u", "'string'"],
   ["Assign", "u", "'m'"],
-  ["UnitConvert", ["Quantity", 2, "km"], "u"]]
+  ["UnitConvert", ["Quantity", 2, "km"], ["Evaluate", "u"]]]
 // evaluates to:
 ["Quantity", 2000, "m"]
 ```

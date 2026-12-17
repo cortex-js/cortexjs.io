@@ -236,6 +236,14 @@ console.log(ce.parse('\\ln(\\text{a}) + 2').evaluate().json);
 A **collection** is the exception: an error among its elements stays in place,
 because a collection containing an error is still a well-formed collection.
 
+When a scalar condition is undecided, `If` and `Which` can keep a pure
+selection symbolic. If a branch or a later guard that would have to wait
+has a known impure effect, evaluation returns an `incompatible-type` error
+at the condition (expected `boolean`). Neither branch runs. A branch may
+update a temporary it declares. A write to an enclosing variable, output
+or a random draw requires a decision. To delay such work, put it in a
+function and call it once the condition can be decided.
+
 An operand that is never evaluated cannot propagate anything. In a selection —
 `["If"]`, `["Which"]` — or behind a short-circuit operator — `["And"]`,
 `["Or"]` — the branch that is not taken is **dead code**, and an error inside it
@@ -421,6 +429,33 @@ ce.parse('\\int x^2 \\,dx').evaluate().print();
 Every **other** symbol in the expression is **free**: its value always applies
 under evaluation. So with `a := 3` as well, `\frac{d}{dx}(a\,x^2)` is `6x` —
 the free `a` resolves, the bound `x` does not.
+
+The variable position in `D`, `Integrate`, `Series` and the explicit
+variable form of `Limit` accepts a computed symbol. In a fresh engine,
+after `ce.assign('v', 'x')`, the derivative
+`['D', ['Power', 'x', 3], 'v']` is zero. Write
+`['D', ['Power', 'x', 3], ['Evaluate', 'v']]` to differentiate with
+respect to `x` and get `3x^2`. The engine reads `v` before it binds `x`.
+
+In `Solve`, `NSolve` and `JacobianMatrix`, use `Evaluate` to read a list
+of variables. After `ce.assign('vs', ce.box(['List', 'y', 'x']))`,
+`['JacobianMatrix', ['Multiply', 'x', 'y'], 'vs']` gives `[0]` because
+the variable is `vs`. Passing `['Evaluate', 'vs']` as the second operand
+gives `[x, y]`, the derivatives in the order `y`, `x`. A literal list
+can contain a request for one name, as in `['List', 'x', ['Evaluate', 'v']]`.
+
+The target of `ReplaceAll` also accepts an explicit request. With
+`x` assigned 3, `['ReplaceAll', ['Power', 'x', 2], ['Rule', 'x', 5]]`
+gives 25. Wrapping the target in `['Evaluate', ['Power', 'x', 2]]`
+gives 9 because the rule sees the value of the power.
+
+Function parameters follow the same rule. To match the argument bound to
+`e`, use `['Evaluate', 'e']` as the target. A parameter on the left of
+a rule also needs `Evaluate` to supply its value as the pattern.
+
+To keep the result unevaluated, put `Hold` around the target. For example,
+`['ReplaceAll', ['Hold', ['Power', 'x', 2]], ['Rule', 'x', 3]]` gives
+`['Hold', ['Power', 3, 2]]`. Use `ReleaseHold` when ready to evaluate it.
 
 An integral with no limits and no written variable is the exception. Its
 variables are the symbols of the integrand that have **no** value, so a symbol

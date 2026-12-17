@@ -1964,8 +1964,9 @@ compile(ce.box(['IntegerDigits', 'n'])).run({ n: 2 ** 60 });
 //   safe integer range of compiled code
 ```
 
-The bitwise operators `BitAnd`, `BitOr`, `BitXor`, `BitNot`, `BitShiftLeft`
-and `BitShiftRight` compile to `javascript`. A negative integer is read in
+The bitwise operators `BitAnd`, `BitOr`, `BitXor`, `BitNot`, `BitShiftLeft`,
+`BitShiftRight`, `BitGet`, `BitLength`, `BitRotateLeft` and `BitRotateRight`
+compile to `javascript`. A negative integer is read in
 two's complement, as the interpreter reads it, and an operand is not cut to
 32 bits. They compute with the integer that the double holds: for exact
 values beyond the safe integer range, use the `bigint` mode:
