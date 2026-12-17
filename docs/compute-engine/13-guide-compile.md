@@ -920,7 +920,7 @@ declines, and compiles after `ce.declare('N', 'real')`.
 argument.** With `f := t ↦ 2t`, `f(L)` with `L: list<real>` compiles to a map
 of the scalar variant over the list, and `f(p)` with `p: tuple<real, real>`
 calls a variant compiled for a point. No test of the shape runs. An input
-declared with a union of shapes declines (`outside-profile`): with
+declared with an ordinary union of shapes declines (`outside-profile`): with
 `y: real | tuple<real, real>`, `f(y)` declines. Declare one shape, or compile
 one function for each shape.
 
@@ -964,6 +964,71 @@ the interpreter. With
 `f(P)` gives `[[2, 4], [6, 8]]` for `P = [[1, 2], [3, 4]]`. A point that is
 not an arm of the union (two numbers at `number | tuple<real, real, real>`)
 declines.
+
+**JavaScript can select a protocol method when it compiles a call.**
+A number, string, boolean or named record can select a single Epsil
+implementation that covers every possible receiver.
+
+```javascript
+executeEpsil(ce, `protocol Ordered {
+  function compare(self: Self, other: Self) -> integer
+}
+type number is Ordered {
+  function compare(self, other: number) -> integer { sign(self - other) }
+}`);
+const order = compile(ce.box(['compare', 3, 2]), { fallback: false });
+order.run({}); // 1
+```
+
+A separate string implementation can coexist with this one. If you also
+define an integer implementation, compiling a call on a real input
+declines. The interpreter can choose either implementation depending on
+the value of the input.
+
+**JavaScript can match variants of a declared sum.** When two constructors
+would have the same JavaScript representation, every variant of that sum
+carries its constructor name in `_tag`. Named fields are ordinary properties.
+A compiled result can go straight into a second function of the same type.
+
+```javascript
+executeEpsil(ce, `type shape = circle(r: real) | square(s: real)
+function area(x: shape) -> real {
+  match x { circle(r) => 3 * r^2; square(s) => s^2 }
+}`);
+const make = compile(ce.box(['circle', 2]), { fallback: false });
+const area = compile(ce.box([
+  'Function', ['area', 'x'], ['Typed', 'x', "'shape'"]
+]), { fallback: false });
+const disk = make.run({}); // { _tag: 'circle', r: 2 }
+area.run(disk); // 12
+area.run({ _tag: 'square', s: 4 }); // 16
+```
+
+A function can read a named field directly when every possible constructor
+stores it under the same JavaScript key with compatible types. For example,
+with `type components = link(a: integer, b: integer) | ground(a: integer)`,
+`function terminal(e: components) -> integer { e.a }` compiles to a property
+read. A host value `{ _tag: 'ground', a: 4 }` gives 4. To read `e.b`, first
+match `link` and bind its second field. Positional keys such as `_0` do not
+introduce field names in Epsil.
+
+A tagged constructor without fields has just `_tag`. A positional field
+takes its zero-based index prefixed with an underscore, such as `_0`.
+A field named `_tag` also takes its positional name. If a declared field
+already has that name, prepend underscores until the key is free.
+
+When the declaration gives every variant a distinct JavaScript kind, omit
+the tags. A fieldless constructor gives `null`, a single positional operand
+gives the operand itself, and a tuple payload gives an array in field order.
+Adding a constructor can change the layout of every variant. Rebuild saved
+values and recompile both functions after changing a declaration.
+
+Use finite, immutable values of the declared type. A list of variants is
+an array. A match can test nested constructors and pure boolean guards.
+Cover every case unconditionally or end with a wildcard. Fields can hold
+real numbers, integers, booleans, strings, other declared sums and flat
+lists of these values. Numeric batches, GLSL, interval JavaScript and
+bigint mode decline declared sums.
 
 **JavaScript can build a tree in a typed fold.** A zero in the traversal
 word pushes a leaf. A positive integer `d` groups the first `d` trees
@@ -1462,6 +1527,97 @@ const median = compile(ce.expr(['Median', 0, 'x', 'L']), { fallback: false });
 median.run({ x: 4, L: [1, 2] }); // ➔ 1.5
 ```
 
+### Fits, Quantiles and Histograms
+
+On JavaScript, `Quantile` of a list, `LinearRegression`, `PolynomialFit`,
+`BinCounts` and `Histogram` compile for lists of real numbers. The points of a
+fit are two lists, or one list of pairs.
+
+```js
+ce.declare('xs', 'list<real>');
+ce.declare('ys', 'list<real>');
+ce.declare('n', 'integer');
+
+const fit = compile(ce.expr(['PolynomialFit', 'xs', 'ys', 'n']));
+fit.run({ xs: [0, 1, 2, 3], ys: [1, 2, 5, 10], n: 2 });
+// ➔ approximately [1, 0, 1]: the polynomial 1 + x²
+
+const bins = compile(ce.expr(['Histogram', 'xs', 2]));
+bins.run({ xs: [1, 2, 2, 3] }); // ➔ [[1, 1], [2, 3]]
+```
+
+A call throws a `RangeError` where the interpreter gives an error, for example
+for fewer points than the degree needs. The form with a variable,
+`LinearRegression(xs, ys, x)`, does not compile: use the coefficients.
+
+For a high degree and abscissas far from 0, such as years, fit the offsets from
+the first one. The coefficients in terms of the year itself are sensitive to
+rounding.
+
+`Differences` compiles on every target. On GLSL the length of the list must be
+part of its type, for example `list<real^4>`.
+
+### Constant Lists and Matrices
+
+On the JavaScript target, `Zeros`, `Ones`, `Fill`, `IdentityMatrix`,
+`ZeroMatrix` and `OnesMatrix` create lists and matrices when the compiler can
+prove that each size is an integer. Each call gets its own list.
+
+```js
+ce.declare('n', 'integer');
+const zeros = compile(ce.expr(['Zeros', 'n']), { fallback: false });
+const ones = compile(ce.expr(['Ones', 'n']), { fallback: false });
+zeros.run({ n: 3 }); // ➔ [0, 0, 0]
+ones.run({ n: 3 }); // ➔ [1, 1, 1]
+ones.run({ n: -1 }); // ➔ []
+
+ce.declare('m', 'integer');
+compile(ce.expr(['Zeros', 'n', 'm'])).run({ n: 2, m: 3 }); // ➔ [[0, 0, 0], [0, 0, 0]]
+compile(ce.expr(['Fill', 0.5, 'n'])).run({ n: 3 }); // ➔ [0.5, 0.5, 0.5]
+
+const identity = compile(ce.expr(['IdentityMatrix', 'n']));
+identity.run({ n: 2 }); // ➔ [[1, 0], [0, 1]]
+identity.run({ n: 0 });
+// throws RangeError: expected-positive-integer: a matrix of 0 rows or columns
+```
+
+A size of 0 or less gives an empty axis for `Zeros`, `Ones` and `Fill`, and
+throws a `RangeError` for the three matrix constructors, where `evaluate()`
+gives the error `expected-positive-integer`. A size known only to be real
+declines compilation, and so do three or more sizes unless all are constants.
+
+### Distinct Numeric Values
+
+JavaScript returns a compiled `SetFrom` result as an array. For a numeric
+list literal, the engine removes duplicates and determines the order
+before converting the numbers to JavaScript. For example, integers come
+before noninteger reals. Use `Sort(ListFrom(SetFrom(samples)))` for
+ascending numeric order.
+
+```js
+ce.declare('samples', 'list<real>');
+const distinct = compile(
+  ce.box(['Sort', ['ListFrom', ['SetFrom', 'samples']]]),
+  { fallback: false }
+);
+distinct.run({ samples: [3, 1.5, 3, 2] }); // ➔ [1.5, 2, 3]
+
+compile(ce.box(['SetFrom', ['Repeat', 0, 1_000_000]]), {
+  fallback: false,
+}).run({}); // ➔ [0]
+```
+
+An integer list input also works without the outer sort. A real list
+input needs the sort. A computed list can decline when rounding might
+change the number of distinct values. For example, the engine can
+evaluate `0.1 + 0.2` and `0.3` to the same value where JavaScript
+would keep both.
+
+`Repeat(value, count)` takes the count last. For a pure numeric value,
+`SetFrom` needs at most one copy. The same shortcut applies to
+`Zeros(count)` and `Ones(count)`. A nonpositive count gives an empty
+array. An expression such as `Random()` still needs a draw per copy.
+
 ### Two Lists of Run-Time Length
 
 On the `javascript` target, an operation that reads two lists index by
@@ -1500,6 +1656,23 @@ pick.run({ N: [1, -1, 1], L: [1, 2] });
 Lists whose lengths the compiler proves equal (the same input, two stated
 lengths) are not compared. The GLSL and interval targets compare no length:
 there, the result for lists of two lengths is unspecified.
+
+### Searching Counts and Sorting Pairs
+
+JavaScript can search a local numeric list when the compiler can
+prove its elements are integers. `IndexOf`, `Contains` and `Element`
+also accept the minimum or maximum of an integer list as the value to
+find. When two classes tie, `IndexOf` returns the first position.
+
+```js
+ce.declare("votes", "list<integer>");
+compile(ce.box(["IndexOf", "votes", ["Max", "votes"]]))
+  .run({ votes: [1, 4, 4] }); // ➔ 2
+```
+
+A pure two-argument comparator can sort a list of numeric tuples.
+For example, a nearest-neighbor classifier can sort pairs by distance
+and break ties by the row number stored in each pair.
 
 ### Lists of Lists
 
@@ -1714,10 +1887,16 @@ are supported. Results can feed another transform or an element-wise operation
 such as `Abs`. These kernels and `MatrixExp` accept real array inputs and
 complex arrays constructed inside the compiled expression.
 
+JavaScript also compiles `LinearSolve(A, b)` for a square real matrix
+and a real vector or matrix. The solution has the shape of `b`.
+The code computes the inverse and product in machine precision.
+A singular pivot gives NaN entries. When the dimensions are unknown,
+the code checks that the matrix is square and that the right side
+has the same number of rows.
+
 `Determinant`, `Inverse`, `MatrixExp` and `MatrixPower` compare the number of rows with
 the number of columns once, and throw a `RangeError` for a matrix that is not
-square. `Shape` and `Rank` compile too. `RowReduce` of a matrix whose size is
-known only at run time declines:
+square. `Shape`, `Rank` and `RowReduce` compile too:
 
 ```js
 const Q = [[1, 2], [3, 4]];
@@ -1731,11 +1910,39 @@ compile(ce.box(["Shape", "M"])).run({ M });                // ➔ [2, 3]
 compile(ce.box(["Determinant", "M"])).run({ M });
 // throws RangeError: expected-square-matrix: a matrix of 2 rows and 3 columns
 
-compile(ce.box(["RowReduce", "M"])).success;               // ➔ false
+compile(ce.box(["RowReduce", "M"])).run({ M });            // ➔ [[1, 0, -1], [0, 1, 2]]
 ```
+
+These operators of a real matrix compile as well, with the algorithms that
+`.N()` uses: `MatrixRank`, `SingularValues`, `AdjugateMatrix`,
+`CholeskyDecomposition`, `LUDecomposition`, `QRDecomposition`, `SVD`,
+`HadamardProduct`, `IsSquareMatrix`, `IsSymmetric`, `IsDiagonal`, and `Norm` with
+the order 1, 2, `"Infinity"` or `"Frobenius"`:
+
+```js
+const S = [[4, 2], [2, 5]];
+
+compile(ce.box(["MatrixRank", "M"])).run({ M });                  // ➔ 2
+compile(ce.box(["Norm", "M", 1])).run({ M });                     // ➔ 9
+compile(ce.box(["IsSymmetric", "M"])).run({ M: S });              // ➔ true
+compile(ce.box(["CholeskyDecomposition", "M"])).run({ M: S });    // ➔ [[2, 0], [1, 2]]
+compile(ce.box(["At", ["LUDecomposition", "M"], 2])).run({ M: S });
+// ➔ [[1, 0], [0.5, 1]], the factor L
+```
+
+`CholeskyDecomposition` throws a `RangeError` for a matrix that is not
+symmetric or not positive definite. In an Epsil function, take the factors of a
+decomposition with a pattern, such as `let (q, r) = qrDecomposition(a)`: a
+variable that holds the whole tuple declines when the size of the matrix is
+known only at run time. `Eigenvalues`, `Eigenvectors`, `PseudoInverse` and
+`Kernel` decline.
 
 `Sum` and `Product` of a matrix give the list of the sums and of the products
 of its columns, as `evaluate()` does (it adds the rows element by element).
+A nonrecursive JavaScript function declared to return an integer can
+return the maximum or minimum of one flat list of integers. An empty list
+gives `NaN`, so a caller that needs a guaranteed integer can still decline.
+
 `Max` and `Min` give one number, the largest and the smallest element:
 
 ```js
@@ -1852,7 +2059,21 @@ characters, and `Map`, `Filter`, `Count`, `Any`, `All`, `Reverse`, `Take`,
 read with the interpreter's text (NFC), also an element of an input list.
 `At(L, i)`, `First(L)` and `Last(L)` compile as the result, which is
 `undefined` out of range, and in `IsMissing`, `Coalesce` and `AssertPresent`;
-another use of such a read does not compile, and `Coalesce` is the remedy.
+use `Coalesce` before passing a possibly absent element to another text
+operation.
+
+For a string `s`, `At(s, i)` counts grapheme clusters from 1 or from the
+end for a negative index. The result is `undefined` for zero, a fraction
+or an index outside the string. You can compare characters directly for
+equality or inequality, including characters read from `Characters(s)`.
+Use `IsMissing` to check for an absent character before comparing it.
+
+```js
+ce.declare("s", "string");
+ce.declare("i", "real");
+compile(ce.box(["At", "s", "i"])).run({ s: "a🇨🇦b", i: -2 }); // ➔ "🇨🇦"
+```
+
 A text operator applied to a list of strings (`ToUpperCase(L)`, which maps
 over `L`) does not compile, and the interpreter computes it;
 `Map(ToUpperCase, L)` compiles.
@@ -1910,7 +2131,7 @@ compile(ce.box(['String', { str: 't = ' }, 't'])).run({ t: 1.5 });
 compile(ce.box(['String', ['Divide', 't', 1000]])).success;   // ➔ false
 ```
 
-`RangeOf` and `At` of a string, an order of a character and a string, and
+`RangeOf` of a string, an order of a character and a string, and
 another `String` of a number do not compile, and no string compiles to `glsl` or `interval-js`. Code with a
 string input or a string result reports `strings: true` and has no batch
 form: `broadcast()` and `broadcastAsync()` throw, and so do the batch
@@ -1947,7 +2168,15 @@ width prevents compilation. An invalid computed width throws a
 The integer operations `Mod` and `GCD` compile, and compute with doubles: an
 operand beyond the safe integer range (±2^53) is not checked. `IntegerDigits`,
 `FromDigits`, `DigitSum`, `Divisors`, `PrimeFactors`, `Sigma0`, `IsOdd`,
-`IsEven` and `PowerMod` compile to `javascript`. Those that read the digits
+`IsEven`, `IsPrime`, `IsComposite`, `IsSquare`, `IsTriangular`, `Divides`,
+`Congruent`, `PowerMod`, `ModularInverse`, `FactorInteger`, `NextPrime`,
+`IntegerSqrt`, `Sigma1`, `JacobiSymbol`, `LucasL`, `CatalanNumber`,
+`Subfactorial`, `BellNumber`, `NPartition`, `Stirling` and `Eulerian` compile to
+`javascript`. The result is a double: `BellNumber(60)` is rounded.
+`ModularInverse` computes with exact intermediate integers. Both operands
+must be safe integers. The residue follows the sign of the modulus.
+If the inverse does not exist at run time, the call throws a `RangeError`.
+Those operations that read the digits
 or the factors of an operand throw a `RangeError` for an operand beyond the
 safe integer range, where the double may stand for another integer:
 
@@ -1962,6 +2191,23 @@ compile(ce.box(['PowerMod', 2, 'n', 1000])).run({ n: 10 });
 compile(ce.box(['IntegerDigits', 'n'])).run({ n: 2 ** 60 });
 // ➔ throws RangeError: `IntegerDigits`: 1152921504606847000 is beyond the
 //   safe integer range of compiled code
+```
+
+For integers of any size, use `mode: 'bigint'`. In that mode the operators of
+this section are exact and have no limit of range. The inputs and the result are
+`bigint` values, and a call with no value, such as `BellNumber(-1)`, gives `NaN`:
+
+```javascript
+const exact = (expr) => compile(ce.box(expr), { mode: 'bigint' });
+
+exact(['IsPrime', 'n']).run({ n: 2n ** 127n - 1n });
+// ➔ true
+exact(['NextPrime', 'n']).run({ n: 10n ** 30n });
+// ➔ 1000000000000000000000000000057n
+exact(['FactorInteger', 'n']).run({ n: 2n ** 64n + 1n });
+// ➔ [[274177n, 1n], [67280421310721n, 1n]]
+exact(['BellNumber', 'n']).run({ n: 30n });
+// ➔ 846749014511809332450147n
 ```
 
 ### Colors
@@ -2318,12 +2564,24 @@ On JavaScript, a local initialized with an integer can stay an integer
 through a loop when every assignment preserves that type. For example,
 `let x = 0` followed by `while x < n { x = x + 1 }` can supply an
 integer result. A write of `x / 2` can make the local real, even if a
-particular call only visits even values.
+particular call only visits even values. In the default mode, the test
+in `while x % 2 == 0 { x = x / 2 }` proves the division exact. The
+compiler uses this proof only for the value that passed the test.
 
 The compiler can also infer an integer result from a helper such as
 `degree(p: list<number>) = length(p) - 1`. When only some parameters
 have annotations, the compiler can specialize an unannotated parameter
 for a number at one call and a whole list at another.
+
+`FromDigits` produces an integer when the compiler establishes that the
+digits and base are integers. A helper can keep this information when
+it takes the whole digit list through an untyped parameter. Arithmetic
+still uses JavaScript numbers.
+
+A loop can also replace an inferred numeric tuple such as
+`let best = (0, 0)` with another pair. Every assignment must keep the
+same number of coordinates. Replacing the pair with a list or a triple
+declines, as does reassignment with an explicit tuple annotation.
 
 ### Function Values
 
@@ -2335,9 +2593,21 @@ call is written. A call compiles when the function is:
 - a function literal written at the call site.
 
 JavaScript compilation follows type aliases for list, tuple and record
-results, including inferred results. You can also use an alias for a
-record parameter. The argument must establish the field types and the
-body must still satisfy its declared result.
+results, including inferred results. A function parameter can also use
+an alias for a record or a numeric tuple.
+
+```epsil
+type alias pair = tuple<integer, integer>
+function total(p: pair) -> integer { p[1] + p[2] }
+total((3,4))
+```
+
+The call gives `7`. The compiler checks the required fields or
+tuple length and element types. The body must satisfy its declared result.
+When calling a compiled function from JavaScript, pass each positional
+tuple as one array, such as `[3, 4]`. The caller must supply the declared
+length and element types. A free variable of type `pair` supplied through
+`vars` still declines compilation.
 
 A nonempty list of numeric rows can supply the element type when a
 function takes the list whole. For example, with
@@ -2349,8 +2619,9 @@ A named function can get that proof from its argument. For example,
 with `function mv(a: list<list<real>>) { matrixMultiply(a, [1,2]) }`,
 the JavaScript compiler accepts `mv([[1,2],[3,4]])` and gives `[5,11]`.
 The argument must establish at least one row and a common row length.
-The call `mv([[1],[2,3]])` still declines. For a rectangular input
-whose dimensions are known only at run time, declare `matrix<real>`.
+The call `mv([[1],[2,3]])` still declines. A function that calls itself
+keeps the general list binding. For a rectangular input whose dimensions
+are known only at run time, declare `matrix<real>`.
 
 On JavaScript you can declare a tuple or record parameter when the
 argument's static type proves the field types. The compiler can also
@@ -2419,13 +2690,33 @@ compile(ce.box(["Filter", "L", ["Function", ["Greater", "x", 1], "x"]]))
 compile(ce.parse("p'(u)")).run({ u: 2 });                    // ➔ 12
 ```
 
+On JavaScript, a user function can call a known callback. For example,
+the Epsil function `function invoke(f, x) { f(x) }` accepts
+`invoke(t => t*t, 3)` and returns `9`. The callback can be a literal or a
+named user function with an inferred signature, one unannotated parameter
+per argument and no declared result type. Its body can use its parameters
+and built-in operations. It can also read a constant that stores a finite
+real number. For example, with `const gain = 2`, the callback in
+`invoke(x => gain * x, 3)` reads `gain` from its defining scope.
+The compiler records the numeric constants and any named callback
+in `symbolDeps`. Mutable variables, constants local to a call and
+symbolic values still cause a decline.
+
+Supply a named callback at the entry to the
+compiled program. A free function name passed as an argument inside a
+user function is a capture and does not compile. Each different callback
+gets its own compiled version of the calling function. A local such
+as `let fy = f(t, y)` can be reassigned when the callback body proves
+that it returns a list and each replacement has a compatible shape
+and element type.
+
 These forms do not compile, and with the default fallback the interpreter
 evaluates them:
 
 - a partial application or a curried call: `Apply(f, 1)` with `f` a function
   of two parameters, or `Apply(Apply(f, 1), u)`;
-- a function passed as an argument to a user function that calls it, for
-  example `h(x ↦ x + u)`, and a function with a parameter declared with a
+- a callback chosen at run time or one that reads an input, for example
+  `h(x ↦ x + u)`, and a function with a parameter declared with a
   function type, for example `h = (g: function) ↦ g(1)`;
 - a call whose value is a function: with `mk = a ↦ (x ↦ x + a)`,
   `Apply(mk(1), u)`;
@@ -2964,6 +3255,21 @@ bytes, or `color`. The compiled code reads and writes the cells of the engine's 
 with no copy when `run()` starts or returns. The interpreter, the compiled
 code and the host program share one typed array.
 
+In the default mode JavaScript also compiles local tables made with
+`arrayFrom(xs, "integer")` from a list of integers or a repeated integer.
+Counts may exceed 32 bits. Arithmetic uses JavaScript numbers. These
+tables keep the engine's expression cells and throw on an invalid store.
+
+A compiled function can also capture a named `array<integer>` from the
+engine. It reads the current binding on each call. If a cell holds a
+symbolic expression, reading that cell throws a `TypeError`. For an
+array passed as a parameter, use machine cells.
+
+A compiled copy between integer cells also goes through a JavaScript
+number. Copying `9007199254740993` writes `9007199254740992` to the
+destination, even though the source cell stays exact. Use the interpreter
+if a table must preserve integers outside the safe range.
+
 ```js
 const pixels = ce.array(new Uint8Array(4));
 ce.assign("screen", pixels);
@@ -3041,7 +3347,7 @@ copies the four bytes; a test against a constant color (`a[i] == live`)
 compares the bytes. A store of a color that can be of two spaces at run time
 (an `If` of an `Rgb` and an `Hsl`) declines: convert each arm with `asRgb`.
 
-Compiled code and the interpreter differ in two cases, which the
+For machine cells, compiled code and the interpreter differ in two cases, which the
 interpreter reports as errors:
 
 - A compiled store at an index that is 0, not an integer or out of range
@@ -3050,7 +3356,7 @@ interpreter reports as errors:
   writes in the typed array (a `Uint8Array` cell keeps the low 8 bits of
   300). The interpreter gives the error `incompatible-type`.
 
-These decline, and run in the interpreter: an array whose cells are
+These decline, and run in the interpreter: other arrays whose cells are
 expressions (`array<number>`, `array<rational>`), an array as the result of
 the function, a read or a store in a callback
 (`["Map", ["Range", 1, "n"], ["Function", ["At", "a", "k"], "k"]]`: write a
@@ -3357,8 +3663,24 @@ its case values only when each value is a literal and a case takes every value
 (`_`). Otherwise it is `unknown`, and `x is T` of that `Match` does not compile.
 
 `N(x)` and `N(x, p)` of a number, a string or a boolean compile to `x`, for a
-precision `p` of at least 15 digits; a smaller precision does not compile,
-because the interpreter rounds to `p` digits. On `javascript`, `N` of a list
+literal integer precision `p` of at least 15 digits. A smaller precision
+does not compile because the interpreter rounds to `p` digits. On
+`javascript`, an integer parameter can supply the precision if every call
+to that compiled version passes a literal of at least 15. The result still
+has machine precision.
+
+A product such as `h * f(h)` can have a number, list or tuple as its
+result. JavaScript can compile `N` of that product when the arguments
+prove that the result is a single real number or a list or tuple of
+real numbers with a known shape. The product is evaluated once. For
+example, this call compiles and returns `6`.
+
+```epsil
+function scaled(f, h, digits: integer) { N(h * f(h), digits) }
+scaled(t => t + 1, 2, 40)
+```
+
+On `javascript`, `N` of a list
 or a tuple of real numbers, of a list of points or a pair of points
 (`N(((-2, -2), (t, 2)), 15)`), and of a dictionary of such values, strings and
 booleans (`N({bounds: ((-2, -2), (2, 2)), grid: true}, 15)`) compiles to
@@ -3513,13 +3835,32 @@ when every write of it has that form: a list of reals, integers or booleans,
 or a list of points. Its length can change at each write, in a loop or in the
 arms of an `If`, and the list can be read in any way (`ys = xs`, `f(xs)`). A
 written value of another type (a point of three numbers into a list of
-pairs) and a local that is also changed element by element decline. An empty
+pairs) and a flat list that also receives in-place updates decline. An empty
 list of no stated type starts as an empty list of integers, which a write of
 reals widens. A block local that holds a value of a named tuple type can be
 replaced as a whole the same way, `out = Figure(…)`, when each value written
 has fields of the same types as the first one, except the length of a list
 field; a write of one field of it declines. On `glsl` and `interval-js` such a
 local declines.
+
+On JavaScript you can grow a list of numeric tuples and replace a tuple
+by index. Each replacement builds a new list, so earlier reads keep their
+values. The compiler gets the tuple width from the initializer or a type
+declaration, including a transparent alias. The new tuple must have the
+same width and compatible numeric elements.
+
+```epsil
+type alias Pair = tuple<integer, integer>
+function update() {
+  let p: list<Pair> = []
+  p = [...p, (2,3)]
+  p[-1] = (2,5)
+  p
+}
+update()
+```
+
+The result is `[(2, 5)]`. The index `-1` selects the last tuple.
 
 ```live
 // import { compile } from '@cortex-js/compute-engine';
