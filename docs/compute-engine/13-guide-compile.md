@@ -1598,7 +1598,7 @@ tail.run({ x: -6 }); // ➔ 9.865876450376937e-10
 | Distribution                                                                      | `PDF`                    | `CDF`    |
 | --------------------------------------------------------------------------------- | ------------------------ | -------- |
 | `Normal`, `Uniform`, `Exponential`, `Geometric`, `StudentT`                       | compiles                 | compiles |
-| `Poisson`, `Binomial`, `NegativeBinomial`, `ChiSquare`, `Gamma`, `Beta`, `FRatio` | compiles (JavaScript)    | compiles |
+| `Poisson`, `Binomial`, `NegativeBinomial`, `ChiSquare`, `Gamma`, `Beta`, `FRatio` | compiles                 | compiles |
 | `Hypergeometric`                                                                  | declines                 | declines |
 
 The `PDF` of the distributions of the second row has a value for large
@@ -1614,8 +1614,26 @@ mass.run({ a: 1000, k: 1000 }); // ➔ 0.012614611348721503
 ```
 
 On GLSL and on the interval target, the `PDF` and `CDF` of the normal,
-uniform, exponential and geometric distributions compile; on GLSL the `PDF`
-of the Student t distribution compiles too.
+uniform, exponential and geometric distributions compile, and so does the
+`PDF` of the distributions of the second row. On GLSL the `PDF` of the
+Student t distribution compiles too. The other `CDF`s decline there.
+
+```js
+const shader = compile(ce.expr(['PDF', ['PoissonDistribution', 'a'], 'k']), {
+  to: 'glsl',
+});
+shader.code; // ➔ "_gpu_ir_poissonmass(k, a)"
+
+const box = compile(ce.expr(['PDF', ['PoissonDistribution', 'a'], 'k']), {
+  to: 'interval-js',
+});
+box.run({ a: { lo: 1000, hi: 1000 }, k: { lo: 1000, hi: 1000 } }).value;
+// ➔ { lo: 0.012614611348700495, hi: 0.01261461134874251 }
+```
+
+On GLSL the values have the precision of single floats. On the interval
+target the result encloses the density over the input boxes; it is wide
+when both the point and a parameter are boxes and the parameters are large.
 
 The compiled code does not give the interpreter's error for a parameter
 outside the domain of its distribution, such as a negative standard
@@ -1683,6 +1701,36 @@ would keep both.
 `Zeros(count)` and `Ones(count)`. A nonpositive count gives an empty
 array. An expression such as `Random()` still needs a draw per copy.
 
+### Local Sets and Distinct Strings
+
+Default JavaScript can compile an Epsil function that makes a local set
+and converts it to a list. For example, `letters(["a", "z", "a", "b"])`
+returns `["z", "b", "a"]`.
+
+```epsil
+function letters(xs: list<string>) -> list<string> {
+  let s = setFrom(xs)
+  listFrom(s)
+}
+```
+
+A string set removes duplicates after Unicode normalization. It lists
+strings in descending UTF-16 order. Use `sort(listFrom(s))` for
+ascending order. A list built this way can grow in a loop by joining
+other lists of strings. A pure two-argument comparator can also sort
+a list of strings.
+
+The interpreter can read a range bound more than once in a
+comprehension. If a function that computes a bound has effects, the
+compiler can decline the comprehension. To compute the bound once,
+store the result in a local variable first.
+
+You can test integer membership in a local set. For instance, a graph
+algorithm can collect the current colors of neighboring vertices in
+a set before it writes a new color to a bounded integer array. The set
+keeps the values it collected. Reassigning the set or passing it to a
+helper still declines.
+
 ### Two Lists of Run-Time Length
 
 On the `javascript` target, an operation that reads two lists index by
@@ -1734,6 +1782,20 @@ ce.declare("votes", "list<integer>");
 compile(ce.box(["IndexOf", "votes", ["Max", "votes"]]))
   .run({ votes: [1, 4, 4] }); // ➔ 2
 ```
+
+A call such as `pos([0.125, 0.54], 0.54)` can also compile in default
+JavaScript when the helper searches its two parameters with `indexOf`.
+The result is 2.
+
+```epsil
+function pos(xs: list, t) { indexOf(xs, t) }
+```
+
+Each call that shares the compiled helper must supply a literal list
+and a literal number that keep their values at JavaScript precision.
+A `real` declaration alone does not prove that. For instance, a search
+can decline if rounding a longer decimal to 0.54 would change the
+position it finds.
 
 A pure two-argument comparator can sort a list of numeric tuples.
 For example, a nearest-neighbor classifier can sort pairs by distance
@@ -2849,6 +2911,11 @@ The compiler records the numeric constants and any named callback
 in `symbolDeps`. Mutable variables, constants local to a call and
 symbolic values still cause a decline.
 
+You can use a known callback parameter in `map` over a list of real
+numbers or integers. The callback must be pure and take one plain
+parameter. In the Epsil option pricing example, `map(payoff, prices(n))`
+applies the payoff supplied to `crr` to the prices at step `n`.
+
 A JavaScript compilation can also use a helper defined inside a block.
 Here each call of `shifted` supplies its own value of `offset`.
 
@@ -2866,8 +2933,12 @@ compile(shifted, { fallback: false }).run(); // ➔ [6, 7, 8]
 
 Call the helper directly with one argument per parameter. Use a pure
 function literal with plain parameters and no return annotation. It
-can read earlier real or integer locals in the same block. The helper
-and the locals it reads must keep their initial values. Returning the
+can read numeric parameters of the enclosing function and earlier
+real or integer locals in the same block. The helper
+and the locals it reads must keep their initial values. The helper can
+initialize its own locals once per call with pure expressions. It can
+also use a nested predicate such as `v => v <= t` in `count(s, v => v <= t)`.
+The predicate binds `v` and reads `t` from the helper. Returning the
 helper itself or passing it to another function still declines.
 
 A callback can also be a field of a named record supplied when you
@@ -2895,6 +2966,14 @@ function field directly with the right number of arguments. Returning
 the callback, passing the whole record on, or supplying the record only
 at run time still declines. A record type alone does not identify the
 function to call.
+
+A function that builds a trajectory can store pairs of numeric
+vectors in a list. The position and momentum in the Kepler example
+each have two components. The compiler can prove the acceleration
+is a vector from the operations in the force callback. Keep the vector
+width fixed throughout the loop. Other numeric lists starting at the
+same width must also keep their length. Replacing the trajectory with
+an empty list still causes a decline.
 
 Supply a named callback at the entry to the
 compiled program. A free function name passed as an argument inside a
@@ -3488,6 +3567,25 @@ Reading a symbolic or complex cell throws a `TypeError`. This support
 is limited to local tables. Parameters and captured names of type
 `array<number>` still decline.
 
+You can build a table with a fresh number array for each row.
+A name for a row refers to the same cells. For example, `table(2)`
+returns `[[1, 9], [2, 2]]`.
+
+```epsil
+function table(n: integer) {
+  let m = [arrayFrom(repeat(i, 2), "number") for i in 1..n]
+  let row = m[1]
+  row[2] = 9
+  map(r => listFrom(r), m)
+}
+```
+
+Use a single range and keep the rows local. To return their contents,
+convert each row to a list after the last update. A local function with
+no arguments can also update array cells when its only use is the
+condition of the following while loop. The compiler checks that the
+loop and the function keep the captured bindings unchanged.
+
 For a local table of flags, use
 `let isComposite = arrayFrom(repeat(false, n), "boolean")`. The count
 runs first. You can read and update individual cells, then filter indices
@@ -3719,16 +3817,22 @@ an array of objects:
 ```javascript
 executeEpsil(ce, `type P = tuple<k: integer, x: real>
 function points(t: real) { [P(k, t * k) for k in 1..3] }
-function total(t: real) { let ps = points(t); ps[1].x + ps[3].x + length(ps) }`);
+function total(t: real) { let ps = points(t); ps[1].x + ps[3].x + length(ps) }
+function sumX(ps: list<P>) { sum([p.x for p in ps]) }`);
 ce.declare('t', 'real');
 compile(ce.box(['points', 't'])).run({ t: 2 });
 // ➔ [{ k: 1, x: 2 }, { k: 2, x: 4 }, { k: 3, x: 6 }]
 compile(ce.box(['total', 't'])).run({ t: 2 }); // ➔ 11
+compile(ce.box(['sumX', ['points', 't']])).run({ t: 2 }); // ➔ 12
 ```
 
 A comprehension, a filter and a literal list of records make one. The
 program reads it with an index, `length`, a loop or a `map` over it, passes
 it to a function and returns it, and a record can hold it in a field.
+Here `sumX` takes the entire list. The compiler can see that `points`
+builds each element with the declared constructor `P`. Another type
+with the same field names does not establish that identity. A host
+input declared only as `list<P>` still declines.
 `isMissing(ps[i])`, `ps[i] ?? p0` and `ps[i]?!` decline when `i` can be out
 of range, and so does a list of lists of records.
 

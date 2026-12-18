@@ -508,6 +508,26 @@ ce.box(['Integrate', ['Evaluate', 'G'], 'x']).evaluate().print();
 // ➔ -cos(x)
 ```
 
+When a function returns an integral or a derivative that stays symbolic,
+the values of its parameters replace their names in the result.
+
+```js
+ce.assign('f', ce.parse('a \\mapsto \\int_0^1 \\max(a, \\sin(w x)) dx'));
+ce.box(['f', 2]).evaluate().print();
+// ➔ int_(0)^(1)(max(2, sin(w * x)) dx)
+```
+
+The same applies to an equation that `Solve` or `NSolve` cannot solve.
+
+```js
+ce.assign('s', ce.box(['Function',
+  ['Solve', ['Equal', ['Cos', 'x'], ['Multiply', 'a', 'x']], 'x'],
+  'a'
+]));
+ce.box(['s', 2]).evaluate().print();
+// ➔ Solve(cos(x) == 2x, x)
+```
+
 When you omit the differentiation variable, the engine looks at the
 prepared formula. `D(G)` differentiates `G` with respect to itself
 and gives `1`.
