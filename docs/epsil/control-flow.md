@@ -119,6 +119,19 @@ canonicalize `["Declare", "W", {"value": 5, "constant": "True"}]` without
 evaluating it: `(k = W) => k` is then accepted as a constant default, and a
 call of it reads the variable `W`. The parameters with a
 default come after the parameters without one. A function with a rest parameter (`...xs`) has no defaults.
+A [constructor function](/types/#constructor-functions) has no
+defaults either: `function tb(n: string, k: integer = 1)` after
+`type tb = record{n: string, k: integer}` is an error. Write a second
+function that calls the constructor, or pass the argument.
+
+The type of a `const` default must fit the parameter type. When the value of
+the `const` is a computed value, its type is known only when the `const`
+statement runs. The check of the program before the run then accepts the
+default, and the function statement checks its type when it runs: with
+`type tf = tuple<num: list<number>, den: list<number>>` and
+`const unity = tf([1], [1])`, `function g(h: tf = unity) { h.den }` gives
+`g()` = `[1]`, and `function g(h: string = unity) { h }` is an error when it
+runs.
 
 A default fills an argument that the call leaves out, and nothing else: an
 argument that the call supplies is passed to the body as it is, also when it
@@ -398,8 +411,9 @@ g()   // ➔ 4
   and the body would get the name of the variable. Such a call is the error
   `held-argument-reads-caller-local`, also when the body does not read the
   parameter. Evaluate the expression into a local first, as `g` does below,
-  or give the variable as an argument of the hold function. A variable in the
-  operand of `Hold` is not this error.
+  or give the variable as an argument of the hold function. Written names inside `Hold` and `isSame` stay literal. An
+  active escape such as `Hold(evaluate(p))` can read a caller parameter
+  when the held argument is used.
 
 ```epsil
 hold id(e) = e
@@ -701,6 +715,85 @@ if x > 0 { 1 } else if x < 0 { 2 } else { 3 }
 A `{ }` block's value is its last expression — the same block semantics
 as a multi-statement program (see [Blocks](#blocks) below).
 
+### A condition that is neither true nor false {#undecided-condition}
+
+A condition can be neither `true` nor `false`: a comparison with a name that
+has no value (`m > 0` with `m` free), or a comparison that is not defined
+(`(1, 1) < (2, 1)`). An `if` whose value is discarded needs a decision.
+So does a branch that would transfer control with `break` or `continue`.
+An undecided condition then gives an `incompatible-type` error at the
+condition, as the condition of a [`while`](#loops) does. Neither branch runs.
+
+The same rule applies **even when you use the value** if a branch has
+a known impure effect. Examples include printing, drawing a random number,
+calling a function that changes an enclosing variable, and assigning to a
+variable declared outside the branch. That includes a parameter or local
+of the enclosing function. Once the condition is decided, the selected
+branch can do all of these things.
+
+<!-- epsil-test: expect-diagnostics -->
+```epsil
+let n = 0
+if m > 0 { n = 1 } else { n = 2 }
+n
+// ➔ 0, and the error incompatible-type at `m > 0`:
+//   incompatible type: boolean at `0 < m`
+```
+
+In an `else if` chain the error names the condition that is undecided, and
+an `if` without `else` gives the error too. An error in a function body ends
+the call, and the error is the value of the call. The `if` that ends the body
+of a loop is a statement when it changes a variable of the function:
+
+<!-- epsil-test: expect-diagnostics -->
+```epsil
+function total(xs, m) {
+  let s = 0
+  for x in xs { if x > m { s = s + x } }
+  s
+}
+let t = total([1, 2, 3], q)
+t
+// ➔ the error incompatible-type, when the call runs:
+//   incompatible type: boolean at `q < x`
+```
+
+With `total([1, 2, 3], 1)` the value is `5`. The same holds for a function
+that counts the checks it makes:
+
+<!-- epsil-test: expect-diagnostics -->
+```epsil
+let passed = 0
+let failed = 0
+function check(actual, expected) scope {
+  if actual == expected { passed = passed + 1 } else { failed = failed + 1 }
+}
+check(m, 2)
+[passed, failed]
+// ➔ [0, 0], and the error incompatible-type when the call runs:
+//   incompatible type: boolean at `m == 2`
+```
+
+A pure conditional used as a **value** can stay symbolic in an initializer,
+an operand, an argument or a function result. A branch can declare and
+update its own temporaries. For example, `if t > 0 { let k = a; k = k + 1; k } else { 0 }`
+can wait for `t`. Moving `let k = a` outside the branch makes the assignment
+an effect on the enclosing scope.
+
+To delay a computation with effects, put it in a function and call the
+function once the condition has a value. To keep a symbolic result, keep
+the branches pure.
+
+```epsil-live
+function size(x) { if x > 0 { "big" } else { "small" } }
+size(m)
+// ➔ If(0 < m, {"big"}, {"small"})
+```
+
+The [conditional expression](#the-conditional-expression-a-if-c-else-b)
+`a if c else b` is always a value. To run a branch only when a condition is
+known to be `true`, write `isTrue(c)`: it is `false` when `c` is undecided.
+
 ### The conditional expression `a if c else b`
 
 When both branches are single expressions, the braces are noise. The
@@ -837,31 +930,46 @@ net for that: it fires because the `Pi => 1` case is non-final and matches
 anything, not because `pi` is a reserved name. To test against the value of
 the constant, use a pin.
 
+A nested pattern can hide a constant even when later cases are reachable.
+For example, `(pi, x) => x` accepts any pair. Both `epsil check` and
+execution report `pattern-shadows-constant` on the unused `pi`. Write
+`(= pi, x)` to require π or `(_, x)` to ignore the first element.
+
+The warning covers library constants with multi-letter names (including
+`π`, an alias for `Pi`) and visible `const` declarations. A capture used
+in a guard or body, a typed or membership binding, and a rest capture
+stay quiet. Single-letter library names such as `e` and `i` are common
+variables and stay quiet too. The same check applies to nested patterns
+in `if let` and `while let`.
+
 ### Pins
 
-`== expr` matches the subject against the **value** of `expr`, evaluated in
+`= expr` matches the subject against the **value** of `expr`, evaluated in
 the enclosing scope — this is how to test a symbolic constant or a runtime
 variable, since a bare identifier always binds instead:
 
 ```epsil
 match x {
-  == pi => "is-pi"
+  = pi => "is-pi"
   _ => "no"
 }
 ```
 
 ```epsil
 match x {
-  == limit => 1
+  = limit => 1
   _ => 0
 }
 ```
 
+The older spelling `== expr` is also accepted. The serializer writes
+`= expr`. Parenthesize a comparison or conditional to pin its result.
+
 A pin is resolved at match time, and a pinned name may equally be a constant or
 a runtime variable — the parser cannot tell the two apart lexically, and does
-not need to. A pin of a *literal* (`== 5`) simply matches structurally, the
+not need to. A pin of a *literal* (`= 5`) simply matches structurally, the
 same as writing the literal directly; `Infinity`/`NaN` are numeric literals in
-Epsil, so `== Infinity` is a literal pin too, with no binding trap to avoid.
+Epsil, so `= Infinity` is a literal pin too, with no binding trap to avoid.
 
 ### Or-alternatives
 
@@ -871,17 +979,61 @@ matched:
 
 ```epsil
 match x {
-  1 | 2 | == pi => "small"
+  1 | 2 | = pi => "small"
   _ => "big"
 }
 ```
+
+For a choice of types use one union type, such as `:integer | string`.
+Write separate cases for membership constraints and other guarded
+patterns. The guard on an alternative applies to the whole case.
 
 Alternatives must be **binding-free** — `_` is fine (`[0, _] | [_, 0]`), but a
 named binding inside an alternative (`a | 2 => …`) is a
 `match-alternative-binding` diagnostic, since there is no single value for
 the body to bind `a` to when the alternatives disagree on shape.
 
+### Membership patterns
+
+Use `in` to test membership without naming the value. Write a name before
+`in` to use the value in the guard or body. The collection can be a list,
+a set such as `set(1, 2)`, a variable, or a computed range.
+
+```epsil
+let limit = 5
+match 4 {
+  n in 1..limit if n > 2 => n
+  _ => 0
+}
+// ➔ 4
+```
+
+Membership uses the same test as the expression `n in collection`. It runs
+after structural matching, with the pattern's bindings in scope. An
+undecided test falls through. You can mix pins, types and membership at
+any depth.
+
+```epsil
+match (pi, 3, 2) {
+  (= pi, :integer, n in 1..3) => n
+  _ => 0
+}
+// ➔ 2
+```
+
 ### Range patterns
+
+**Choose the range spelling carefully.** The collection `1..5` counts
+by ones. The older bare pattern `1..5` tests the whole closed interval.
+
+```epsil
+match 2.5 {
+  in 1..5 => 1
+  1..5 => 2
+  _ => 0
+}
+// ➔ 2
+```
 
 `lo..hi` in pattern position is an **inclusive numeric membership test**: the
 case is selected when the subject is a real number or an infinity and
@@ -950,16 +1102,24 @@ match x {
 
 Two consequences worth knowing. First, this is a **carve-out**: a `Range`
 *value* can no longer be matched structurally in pattern position — write
-`== Range(1, 10)` (a pin) to compare against the range value itself. Second,
+`= Range(1, 10)` (a pin) to compare against the range value itself. Second,
 a range nested inside a list, tuple or dictionary pattern keeps its ordinary
 structural meaning; membership applies at the top level of a case pattern (or
 of an or-alternative). A `Range` whose bounds are not literals is likewise
 still an ordinary structural pattern.
 
-Because a run of operator characters lexes as one token, a **negative upper
-bound needs a space**: write `0 .. -1`, not `0..-1` (the same maximal-munch
-rule that makes `3! ^ 2` require its space). The formatter always spaces `..`
-in pattern position for this reason.
+A negative upper bound may touch the `..`: `-5..-1` is `-5 .. -1`, because a
+run of operator characters that is an infix operator followed by a prefix `-`
+reads as these two tokens (see [the whitespace
+rule](/operators/#the-whitespace-rule)). The formatter writes `-5 .. -1`.
+
+```epsil-live
+match -3 {
+  -5..-1 => "negative"
+  _ => "other"
+}
+// ➔ "negative"
+```
 
 ### Guards
 
@@ -1030,6 +1190,17 @@ binds `px = 3` and `py = 4` (the extra `z` key is ignored) and evaluates to
 
 ### Typed bindings
 
+Write `:integer` to check the type without introducing a name. The full
+type grammar applies, including unions such as `:integer | string`.
+
+```epsil
+match 2.5 {
+  :integer => 1
+  :real => 2
+}
+// ➔ 2
+```
+
 `name: type` binds like a bare identifier, plus an implicit type guard,
 conjoined with any explicit guard:
 
@@ -1052,6 +1223,27 @@ match z {
   a + b if a > 0 => a
   _ => 0
 }
+```
+
+A chain of `+`, `*`, `and` or `or` is one pattern with one operand for each
+term, because the subject is one sum, product or connective: `a + b + c`
+matches a sum of three terms, and `a + b` does not match it. To match a sum
+with any number of terms, bind the other terms with `...`:
+
+```epsil
+match x + y + z {
+  a + b => [a, b]
+  a + b + c => [a, b, c]
+  _ => []
+}
+// ➔ [x, y, z]
+```
+
+```epsil
+match x + y + z {
+  a + ...rest => rest
+}
+// ➔ y + z
 ```
 
 A call pattern names its operator as an expression does: a library spelling
@@ -1115,7 +1307,7 @@ A case covers a value only when it matches it unconditionally: a constructor
 pattern whose operands are all bindings, `_` or `...` (`node(v, cs)`,
 `node(v, ...)`), a typed binding (`g: green`, or `x: light` for the whole
 sum), a wildcard or bare binding, or an or-alternative of those. A case with
-an `if` guard, a literal operand (`jnum(0)`) or a pin (`== value`) is
+an `if` guard, a literal operand (`jnum(0)`) or a pin (`= value`) is
 conditional and counts for nothing, since the check does not reason about
 conditions. The subject's type is read from its annotation — a parameter, a
 typed `let`/`const`, or a typed `match` binding — and only a type the check
@@ -1231,7 +1423,8 @@ Two differences are worth remembering when the subject may be symbolic.
 `match` is **structural**: a symbolic `x` is not `0`, even though it might turn
 out to be zero, so it takes the wildcard case. And `match` is **total**: it
 always selects a case (or returns a `match-no-case` error), where an `if` on an
-undecidable condition can stay inert. When you want the semantic question —
+undecidable condition can stay symbolic when used as a pure value ([see above](#undecided-condition)). When you
+want the semantic question —
 "is this actually zero?" — use `if`.
 
 ## Loops
@@ -1580,6 +1773,17 @@ slots fit, the piped value takes the last one: `3 |> fill(2)` is
 The implicit argument only fills a hole. A call that is already complete is
 never rewritten: `xs |> f(y)` applies the *value* of `f(y)` to `xs`, exactly
 as if the pipe were not there.
+
+The variable of `solve`, `D`, `factor`, `series` and the polynomial functions
+can be left out, so `solve(x)` is already complete: it solves the expression
+`x`. Write the `_` to pipe an expression into one of these functions with a
+variable. Without it, `epsil check` warns
+([`pipe-into-variable`](/errors/#pipe-into-variable)).
+
+```epsil
+(x^2 == 4 |> solve(_, x), x^3 |> D(_, x))
+// ➔ ([2, -2], 3x^2)
+```
 
 A stage that is a **function** of one element of the piped list is applied to
 each element, so the pipeline above can shed its `map` entirely —

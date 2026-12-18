@@ -25,11 +25,13 @@ To use a tuple's elements as list elements, convert explicitly: `ListFrom(t)` is
 
 ## `incompatible-type`
 
-A value's type does not match what its context requires — a typed declaration (`let x: string = …`) whose initializer has a different type, an argument outside a function's signature, or a value that fails a type ascription.
+A value's type does not match what its context requires — a typed declaration (`let x: string = …`) whose initializer has a different type, an argument outside a function's signature, a function body whose value is outside the declared result type (`function g() -> integer { "a" }`), or a value that fails a type ascription.
 
 The message reads "expected `T`, got `U`": T is what the context requires, U is what the value actually has. The diagnostic underlines the offending subexpression. When it underlines more than that (a whole statement), a site follows: "at `x`" quotes the subexpression. A type like `list<string^5>` is a list of exactly 5 strings; `integer` is a whole number, finite like every bare numeric type name.
 
 When two arguments of a call are in each other's place, a note says so ("arguments 1 and 2 look exchanged") and the fixit exchanges them: `map([1, 2, 3], x => x^2)` becomes `map(x => x^2, [1, 2, 3])`. `map` takes its function first, because it takes any number of collections after it; `filter`, `reduce` and most other operations take the collection first.
+
+When a list is written where a tuple is expected, a note says "a tuple is written with parentheses" and the fixit writes the parentheses: with `function move(p: tuple<real, real>)`, `move([0, 0])` becomes `move((0, 0))`. The same fixit applies to a declaration (`let p: tuple<real, real> = [1, 2]`), an assignment and a declared result. A tuple of a named type is built with its constructor instead: `point(0, 0)`.
 
 The check runs twice by design: once statically, when the program is canonicalized (reported before anything runs), and again during evaluation, where the mismatch becomes an error value that propagates outward (see `epsil doc runtime-error`).
 
@@ -121,7 +123,7 @@ In `f(1000, principal: 2000)` the first positional argument already occupies `pr
 
 A call passed arguments by name, but the called function has no declaration the engine can read parameter names from — it is undefined, a local function not yet declared, or held in a variable whose declared type gives no parameter names (`function`, or a signature such as `(number, number) -> number`).
 
-Named arguments are checked against the declaration the call resolves through; with no declaration visible there is nothing to check the names against. For a variable, only its declared type counts, never the function it holds now: that function can change after the call is written. A local of a function body declared with `let` and a function literal, with no type (`let h = (x, y) => x - y`), takes the names of that function literal only when no assignment of the body writes the local. Call it positionally, move the definition before the call, or declare the variable with a signature that names its parameters (`let g: (x: number, y: number) -> number = …`).
+Named arguments are checked against the declaration the call resolves through; with no declaration visible there is nothing to check the names against. For a variable, only its declared type counts, never the function it holds now: that function can change after the call is written. A declared type that is a union of signatures gives its parameter names when every member has the same names in the same order and the same optional parameters, as in `((x: number, y: number) -> integer) | ((x: number, y: number) -> string)`. When the members differ (`(x, y)` in one, `(y, x)` in another), a name does not say which argument it fills, and the call is this error. A local of a function body declared with `let` and a function literal, with no type (`let h = (x, y) => x - y`), takes the names of that function literal only when no assignment of the body writes the local. Call it positionally, move the definition before the call, or declare the variable with a signature that names its parameters (`let g: (x: number, y: number) -> number = …`).
 
 A function that calls itself in its own body takes the names of its own parameters: `function pw(x, n) { if n == 0 { 1 } else { x * pw(x, n: n - 1) } }` is accepted. A self-call in a later clause of a function with several clauses (`function f(0) { 1 }`, then `function f(n) { n * f(n: n - 1) }`) has no single list of names to match, and is this error: call it positionally.
 
@@ -252,6 +254,18 @@ Write `1 => { a = 2 }` to assign, or `1 => a == 2` if the comparison was meant. 
 
 The warning applies to the whole body of a `match` case, of a branch of a conditional expression and of a function, when the left side is a variable that the program declares, other than a constant, or an element or a field of a declared variable (`a[1] = 2`, `p.x = 2`), and nothing reads the value of the body. The body of a function counts as unread when each read of the function's name is a call whose value is discarded. A body whose value is read (`let r = match k { 1 => a = 2 }`, a function literal passed to `map` or `solve`, the last statement of the program) and an equation of a free name, of a constant, of a parameter or of a pattern variable, or of an element or a field of one, get no warning. It is a warning: the program still runs.
 
+## `same-of-variable`
+
+`isSame` compares expressions as written. With `let a = 1`, `isSame(a, 1)` is `false` because the name `a` differs from the number `1`. The same rule applies to function parameters and loop variables.
+
+Write `a === 1` for structural identity of the values or `a == 1` for mathematical equality. To evaluate only one operand before comparing the expressions, write `isSame(evaluate(a), 1)`. The warning lets the program run.
+
+## `pipe-into-variable`
+
+A pipe adds the piped value to a call only when a required argument is missing. The variable of `solve`, `D`, `factor`, `series` and the other operators on polynomials can be left out (`solve(x^2 == 4)` finds its unknown), so `solve(x)` is a complete call that solves the expression `x`. As a result, `x^2 == 4 |> solve(x)` gives `[0]`, and `x^3 |> D(x)` gives `1`.
+
+Write `_` where the piped value goes: `x^2 == 4 |> solve(_, x)` gives `[2, -2]`, and `x^3 |> D(_, x)` gives `3x^2`. When the variable can be left out, name the function alone: `x^2 == 4 |> solve`. It is a warning: the program still runs.
+
 ## `unused-variable`
 
 A `let` or `const` of a block, of a loop body or of a function body gives a name a value, and nothing in its scope reads the name. So in `function f(n) { let unused = n * 2; n + 1 }` the product is computed and thrown away. An unused name is often a sign of a mistake: a later line reads another name where it meant this one.
@@ -264,9 +278,15 @@ A local variable is given a value, by its `let` or by an assignment statement, a
 
 Remove the first value (`let s = n * n`), or read the name where it was meant. The warning is given only when no path of the program can read the first value: not when the second assignment is in a branch, when a function, a comprehension or a held expression of the scope reads the name, when a `break` or a `continue` is between the two statements, for a `const`, or for a binding at the top level of a program. It is a warning: the program still runs.
 
+## `undecided-condition`
+
+The condition of an `if` or a `while` calls a function that the library, the host and the program do not define: `g(x) = "{x}" if isInteger(x) else "{N(x)}"`, where the library has no `isInteger`. A call of an unknown function is not an error: it stays as written, as a symbolic value. So the condition is neither `true` nor `false` and stays unevaluated: `g(2)` gives `If(isInteger(2), …)`.
+
+Call a function that exists (`epsil doc <keyword>` searches the library), or define the function in the program. To test the type of a value, write `x is integer`. It is a warning: the program still runs.
+
 ## `undecided-predicate`
 
-The test of a `filter`, a `count` or a `countIf` gave a value that is neither `true` nor `false` for an element. A comparison with a name that has no value stays a comparison: for the element `z^2 + y`, the test `t => t != 0` gives `z^2 + y != 0`. A `filter` keeps an element only when its test is `true`, so this element is not kept, and `count` and `countIf` stay unevaluated.
+The test of a `filter`, a `count`, a `countIf` or the `if` of a comprehension gave a value that is neither `true` nor `false` for an element. A comparison with a name that has no value stays a comparison: for the element `z^2 + y`, the test `t => t != 0` gives `z^2 + y != 0`, and a call of a function that has no definition stays a call. A `filter` and a comprehension keep an element only when its test is `true`, so this element is not kept, and `count` and `countIf` stay unevaluated.
 
 Write `isTrue(…)` around the test to decide it: `isTrue(p)` is `true` when `p` is `true`, and `false` otherwise. So `filter(pairs, t => !isTrue(t[2] == 0))` keeps each pair whose second element is not known to be `0`, and `filter(pairs, t => isTrue(t[2] != 0))` keeps each pair whose second element is known not to be `0`.
 
@@ -516,7 +536,7 @@ To hold a new value, declare a name of the run: `let x = 3` makes a new binding 
 
 A function changes a variable outside it or makes an assumption, and it does not declare the `scope` effect. A function that writes outside itself must say so: an assignment to a top-level `let`, to a parameter or to a local of an enclosing function, an `assume`, or a call of a function that does one of these, in its body. A new function is not defined, and each call of it is not evaluated; a function that had a definition keeps it.
 
-A local function that the body only calls, and that changes only names that the body declares before it, does not write outside the body: `function w() { let a = 1; function bump() { a = a + 1 }; bump(); a }` needs no effect. When the body returns, stores or passes the local function, or calls it from another function literal, its writes count as writes outside the body.
+A local function that the body only calls, and that changes only names that the body declares before it, does not write outside the body: `function w() { let a = 1; function bump() { a = a + 1 }; bump(); a }` needs no effect. When the body returns, stores or passes the local function, or calls it from another function literal, its writes count as writes outside the body. A call from a function literal that `count`, `any`, `all` or `indexWhere` applies is a call of the body: the result of these functions cannot keep the literal.
 
 With `let a = 1`, `function f(x) { a = 2; x }` is this error. Declare the effect after the parameters: `function f(x) scope { a = 2; x }`. A function literal cannot declare effects, so a function assigned as `g = (k) => { a = k }` is written as a `function` statement: `function g(k) scope { a = k }`.
 

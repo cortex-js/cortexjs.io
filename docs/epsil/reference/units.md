@@ -29,8 +29,9 @@ the variable `m`, as does `2 * m`.
 
 Keep the factors of a compound unit together. In `3 kg*m/s^2` all three
 names are units. In `36 km / h` the divisor is a variable. Use one factor
-after the slash, with an integer power if needed. Write `9.81 m/s^2` or
-`9.81 m/s²` for acceleration. In `2 m^2` the power applies to the unit.
+after the slash, with an integer power if needed, or a group of units in
+parentheses. Write `9.81 m/s^2` or `9.81 m/s²` for acceleration, and
+`8.314 J/(mol*K)` for a molar heat capacity. In `2 m^2` the power applies to the unit.
 To square the quantity, write `(2 m)^2`.
 
 ```epsil
@@ -272,9 +273,17 @@ An unknown unit has no default.
 
 ## Unit arguments
 
-Use `quantity` for a computed magnitude. In a unit argument, a local
-binding takes precedence over an alias. A quoted unit such as `"inches"`
-or a literal such as `2 inches` works even with a variable named `inches`.
+Use `quantity` for a computed magnitude. In `quantity`, `unitConvert`,
+`isCompatibleUnit` and `unitDimension`, a unit name or alias keeps its
+meaning even if a variable has the same name. With `let t = "m"`,
+`quantity(2, t)` means two tonnes. Write `quantity(2, Evaluate(t))`
+for two metres. A function can read a unit from its caller the same way.
+
+```epsil
+function inUnit(q, target: string) { unitConvert(q, Evaluate(target)) }
+inUnit(2 km, "m")
+// ➔ 2000 m
+```
 
 A unit is a name such as `m`, `km` or `h`, or a product, quotient or power
 of names. Each unit operand of `quantity`, `unitConvert`, `isCompatibleUnit`

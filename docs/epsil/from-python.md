@@ -26,7 +26,8 @@ indices, chained comparisons, and `**` for exponentiation.
 3. **`//` is a comment, not floor division**, and `=` assigns only as a whole statement — inside an expression it is `Equal`, never
    equality. Both fail *quietly* — see [Traps](#traps).
 
-There is no `print`. A program's value is the value of its **last statement**.
+`print(…)` writes to the console, as in Python. A program also has a value: the
+value of its **last statement**, which the command line displays.
 
 ## Variables and Functions
 
@@ -75,6 +76,7 @@ let double = x => 2x
 | `range(5, 0, -1)` | `Range(5, 1, -1)` |
 | `len(xs)` | `length(xs)` |
 | `sorted(xs)` / `sorted(xs, reverse=True)` | `sort(xs)` / `sort(xs, (a, b) => a > b)` |
+| `sorted(xs, key=lambda p: (p[1], p[0]))` | `sort(xs, p => (p[2], p[1]))` — tuples are ordered by their first components that differ, as in Python |
 | `sum`, `min`, `max`, `any`, `all` | `sum`, `min`, `max`, `any`, `all` |
 | `reversed(xs)` | `reverse(xs)` |
 | `zip(a, b)` | `zip(a, b)` |
@@ -107,6 +109,41 @@ A missing numeric dictionary field yields `NaN` rather than raising
 `KeyError`; a missing nonnumeric field remains `missing`. `isMissing`
 recognizes either representation, and `Coalesce(value, fallback)` supplies a
 default. See [Traps](#traps).
+
+### A variable that starts as `None`
+
+Declare the type of the values to come, and start with `missing`:
+
+```epsil
+let best: integer = missing
+for k in [3, 1, 2] {
+  if isMissing(best) || k < best { best = k }
+}
+best
+// ➔ 1
+```
+
+Every type accepts `missing` as "no value yet", so there is no
+`Optional[int]` to write. Test it with `isMissing(best)`, or replace it with
+`best ?? 0`; `best == missing` is not a test, because a comparison with
+`missing` is `false`. Without the type, `let best = missing` can hold only
+`missing`, and a later `best = 3` is an error. A variable that starts as one
+case of a sum type has the type of that case: annotate it too, as in
+`let shape: Shape = empty()`.
+
+When every path gives the variable a value before it is read, declare it with
+no value:
+
+```epsil
+let sign
+if -4 < 0 { sign = -1 } else { sign = 1 }
+sign
+// ➔ -1
+```
+
+A read of `sign` before it has a value is an error
+(`read-before-initialization`), so use `missing` when "no value yet" is a
+state that the program tests.
 
 ### Comprehensions
 
@@ -212,7 +249,7 @@ map(classify, [-2, 0, 5])
 ```
 
 Because a bare name binds, `match x { Pi => … }` does *not* test for π — it
-binds a fresh variable named `pi`. Write `match x { == Pi => … }`. This is the
+binds a fresh variable named `pi`. Write `match x { = Pi => … }`. This is the
 same rule as Python's (where a bare `case FOO:` is a capture pattern), but it
 bites more often because Epsil's constants are ordinary names.
 
@@ -360,7 +397,7 @@ still returns a plausible-looking value.
 | `xs[1:3]` | Python's half-open slice; `xs[2..3]` is 1-based and inclusive | check both ends |
 | `x^1/2` | `(x^1)/2` — `^` binds tighter than `/` | `sqrt(x)` or `x^(1/2)` |
 | `x = 5` inside an expression | Compares, rather than assigning — only a whole statement assigns | `:=` to assign in place, `==` to be explicit |
-| `print(x)` | Inert, nothing is printed | the program's value is its last statement |
+| `print(x)` as the last statement | Prints `x`, but the value of the program is then `nothing` | end the program with `x` |
 | `round(2.5)` | `3` (half away from zero), not Python's `2` | *(intentional)* |
 | `3!^2` | Diagnostic — the lexer reads `!^` as one token | `3! ^ 2` |
 | `a +b` | Diagnostic — an infix operator needs spaces on both sides or neither | `a + b` or `a+b` |

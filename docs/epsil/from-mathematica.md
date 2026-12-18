@@ -51,7 +51,7 @@ function does.
 | `a == b`, `SameQ[a, b]` | `a == b`, `a === b` — see below |
 | `expr // N` | `expr \|> N` (or `~>`) |
 | `N[expr]`, `N[expr, 25]` | `N(expr)`, `N(expr, 25)` |
-| `Hold[expr]` | `HoldValues(expr)` — evaluate with assigned symbols kept symbolic |
+| `Hold[expr]` | `Hold(expr)` quotes syntax. Inside it `evaluate(e)` inserts a value and `ReleaseHold(h)` splices syntax. Use `HoldValues(expr)` to evaluate with assigned symbols kept symbolic. |
 | `SetAttributes[f, HoldAll]; f[e_] := …` | `hold f(e) = …` — the whole definition holds its arguments. For `HoldFirst`, mark the parameter: `f(hold e, n) = …` holds `e` and evaluates `n` |
 | `print[x]` | *(no printing)* — the program's value is its **last statement** |
 | `%`, `Out[3]` | *(no history)* — bind with `let` |
@@ -68,16 +68,20 @@ Only the value of the **last** statement is returned; an earlier statement
 that evaluates to an error value also raises a diagnostic, so nothing vanishes
 silently.
 
+To replace in the value of a variable, use
+`replaceAll(Evaluate(expr), Rule(x, 3))`. See
+[explicit evaluation](/evaluation/#asking-for-a-value-explicitly).
+
 ### `==` vs `===` (Wolfram's `SameQ`) {#equality-vs-sameq}
 
-`==` is the semantic comparison: it evaluates, compares the values, and may
-stay an unresolved *condition* (`x == y` is what you hand to `solve`). `===`
-is `SameQ`: structural identity, no evaluation, and **total** — it always
-answers `True` or `False`.
+`==` evaluates the operands and may leave an unresolved *condition*
+such as `x == y`, which you can hand to `solve`. Like Wolfram's `SameQ`,
+`===` compares the structure of the evaluated values and always answers
+`True` or `False`.
 
 ```epsil
 (sin(pi) == 0, sin(pi) === 0, x === y, 1 === 1.0)
-// ➔ (true, false, false, true)
+// ➔ (true, true, false, true)
 ```
 
 Unlike Wolfram's `Equal`, `==` has no tolerance: two floats are equal only
@@ -89,6 +93,11 @@ One caveat for Wolfram users: `SameQ[1, 1.]` is `False` there, because `1` and
 `1.` are different *kinds* of number. In Epsil `1 === 1.0` is `True` — the
 lexer folds `1.0` to the integer literal `1`, and `===` compares number leaves
 by exact value, so `0.5 === 1/2` is `True` too.
+
+With `let a = 1`, `a === 1` is `true`. Use `isSame` for the expressions as
+written. For example, `isSame(1 + 1, 2)` is `false`. The name in
+`isSame(a, 1)` stays a name and gets the
+[`same-of-variable` warning](/errors/#same-of-variable).
 
 ## Lists and Parts
 
@@ -166,6 +175,10 @@ let squares = table(k^2, k in 1..5)
 ```
 
 `D(expr, x, x)` takes a second derivative (Wolfram's `D[expr, {x, 2}]`).
+`D`, `integrate`, `limit` and `series` take the formula as written. If `expr` is a
+variable containing a formula, write `D(evaluate(expr), x, x)` or
+`integrate(evaluate(expr), x)`. For a formula stored with `Hold`, use
+`ReleaseHold(expr)` in the same position.
 
 ```epsil
 sum(table(k^2, (k, 5)))
@@ -197,7 +210,7 @@ let g = x => x^2 + 1
 
 `match` replaces the whole `Switch`/`Which`/`Cases` family. It is structural
 and total: it always selects a case, and a bare identifier in pattern position
-**binds** rather than compares. Guards use `if`, and `== expr` pins a value.
+**binds** rather than compares. Guards use `if`, and `= expr` pins a value.
 
 ```epsil
 classify(z) = match z {
@@ -213,7 +226,7 @@ Because a pattern is parsed as an ordinary expression, matching on operator
 structure comes for free — a case pattern `a + b` destructures an `Add` and
 captures its operands, the Wolfram `Plus[a_, b_]` idiom. Blank patterns are
 spelled differently: `_` is the wildcard, `name` is a named capture (Wolfram's
-`name_`), `name: type` adds a type guard (`name_Integer`), and `...rest`
+`name_`), `:integer` tests a type (`_Integer`), `name: type` adds a type guard (`name_Integer`), and `...rest`
 captures the remainder of a list (`___`). See
 [Control Flow](/control-flow/#match) for the full pattern grammar.
 

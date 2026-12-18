@@ -125,6 +125,15 @@ To read one entry of a nested collection, give one index per level:
 // ➔ 9
 ```
 
+An index that is a list or a range selects several elements, and the indices
+after it read each selected element. So a range of rows followed by a column
+number is a column:
+
+```epsil
+[[2, 3, 4], [6, 7, 9]][1..2, 3]
+// ➔ [4, 9]
+```
+
 The [Linear Algebra](/reference/linear-algebra/) page has the
 operations on vectors, matrices and tensors.
 
@@ -537,7 +546,9 @@ Make a new mutable array from the elements of a finite collection, or from the c
 
 The second operand is a string that names the type of the cells, such as `"integer<0..255>"`. Without it, the cell type is the element type that a variable initialized with the collection takes (`number` for a list of numbers, `any` for an empty list), or the cell type of an array.
 
-The cell type chooses the storage, and only an array of machine cells compiles: an integer type with two finite bounds within `-2147483648..2147483647` (`"integer<0..255>"`, `"integer<-1..1>"`), `"real"`, a tuple of four integers within `0..255`, and `"color"`. Every other cell type, `"integer"` with no bound included, holds one value for each cell, which the interpreter runs and compiled code declines. To keep whole numbers in machine cells, give their range: `"integer<-1..1>"` for steps of -1, 0 and 1.
+Machine cells hold integers with two finite bounds within `-2147483648..2147483647` (`"integer<0..255>"`, `"integer<-1..1>"`), `"real"`, a tuple of four integers within `0..255`, or `"color"`. Other cell types store one expression per cell.
+
+JavaScript compiles machine cells. It also accepts `"integer"` without bounds for a named array captured from the engine or a local array made from a list of integers or a repeated integer. Reading a symbolic integer cell throws. Arithmetic uses JavaScript numbers. For an array parameter, give a range such as `"integer<-1..1>"` for steps of -1, 0 and 1.
 
 Each evaluation makes a new array. A source whose length is not finite or not known leaves the expression unevaluated.
 
@@ -557,7 +568,7 @@ Access an element of an indexed collection.
 
 If the index is negative, it is counted from the end.
 
-Multiple indices can be provided to access nested collections (e.g., matrices).
+Multiple indices can be provided to access nested collections (e.g., matrices): each index reads the value that the index before it selected. After a collection of indices, the next indices read each selected element, so `[[1, 2], [3, 4], [5, 6]][2..3, 1]` is the column `[3, 5]`.
 
 If the index is a finite collection of booleans, returns the elements where the mask is True (a mask is a filter over the positions up to the shorter of the mask and the collection; a `missing` or `NaN` member keeps nothing).
 
@@ -4368,7 +4379,7 @@ slice([9, 7, 5, 3], rangeOf([9, 7, 5, 3], [1, 2]))
 `((T, order: (((character) any -> unknown) | ((character, character) any -> boolean | number))?) -> T where T: string) & ((indexed_collection<T>, order: (((T) any -> unknown) | ((any, any) any -> boolean | number))?) -> list<T> where T: any)`
 
 - argument 1 — The collection to sort; a string gives the string of its characters in order. Sample: `[3, 1, 2]`.
-- `order` — A key function of one element, whose values are sorted in ascending order, or a comparison of two elements that returns `True` or a negative number when the first goes first; by default, ascending order. Sample: `x => -x`.
+- `order` — A key function of one element, whose values are sorted in ascending order, or a comparison of two elements that returns `True` or a negative number when the first goes first; by default, ascending order, with tuples ordered by their first components that differ. Sample: `x => -x`.
 
 Return the elements of the collection sorted according to the given comparison function.
 
