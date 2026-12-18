@@ -1595,32 +1595,32 @@ const tail = compile(ce.expr(['CDF', ['NormalDistribution', 0, 1], 'x']));
 tail.run({ x: -6 }); // ➔ 9.865876450376937e-10
 ```
 
-| Distribution                                                                      | `PDF`    | `CDF`    |
-| --------------------------------------------------------------------------------- | -------- | -------- |
-| `Normal`, `Uniform`, `Exponential`, `Geometric`, `StudentT`                       | compiles | compiles |
-| `Poisson`, `Binomial`, `NegativeBinomial`, `ChiSquare`, `Gamma`, `Beta`, `FRatio` | declines | compiles |
-| `Hypergeometric`                                                                  | declines | declines |
+| Distribution                                                                      | `PDF`                    | `CDF`    |
+| --------------------------------------------------------------------------------- | ------------------------ | -------- |
+| `Normal`, `Uniform`, `Exponential`, `Geometric`, `StudentT`                       | compiles                 | compiles |
+| `Poisson`, `Binomial`, `NegativeBinomial`, `ChiSquare`, `Gamma`, `Beta`, `FRatio` | compiles (JavaScript)    | compiles |
+| `Hypergeometric`                                                                  | declines                 | declines |
 
-The `PDF` of the distributions of the second row declines because its closed
-form overflows for parameters of a few hundred. When the parameters are
-small, compile the closed form itself:
+The `PDF` of the distributions of the second row has a value for large
+parameters too, where the factors of its closed form overflow:
 
 ```js
 ce.declare('a', 'real');
 ce.declare('k', 'integer');
 
-const mass = compile(ce.expr(['PDF', ['PoissonDistribution', 'a'], 'k']).evaluate());
-mass.run({ a: 2, k: 3 }); // ➔ 0.1804470443154836
-mass.run({ a: 150, k: 150 }); // ➔ Infinity (the value is 0.0326)
+const mass = compile(ce.expr(['PDF', ['PoissonDistribution', 'a'], 'k']));
+mass.run({ a: 2, k: 3 }); // ➔ 0.18044704431548364
+mass.run({ a: 1000, k: 1000 }); // ➔ 0.012614611348721503
 ```
 
 On GLSL and on the interval target, the `PDF` and `CDF` of the normal,
 uniform, exponential and geometric distributions compile; on GLSL the `PDF`
 of the Student t distribution compiles too.
 
-The compiled code does not check the parameters. A parameter outside the
-domain of its distribution, such as a negative standard deviation, gives an
-unspecified value where the interpreter gives an error.
+The compiled code does not give the interpreter's error for a parameter
+outside the domain of its distribution, such as a negative standard
+deviation. The value is unspecified; the `PDF` of a distribution of the
+second row gives `NaN`.
 
 ### Constant Lists and Matrices
 
@@ -2724,6 +2724,12 @@ A loop can also replace an inferred numeric tuple such as
 same number of coordinates. Replacing the pair with a list or a triple
 declines, as does reassignment with an explicit tuple annotation.
 
+A helper returning a pair such as a priority and a vertex can keep
+the vertex's integer type when the caller unpacks the pair. The compiler
+must prove the component is an integer before combining it with the real
+priority. It never rounds the vertex. A caller can also unpack a known
+tuple of lists whose lengths are only available at run time.
+
 ### Function Values
 
 Compiled code calls a function only when it can see the function where the
@@ -3433,6 +3439,32 @@ shader.preamble;
 //   }
 shader.readReferences(f);  // ➔ { turn: 1 } when the tick ran with t = 10
 ```
+
+### Local Mutable Objects
+
+In the default JavaScript mode a compiled function can create a mutable
+object and pass it to helpers. Aliases share the same fields. For example,
+compiling the Epsil call `example(3)` gives 12. The loop adds 6 to the
+original size of 3, and the final expression adds the saved size of 3.
+
+```epsil
+type Counter = object{size: integer}
+function counter(n: integer) -> Counter { Counter(size: n) }
+function example(n: integer) {
+  let h = counter(n)
+  let alias = h
+  let before = h.size
+  for k in 1..3 { alias.size = alias.size + k }
+  before + h.size
+}
+```
+
+Each call creates a fresh counter. Use a named, non-generic object with
+stored fields of type `integer`, `array<integer>` or `array<number>`.
+You can assign a proven integer to an integer field or update an array
+cell in place. Replacing the array field declines. The object must stay
+inside the compiled call. Passing an object from the host, putting it in
+a container or returning it to the host declines.
 
 ### Mutable Arrays
 
