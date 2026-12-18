@@ -50,6 +50,20 @@ half(5)   // Error(ErrorCode("incompatible-type", "integer", "rational<2.5..2.5>
 A returned value whose type could still be the return type passes the
 check: with `function h(n) -> integer { n / 2 }`, `h(x)` gives `1/2 * x`.
 
+When compiling to JavaScript, a function can pass a list of named
+tuples or records to a parameter such as `edges: list<Edge>`. The compiler
+must be able to trace the elements to the same `Edge` declaration.
+It can do this for a list built inside the program, including a
+comprehension. A list supplied by the host with only that annotation
+still declines. A parameter declared simply `list` can also receive
+integer pairs and preserve their integer components when unpacked.
+
+A local helper called directly with plain parameters can initialize
+its own locals once per call. Its initializers and result must be pure.
+In `let ecdf = (s, t) => count(s, v => v <= t) / length(s)`, each
+invocation of the predicate binds its own `v` and reads the current
+helper argument `t`.
+
 ### Default values {#default-values}
 
 A parameter can have a **default value**, written `= value` after its name
@@ -1244,6 +1258,21 @@ match x + y + z {
   a + ...rest => rest
 }
 // ➔ y + z
+```
+
+A difference is a sum with subtracted terms, so `a - b` matches `x - y`, and a
+chain such as `a + b - c` is one pattern with three terms. A subtracted term
+matches only a term with a minus sign or a negative coefficient: `a - b` does
+not match `x + y`. The engine writes `x - (y - 1) / z` and `x + (1 - y) / z` in
+the same way, so `a - b` matches both, with `(y - 1) / z` for `b`.
+
+```epsil
+match x + y - 2 * z {
+  a - b => [a, b]
+  a + b - c => [a, b, c]
+  _ => []
+}
+// ➔ [x, y, 2z]
 ```
 
 A call pattern names its operator as an expression does: a library spelling
