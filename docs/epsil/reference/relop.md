@@ -192,10 +192,10 @@ congruence, and parses as `Congruent`.
 
 `(any, any) -> boolean`
 
-- argument 1 — One expression, compared as written, before it is put in canonical form. An operand wrapped in `Evaluate` or `ReleaseHold` is compared by its value. Sample: `x + 1`.
+- argument 1 — One expression, compared as written, before it is put in canonical form. Sample: `x + 1`.
 - argument 2 — The other expression. Sample: `1 + x`.
 
-Compare two expressions for structural equality The operands are compared as written: they are not evaluated, so `isSame(1 + 1, 2)` is False. To compare the value of an operand, wrap it in `evaluate` (or `ReleaseHold`): `isSame(evaluate(1 + 1), 2)` is True. To test mathematical equality, write `isTrue(a == b)`.
+Compare two expressions for structural equality Compare the written trees after explicit escapes. `evaluate` inserts a value and `ReleaseHold` splices quoted syntax. For example, `isSame(1 + 1, 2)` is False and `isSame(evaluate(1 + 1), 2)` is True.
 
 ```epsil
 isSame(x + 1, x + 1)
@@ -361,9 +361,9 @@ Precedes relation in an ordering (comes before).
 
 `(any, any*) -> boolean`
 
-Structural identity comparison (Epsil `===`).
+Structural identity of evaluated values (Epsil `===`).
 
-True iff every adjacent pair of operands is structurally identical.
+Evaluate each operand once and compare adjacent values without numeric tolerance. Lists are compared as a whole. Use `isSame` to compare expressions as written.
 
 `a === b`, also written `≣`, is `True` when the canonical forms of the
 operands are the same expression. It always answers, with no tolerance and

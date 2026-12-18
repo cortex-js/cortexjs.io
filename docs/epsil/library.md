@@ -83,11 +83,11 @@ The [Core reference](/reference/core/) has the full description and the examples
 | `evaluate` | `Evaluate` | `(any) -> unknown` | Evaluate an expression. |
 | `evaluateAt` | `EvaluateAt` | `(f: function, lower: expression, upper: expression?) -> unknown` | Evaluate a function at one point or between two bounds. |
 | — | `Export` | `(any*) -> nothing` | Export names of a program: `Export(item, …)`, where an item is a name or `Tuple(local, public)`. |
-| `findRoot` | `FindRoot` | `(equations: any, params: any, options: dictionary?) -> dictionary` | FindRoot(equations, params): numerically find parameter values that zero the residuals. |
+| `findRoot` | `FindRoot` | `(equations: any, params: list<symbol \| tuple> \| symbol \| tuple, options: dictionary?) -> dictionary` | FindRoot(equations, params): numerically find parameter values that zero the residuals. |
 | — | `Function` | `(expression, (function \| symbol)*) -> function` | Function(body, param1, param2, …): a function literal. |
 | `graphemeClusters` | `GraphemeClusters` | `(broadcastable<character \| string>) -> list<character>` | A collection of grapheme clusters from a string. |
 | `head` | `Head` | `(any) -> symbol` | Return the head of an expression, the name of the operator |
-| — | `Hold` | `(any) -> unknown` | Hold an expression, preventing it from being canonicalized or evaluated until `ReleaseHold` is applied to it |
+| — | `Hold` | `(any) -> unknown` | Quote an expression as written. |
 | — | `HoldValues` | `(any, any?) -> expression` | HoldValues(body): evaluate `body` with its assigned free symbols shielded — each such symbol becomes a pure symbol (its declared type and in-scope assumptions apply, its assigned value does NOT) for the duration. |
 | — | `HorizontalSpacing` | `(number) -> nothing` | Horizontal spacing annotation. |
 | `identity` | `Identity` | `(T) -> T where T` | Return the argument unchanged |
@@ -129,9 +129,9 @@ The [Core reference](/reference/core/) has the full description and the examples
 | `random` | `Random` | `((collection<any> \| set<real>)?) random -> any` | Random(): non-deterministic real in [0, 1) |
 | `randomChoice` | `RandomChoice` | `((T, k: number) random -> T where T: string) & ((collection<any> \| set<real>, k: number) random -> list<any>)` | RandomChoice(domain, k): a list of k independent draws from `domain`, with replacement. |
 | `randomExpression` | `RandomExpression` | `() entropy -> expression` | Generate a random expression. |
-| — | `ReleaseHold` | `(any) -> unknown` | Release an expression held by `Hold` As an operand of `isSame`, which compares its operands as written, the operand is released and evaluated before the comparison, as with `evaluate`. |
-| `replaceAll` | `ReplaceAll` | `(any, any+) -> any` | ReplaceAll(expr, rules): apply one or more replacement rules to `expr`, then evaluate the result (Mathematica `expr /. rules`). |
-| — | `Rule` | `(match: expression, replace: expression, predicate: function?) -> expression` | Rule(match, replace, predicate): a pattern replacement rule. |
+| — | `ReleaseHold` | `(any) -> unknown` | Release an expression held by `Hold` In a value position, evaluate the released contents. |
+| `replaceAll` | `ReplaceAll` | `(any, (collection<expression<Rule> \| nothing> \| expression<Rule> \| nothing)+) -> any` | ReplaceAll(expr, rules): apply one or more replacement rules to `expr`, then evaluate the result (Mathematica `expr /. rules`). |
+| — | `Rule` | `(match: expression, replace: expression, predicate: function?) -> expression<Rule>` | Rule(match, replace, predicate): a pattern replacement rule. |
 | — | `RuntimeError` | `(expression<ErrorCode> \| string) -> never` | Construct an error value when evaluated: the runtime counterpart of a written `Error(…)`, which is a static diagnostic node. |
 | — | `Sequence` | `function` | Ordered sequence of expressions. |
 | — | `Signature` | `(symbol) -> nothing \| string` | Return the signature string of an operator. |
@@ -419,7 +419,7 @@ The [Relations reference](/reference/relop/) has the full description and the ex
 | — | `Greater` | `(broadcastable<any>, broadcastable<any>*) -> boolean` | Greater-than comparison (strictly greater than). |
 | — | `GreaterEqual` | `(broadcastable<any>, broadcastable<any>*) -> boolean` | Greater-than-or-equal comparison (greater than or equal to). |
 | `identicallyEqual` | `IdenticallyEqual` | `(any, any) -> boolean` | Identity comparison (`\equiv`). |
-| `isSame` | `IsSame` | `(any, any) -> boolean` | Compare two expressions for structural equality The operands are compared as written: they are not evaluated, so `isSame(1 + 1, 2)` is False. |
+| `isSame` | `IsSame` | `(any, any) -> boolean` | Compare two expressions for structural equality Compare the written trees after explicit escapes. |
 | — | `Less` | `(broadcastable<any>, broadcastable<any>*) -> boolean` | Less-than comparison (strictly less than). |
 | — | `LessEqual` | `(broadcastable<any>, broadcastable<any>*) -> boolean` | Less-than-or-equal comparison (less than or equal to). |
 | — | `NotApprox` | `(any, any*) -> boolean` | Negated approximate-equality relation (not approximately equal). |
@@ -436,7 +436,7 @@ The [Relations reference](/reference/relop/) has the full description and the ex
 | — | `NotTildeEqual` | `(any, any*) -> boolean` | Negated approximately/asymptotically-equal relation (not approximately equal). |
 | — | `NotTildeFullEqual` | `(any, any*) -> boolean` | Negated isomorphism/congruence relation (not isomorphic or congruent). |
 | — | `Precedes` | `(any, any*) -> boolean` | Precedes relation in an ordering (comes before). |
-| — | `Same` | `(any, any*) -> boolean` | Structural identity comparison (Epsil `===`). |
+| — | `Same` | `(any, any*) -> boolean` | Structural identity of evaluated values (Epsil `===`). |
 | — | `Succeeds` | `(any, any*) -> boolean` | Succeeds relation in an ordering (comes after). |
 | — | `Tilde` | `(any, any*) -> boolean` | Generic similarity relation (`\sim`): similar geometric figures, asymptotic equivalence, or "is distributed as". |
 | — | `TildeEqual` | `(any, any*) -> boolean` | Approximately or asymptotically equal |
@@ -621,10 +621,10 @@ The [Calculus reference](/reference/calculus/) has the full description and the 
 | `circleContour` | `CircleContour` | `(center: complex, radius: real, orientation: integer?) -> expression` | Closed circle: center, positive radius, optional orientation (+1 or -1). |
 | `circularIntegrate` | `CircularIntegrate` | `(function, limits+) -> number` | Closed-path integral. |
 | `contourIntegrate` | `ContourIntegrate` | `(expression, variable: symbol, contour: expression) -> number` | Symbolic integral over an explicit closed contour or the real line (`realLineContour`), using the residue theorem. |
-| — | `D` | `(expression, variables: symbol*) -> expression` | Symbolic partial derivative with respect to one or more variables. |
+| — | `D` | `(expression, variables: symbol*) -> expression` | Differentiate the written formula with respect to one or more variables. |
 | `dSolve` | `DSolve` | `(equation: expression, dependent: symbol, variable: symbol) -> expression` | Solve a differential equation symbolically. |
 | `derivative` | `Derivative` | `(function, order: integer<0..>*) -> function` | Derivative operator that returns a derivative function. |
-| `integrate` | `Integrate` | `(function, limits+) -> list<tuple> \| number \| tensor \| tuple` | Symbolic integral with optional bounds. |
+| `integrate` | `Integrate` | `(function, limits+) -> list<tuple> \| number \| tensor \| tuple` | Integrate the written formula with respect to the named variable. |
 | `interpolatingFunction` | `InterpolatingFunction` | `(list<any>, number?) -> number` | Piecewise-quartic dense-output interpolant of a numeric ODE solution (produced by `ndSolveFunction`). |
 | `jacobianMatrix` | `JacobianMatrix` | `(fs: any, variables: any?) -> value` | JacobianMatrix(fs, variables): the matrix of partial derivatives ∂fᵢ/∂xⱼ, one row per function and one column per variable. |
 | `limit` | `Limit` | `(function, point: number, direction: number?) -> number` | Limit of a function. |
@@ -899,7 +899,7 @@ The [Statistics reference](/reference/statistics/) has the full description and 
 | `populationCovariance` | `PopulationCovariance` | `(xs: collection<number \| tuple>, ys: collection<number>?) -> nan \| real` | Population covariance (n denominator) of paired data, given as two equal-length collections or one collection of (x, y) pairs. |
 | `populationStandardDeviation` | `PopulationStandardDeviation` | `((collection<number> \| number)+) -> nan \| real<0..>` | Population Standard Deviation of a collection of numbers. |
 | `populationVariance` | `PopulationVariance` | `((collection<number> \| number)+) -> nan \| real<0..>` | Population variance of a collection of numbers. |
-| `quantile` | `Quantile` | `(collection<number> \| distribution, broadcastable<real<0..1>>) -> nan \| real \| signed_infinity` | Quantile (inverse CDF): the least x with CDF(x) ≥ p, for p in [0, 1]. |
+| `quantile` | `Quantile` | `(collection<number> \| distribution, broadcastable<real<0..1>>) -> nan \| real \| signed_infinity` | Quantile (inverse CDF) of a distribution: the least x with CDF(x) ≥ p, for p in [0, 1]. |
 | `quartiles` | `Quartiles` | `((collection<number> \| number)+) -> tuple<lower: nan \| real \| signed_infinity, mid: nan \| real \| signed_infinity, upper: nan \| real \| signed_infinity>` | Lower quartile, median, and upper quartile of a collection. |
 | `randomSample` | `RandomSample` | `((xs: T, count: number) random -> T where T: string) & ((xs: indexed_collection, count: number) random -> list)` | RandomSample(xs, count): a list of count elements drawn from the indexed collection `xs`, without replacement. "Without replacement" is over POSITIONS, not values: on a multiset, repeats are expected — RandomSample([1, 1, 2], 2) can return… |
 | `skewness` | `Skewness` | `((collection<number> \| number)+) -> nan \| real` | Skewness of a collection of numbers. |

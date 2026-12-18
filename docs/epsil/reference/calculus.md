@@ -42,6 +42,47 @@ integrate(2*x, (x, 1, 3))
 // ➔ 8
 ```
 
+`D`, `integrate`, `limit` and `series` use the formula as written.
+If `p` holds a formula, use `evaluate(p)` to supply it. The bare name
+`p` is constant with respect to `x`.
+
+```epsil
+let p = x^2
+(D(p, x), D(evaluate(p), x), integrate(p, x), integrate(evaluate(p), x))
+// ➔ (0, 2x, p * x, 1/3 * x^3)
+```
+
+The point a limit approaches, the center of a series and its order are
+values. The first argument remains a formula in each case.
+
+```epsil
+let p = x^2
+let a = 3
+let n = 2
+(limit(p, x, a), limit(evaluate(p), x, a),
+ series(p, x, 0, n), series(evaluate(p), x, 0, n))
+// ➔ (p, 9, p, x^2)
+```
+
+When you omit the variable, `D` infers it from the formula after processing
+explicit requests. In the first call below the only variable is `p`.
+
+```epsil
+let p = x^2
+(D(p), D(evaluate(p)))
+// ➔ (1, 2x)
+```
+
+Use `ReleaseHold` to insert a quoted formula without evaluating it. Here
+the stored formula and both results keep `x` symbolic.
+
+```epsil
+let p = Hold(x^2)
+let x = 5
+(D(ReleaseHold(p), x), integrate(ReleaseHold(p), x))
+// ➔ (2x, 1/3 * x^3)
+```
+
 A limit asks what a function approaches. The quotient below is undefined
 at zero, but approaches 1 from either side.
 
@@ -200,7 +241,7 @@ contourIntegrate(1/(x^2 + 1), x, realLineContour())
 
 `(expression, variables: symbol*) -> expression`
 
-Symbolic partial derivative with respect to one or more variables.
+Differentiate the written formula with respect to one or more variables. Use Evaluate to insert a value or ReleaseHold to splice a formula.
 
 `D(f, x)` is the derivative of the expression `f` with respect to `x`. With
 no variable, it is the single free variable of `f`, or `x` when there are
@@ -585,7 +626,11 @@ LaTeX; unapplied, it is written `f^{(1,0)}`, which parses back to the same
 - argument 1 — The integrand. Sample: `x => x^2`.
 - arguments 2, … — The variable of integration, alone for an antiderivative or with its bounds as `(x, a, b)`; several limits give a multiple integral.
 
-Symbolic integral with optional bounds.
+Integrate the written formula with respect to the named variable.
+
+Use Evaluate to insert a value or ReleaseHold to splice a formula.
+
+The optional bounds supply values in their enclosing scopes.
 
 ```epsil
 integrate(x^2, x)
@@ -840,6 +885,10 @@ JacobianMatrix(fs, variables): the matrix of partial derivatives ∂fᵢ/∂xⱼ
 
 `variables` is a list of symbols and may be omitted, in which case the free variables of `fs` are used, in lexicographic order.
 
+Formulas and variable names are literal. Use `evaluate(fs)` for a stored system or `ReleaseHold(h)` to splice a held formula.
+
+Use `evaluate(vs)` for a stored list of columns or `[x, evaluate(v)]` for a computed column.
+
 ```epsil
 jacobianMatrix([x^2 * y, x + z], [x, y, z])
 // ➔ [[2x * y,x^2,0],[1,0,1]]
@@ -862,11 +911,15 @@ Limit of a function.
 
 Limit(f, x, a) is the limit of f as x approaches a.
 
-Limit(f, a) does not write the variable: it is the first, in sorted order (an uppercase letter before a lowercase one), of the symbols that the expression f reads from outside: not a constant, a library name, a function, or a symbol bound inside f such as the index of a Sum. A symbol with an assigned value is a candidate too, so an assignment does not change the variable. A bare symbol f names a function: Limit(Sin, a) is the limit of sin(t) as t approaches a.
+Limit(f, a) does not write the variable: it is the first, in sorted order (an uppercase letter before a lowercase one), of the symbols that the expression f reads from outside: not a constant, a library name, a function, or a symbol bound inside f such as the index of a Sum. A symbol with an assigned value is a candidate too, so an assignment does not change the variable. A function name such as Sin still denotes its function. Other names in the formula are literal.
 
-A bare symbol f that holds a formula is read as that formula, and the variable is chosen from it: with G := sin(x), Limit(G, 0) is 0.
+Use Evaluate to insert a value or ReleaseHold to splice a held formula.
+
+The point and direction are values in the enclosing scope.
 
 The variable is bound: it never takes the value assigned to a symbol of the same name.
+
+The limit does not use the value 1 of 0^0: in a limit, 0^0 is an indeterminate form. The limit of x^x as x approaches 0 from above is 1, and the limit of 0^x is 0. A limit that does not exist is NaN under N().
 
 ```epsil
 limit(sqrt(x), 3)
@@ -893,6 +946,15 @@ gives a numeric approximation; `nLimit` computes one directly.
 // ➔ [1,1]
 [limit(1/x, x, 0, 1), limit(1/x, x, 0, -1)]
 // ➔ [+oo,-oo]
+```
+
+A limit does not use the value `1` of `0^0`: in a limit, `0^0` is an
+indeterminate form. The limit of `x^x` at 0 from above is 1, and the limit of
+`0^x` is 0.
+
+```epsil
+[N(limit(x^x, x, 0, 1)), N(limit(0^x, x, 0, 1)), 0^0]
+// ➔ [1,0,1]
 ```
 
 <MathJson name="Limit" latex={["\\lim"]}>
@@ -1250,7 +1312,7 @@ residue(exp(z)/z^2, z, 0)
 
 `(expression, variable: symbol?, point: value?, order: number?) -> number`
 
-- argument 1 — The expression to expand. Sample: `sin(x)`.
+- argument 1 — The expression as written. Use Evaluate to insert a value or ReleaseHold to splice held syntax. Sample: `sin(x)`.
 - `variable` — The variable of the expansion; by default, the single symbol of the expression, or `x` among several; with several symbols and no `x`, the call stays unevaluated.
 - `point` — The point of the expansion, possibly `Infinity`; by default, 0. Sample: `0`.
 - `order` — The order of the last term kept, in powers of the distance to the point (of `1/x` at infinity), after which a `BigO` term stands; by default, 5. Sample: `3`.

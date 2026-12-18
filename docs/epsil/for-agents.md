@@ -81,7 +81,8 @@ g(x) + f(2)
   chain broken before its dots: `b.grow(2)` then `  .grow(3)`).
 - **Whitespace rule**: an infix operator has spaces on both sides or neither
   (`a + b` or `a+b`; `a +b` is a diagnostic). Prefix `-x`/`!x` and postfix
-  `n!` must touch their operand.
+  `n!` must touch their operand. An infix operator may touch a following
+  prefix `-` or `!`: `10^-3` is `10 ^ -3`, `x=-1` is `x = -1`.
 - **Types** (optional) use the Compute Engine type language:
   `let n: integer = 4`, `f(x: real) -> real = x^2`. Parameter types are
   enforced at call time.
@@ -134,6 +135,7 @@ actually happens → write instead:**
 | `7 // 2` floor division | **Silent wrong value**: `//` starts a comment, so this is just `7` | `floor(7 / 2)` |
 | `7 / 2` integer division | Exact rational `7/2`, not `3` or `3.5` | `floor(7 / 2)` for `3`; `N(7 / 2)` for `3.5` |
 | `range(1, 5)` excludes end | Inert call + did-you-mean; `Range(1, 5)` **includes** 5: `[1,2,3,4,5]` | `1..n` for 1…n inclusive (empty when `n < 1`) |
+| `isSame(a, 1)` to compare values | Compares the name `a` as written. With `let a = 1` the answer is `false` and `epsil check` warns | `a === 1` for structural identity of values, `a == 1` for mathematical equality |
 | `x = 5` at top level | Assigns — `=` assigns only as a whole statement with a name on the left | `x == 5` for the equation |
 | `# comment` | Diagnostic (`#` introduces pragmas) | `// comment` or `/* … */` |
 | `def f(x):` / `(x) => …` / `lambda x: …` | Parse diagnostics; `(x) -> …` is recovered with a did-you-mean-`=>` fixit | `f(x) = expr`, `x => expr`, or `function f(x) { … }` |
@@ -141,7 +143,7 @@ actually happens → write instead:**
 | `elif` | Parse diagnostic | `else if` |
 | `return` | Reserved word, **not implemented** | A block's value is its last expression |
 | `break` / `continue` | Work as expected inside a `while`/`for` body; the loop context resets at every function and function literal boundary | *(nothing to change)* |
-| `print(x)` | Inert unknown call; nothing prints | The program's value is its **last statement** |
+| `print(x)` to give the result | Prints `x` to the host console; its value is `nothing` | End the program with `x`: the program's value is its **last statement** |
 | `len(xs)` | Inert + did-you-mean | `length(xs)` |
 | `s[0]` / `len(s)` on a string | Works — a string is a collection of its characters (grapheme clusters), 1-based | `s[1]`, `length(s)` |
 | `"a" + "b"` | Error values inside an `Add` | `"{a} and {b}"` interpolation, or `join(a, b)` |
@@ -301,7 +303,7 @@ path
 ```
 
 Structural `match` (an expression; `_` is the wildcard; a bare name **binds**
-— use `== expr` to compare against a value):
+— use `= expr` to pin a value, `:integer` to test a type and `in xs` to test membership):
 
 ```epsil
 classify(n) = match n {
@@ -376,9 +378,12 @@ search by concept with `epsil doc <keywords>`.
 - **Dictionaries**: `keys`, `values`.
 - **Absence**: `missing` preserves a missing position; `nothing` is the value
   of an empty block, kept as an element like any other value; `isMissing`,
-  `Coalesce`.
+  `Coalesce`. A variable with no value yet: `let best: integer = missing`
+  (with the type; `let best = missing` can hold only `missing`), then
+  `isMissing(best)` or `best ?? 0`, not `best == missing`.
 - **Symbolic**: `simplify`, `HoldValues(body)` (evaluate `body` with its
-  assigned symbols kept symbolic), `solve(eq == v, x)`, `D(expr, x)`,
+  assigned symbols kept symbolic), `solve(eq, x)` for a stored equation,
+  `solve(x-evaluate(a), x)` for a stored coefficient, `D(expr, x)`,
   `derivative(f)`, `integrate`, `N`, `type`, `isError(x)` (true for an error
   value, or an expression carrying one).
 
@@ -433,15 +438,15 @@ sort([3, 1, 4, 1, 5], (a, b) => a > b)
   once). The prefix holds every parameter; a `hold` marker on a parameter
   (`f(hold e, n) = …`) holds only that one, and the other arguments are
   evaluated and type-checked as in an ordinary function.
-- **Binder variables stay symbolic**: `D(expr, x)` and `integrate(expr, x)`
-  treat `x` symbolically even if `x` has an assigned value; the *result*
-  then evaluates with the value. So `let x = 2` followed by
-  `N(D(x^3 + x, x))` is `13` — the derivative is taken first.
-- **A variable that holds a formula is read by `D`, `integrate` and
-  `series`**: `let G = sin(x); D(G, x)` is `cos(x)`, and
-  `let G = sin(x); integrate(G, x)` is `-cos(x)`. The `x` in the value is
-  the variable of `D`. A sum or a product does not read it: its index does
-  not reach into the value of another variable.
+- **`D`, `integrate`, `limit` and `series` take the formula as written.**
+  They return symbolic results even when coefficients or variables have
+  assigned values. To use a stored formula, write `D(evaluate(expr), x)`
+  or `integrate(evaluate(expr), x)`. For a quotation, use `ReleaseHold(expr)`
+  to insert the formula without evaluating its contents.
+  A loop variable is a name too. To read the symbol it holds, write
+  `[polynomialDegree(x^3 * y, Evaluate(v)) for v in [x, y]]` for `[3, 1]`.
+  With bare `v` the result is `[0, 0]`.
+  A sum or a product binds its index only in the written expression.
 - **Interpolating a collection broadcasts**: `"{expr}"` with a list-valued
   `expr` maps the string over the elements, yielding a *list of strings*
   (`"n = {[1, 2]}"` → `["n = 1", "n = 2"]`), not one string containing the
@@ -455,8 +460,8 @@ sort([3, 1, 4, 1, 5], (a, b) => a > b)
 - **`3!^2` is a diagnostic** — the lexer reads `!^` as one operator token.
   Space it: `3! ^ 2`.
 - **`match` binds bare names**: `match x { Pi => … }` does not compare with π
-  — it binds a new variable named `pi`. Pin values with `==`:
-  `match x { == Pi => … }`.
+  — it binds a new variable named `pi`. Pin values with `=`, as in
+  `match x { = Pi => … }`.
 - **The dot calls protocol functions only**: `c.area()` is `area(c)` when
   `area` is a `protocol` function the type of `c` conforms to. A library
   function is not reached that way — `xs.Sort()` is the error

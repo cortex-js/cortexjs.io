@@ -183,12 +183,13 @@ apart.
   infinity (`complexInfinity`, displayed as `~oo`): an infinity with no
   direction. Arithmetic on a signed
   infinity (`oo`, `-oo`) gives a signed infinity.
-- An **indeterminate form**, such as `0/0`, `oo - oo` or `oo * 0`, gives
-  `NaN`: a question with no value.
+- An **indeterminate form**, such as `0/0`, `oo - oo`, `oo * 0` or `oo^0`,
+  gives `NaN`: a question with no value. `0^0` is not one of them: it is `1`,
+  as every finite number to the power `0` is.
 
 ```epsil
-[1/0, 0/0, oo + 1, oo - oo, oo * 0, 1/oo]
-// ➔ [~oo, NaN, +oo, NaN, NaN, 0]
+[1/0, 0/0, oo + 1, oo - oo, oo * 0, 1/oo, 0^0, oo^0]
+// ➔ [~oo, NaN, +oo, NaN, NaN, 0, 1, NaN]
 ```
 
 `NaN` propagates: a numeric function of `NaN` is `NaN`. This is true for
@@ -2756,6 +2757,10 @@ Positive infinity (+∞).
 
 Exponentiation: raise a base to a power.
 
+A finite base to the power 0 is 1, the base 0 included: 0^0 is 1, as in a power series or a polynomial written from the term of degree 0.
+
+An infinite base to the power 0, 1 to an infinite power and 0 to a negative power are not numbers: NaN, NaN and ComplexInfinity.
+
 ```epsil
 [2^10, 2^(1/2), x^2 * x^3]
 // ➔ [1024,sqrt(2),x^5]
@@ -2778,6 +2783,16 @@ evaluated. A power of `i` uses the exponent modulo 4.
 ```epsil
 [(-1)^10000000, i^(10^30 + 1)]
 // ➔ [1,i]
+```
+
+A finite base to the power `0` is `1`, and `0^0` is `1` too, as in a power
+series or a polynomial written from its term of degree 0. An infinite base to
+the power `0` is `NaN`, and `0` to a negative power is `~oo`. A limit does not
+use the value of `0^0` (see `limit`).
+
+```epsil
+[0^0, oo^0, 0^(-1), (0..2)^0]
+// ➔ [1,NaN,~oo,[1,1,1]]
 ```
 
 A power with an infinite operand gives its limit. A base whose absolute value

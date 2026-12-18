@@ -66,8 +66,10 @@ Every name in that tower up to `complex` means a **finite** number. The
 infinities and `NaN` are not in any of them: they have types of their own,
 `infinity` and `nan`, and only the top of the tower covers all three —
 `number` is `complex`, `infinity` and `nan` together. So `f(x: real)` takes
-`3` and rejects `Infinity` and `NaN` with an `incompatible-type` error, while
-`f(x: number)` takes all of them.
+`3` and rejects `Infinity` with an `incompatible-type` error, while
+`f(x: number)` takes it. `NaN` is the one exception: a `NaN` argument is
+accepted at `real` and at `integer`, because `NaN` is what `0/0` or a read past
+the end of a list of numbers gives.
 
 ## When to write an annotation
 
@@ -163,6 +165,15 @@ end of a list of numbers gives.
 ```epsil
 function first(xs: list<integer>) -> integer { xs[1] }
 first([1, NaN])   // 1
+```
+
+The same holds for a field of a record and an element of a tuple: `{a: NaN}`
+is accepted at `record{a: real}`, and `(1, NaN)` at `tuple<real, real>`. The
+other fields and elements are still checked.
+
+```epsil
+function f(p: record{a: real}) { p.a + 1 }
+f({a: 0 / 0})   // NaN
 ```
 
 A **return** annotation (`-> integer`) is recorded in the function's
@@ -1034,6 +1045,19 @@ const p = {x: 1, y: 2}
 let q = deleteAt(p, "y")
 (q, p, type(deleteAt(p, "y")))
 // ➔ ({"x": 1}, {"x": 1, "y": 2}, TypeFrom("record\{x: integer\}"))
+```
+
+A copy made with the spread of a value of a record type has the fields of
+that type, and a field given after the spread replaces the field of the same
+name. So a copy with one field changed is a value of the record type, and a
+function that takes the record takes the copy:
+
+```epsil-live
+type alias pt = record{x: real, y: real}
+function norm1(p: pt) { abs(p.x) + abs(p.y) }
+let a: pt = {x: 1, y: 2}
+norm1({...a, y: -5})
+// ➔ 6
 ```
 
 A **dictionary** has any keys, with values of one type: declare it
