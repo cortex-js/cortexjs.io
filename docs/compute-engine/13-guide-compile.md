@@ -334,6 +334,27 @@ lengths and nothing is expanded on the caller's side. `options.out` is a
 caller-owned output array, filled and returned instead of a new one; it must
 hold at least `outputs` values per cell (below).
 
+**Reusing calculations within a batch.** If you sample a formula at many
+points while a parameter stays fixed, give its name in `frameInputs`.
+The JavaScript compiler can compute expensive terms once per synchronous
+`broadcast()` call. Each call uses the current values.
+
+```javascript
+const wave = compile(ce.parse('x + \\sin(t)'), { frameInputs: ['t'] });
+const x = Float64Array.of(0, 1, 2);
+wave.broadcast({ x, t: 0 });           // Float64Array [0, 1, 2]
+wave.broadcast({ x, t: Math.PI / 2 }); // Float64Array [1, 2, 3]
+```
+
+This is a performance hint. You can still supply a column or grid index
+for `t`, in which case it varies as usual. In a sum, a term such as
+`sin(k t)` can be stored once for each index `k` and reused at every
+point. Use `frameInputs: []` to request tables that need only the index
+and constants. The first matching batch can take longer to compile.
+The hint applies to supported strict-mode JavaScript expressions.
+It leaves `run()`, `broadcastAsync()`, reloaded code and other targets
+unchanged.
+
 **Index axes** (`grid` layout only). A variable that `options.indexes` names
 is an axis whose value at each cell is the cell's position along that axis.
 Its input is the axis length `n`, a non-negative integer, and the variable
@@ -1557,6 +1578,50 @@ rounding.
 `Differences` compiles on every target. On GLSL the length of the list must be
 part of its type, for example `list<real^4>`.
 
+### Densities and Distribution Functions
+
+`PDF` and `CDF` of a distribution compile to the closed form of the
+distribution. The parameters and the point can be inputs.
+
+```js
+ce.declare('x', 'real');
+ce.declare('m', 'real');
+ce.declare('s', 'real');
+
+const density = compile(ce.expr(['PDF', ['NormalDistribution', 'm', 's'], 'x']));
+density.run({ m: 0, s: 1, x: 0.5 }); // ➔ 0.3520653267642995
+
+const tail = compile(ce.expr(['CDF', ['NormalDistribution', 0, 1], 'x']));
+tail.run({ x: -6 }); // ➔ 9.865876450376937e-10
+```
+
+| Distribution                                                                      | `PDF`    | `CDF`    |
+| --------------------------------------------------------------------------------- | -------- | -------- |
+| `Normal`, `Uniform`, `Exponential`, `Geometric`, `StudentT`                       | compiles | compiles |
+| `Poisson`, `Binomial`, `NegativeBinomial`, `ChiSquare`, `Gamma`, `Beta`, `FRatio` | declines | compiles |
+| `Hypergeometric`                                                                  | declines | declines |
+
+The `PDF` of the distributions of the second row declines because its closed
+form overflows for parameters of a few hundred. When the parameters are
+small, compile the closed form itself:
+
+```js
+ce.declare('a', 'real');
+ce.declare('k', 'integer');
+
+const mass = compile(ce.expr(['PDF', ['PoissonDistribution', 'a'], 'k']).evaluate());
+mass.run({ a: 2, k: 3 }); // ➔ 0.1804470443154836
+mass.run({ a: 150, k: 150 }); // ➔ Infinity (the value is 0.0326)
+```
+
+On GLSL and on the interval target, the `PDF` and `CDF` of the normal,
+uniform, exponential and geometric distributions compile; on GLSL the `PDF`
+of the Student t distribution compiles too.
+
+The compiled code does not check the parameters. A parameter outside the
+domain of its distribution, such as a negative standard deviation, gives an
+unspecified value where the interpreter gives an error.
+
 ### Constant Lists and Matrices
 
 On the JavaScript target, `Zeros`, `Ones`, `Fill`, `IdentityMatrix`,
@@ -1689,6 +1754,23 @@ row still counts as one row. In Epsil a local table can start with
 appending longer rows. Use the explicit type for an empty table because
 a bare `[]` starts a flat list of integers.
 
+For a graph, each row can list pairs of integers giving the neighbouring
+vertex and the edge weight. In default JavaScript mode the compiler can
+infer this layout from a literal argument, even when the function declares
+only `list`. For example, this Epsil call gives `[2, 0, 1]`.
+
+```epsil
+function degrees(adj: list) -> list<integer> {
+  listFrom(map(nbrs => length(nbrs), adj))
+}
+degrees([[(2, 7), (3, 4)], [], [(1, 8)]])
+```
+
+A traversal can also read `adj[u]` and iterate over the pairs in that
+row. At least one row must establish the pair layout. Keep the parentheses
+around each pair. A bare `list` input supplied by the host leaves the
+element type unknown.
+
 To get the length of each row, pass `Length` directly to `Map`. Other
 unary callbacks include `Sum`, `Mean`, `Reverse` and `Unique`. You can
 also use `Length` as the sort key. For example, with `g` declared as
@@ -1701,14 +1783,19 @@ operation. In this example `Length(First(g))` gives 3. As with `At`,
 `IsMissing` distinguishes an absent row from an empty one. Returning
 a possibly absent row directly still declines.
 
-Compiled code reads it in five ways: the element `g[i][j]`
-(`At(At(g, i), j)`), which is `NaN` where an index is out of range; row by
-row, by `Length(g)`, `Count(g)`, `IsEmpty(g)`, `IndexWhere`, `Fold` and
-`Reduce` over `g`, and a `Map` over `g` whose value for each row is a number;
-the row `g[i]` at an index known at run time (negative from the end), read
-by a reader of a list; `Flatten(g)`, a new list of the elements of the rows
-in order, which every reader of a list reads; and an argument of a user function at a parameter of
-the same type or of type `list`, which takes it whole. At depth zero,
+Both `g[i][j]` and `g[i, j]` read a single element for scalar numeric
+indices. A negative column counts from the end of the selected row,
+even when row lengths differ. Either index outside its range gives
+`NaN`.
+
+`Length(g)`, `Count(g)`, `IsEmpty(g)`, `IndexWhere`, `Fold` and `Reduce`
+can work over the rows. So can `Map` when it returns a number for each
+row. A list operation can read `g[i]` even when the row index is known
+only at run time. A negative index counts from the last row.
+
+A user function can take the whole input at a parameter of the same
+type or of type `list`. `Flatten(g)` collects the elements of the rows
+in order into a new list. At depth zero,
 `Flatten(g, 0)` preserves the rows, including empty rows. An
 element type `number` is read as `real`, except in the `complex` mode. Out of range the interpreter's row is
 `Missing`: compiled, `Length(g[i])` and `First(g[i])` are `NaN`,
@@ -1862,8 +1949,31 @@ compile(ce.box(["MatrixMultiply", "M", ["Transpose", "M"]])).run({ M });
 // ➔ [[14, 32], [32, 77]]
 ```
 
-Where `MatrixMultiply` reads two lengths that the compiler cannot prove
-equal, the compiled code compares them once at run time and throws a
+On JavaScript, `Dot` of two real matrices gives their matrix product.
+A single column stays a matrix. With a real vector on either side
+of a matrix, `Dot` gives a vector, even for a single entry. Two lists
+of points give one inner product per pair of points.
+
+```js
+compile(ce.box(["Dot", "M", "A"])).run({ M, A: [[1], [0], [2]] });
+// ➔ [[7], [16]]
+compile(ce.box(["Dot", "M", ["List", 1, 0, 2]])).run({ M });
+// ➔ [7, 16]
+compile(ce.box(["Dot", ["List", 1, -2], "M"])).run({ M });
+// ➔ [-7, -8, -9]
+```
+
+To read one number, supply a row and a column to `At` (Epsil
+`M[i, j]`). Both indices start at 1. A negative index counts from
+the end of its axis. An out-of-range index gives `NaN`.
+
+```js
+compile(ce.box(["At", "M", -1, 2])).run({ M }); // ➔ 5
+compile(ce.box(["At", "M", 3, 1])).run({ M });  // ➔ NaN
+```
+
+When the compiler cannot prove that the inner dimensions agree,
+`Dot` and `MatrixMultiply` compare them once at run time and throw a
 `RangeError` when they differ, where `evaluate()` gives the error
 `incompatible-dimensions`. `Trace` does the same for a matrix that is not
 square:
@@ -2129,6 +2239,16 @@ compile(ce.box(['String', { str: 'score: ' }, 'n'])).run({ n: 3 });
 compile(ce.box(['String', { str: 't = ' }, 't'])).run({ t: 1.5 });
 // ➔ "t = 1.5"
 compile(ce.box(['String', ['Divide', 't', 1000]])).success;   // ➔ false
+```
+
+JavaScript also recognizes a binary digit in
+`String(floor(n / 2^k) % 2)` for integer inputs. Position zero is the
+least significant bit. A negative position gives `"0"`.
+
+```javascript
+ce.declare('k', 'integer');
+const bit = ['Mod', ['Floor', ['Divide', 'n', ['Power', 2, 'k']]], 2];
+compile(ce.box(['String', bit])).run({ n: 5, k: 2 }); // ➔ "1"
 ```
 
 `RangeOf` of a string, an order of a character and a string, and
@@ -2723,6 +2843,27 @@ The compiler records the numeric constants and any named callback
 in `symbolDeps`. Mutable variables, constants local to a call and
 symbolic values still cause a decline.
 
+A JavaScript compilation can also use a helper defined inside a block.
+Here each call of `shifted` supplies its own value of `offset`.
+
+```js
+executeEpsil(ce, `
+function shifted(n: integer) {
+  let offset = n + 1
+  let shift = x => x + offset
+  [shift(k) for k in 1..3]
+}
+`);
+const shifted = ce.function('shifted', [ce.number(4)]);
+compile(shifted, { fallback: false }).run(); // ➔ [6, 7, 8]
+```
+
+Call the helper directly with one argument per parameter. Use a pure
+function literal with plain parameters and no return annotation. It
+can read earlier real or integer locals in the same block. The helper
+and the locals it reads must keep their initial values. Returning the
+helper itself or passing it to another function still declines.
+
 A callback can also be a field of a named record supplied when you
 compile the call. Here the compiler can see the spring's force law.
 
@@ -3306,6 +3447,22 @@ In the default mode JavaScript also compiles local tables made with
 `arrayFrom(xs, "integer")` from a list of integers or a repeated integer.
 Counts may exceed 32 bits. Arithmetic uses JavaScript numbers. These
 tables keep the engine's expression cells and throw on an invalid store.
+
+For a distance table, use
+`let dist = arrayFrom(repeat(oo, n), "number")`. This keeps positive
+infinity for unreachable vertices. You can also start with a list of
+real numbers. Stores and copies use JavaScript number precision.
+Reading a symbolic or complex cell throws a `TypeError`. This support
+is limited to local tables. Parameters and captured names of type
+`array<number>` still decline.
+
+For a local table of flags, use
+`let isComposite = arrayFrom(repeat(false, n), "boolean")`. The count
+runs first. You can read and update individual cells, then filter indices
+with `[k for k in 2..n if not isComposite[k]]`. JavaScript compiles this
+filter when it can prove the flags stay unchanged through the end of
+the call, including in callers. A later write or host call can prevent
+compilation. Boolean array parameters and captures still decline.
 
 A compiled function can also capture a named `array<integer>` from the
 engine. It reads the current binding on each call. If a cell holds a
@@ -4366,8 +4523,8 @@ gave.
 
 The special functions whose value is complex for some real operands —
 `HurwitzZeta`, `LerchPhi`, `PolyLog`, `EllipticK`, the complete `EllipticE`,
-`Hypergeometric2F1`, `LambertW`, `PolyGamma` and `Gamma` — promote under
-`complex` the same way. The complex kernel is used where the operand facts do not prove
+`Hypergeometric2F1`, `LambertW`, `PolyGamma`, `Gamma` and `LogGamma` — promote
+under `complex` the same way. The complex kernel is used where the operand facts do not prove
 the value real (`x ≥ −1/e` for `LambertW`, `z ≤ 1` for `PolyLog`, `m ≤ 1` for
 the elliptic integrals), so under `mode: 'complex'` compiled `LambertW(x)` at
 `x = −1` is `{ re: -0.318…, im: 1.337… }`, as `.N()` gives, and compiled
@@ -5205,6 +5362,23 @@ arithmetic only. Arbitrary-precision and symbolic calculations are not available
 Rounding can change the outcome of an exact zero test. For example, a
 tiny residual in polynomial division can make a repeated factor disappear.
 Use the interpreter when an algorithm depends on exact cancellation.
+
+The weights `1/6`, `1/3`, `1/3` and `1/6` add to exactly 1, but the sum of the
+four floats does not. Where an approximate answer is enough, compare with a
+tolerance:
+
+```js
+const w = [1/6, 1/3, 1/3, 1/6];
+ce.declare('w', 'list<real>');
+
+compile(ce.expr(['Equal', ['Sum', 'w'], 1])).run({ w });
+// ➔ false (the interpreter gives True for the exact fractions)
+
+compile(
+  ce.expr(['Less', ['Abs', ['Subtract', ['Sum', 'w'], 1]], 1e-9])
+).run({ w });
+// ➔ true
+```
 
 **Complex numbers:** The JavaScript target supports complex arithmetic when the
 expression involves complex-valued operands (e.g., `i`, complex-typed symbols).
