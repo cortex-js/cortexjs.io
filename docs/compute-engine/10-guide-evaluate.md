@@ -437,6 +437,19 @@ after `ce.assign('v', 'x')`, the derivative
 `['D', ['Power', 'x', 3], ['Evaluate', 'v']]` to differentiate with
 respect to `x` and get `3x^2`. The engine reads `v` before it binds `x`.
 
+The first operand of `JacobianMatrix` is a literal formula. A bare data
+name denotes a scalar, even when it holds a list. Use `['Evaluate', 'g']`
+as the first operand to differentiate a system stored in `g`, or
+`['ReleaseHold', 'h']` to insert a held system. A named function supplies
+its body and its declared parameter order.
+
+In `Solve` and `NSolve`, a bare first name supplies its value once.
+Use this to pass a stored equation or a system. A compound equation
+keeps its names literal. With `ce.assign('x', 5)`, `['Solve', 'x', 'x']`
+solves the constant equation and gives `[]`. The written expression
+`['Solve', ['Add', 'x', 0], 'x']` gives `[0]`. Use `Evaluate` to read a
+coefficient inside an equation or `ReleaseHold` to splice a held equation.
+
 In `Solve`, `NSolve` and `JacobianMatrix`, use `Evaluate` to read a list
 of variables. After `ce.assign('vs', ce.box(['List', 'y', 'x']))`,
 `['JacobianMatrix', ['Multiply', 'x', 'y'], 'vs']` gives `[0]` because
@@ -510,7 +523,23 @@ ce.box(['D', ['ReleaseHold', 'p'], 'x']).evaluate().print();
 // ➔ 2x
 ```
 
-`Limit`, `Series`, `ND`, `NIntegrate` and `NLimit` still look up
+`Limit` and `Series` use the same rule. The formula and the variable are
+literal. The limit point, direction, expansion point and series order are
+values. In a fresh engine, try the same stored sine formula.
+
+```js
+ce.assign('G', ce.parse('\\sin(x)'));
+ce.box(['Limit', 'G', 'x', 0]).evaluate().print();
+// ➔ G
+ce.box(['Limit', ['Evaluate', 'G'], 'x', 0]).evaluate().print();
+// ➔ 0
+ce.box(['Series', 'G', 'x', 0, 3]).evaluate().print();
+// ➔ G
+ce.box(['Series', ['Evaluate', 'G'], 'x', 0, 3]).evaluate().print();
+// ➔ x - 1/6 * x^3 + BigO(x^5)
+```
+
+The numerical operators `ND`, `NIntegrate` and `NLimit` still look up
 stored formulas. With `G` defined as above, `ND(G, 1)` computes
 the slope of the sine function at 1.
 
