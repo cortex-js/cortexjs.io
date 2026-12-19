@@ -589,7 +589,7 @@ In MathJSON, `At` also accepts a unary predicate or a set. For a list,
 these selectors return a list of the matching elements in input order.
 For example, with the declaration above, `ce.box(['At', 'v', 'IsPrime'])`
 has type `list<number>` and canonicalizes to `Filter(v, IsPrime)`.
-See [selection in Epsil](/epsil/reference/collections/#selecting-elements)
+See [selection in Epsil](/reference/collections/#selecting-elements)
 for the bracket syntax.
 
 #### Custom Subscript Evaluation
