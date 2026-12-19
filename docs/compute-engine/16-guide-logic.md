@@ -333,7 +333,12 @@ constrained to a finite domain.
 
 Specify a finite domain using `Element` with a `Set`, `List`, `Range`, or
 `Interval`, or with a call whose value is a finite collection, such as
-`["Sort", ["List", 3, 2, 1]]` or `["Take", ["List", 5, 3, 8, 1], 2]`:
+`["Sort", ["List", 3, 2, 1]]` or `["Take", ["List", 5, 3, 8, 1], 2]`, or with a
+variable that holds a finite collection.
+
+A list of two integers that is written in the `Element` expression is a range:
+`["Element", "x", ["List", 1, 5]]` gives `x` the values 1, 2, 3, 4 and 5. When a
+variable holds the list `[1, 5]`, `x` takes the values 1 and 5 only.
 
 ```js example
 // Universal: all elements satisfy the predicate

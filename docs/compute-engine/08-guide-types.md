@@ -380,6 +380,11 @@ A ranged type can appear in four ways:
   there, so `[√((k − 0.5)/16) for k in 1..16]` is a `list<real>` — but a
   comprehension's list keeps the element type without the range:
   `[k for k in 1..16]` is a `list<integer>`.
+  When a comprehension iterates over a `list<unknown>`, the body can
+  still receive a row. Squaring the iteration variable can produce a row
+  of squares. Likewise, when the terms of a `Sum` can be scalars, lists
+  or points, the result type keeps those possibilities so you can index
+  a coordinate of the sum.
 
 A bound recorded by `ce.assume()` is available to reasoning. For example,
 if `q` is declared `real`, after `ce.assume("q > 4")` its type is still
@@ -1805,7 +1810,12 @@ is at `real` and `integer`: `h([1, NaN])` gives `1`. A `Missing` element and
 an element with no value are not refused. The same holds for a field of a
 record and an element of a tuple: at a parameter typed `record{a: real}`, the
 record `{a: NaN}` is accepted, and at `tuple<real, real>`, the tuple
-`(1, NaN)`. The other fields and elements are still checked.
+`(1, NaN)`. The other fields and elements are still checked. A field whose
+type is wider than the field of the parameter is checked when the call is
+evaluated, as an argument of that type is: with `h` declared
+`(record{a: integer}) -> integer` and `y` declared `number`, `h({a: y})` is
+valid, gives `2` when `y` is `2`, and is an `incompatible-type` error when `y`
+is `1.5`.
 
 ## Generic Signatures
 
@@ -2753,6 +2763,17 @@ primitive one and from a composite of another kind — a `list` is not a
 `string`, a `tuple` is not a `list`. (A `record`, however, is NOT disjoint
 from a `dictionary`: a record is the named-shape subtype of dictionary in
 the type hierarchy, so a record value is a dictionary value.)
+
+Two `record` types are disjoint when one requires a field that the other does
+not have, or when the types of a field that one of them requires are disjoint:
+
+```js
+ce.type("record{n: integer}").isDisjointFrom("record{n: string}");
+// ➔ true
+
+ce.type("record{n: integer}").isDisjointFrom("record{n: integer, m: string?}");
+// ➔ false  (`m` is optional)
+```
 
 ```js
 ce.type("list<integer>").isDisjointFrom("string");

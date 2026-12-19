@@ -539,6 +539,22 @@ ce.box(['Series', ['Evaluate', 'G'], 'x', 0, 3]).evaluate().print();
 // ➔ x - 1/6 * x^3 + BigO(x^5)
 ```
 
+A limit keeps a coefficient that has a value as a symbol when it has a
+closed form in that symbol. When it has none, and each coefficient that has
+a value has a number as its value, the limit is computed with these values.
+
+```js
+ce.assign('a', 2);
+ce.box(['Limit', ['Divide', ['Sin', ['Multiply', 'a', 't']], 't'], 't', 1])
+  .evaluate()
+  .print();
+// ➔ sin(a)
+ce.box(['Limit', ['Divide', 't', ['Add', 't', 'a']], 't', 'PositiveInfinity'])
+  .evaluate()
+  .print();
+// ➔ 1
+```
+
 The numerical operators `ND`, `NIntegrate` and `NLimit` still look up
 stored formulas. With `G` defined as above, `ND(G, 1)` computes
 the slope of the sine function at 1.

@@ -308,6 +308,13 @@ expressions that merely differ at the sampled points, such as \\( x \\) and
 \\( x + 1 \\), are `undefined`, since an assumption could still constrain them
 to be equal.
 
+Two expressions that differ only at isolated points where one of them is not
+defined or has a pole are identical:
+
+```live show-line-numbers
+console.log(ce.parse('\\frac{x}{x+1}+\\frac{1}{x+1}').isIdenticallyEqual(1)); // true
+```
+
 :::warning[Stochastic verdicts]
 To settle an identity, this tier uses symbolic transformations (expansion and
 simplification) **and** numerical sampling: the two expressions are evaluated

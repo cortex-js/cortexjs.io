@@ -549,8 +549,8 @@ Each rule applies specific identities:
 - **Morrie's law**: `cos(x)cos(2x)cos(4x)` → `sin(8x)/(8sin(x))`
 
 **Odd and even functions.** When the argument is `-x`, a negative number, or
-an expression written with a minus sign in front (`-2x`, `-a - c`,
-`(-a - c)/d`), `simplify()` moves the sign out of an odd function (`Sin`, `Tan`, `Cot`,
+an expression written with a minus sign (`-2x`, `-a - c`, `2(-a - c)`,
+`(-a - c)/d`, `a/(-c - d)`), `simplify()` moves the sign out of an odd function (`Sin`, `Tan`, `Cot`,
 `Csc`, `Sinh`, `Tanh`, `Arcsin`, `Arctan`, `Arsinh`, `Erf`, `Erfi`,
 `SinIntegral`, `FresnelS`, `FresnelC`, …) and drops it for an even function
 (`Cos`, `Sec`, `Cosh`, `Sech`). Terms of a sum that differ only by this sign

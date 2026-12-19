@@ -1237,7 +1237,11 @@ The lists can have different lengths. For example,
 and `[1]` for `n = 1`, `2` and `3`. A single `is list` test covers both lists.
 The compiler still declines a choice between a scalar and a host list input.
 
-The list occupies one position when you store it with `ReplaceAt`.
+The list occupies one position when you store it with `ReplaceAt`. The
+stored list can be empty: `ReplaceAt([1, 0, 0], 2, [])` gives `[1, [], 0]`.
+`Join` takes each element of a list literal that mixes numbers and lists:
+with `n: integer`, `Join([1, []], Range(1, n))` gives `[1, [], 1, 2]` at
+`n = 2`.
 You can also append one such choice per step with `Join` in a fold
 starting from an empty list if the choice is pure and independent of the
 accumulator.
@@ -2285,8 +2289,11 @@ keep the least significant digits. A negative or excessive literal
 width prevents compilation. An invalid computed width throws a
 `RangeError`.
 
-The integer operations `Mod` and `GCD` compile, and compute with doubles: an
-operand beyond the safe integer range (±2^53) is not checked. `IntegerDigits`,
+The integer operations `Mod`, `Remainder`, `GCD` and `LCM` compile, and compute
+with doubles. On JavaScript, they give `NaN` for an integer beyond the safe
+integer range (±(2^53 − 1)), where the double may stand for another integer: with
+`n` declared `integer`, `Mod(n * n, 7)` is `NaN` at `n = 1000000001`. For `Mod`
+and `Remainder`, only the dividend is checked. `IntegerDigits`,
 `FromDigits`, `DigitSum`, `Divisors`, `PrimeFactors`, `Sigma0`, `IsOdd`,
 `IsEven`, `IsPrime`, `IsComposite`, `IsSquare`, `IsTriangular`, `Divides`,
 `Congruent`, `PowerMod`, `ModularInverse`, `FactorInteger`, `NextPrime`,
@@ -3584,6 +3591,12 @@ console.log(x, y);
 This is particularly useful for parametric curves. Both `Tuple` and `List`
 expressions compile to arrays.
 
+A function declared to return `number` must return a scalar. If its
+body produces a point, compilation declines even if both coordinates
+are numbers. For a named tuple constructor, the compiler can use the
+shape it determined for each argument to check the field declaration
+when the static type leaves that shape open.
+
 JavaScript accepts a named tuple of two to four real or integer fields
 as an object keyed by its field names. You can pass a compiled result of
 the same type directly as the input value.
@@ -3863,8 +3876,11 @@ declared or inferred type of `x` is a subtype of `T`, and to `false` when
 the two types have no value in common; the compiled code has no test of a
 type. With `x: real`, `x is real` is `true` and `x is string` is `false`,
 and `x is integer` does not compile. The type of a `Match` is the type of
-its case values only when each value is a literal and a case takes every value
-(`_`). Otherwise it is `unknown`, and `x is T` of that `Match` does not compile.
+its case values only when a case takes every value (`_`) and each value is
+made of literals, variables with a known type and calls of most library
+functions. With `x: real`, a `Match` with the values `2x` and `0` is a
+`real`. Otherwise, for example when a value reads a name that its pattern
+binds, the type is `unknown`, and `x is T` of that `Match` does not compile.
 
 `N(x)` and `N(x, p)` of a number, a string or a boolean compile to `x`, for a
 literal integer precision `p` of at least 15 digits. A smaller precision
@@ -4726,6 +4742,13 @@ results:
   reuse the objects you are given. An operand rebuilt (for example from its
   JSON) is a created node, and an operator inside it no longer gets its
   handler.
+
+The context also has `typeOf(operand)`, the type that the compiler knows for an
+operand at this call. It can say more than `operand.type`. In the body of
+`f := (n: real | list<real>) ↦ Which(n < 3, [1, 2], True, -1)` with `x: real`,
+`typeOf(n)` is `real` for `f(x)`, `integer` for `f(2)` and `list<number>` for
+`f([x, 1])`; `typeOf(n < 3)` is `boolean` for the first two. The handler can also
+be asked about the body as written, where `typeOf(n)` is the declared type.
 
 A handler that throws an error makes the compilation decline
 (`success: false`), and `run()` uses the interpreter, which calls the
