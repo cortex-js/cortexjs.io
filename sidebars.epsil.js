@@ -67,6 +67,7 @@ const sidebars = {
         { type: "doc", id: "epsil/operators", className: "reference-icon" },
         { type: "doc", id: "epsil/evaluation", className: "reference-icon" },
         { type: "doc", id: "epsil/control-flow", className: "reference-icon" },
+        { type: "doc", id: "epsil/pipelines", className: "reference-icon" },
         { type: "doc", id: "epsil/protocols", className: "reference-icon" },
         { type: "doc", id: "epsil/modules", className: "reference-icon" },
         { type: "doc", id: "epsil/pragmas", className: "reference-icon" },

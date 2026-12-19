@@ -592,6 +592,11 @@ has type `list<number>` and canonicalizes to `Filter(v, IsPrime)`.
 See [selection in Epsil](/reference/collections/#selecting-elements)
 for the bracket syntax.
 
+An ordering built with [`By`](/reference/collections/#by) also works in
+`At`. It sorts the elements as `Sort` does. Use `Ordering` for the original
+positions and `Reverse` on the ordering to change direction while preserving
+ties. See [Pipelines](/pipelines/) for examples in Epsil.
+
 #### Custom Subscript Evaluation
 
 For mathematical sequences like Fibonacci numbers ($F_n$) or indexed coefficients
@@ -798,8 +803,13 @@ A matrix element is `M[j, i] \coloneq v` or `M[j][i] \coloneq v`, which is
 `Assign(M, ReplaceAt(M, j, i, v))`. Lists have value semantics: after
 `A \coloneq L`, the assignment `L[1] \coloneq 5` does not change `A`. A string
 index (`d["x"] \coloneq 5`) is the syntax error `assignment-to-list-element`,
-because `ReplaceAt` refuses a string index, and a list that is a function of a
+because a list needs a position, and a list that is a function of a
 library (`N[1] \coloneq 5`) is the syntax error `assignment-to-library-function`.
+
+MathJSON also supports [selection writes](/reference/collections/#updating-a-selection).
+For example, `ce.box(["ReplaceAt", ["List", 1, 2, 3], ["List", 1, 3], 9]).evaluate()`
+gives the list `[9, 2, 9]`. Each selected position must exist and appear
+only once.
 
 A write that cannot give a list is an error, and the variable keeps its value.
 An index that is zero, not an integer or past the end is the error

@@ -58,8 +58,9 @@ comprehension. A list supplied by the host with only that annotation
 still declines. A parameter declared simply `list` can also receive
 integer pairs and preserve their integer components when unpacked.
 
-A local helper called directly with plain parameters can initialize
-its own locals once per call. Its initializers and result must be pure.
+A local helper, `let f = x => …` or a `function f(x) { … }` inside a
+function, can read the names around it and can be passed to another function.
+Compiled code declines a helper that calls itself or assigns a name around it.
 In `let ecdf = (s, t) => count(s, v => v <= t) / length(s)`, each
 invocation of the predicate binds its own `v` and reads the current
 helper argument `t`.
@@ -150,6 +151,12 @@ runs.
 A default fills an argument that the call leaves out, and nothing else: an
 argument that the call supplies is passed to the body as it is, also when it
 is `missing` or `NaN`. Write `f(x ?? 2)` to replace an absent argument.
+
+`missing` and `nothing` are not default values. For a parameter that a call
+can leave out, write a constant that the body can test: with
+`f(n: integer, start: list = []) = [n] if start == [] else start`, `f(2)` is
+`[2]` and `f(2, [5])` is `[5]`. When the constant is also a useful argument,
+define a second function without the parameter.
 
 Any other default is the diagnostic `default-value-invalid`, and so is a
 default that names a parameter of the same list (`(x, k = x) => …`), a

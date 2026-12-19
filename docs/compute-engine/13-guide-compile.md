@@ -1066,6 +1066,12 @@ real numbers, integers, booleans, strings, other declared sums and flat
 lists of these values. Numeric batches, GLSL, interval JavaScript and
 bigint mode decline declared sums.
 
+If a pattern reads a field declared `number`, JavaScript can treat it
+as real when the compiled expression has no inputs or host calls.
+In that case the compiler checks each constructor. If you supply the
+variant as an input, declare the field `real` when you know it cannot
+be complex.
+
 **JavaScript can build a tree in a typed fold.** A zero in the traversal
 word pushes a leaf. A positive integer `d` groups the first `d` trees
 on the stack into one node. Wrapping `Take(s, d)` in a list keeps the
@@ -3963,10 +3969,14 @@ returns `["z", "a"]`. JavaScript enumerates array index keys first in
 ascending order, then other keys in insertion order.
 
 A loop `for k in keys(d)` can read `d[k]` because the compiler knows the key
-on each pass. A loop with `break` or `continue` can iterate over the string
-list, but a lookup with a key known only at run time still declines.
-A missing key, a numeric index such as `d[1]` and arithmetic on a dictionary
-also decline. A function
+on each pass. With `break` or `continue`, the key is known only at run time.
+
+JavaScript can use a computed string key when a nonempty dictionary
+literal holds only strings or only integers and reals. For example,
+with `let d = {I: 1, V: 5}`, the expression `d[k] ?? -1` gives 5 for
+`"V"` and -1 for an unknown key. Only the dictionary's own keys count.
+A missing constant key, a numeric index such as `d[1]` and arithmetic
+on a dictionary still decline. A function
 declared by the host with `evaluate` receives the dictionary of the engine,
 with each value that is a `List` or a `Tuple` literal
 (`{"p": (t, 1)}`); a value that can be a lazy collection, such as a
@@ -4244,6 +4254,11 @@ can be changed element by element with `xs[i] = v`, `xs = ReplaceAt(xs, i, v)`
 or `xs[i] += v`. The declaration copies the list, so updating `xs` leaves
 the input unchanged. A negative index counts from the end. An index of zero,
 a fractional index or one outside the list throws `out-of-range` at run time.
+
+A list of positions in `ReplaceAt` needs the interpreter. For example,
+`ReplaceAt([1, 2, 3], [1, 3], 9)` gives `[9, 2, 9]` in the interpreter.
+The JavaScript compiler declines this call because it expects one scalar
+position.
 
 For example, a solver can start with `let xs = c` and use
 `sum([2 * xs[j] for j in 1..i - 1])` to compute the contribution from earlier
