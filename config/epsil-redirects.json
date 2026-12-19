@@ -21,6 +21,7 @@
     "/epsil/modules/": "/modules/",
     "/epsil/naming/": "/naming/",
     "/epsil/operators/": "/operators/",
+    "/epsil/pipelines/": "/pipelines/",
     "/epsil/pragmas/": "/pragmas/",
     "/epsil/principles/": "/principles/",
     "/epsil/protocols/": "/protocols/",

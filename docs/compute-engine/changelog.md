@@ -15,6 +15,26 @@ import ChangeLog from '@site/src/components/ChangeLog';
 
 ### New Features
 
+- **Epsil pipelines can sort, look up keys, test membership, convert units
+  and apply several functions to one input.** For example, `2 feet |> inches`
+  gives `24 in`, and `[12, 18, 15] |> (min, max, mean)` gives `(12, 18, 15)`.
+  Use `reverse(by(_.score))` to sort by descending score and keep ties in
+  their original order.
+
+- **Epsil brackets can select spans, project fields and update several
+  positions at once.** Use `xs[2..6 by 2]` for positions 2, 4 and 6,
+  `rows["name"]` for one field from every row and `m[.., 2] = 0` to clear
+  a matrix column. In a parallel loop, `xs[[i, i + 1]] += [1, 1]` adds
+  both contributions when successive iterations overlap.
+
+- **JavaScript can look up a computed string key in a dictionary.**
+  A literal can hold a table of strings or a table of integers and
+  reals. An absent key stays missing, including names inherited from
+  the JavaScript object prototype.
+- **A compiled JavaScript pattern can read a scalar `number` field**
+  when the program builds its own variants and has no inputs or host
+  calls.
+
 - **JavaScript can draw random pairs for a simulation.** A local list of pairs
   drawn over one range consumes both draws per step at the declaration. Later
   reads reuse the same samples.
@@ -48,6 +68,15 @@ import ChangeLog from '@site/src/components/ChangeLog';
   signature as its type, and a user function can pass the record on.
 
 ### Resolved Issues
+
+- **Compiled JavaScript no longer stores 0 in an array of bounded integers for
+  a remainder that it cannot compute** (CE-3500). In a generator such as
+  `x = (1103515245 * x + 12345) % 2147483648`, the product passes 2^53 and the
+  compiled remainder is `NaN`. `out[k] = floor(x / 65536)` in an
+  `array<integer<0..32767>>` then stored 0, so the function returned the first
+  number and zeros, with no error. The store now throws `incompatible-type`, as
+  it does for an `array<integer>`, also for a byte of a tuple cell and for a
+  channel of a `color` cell. The interpreter's values do not change.
 
 - **In a Document, a value row that only names an input with no stated type is
   read as that input again** (CE-3520). With the rows `c = a` and `d = c + c^2`,
