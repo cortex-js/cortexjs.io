@@ -292,7 +292,14 @@ also read a list such as `D := WithRandomSeed(7, RandomChoice([0, 1), N))`
 where `N` is an input. The first read at each site draws the list, and
 later iterations reuse it while the count stays the same. The seed must be
 constant and the count must have no side effects for this optimization.
-An unseeded draw in a comprehension still declines.
+
+For a simulation, you can draw pairs in a local Epsil declaration
+such as `let pairs = [(random(), random()) for k in 1..n]`. JavaScript
+draws both numbers at each step, even if you never read the list.
+Reading it twice reuses the same samples. Use one range with no side
+effects or guard, and keep the local unchanged after declaration.
+An inline comprehension of draws can be lazy and still declines.
+Seeded code retains the `seeded-draw-order` warning.
 
 A `vars` entry that is not a read of the inputs object (for
 example `vars: { c: 'Math.PI' }`) is copied into the code as text, so the
@@ -346,14 +353,22 @@ wave.broadcast({ x, t: 0 });           // Float64Array [0, 1, 2]
 wave.broadcast({ x, t: Math.PI / 2 }); // Float64Array [1, 2, 3]
 ```
 
+You can pass the same list of slider names to every formula. The compiler
+ignores unused names and names read only through `vars`. For example,
+`frameInputs: ['t', 'unused']` works like `frameInputs: ['t']` above.
+
 This is a performance hint. You can still supply a column or grid index
 for `t`, in which case it varies as usual. In a sum, a term such as
 `sin(k t)` can be stored once for each index `k` and reused at every
 point. Use `frameInputs: []` to request tables that need only the index
 and constants. The first matching batch can take longer to compile.
+The same hint works with `broadcastAsync()`. Each chunk prepares its own
+values on the calling thread or on a worker. Smaller chunks can repeat
+more work. Use the same compiled result for both batch methods so that
+the worker pool receives the hint too.
+
 The hint applies to supported strict-mode JavaScript expressions.
-It leaves `run()`, `broadcastAsync()`, reloaded code and other targets
-unchanged.
+It leaves `run()`, reloaded code and other targets unchanged.
 
 **Index axes** (`grid` layout only). A variable that `options.indexes` names
 is an axis whose value at each cell is the cell's position along that axis.
@@ -2901,15 +2916,24 @@ compile(ce.parse("p'(u)")).run({ u: 2 });                    // ➔ 12
 
 On JavaScript, a user function can call a known callback. For example,
 the Epsil function `function invoke(f, x) { f(x) }` accepts
-`invoke(t => t*t, 3)` and returns `9`. The callback can be a literal or a
-named user function with an inferred signature, one unannotated parameter
-per argument and no declared result type. Its body can use its parameters
-and built-in operations. It can also read a constant that stores a finite
+`invoke(t => t*t, 3)` and returns `9`. The callback can be a literal with no
+declared result type, a user function or a library function such as `sin`.
+The parameter that receives it can have a function type, as in
+`function invoke(f: (real) -> real, x) { f(x) }`. The compiler must then prove
+that each argument of the callback has the stated type: a `real` argument of
+an `(integer) -> real` parameter causes a decline.
+
+The body of a literal can use its parameters and built-in operations, and it
+can call user functions. It can also read a constant that stores a finite
 real number. For example, with `const gain = 2`, the callback in
 `invoke(x => gain * x, 3)` reads `gain` from its defining scope.
-The compiler records the numeric constants and any named callback
-in `symbolDeps`. Mutable variables, constants local to a call and
-symbolic values still cause a decline.
+A literal can also read the locals and the parameters of the function
+that contains it. For example, `function root(c: real) { invoke(t => t - c, 10) }`
+returns `7` for `root(3)`. The compiler records the numeric constants and
+any named callback in `symbolDeps`. A literal that assigns a local of the
+function that contains it, or that reads a mutable variable of the program,
+still causes a decline. So does a callback given by its name that reads or
+writes a variable that the compiled program assigns.
 
 You can use a known callback parameter in `map` over a list of real
 numbers or integers. The callback must be pure and take one plain
@@ -2931,15 +2955,16 @@ const shifted = ce.function('shifted', [ce.number(4)]);
 compile(shifted, { fallback: false }).run(); // ➔ [6, 7, 8]
 ```
 
-Call the helper directly with one argument per parameter. Use a pure
-function literal with plain parameters and no return annotation. It
-can read numeric parameters of the enclosing function and earlier
-real or integer locals in the same block. The helper
-and the locals it reads must keep their initial values. The helper can
-initialize its own locals once per call with pure expressions. It can
-also use a nested predicate such as `v => v <= t` in `count(s, v => v <= t)`.
-The predicate binds `v` and reads `t` from the helper. Returning the
-helper itself or passing it to another function still declines.
+The helper can also be written `function shift(x) { x + offset }`. You can
+call it, pass it to another function or to `map`, and call it from another
+helper. It can read the parameters and the locals of the enclosing function,
+including lists, strings and tuples. Each call reads their current values:
+after `let d = 1`, `let f = t => t + d` and `d = 5`, `f(1)` returns `6`.
+
+These cause a decline: a helper that calls itself, that assigns a name of the
+enclosing function, that has a result annotation or a default value, or that
+is read as a value, as in `let g = f`. So does a helper that reads a list
+whose elements the function writes.
 
 A callback can also be a field of a named record supplied when you
 compile the call. Here the compiler can see the spring's force law.
@@ -2956,16 +2981,37 @@ const call = ce.function('sample', [spring, ce.number(3)]);
 compile(call, { fallback: false }).run(); // ➔ -6
 ```
 
-The field must hold a pure function literal with plain parameters
-and no result annotation. It can read its parameters, built-ins and
+The field must hold a pure function literal with no result annotation. It can read its parameters, built-ins and
 the same finite real constants as a callback passed directly. Here
 `stiffness` is a constant. Changing its declaration to `let` would
 make the compiler decline.
 The receiving function can read other fields, but it must call the
 function field directly with the right number of arguments. Returning
-the callback, passing the whole record on, or supplying the record only
+the callback or the record, or supplying the record only
 at run time still declines. A record type alone does not identify the
 function to call.
+
+A list of records can hold a different function in each record. The compiled code chooses the function by its position in the
+list. A constructor function must make the records:
+
+```js
+executeEpsil(ce, `
+type channel = record{rate: (real) -> number, weight: integer}
+function channel(rate: (real) -> number, weight: integer) { {rate, weight} }
+function total(cs: list<channel>, x: real) {
+  let s = 0
+  for c in cs { s = s + c.weight * c.rate(x) }
+  s
+}
+function example(x: real) {
+  total([channel(t => t + 1, 1), channel(t => t^2, 2)], x)
+}
+`);
+compile(ce.function('example', [ce.number(3)]), { fallback: false }).run(); // ➔ 22
+```
+
+Each function can read only its parameters, built-ins and constants. A
+list with more than 16 different functions declines.
 
 A function that builds a trajectory can store pairs of numeric
 vectors in a list. The position and momentum in the Kepler example
@@ -3539,11 +3585,68 @@ function example(n: integer) {
 ```
 
 Each call creates a fresh counter. Use a named, non-generic object with
-stored fields of type `integer`, `array<integer>` or `array<number>`.
-You can assign a proven integer to an integer field or update an array
-cell in place. Replacing the array field declines. The object must stay
-inside the compiled call. Passing an object from the host, putting it in
-a container or returning it to the host declines.
+stored fields of type `integer`, `real`, `number`, `array<integer>` or
+`array<number>`. An integer field needs a proven integer. A controller
+or filter can use a `real` field for its running total, even if the
+initial value is an integer. Initializing or updating a `real` field
+with a non-finite value throws a `TypeError`. A `number` field accepts
+infinities and `NaN`. Reading a complex or symbolic value in either
+field throws a `TypeError`.
+
+You can update a cell in place. An assignment statement can also
+replace an `array<number>` field with a fresh array built from a list.
+For example, a ring buffer can copy its cells in logical order and
+append zeros to double its capacity. Any reference saved before the
+assignment still points to the old array.
+
+When a comprehension reads the cells, use one unguarded range and
+consume the local list in the very next statement, either directly
+in `arrayFrom` or as the first list in a concatenation passed to
+`arrayFrom`. An index helper can read the current front and length.
+Writing to the buffer during indexing or using the local again later
+prevents compilation of this copy.
+
+You can also compile a call that already contains an engine object
+as a direct argument. The compiled call keeps the same object across
+runs. If two arguments refer to it, a write through either is visible
+through both. A later run sees changes made by the interpreter, including
+a replacement array. The call can leave fields of other types untouched.
+
+A user procedure that returns `Nothing` can be the entire call when
+one argument is an engine object. For example, if `h` is a live binary
+heap, compiling `heapPush(h, 2)` leaves the heap untouched until you run
+the code. Each run inserts another 2 and returns JavaScript `NaN` for
+`Nothing`. Inspect the heap to see the change. Using the procedure's
+return value as a list element still declines.
+
+For a direct object argument, a string or character key can read a
+`dictionary<integer>` field. A named function can take a boxed character
+at an unannotated parameter used only in string interpolation or as
+a key in such a field. Forwarding the character to a host function
+still declines. For example, a trie can use
+`t.edges["{node}:{c}"] ?? 0` to get a child or zero when the key is
+absent. The compiled call sees the current dictionary on every run.
+The values must be numeric integers. A symbolic entry throws a
+`TypeError`. JavaScript reads the integers as doubles, so use string
+keys directly for identifiers that exceed the safe integer range.
+
+Creating an object with a dictionary field inside compiled code,
+returning the dictionary and replacing it in compiled code still decline.
+
+A cursor passed directly to a compiled call can keep its text in a
+`list<character>` field. For example, `length(c.cs)` counts the stored
+characters and `c.cs[c.pos]` reads one. A negative position counts from
+the end. A missing character gives JavaScript `undefined`. You can also
+join a range with `stringJoin(c.cs[c.pos..(c.pos + n - 1)])`. The join
+throws if a position is missing. Each run reads the current list.
+
+The field must contain a concrete list of characters. Passing a character
+read this way to a host function, returning the whole list or replacing
+it in compiled code still declines.
+
+An object supplied through a free name or a parameter of the compiled
+entry function still declines. So do ordinary JavaScript objects, objects
+inside containers and objects returned to the host.
 
 ### Mutable Arrays
 
@@ -4137,16 +4240,21 @@ console.log(sum.success, sum.run());
 ```
 
 On JavaScript, a block local that holds a list of reals, integers or booleans
-can be changed element by element, with `xs = ReplaceAt(xs, i, v)` or
-`xs[i] += v` (`AddTo(At(xs, i), v)`). The declaration copies the value, so an
-input is never changed, and each update then writes the element in place. A
-negative index counts from the end; an index that is 0, not an integer or out
-of range throws `out-of-range` when the code runs. The compilation declines when
-the list has another name or is used in a way that could see a write (`ys = xs`,
-a function literal that reads `xs`, `f(xs)`), when an update writes a value of
-another type (`0.5` into a list of integers), and when the local is a constant.
-The other reads of the list are `xs[i]`, `Length(xs)` and the result of the
-block. On `glsl` and `interval-js` such a local declines.
+can be changed element by element with `xs[i] = v`, `xs = ReplaceAt(xs, i, v)`
+or `xs[i] += v`. The declaration copies the list, so updating `xs` leaves
+the input unchanged. A negative index counts from the end. An index of zero,
+a fractional index or one outside the list throws `out-of-range` at run time.
+
+For example, a solver can start with `let xs = c` and use
+`sum([2 * xs[j] for j in 1..i - 1])` to compute the contribution from earlier
+entries. The call can supply the list type of `c`. The sum reads the entries
+before the next update. Saving that comprehension for later declines because
+the interpreter may read it after an update.
+
+A second local initialized with `let ys = xs` keeps a copy. A function literal
+that captures the changing list still declines, as does writing to a constant.
+An inferred integer list can widen to reals. A declared `list<integer>`
+declines a real assignment. On `glsl` and `interval-js` such updates decline.
 
 ```live
 // import { compile } from '@cortex-js/compute-engine';

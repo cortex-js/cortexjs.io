@@ -575,8 +575,8 @@ ce.parse('v_{n+1}');  // → ["At", "v", ["Add", "n", 1]]
 ce.parse('v_{i,j}');  // → ["At", "v", ["Tuple", "i", "j"]]
 ```
 
-The type of the resulting `At()` expression is inferred from the collection's
-element type. For example, if `v` is declared as `list<number>`, then `v_n`
+For a single numeric index, the type of the resulting `At()` expression
+is inferred from the collection's element type. For example, if `v` is declared as `list<number>`, then `v_n`
 has type `number` and can be used in arithmetic:
 
 ```javascript
@@ -585,8 +585,12 @@ ce.parse('v_n + 1');      // → ["Add", ["At", "v", "n"], 1]
 ce.parse('2 * v_{n+1}');  // → ["Multiply", 2, ["At", "v", ...]]
 ```
 
-This behavior allows natural mathematical notation for sequences and arrays
-while maintaining type safety.
+In MathJSON, `At` also accepts a unary predicate or a set. For a list,
+these selectors return a list of the matching elements in input order.
+For example, with the declaration above, `ce.box(['At', 'v', 'IsPrime'])`
+has type `list<number>` and canonicalizes to `Filter(v, IsPrime)`.
+See [selection in Epsil](/epsil/reference/collections/#selecting-elements)
+for the bracket syntax.
 
 #### Custom Subscript Evaluation
 

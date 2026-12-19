@@ -462,6 +462,13 @@ The target of `ReplaceAll` also accepts an explicit request. With
 gives 25. Wrapping the target in `['Evaluate', ['Power', 'x', 2]]`
 gives 9 because the rule sees the value of the power.
 
+A `Pipe` stage known to supply a rule or a collection of rules follows the
+same convention for compound formulas. With `x` still assigned 3,
+`['Pipe', ['Power', 'x', 2], ['Rule', 'x', 5]]` gives 25. A bare name
+or a previous pipe supplies its value, so `['Pipe', 'x', ['Rule', 'x', 5]]`
+gives 3. If the stage can be either a rule or a function, the input is
+evaluated before the stage and a returned rule matches that value.
+
 Escapes work inside the target and the pattern, before canonicalization.
 `Evaluate` inserts a value. `ReleaseHold` splices one layer of syntax.
 For example, with `x` still assigned 3, a target of
