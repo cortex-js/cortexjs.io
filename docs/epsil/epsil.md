@@ -138,6 +138,10 @@ calls and indexing.
 signatures, summaries, and executable examples.
 </ReadMore>
 
+<ReadMore path="/pipelines/">
+**Pipelines** — transform data, select elements and rewrite formulas with `|>`.
+</ReadMore>
+
 <ReadMore path="/control-flow/">
 **Control flow** — `if`/`else`, `match`, loops, blocks, and functions.
 </ReadMore>

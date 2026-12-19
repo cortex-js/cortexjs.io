@@ -156,6 +156,8 @@ precedence is that of the spaced form: `2^-x^2` is `2 ^ -(x^2)`.
 
 ## Pipe: `|>` and `~>` {#pipe}
 
+For a worked introduction, start with [Pipelines](/pipelines/).
+
 `x |> f` gives the value `x` to the function `f`: `16 |> sqrt` is `sqrt(16)`.
 Chained, it lets a sequence of transformations be read in the order they
 happen instead of inside-out:
@@ -164,6 +166,56 @@ happen instead of inside-out:
 [3, 1, 2] |> sort |> reverse
 // ➔ [3, 2, 1]
 ```
+
+The value on the right determines what the stage does.
+
+| Stage | What it does |
+| --- | --- |
+| `f` or `x => expression` | Call a function on the whole input or on each element |
+| `take(_, 2)` | Put the whole input in the indicated position |
+| `x -> 1` or a list of rules | Rewrite the formula |
+| `by(_.age)` | Sort by a key, preserving ties |
+| `set(2, 3, 5)` | Test a scalar for membership or filter a sequence |
+| `{pear: 2, apple: 3}` | Look up a key or each key of a sequence |
+| `(min, max)` or `{low: min, high: max}` | Call each function with the whole input |
+| `inches` or `km/h` | Convert a compatible quantity if no binding shadows the unit |
+
+A nonempty dictionary whose values are all functions runs those functions.
+To retrieve a function instead, use brackets. In `by`, each key binds its
+own element slot. A local function named `by` follows normal call rules.
+
+A **rule stage** rewrites the whole formula. Write `->` to replace
+matches and `=>` to apply a function. A list of rules makes one pass,
+in order. Each new pipe starts another pass.
+
+```epsil-live
+x^2 + 2x + 1 |> x -> 1
+// ➔ 4
+```
+
+```epsil-live
+[x, y] |> [x -> y, y -> 2]
+// ➔ [y, 2]
+```
+
+```epsil-live
+[x, y] |> x -> y |> y -> 2
+// ➔ [2, 2]
+```
+
+Use `Rule(pattern, replacement, guard)` for a condition, or store
+`Rule(pattern, replacement)` in a variable. A finite collection of rules
+also works. An empty list typed `list<expression<Rule>>` leaves the input
+unchanged. A stored key-value pair cannot stand in for a rule.
+
+```epsil-live
+let sines = sin(1) + sin(2) + sin(3)
+sines |> Rule(sin(_x), 0, x => x > 1)
+// ➔ sin(1)
+```
+
+See [evaluation](/evaluation/) for when the stage sees the formula
+and when it sees its value.
 
 A stage that takes more than one argument is written as a call, with `_` in the
 slot the piped value fills:
@@ -235,7 +287,7 @@ function is used the same way:
 // ➔ [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]
 ```
 
-A tuple, a string, a set and a dictionary are always one value: only a list,
+For a **function stage**, a tuple, a string, a set and a dictionary are each one value. Only a list,
 a range or another indexed collection is taken one element at a time. When
 the type of the piped value is not known before the program runs (a
 parameter with no declared type), its value decides when the pipe is
@@ -255,11 +307,36 @@ A declared parameter type says the same thing in the function itself:
 `(l: list) => (l, l)` takes the whole list, and `(s: string) => length(s)`
 takes one string of a list of strings.
 
-Note the two readings of `_`: in a **call** stage it is the piped value
-(`take(_, 10)`); in an **operator-written** stage (`_^2`, `_ + 1`) it is the
-parameter of the function literal.
+In an ordinary **call** stage, `_` is the piped value (`take(_, 10)`).
+In an **operator-written** stage (`_^2`, `_ + 1`) it is the parameter of
+the function literal. In a **rule** pattern, `_` matches anything and
+`_x` names a capture.
 
-A pipe hands its stage exactly **one** value, so a stage that declares more
+In a [selector](/reference/collections/#selecting-elements), a compound
+test binds its own `_`. In the next example the first `_` is the list
+and the second is one element.
+
+```epsil-live
+[1, 2, 3, 4] |> _[_ > 2]
+// ➔ [3, 4]
+```
+
+A lone `_` in brackets still takes the piped value when a pipe binds it,
+even inside a call. Outside a pipe, `flags[_]` keeps the true elements
+of a boolean collection. Write `flags[x => x]` for that test inside a pipe.
+
+```epsil-live
+2 |> abs([-4, -9][_])
+// ➔ 9
+```
+
+An explicit `At` call introduces no placeholder scope. In
+`xs |> At(_, length(_))` both slots refer to the list. To read its last
+element with brackets, write `xs |> x => x[length(x)]`. Earlier versions
+also accepted `xs |> _[length(_)]` for this purpose. Now the inner
+expression is a predicate and a length is not a boolean.
+
+A pipe hands a function stage exactly **one** value, so a stage that declares more
 than one parameter is a `pipe-stage-arity` error rather than a partial
 application — a leftover function is never what a pipeline was written to
 produce:
@@ -557,6 +634,10 @@ A `->` whose left side is shaped like a parameter list — `(x, y) -> x + y`,
 `(n: integer) -> n^2`, `f = x -> x + 1` — is diagnosed as a wrong-arrow typo
 (with a fixit) and recovered as the intended function: `->` builds a
 `key -> value` pair, and none of those shapes is a valid key.
+
+In a pipe stage, `x -> x^2` is a replacement rule. If a literal input
+cannot contain `x`, Epsil warns and suggests `=>`. The rule still runs.
+A parameter list or typed parameter before `->` remains an error.
 
 A bare name before `->` in a call argument is the key of a rule argument, in
 every argument position: `f(GridLines -> 1, Axes -> 2)` passes two

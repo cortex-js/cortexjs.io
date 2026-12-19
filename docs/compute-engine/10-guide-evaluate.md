@@ -462,6 +462,13 @@ The target of `ReplaceAll` also accepts an explicit request. With
 gives 25. Wrapping the target in `['Evaluate', ['Power', 'x', 2]]`
 gives 9 because the rule sees the value of the power.
 
+A `Pipe` stage known to supply a rule or a collection of rules follows the
+same convention for compound formulas. With `x` still assigned 3,
+`['Pipe', ['Power', 'x', 2], ['Rule', 'x', 5]]` gives 25. A bare name
+or a previous pipe supplies its value, so `['Pipe', 'x', ['Rule', 'x', 5]]`
+gives 3. If the stage can be either a rule or a function, the input is
+evaluated before the stage and a returned rule matches that value.
+
 Escapes work inside the target and the pattern, before canonicalization.
 `Evaluate` inserts a value. `ReleaseHold` splices one layer of syntax.
 For example, with `x` still assigned 3, a target of
@@ -506,6 +513,26 @@ ce.box(['Integrate', 'G', 'x']).evaluate().print();
 // ➔ G * x
 ce.box(['Integrate', ['Evaluate', 'G'], 'x']).evaluate().print();
 // ➔ -cos(x)
+```
+
+When a function returns an integral or a derivative that stays symbolic,
+the values of its parameters replace their names in the result.
+
+```js
+ce.assign('f', ce.parse('a \\mapsto \\int_0^1 \\max(a, \\sin(w x)) dx'));
+ce.box(['f', 2]).evaluate().print();
+// ➔ int_(0)^(1)(max(2, sin(w * x)) dx)
+```
+
+The same applies to an equation that `Solve` or `NSolve` cannot solve.
+
+```js
+ce.assign('s', ce.box(['Function',
+  ['Solve', ['Equal', ['Cos', 'x'], ['Multiply', 'a', 'x']], 'x'],
+  'a'
+]));
+ce.box(['s', 2]).evaluate().print();
+// ➔ Solve(cos(x) == 2x, x)
 ```
 
 When you omit the differentiation variable, the engine looks at the

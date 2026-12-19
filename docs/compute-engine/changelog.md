@@ -13,19 +13,895 @@ import ChangeLog from '@site/src/components/ChangeLog';
 <ChangeLog>
 ## Coming Soon
 
+### New Features
+
+- **Epsil pipelines can sort, look up keys, test membership, convert units
+  and apply several functions to one input.** For example, `2 feet |> inches`
+  gives `24 in`, and `[12, 18, 15] |> (min, max, mean)` gives `(12, 18, 15)`.
+  Use `reverse(by(_.score))` to sort by descending score and keep ties in
+  their original order.
+
+- **Epsil brackets can select spans, project fields and update several
+  positions at once.** Use `xs[2..6 by 2]` for positions 2, 4 and 6,
+  `rows["name"]` for one field from every row and `m[.., 2] = 0` to clear
+  a matrix column. In a parallel loop, `xs[[i, i + 1]] += [1, 1]` adds
+  both contributions when successive iterations overlap.
+
+- **JavaScript can look up a computed string key in a dictionary.**
+  A literal can hold a table of strings or a table of integers and
+  reals. An absent key stays missing, including names inherited from
+  the JavaScript object prototype.
+- **A compiled JavaScript pattern can read a scalar `number` field**
+  when the program builds its own variants and has no inputs or host
+  calls.
+
+- **JavaScript can draw random pairs for a simulation.** A local list of pairs
+  drawn over one range consumes both draws per step at the declaration. Later
+  reads reuse the same samples.
+
+- **JavaScript can grow a ring buffer in a compiled call.** A procedure can copy
+  the occupied cells in logical order into a fresh `array<number>` field. Other
+  references to the old array keep its original cells.
+
+- **JavaScript can compile a function that reads a name of its caller.** In
+  `function root(c: real) { bisect(t => t * t - c, 0, 10) }`, the literal reads
+  `c`, and the call previously declined. The literal can read locals and
+  parameters, and it can call user functions.
+
+- **JavaScript can compile a call through a parameter of a function type.** For
+  example, `function slope(g: (real) -> real, x: real) { (g(x + 1) - g(x)) }`
+  compiles in `slope(t => t * t, 3)`. The literal can annotate its parameters.
+  Inside a user function the argument can also be the name of a function, as in
+  `slope(sin, x)` or `solve(decay, 0, 1)`.
+
+- **JavaScript can compile more local functions.** A function such as
+  `let score = (i, j) => if a[i] == b[j] { 1 } else { -1 }` can read lists,
+  strings and tuples of the code around it, and locals that change between two
+  calls. It can also be written `function score(i, j) { … }`, passed to another
+  function, and called by another local function.
+
+- **JavaScript can compile a list of records that hold different functions.**
+  For example, `map(c => c.rate(x), channels)` compiles when `channels` is
+  `[channel(x => 0.5 * x, 1), channel(x => x^2, 2)]` and `channel` is a
+  constructor function that stores its first argument in the field `rate`.
+  Each function can read only its parameters and constants. The field can have a
+  signature as its type, and a user function can pass the record on.
+
+### Resolved Issues
+
+- **Compiled JavaScript no longer stores 0 in an array of bounded integers for
+  a remainder that it cannot compute** (CE-3500). In a generator such as
+  `x = (1103515245 * x + 12345) % 2147483648`, the product passes 2^53 and the
+  compiled remainder is `NaN`. `out[k] = floor(x / 65536)` in an
+  `array<integer<0..32767>>` then stored 0, so the function returned the first
+  number and zeros, with no error. The store now throws `incompatible-type`, as
+  it does for an `array<integer>`, also for a byte of a tuple cell and for a
+  channel of a `color` cell. The interpreter's values do not change.
+
+- **In a Document, a value row that only names an input with no stated type is
+  read as that input again** (CE-3520). With the rows `c = a` and `d = c + c^2`,
+  the type of `d` was `list<list<any> | number | tuple> | number | tuple` in
+  0.228.0. It is now `number`, as in 0.227.0 and as for `d = a + a^2`.
+
+- **The options `symbolic` and `inputs` apply to a function that the expression
+  names and does not call.** With `let gain: real = 2` and
+  `function scaleBy(x) { x * gain }`, `compile()` of
+  `sum(map(scaleBy, [1, 2, 3]))` with `symbolic: ['gain']` used the stored value
+  and gave `12` for `gain = 5`. It now gives `30`.
+
+## 0.228.0 _2026-12-18_
+
+### New Features
+
+- **JavaScript `broadcastAsync()` reuses calculations within each chunk**
+  (CE-3492). With `frameInputs: ['t']`, a worker or the calling thread can
+  compute `sin(t)` once for the chunk and reuse it at every point. The same hint
+  works for index tables in bounded sums.
+
+- **JavaScript can compile a comprehension of several generators with a
+  condition after the last one.** For example,
+  `[i * j for i in 1..n, j in 1..n if i < j]` previously declined.
+
+- **JavaScript can compile a direct procedure call on an engine object.** A call
+  such as `heapPush(h, 2)` updates the supplied heap and returns `NaN` for
+  `Nothing`. Each run sees the previous run's changes.
+
+- **Compiled JavaScript can read a cursor's `list<character>` field.** A
+  function called with an engine object can count characters, read one character
+  or join a range. It sees the current list on every run.
+
+- **JavaScript can look up string keys in a live object's `dictionary<integer>`
+  field.** A compiled call sees a replacement dictionary on the next run. Other
+  fields can have unsupported types if the call leaves them alone.
+
+- **JavaScript can compile objects with real-valued state.** A controller or
+  filter can keep its running total in a `real` or `number` field. Reading a
+  complex or symbolic value in such a field throws a `TypeError`.
+
+- **JavaScript can compile a call with an engine object as a direct argument.**
+  For a queue with an integer size and a numeric array, repeated calls see
+  earlier updates. Two arguments referring to the same queue continue to share
+  it.
+
+- **JavaScript can compile more solvers that update a local copy of a list.**
+  After `let y = c`, a function can use
+  `y[i] = c[i] - sum([2 * y[j] for j in 1..i - 1])` to read earlier entries
+  while leaving the numeric list `c` unchanged.
+
+- **JavaScript can compile calls that pass a list of named tuples or records to
+  a parameter declared with the same element type.** For example, a call that
+  builds a list of edges with `[Edge(u, v, 1) for (u, v) in pairs]` and passes
+  it to `edges: list<Edge>` previously declined. It now compiles even when
+  `pairs: list` receives integer pairs, preserving both integers.
+
+- **JavaScript can compile more direct calls to local helpers.** A helper can
+  initialize a local value on each call or use a nested predicate such as
+  `v => v <= t` to count observations below a threshold. It can capture numeric
+  scalar or vector parameters of the enclosing function. Earlier locals in the
+  same block must still be numeric scalars written only at declaration. In a
+  comprehension with one unfiltered `Range` clause, the bounds use the outer
+  scope and the index binds only in the element expression.
+
+- **A Document host that samples one point at a time can get `callSiteTypes` for
+  an argument that reads a field axis** (CE-3076). Set the new option
+  `fieldSamples: 'scalar'` of `DocumentSyntax`. With the field axes `u` and `v`
+  declared `real` and the value row `a = (u, v, 3)`, the formula `f(a)` gave no
+  type for the parameter of `f`. With the option, it gives
+  `tuple<real, real, real>`. In a formula row, an argument stays without a type
+  when one of its axes is declared as a list or is not declared. In a field
+  definition, each axis is a `real`. The default is unchanged.
+
+### Performance
+
+- **Compiled JavaScript can write an array scan directly into its result list.**
+  A forward or backward scan that fills every cell of a private real array and
+  ends in `listFrom` can skip the copy. Each call still returns a fresh list.
+
+- **Compiled JavaScript builds fewer temporary lists** (CE-3498).
+  `[x * x for x in xs if x > 0]` fills one list in one loop, and
+  `trace(dot(A, B))` computes only the diagonal of the product.
+  `[sum(row^2) for row in A]` builds only its result.
+  `drop(xs, 1) - take(xs, n - 1)` builds one list instead of three.
+  `max(xs) - min(xs)` runs one loop instead of two.
+
 ### Behavior Changes
 
-- **`solve` and `nSolve` read a bare first name once.** A stored equation
-  or system works with either `solve(eqs, [x,y])` or
-  `solve(evaluate(eqs), [x,y])`. Compound equations keep their names
-  literal. Use `solve(x-evaluate(a), x)` to read a stored coefficient.
-  With `x = 5`, `solve(x, x)` gives `[]` and `solve(x + 0, x)` gives `[0]`.
+- **Epsil brackets accept predicates and sets.** `[3, 4, 3][set(3, 5)]` keeps
+  both threes. In `xs |> _[_ > 2]` the inner `_` denotes one element. To read
+  the last element, change `xs |> _[length(_)]` to `xs |> x => x[length(x)]`. A
+  lone slot in `2 |> xs[_]` still takes the piped index.
+
+- **Epsil pipes accept replacement rules.** `x^2 + 2x + 1 |> x -> 1` now gives
+  `4`. Earlier versions reported a wrong-arrow error. Write `=>` for a function
+  stage. `[1, 2, 3] |> x -> x^2` now warns and returns the unchanged list. A
+  rule list makes one pass over the formula. MathJSON `Pipe` lowers a known rule
+  stage to `ReplaceAll`.
+
+- **`Equal` of two sets stays unevaluated when a free variable decides it.**
+  `{x, 1} = {y, 1}` and `{x, 1} = {2, 1}` evaluated to `False`, although the
+  sets are equal for some values of `x` and `y`. They now stay as they are, and
+  `isEqual()` gives `undefined`, as for two lists. The answer is still `False`
+  when no value can make the sets equal, as for `{x, 1} = {x, 2}`.
+
+- **`Symbol` with a name written out as text is the symbol itself.** In an Epsil
+  expression, `symbol("x")` is now the same as `x`, with the type and the value
+  of `x`. With `let x = 5`, `symbol("x")` gave `x`, and now gives `5`. A name
+  given by a variable, as in `symbol(x)`, works as before. The variable of `D`,
+  `integrate`, `solve` or `sum` must still be written as `x`.
+
+- **An infinite lazy collection whose function reads the variable that it
+  initializes gives an error.** In Epsil, `let v = map(x => x + v, 1..oo)` and
+  then `v[1]` never finished. It now gives the error
+  `read-before-initialization`, as the same program gives with `1..3`. A
+  recursive definition of this form is also an error now: `fibs[6]` gave `8`
+  with
+  `let fibs = map(n => if n < 3 { 1 } else { fibs[n-1] + fibs[n-2] }, 1..oo)`.
+  Define a recursive function and map it. Some reads that are not direct are not
+  found, and can still run without end: a read in a function declared with
+  `function`, in a function that calls itself, or in a function or a collection
+  held in a list or a tuple, and a call `v(x)`.
+
+- **The numeric limit of a function that oscillates is `NaN` when the function
+  has the same value at each distance that is a power of 8** (CE-3445). The
+  `.N()` of the limit of `(x + 1)cos(πx)/x` at infinity was `1`, and is now
+  `NaN`. The limit of a function that converges too slowly for the numeric
+  method is now `NaN` too: `NLimit(10 + 1/(ln(x) - 1), 0)` was `9.99866`, and
+  the limit is 10. A limit approached as a very small power, such as
+  `NLimit(1 + x^0.05, 0)`, was `1` and is now `NaN` for the same reason.
+
+### Resolved Issues
+
+- **The elements of `scan(xs, f)` no longer have the type of the elements of
+  `xs` when the result type of the function `f` is not known** (CE-3461). With
+  `function g(f, xs: list<string>) { let v = scan(xs, (a, b) => f(a, b), 0); v[2] + 1 }`,
+  the call `g((a, b) => a + 1, ["a", "b"])` gave an `incompatible-type` error,
+  because the numbers in `v` were typed as strings; it is now `3`. A function
+  that only returns its parameters, such as `(a, b) => a if a > b else b`, keeps
+  the type of the elements of `xs`. A `scan` of a string with a named function
+  is a list, as it is when the function is written in the call: with
+  `function last(a, b) { b }`, `scan("abc", last)` was `"abc"` and is now
+  `["a", "b", "c"]`.
+
+- **`map` over all but the last element of a sorted list without duplicates
+  gives a list** (CE-3419). In Epsil, a program that ends with
+  `map(c => c, most(sort(unique([3, 1, 2]))))` stayed unevaluated and now gives
+  `[1, 2]`. The same holds for `rotateLeft` and `rotateRight` in place of
+  `most`: `map(c => c, rotateLeft(sort(unique([3, 1, 2])), 1))` gives
+  `[2, 3, 1]`. The call still stays unevaluated when the list comes from a `map`
+  of a function defined in the program, as in `unique(map(f, [1, 2]))`. Give the
+  source a name in that case: `let v = most(sort(unique(…)))`, then
+  `map(c => c, v)`.
+
+- **JavaScript batches can reuse calculations even when some named sliders are
+  unused** (CE-3490). Supply the same `frameInputs` list to several formulas.
+  Each compile ignores names outside its parameters, including names read only
+  through `vars`.
+- **A document row that calls a value named `D` or `Sin` gives the same result
+  above and below the row that defines the value.** With
+  `createDocumentEnvironment()` and the value row `D`, whose value is the
+  function `t ↦ 2t`, the row `W = D(3)` gave an unevaluated derivative when it
+  was above `D`, and now gives `6`, as below it. The function row
+  `V(i) = D(i) + 1` gave `2` for `V(3)` when it was above `D`. It is now the
+  same row error in both orders, as for a value named `Q`. A call of a row named
+  `ErrorCode` also no longer depends on the order of the rows. The result can
+  still depend on the order when the function is computed, as in
+  `D = If(c, t ↦ 2t, t ↦ 3t)`, or when the row `D` has an error.
+
+- **The error for a default value `missing` or `nothing` names forms that a
+  function definition accepts.** For `f(n: integer, start: list = missing)`, it
+  said to leave the parameter optional, which Epsil has no syntax for. It now
+  says to write a constant such as `0` or `[]`, or to define a second function
+  without the parameter.
+
+- **A function can read `x[1]`, call `norm(x)` and then replace an element of
+  `x` when the parameter `x` has no type.** In Epsil, with
+  `let a = norm(x) if x[1] >= 0 else 1` and then `replaceAt(x, 1, a)` in the
+  body of `f(x)`, `f([3, 4])` gave an error that `replaceAt` got a `tuple`, and
+  now gives `[5, 4]`. The assignment `v[1] = a` after `let v = x` works too.
+
+- **Arithmetic on a symbol made from a string is accepted.** In Epsil,
+  `symbol("x") + 1` gave the error ``expected `number`, got `symbol` ``, and now
+  gives `x + 1`. Functions, derivatives and integrals accept it too:
+  `D(symbol("x")^2, x)` is `2x`. A name that is computed, as in
+  `symbol("x{k}") + 1`, is still an error.
+
+- **`Expand`, `Factor` and the polynomial operators read an element of a
+  range.** In Epsil, with `f(xs, t) = (t - xs[1]) * (t - xs[2])`,
+  `expand(f(1..2, x))` gave
+  `x^2 - x * At(1..2, 2) - x * At(1..2, 1) + At(1..2, 1) * At(1..2, 2)`, and now
+  gives `x^2 - 3x + 2`, as with the list `[1, 2]`. The same applies to `First`
+  and `Last`, and to other collections that hold no variable, such as
+  `[k for k in 1..2]` and `reverse([1, 2])`.
+
+- **The error of `Count` with a function that does not give `True` or `False`
+  names `Count`, the element and the value.** It named a `Filter` that the
+  program does not have. `count(["a"], x => x < 0)` in Epsil gave the message
+  `Filter predicate must return "True" or "False".`, and now gives
+  ``The function of `Count` must give `True` or `False`, but it gave `"a" < 0` for `"a"`.``
+  When the type of the function shows the problem, as for
+  `count([1, 2], x => x + 1)`, the message gives the types:
+  ``expected `boolean`, got `number` ``. The message for a function of `Count`,
+  `CountIf`, `Filter`, `Find` and similar operators also no longer reports a
+  local function, or a parameter that holds a function, as an unknown symbol.
+
+- **A function defined as a definite integral, a limit or a series, called with
+  two lists, gives one value for each pair.** With
+  `F := (x, p) ↦ ∫_0^x p·t² dt`, `F([1, 2], [10, 100])` was
+  `[1/3 * [10,100], 8/3 * [10,100]]`, and is now `[10/3, 800/3]`, the values of
+  `F(1, 10)` and `F(2, 100)`. `N()` gave a 2×2 matrix and now gives two numbers.
+  With the limit of `p·t` as `t` approaches `x`, the same call was
+  `[[10,100], 2 * [10,100]]`, and is now `[10, 200]`. Lists of different lengths
+  are an `incompatible-dimensions` error. With one list, `F(1, [10, 100])` was
+  `1/3 * [10,100]` and is now `[10/3, 100/3]`. `N()` reads a range at a bound,
+  such as `Range(1, 3)`, as a list.
+
+- **A limit at a list of points is computed at each point.** The limit of
+  `sin(t)/t` at `[0, 1]` was `[NaN, sin(1)]`, and is now `[1, sin(1)]`. Where
+  the limit does not exist, the element stays unevaluated: for `1/t` at
+  `[0, 1]`, the first element was `~oo`.
+
+- **An equation that `Solve` or `NSolve` cannot solve takes the values of the
+  function, block or iteration it leaves** (CE-3474). With
+  `f(a) = solve(cos(x) == a*x, x)`, `f(1)` and `f(2)` both gave the equation
+  `cos(x) = a*x`, and now give `cos(x) = x` and `cos(x) = 2x`. An unknown with
+  the name of something in the argument is renamed, so `f(x + 1)` is an equation
+  in `x_1`. The same applies to a `JacobianMatrix` in a branch that is not
+  decided yet.
+
+- **A subscript reads the index of a sum in an integral, a derivative or a
+  limit** (CE-3478). The sum over `i` from 1 to 2 of the integral of `x * y_i`
+  from 0 to 1 gave `y_i`, and now gives `y_1/2 + y_2/2`.
+
+- **A derivative with a symbolic order, or a formula with an `evaluate(...)`, in
+  a branch that is not decided takes the values of its function** (CE-3482).
+  With `f(a, n) = if u > 0 { D(a*x^5, [x, n]) } else { 0 }`, `f(2, 3)` gave
+  `60*a*x^2` once `u` was 1, and now gives `120*x^2`.
+
+- **An integral, limit or series whose whole formula is one local gives the
+  value of the local** (CE-3484). `do { let p = x^2; integrate(p, (x, 0, 1)) }`
+  gave `p`, which has no value outside the block, and now gives `x^2`.
+
+- **An assignment in a `for` loop stores the value of the loop variable in an
+  integral that stays symbolic** (CE-3476). A loop that collected integrals gave
+  the same integral for each turn.
+
+- **A function passed as an argument keeps its own `x` when a formula calls it**
+  (CE-3486). With `f(g) = integrate(g(x), (x, 0, 1))`, `f(t => t + x)` gave `1`
+  and now gives `x + 1/2`. `D`, `Limit` and `Series` had the same defect.
+
+- **A derivative, series or indefinite integral in a branch that is not decided
+  no longer gives a result in `x_1`** (CE-3488). With
+  `f(a) = if u > 0 { D(a*h(x), x) } else { 0 }`, `f(x)` gave `x*h'(x_1)` once
+  `u` was 1, and now gives `x*h'(x)`.
+
+- **`isEqual()` of two sets compares the values of their elements.** An element
+  that was not evaluated made two equal sets different:
+  `ce.parse('\\{\\cos 0, 2\\}').isEqual(ce.parse('\\{1, 2\\}'))` was `false`,
+  and is now `true`. The same applies to a set comprehension over a finite
+  domain, to a symbol with a value, and to two exact constants that are written
+  differently, as in `{ln 6}` and `{ln 2 + ln 3}`.
+
+- **A lazy collection stored in a dictionary or a set keeps the values that its
+  variables have at the assignment**, as one stored in a list or a tuple does.
+  In Epsil, with `let k = 3`, `let d = {a: filter(1..oo, c => c > k)}` and then
+  `k = 5`, `first(d.a)` gave `6` and now gives `4`. The same applies to a
+  collection with more than `ce.maxCollectionSize` elements.
+
+- **The comparison methods compare a finite sum by its exact value.** The
+  rounding of the terms made a sum different from its value:
+  `ce.parse('\\sum_{n=1}^{40} 3^{-n}').isEqual(ce.parse('\\frac{1-3^{-40}}{2}'))`
+  was `false`, and is now `true`; `isLess()` was `true`, and is now `false`.
+  With `y` assigned `1/3`, the same applies to `y·ln 6` and `ln(6)/3`, to
+  `y·(3+3i)` and `1+i`, and to `If(True, 3y, 0)` and `1`. Only two exact
+  expressions whose numeric values agree within the tolerance are evaluated
+  exactly. For a sum of many terms, such a comparison is slower.
+
+- **`isEqual()` of two points compares their exact coordinates.** A coordinate
+  computed from a fraction made two equal points different: with `y` assigned
+  `1/3`,
+  `ce.box(['Tuple', ['Multiply', 3, 'y'], 2]).isEqual(ce.box(['Tuple', 1, 2]))`
+  was `false`, and is now `true`. The same applies to a symbol that holds a
+  point and to a scaled point such as `y·(3, 6)`. Two exact coordinates are
+  compared with no rounding: `(1 + 10⁻⁴⁰, 2)` was equal to `(1, 2)`, and is now
+  different.
+
+- **CE-3455, CE-3457** An element of a row produced by a comprehension and a
+  coordinate of a sum of lists or points can be indexed even when the input
+  element type is unknown. Compiled functions now decline a point returned where
+  a number was declared.
+
+- **`Solve` and `NSolve` give the error `read-before-initialization` when the
+  equation reads a variable that a `let` declares without a value**, as `D` and
+  `Integrate` do. In Epsil, after `let a: real`, `solve(u == a, u)` gave `[]`,
+  which states that there is no root. A linear system gave an answer with the
+  symbol `a`, and an equation with no solution in closed form stayed
+  unevaluated: both now give the error. With `ce.declare('a', 'real')`, the
+  answer is still `[a]`.
+
+- **`Dedup` (`dedup` in Epsil) calls the function of its source once for each
+  element.** A function that writes a variable or prints was called two or more
+  times for each element, and the result could be wrong. With `let c = 0` and
+  `function bump(x: integer) scope -> integer { c = c + x; c }`,
+  `dedup(map(bump, [1, 6, 12]))` gave `[20,26,38]`, and now gives `[1,7,19]`.
+  The same applies to a collection made from a `dedup`, as in
+  `map(x => x + 1, dedup(map(bump, [1, 6, 12])))`.
+
+- **`Sum`, `Product`, `ForAll`, `Exists` and `ExistsUnique` read a list that a
+  variable holds.** With `L` assigned `[1, 2, 3]`,
+  `ce.box(['Sum', 'k', ['Element', 'k', 'L']]).evaluate()` stayed unevaluated,
+  and is now `6`. Only a set held by a variable was read. The same applies to
+  any finite collection of at most 1000 elements that a variable holds, such as
+  a `Range` or a `Take`. The index takes the elements of the collection: with
+  `L` assigned `[1, 5]`, the sum is `6`. A list of two integers that is written
+  in the clause is still a range: the sum of `k` for `k` in `[1, 5]` is `15`. A
+  collection computed by a function with an effect, or that draws random
+  numbers, is not read, and the expression stays unevaluated.
+
+- **An index over a row of two integers takes the elements of the row.** The row
+  was read as a range in a nested `Sum`, `Product`, quantifier or set
+  comprehension. The sum, for `r` in `[[1, 5], [2, 9]]`, of the sum of `x` for
+  `x` in `r` was `59`, and is now `17`. With the same list, "there is an `r`
+  that has an element equal to 3" was `True`, and is now `False`.
+
+## 0.227.0 _2026-12-18_
+
+### New Features
+
+- **The `PDF` of the Poisson, binomial, negative binomial, chi-square, gamma,
+  beta and F distributions compiles to GLSL and to `interval-js`.** Both
+  declined in 0.226.0. With `a` declared `real` and `k` declared `integer`,
+  `compile(ce.expr(['PDF', ['PoissonDistribution', 'a'], 'k']), { to: 'glsl' })`
+  gives the code `_gpu_ir_poissonmass(k, a)`, a single-float port of the
+  JavaScript function. On `interval-js` the result encloses the density over the
+  input boxes: at `a = 1000`, `k = 1000` it is
+  `[0.012614611348700495, 0.01261461134874251]`. The result is wide when both
+  the point and a parameter are boxes and the parameters are large.
+
+- **JavaScript can compile `IndexOf` in a numeric helper called with literals.**
+  The list and search value must survive conversion to JavaScript numbers. This
+  covers the Epsil barycentric interpolator.
+
+- **A local JavaScript helper can read numeric parameters of its enclosing
+  function.** The compiler also accepts a known callback parameter in `Map` over
+  numbers. These changes cover the American and European option trees in the
+  Epsil `crr` example. They also let `gaussLegendre` compile with the node count
+  as an integer input.
+
+- **Compiled JavaScript can build trajectories of vector pairs.** The Epsil
+  `verlet` example now compiles for the Kepler orbit with a known force function
+  and two fixed-width starting vectors.
+
+- **JavaScript can compile local tables of mutable number arrays.** Each row is
+  allocated separately. A local alias of a row sees updates through the original
+  table. The graph examples now compile closed calls to `floydWarshall` and
+  `maxFlow`.
+
+- **Compiled JavaScript can list the distinct strings in a local set and test
+  membership in a set of integers.** An eager set comprehension can take a
+  snapshot of bounded integer array cells. This lets the Epsil applications
+  compile closed calls to `minimalCover` and `greedyColouring`.
+
+### Resolved Issues
+
+- **An integral, limit, series or derivative that stays symbolic takes the
+  values of the function, block or iteration it leaves** (CE-3410). With
+  `f(a) = integrate(max(a, sin(x*w)), (x, 0, 1))`, `f(2)` gave the integral of
+  `max(a, sin(x*w))`, where `a` has no value, and now gives the integral of
+  `max(2, sin(x*w))`. `sum(integrate(max(m, sin(x*w)), (x, 0, 1)), (m, 1, 2))`
+  gave twice one integral in `m` and now gives the sum of two integrals. The
+  same applies to a formula in a branch that is not decided yet. A global
+  variable keeps its name in the formula, as before. A variable of the formula
+  that has the name of something in the value is renamed, so `f(x)` is the
+  integral of `max(x, sin(x_1*w))` over `x_1`. An assignment stores the values
+  too: after `let r = integrate(max(k, sin(x*w)), (x, 0, 1)); k = 7`, `r` keeps
+  the earlier value of `k`. The same is true for a parameter in a stored branch,
+  as in `let r = if u > 0 { k } else { 0 }`.
+
+- **The derivative of a function defined as a sum is right when its parameter
+  has the type `broadcastable<number>`** (CE-3412). With `b(x)` defined as the
+  sum of `(m + 1) * (x/2)^(2m + 3)` for `m` from 0 to 4, `D(b(x), x)` gave
+  `15 * D((x/2)^(2m + 3), x)`, with a free `m`, and now gives the polynomial.
+  The sum over `i` from 1 to 2 of the derivative of `i * x_i * y_i` in `x_i`
+  gave `i * y_1 + i * y_2` and now gives `y_1 + 2 * y_2`.
+
+- **A function with a `broadcastable` result compiles when it is called with a
+  list of points** (CE-3414). With `F` declared
+  `(P: collection<any> | tuple) -> broadcastable<tuple>` and the body `M - P`,
+  where `M` is a point, the call `F(Q)` of a list of points `Q` declined and now
+  compiles. Since 0.225.0 the engine can infer such a result where it inferred
+  `any` before, so a function that compiled in 0.224.0 could decline.
+
+- **The derivative of a sum over a collection held by a variable is computed
+  again** (CE-3406). With `L` assigned `[1, 2, 3]`, the derivative in `x` of the
+  sum of `k * x` for `k` in `L` stayed unevaluated in 0.225.0 and 0.226.0, and
+  is now the sum of `k` for `k` in `L`. A variable with no value gives the same
+  result. When the collection is infinite, the derivative is given only if it
+  has a closed form, as before.
+
+- **The compiled `CDF` of a gamma or a chi-square distribution keeps its digits
+  in the lower tail.** With `a`, `b` and `x` declared `real`,
+  `compile(ce.expr(['CDF', ['GammaDistribution', 'a', 'b'], 'x'])).run({ a: 2, b: 1, x: 1e-10 })`
+  gave `0` and now gives `4.9999999996666536e-21`, as the interpreter does. The
+  code calls the lower regularized incomplete gamma function and no longer
+  computes `1 - GammaRegularized(a, x/b)`. It gives `NaN` for a parameter
+  outside the domain of the distribution.
+
+- **`Print` (`print` in Epsil) writes the elements of a finite lazy collection
+  whose function has an effect** (CE-3356). With `let c = 0` and
+  `function bump(x: integer) scope -> integer { c = c + x; c }`,
+  `print(map(bump, [1, 6, 12]))` wrote `Map(bump, [1,6,12])` and did not call
+  `bump`; it now writes `[1,7,19]`, and `c` is then `19`. This includes a
+  function that prints or draws a random number, as in
+  `print(map(x => random(), 1..2))`. A `zip`, a `slice`, a `differences`, a
+  `rotateLeft` or a `rotateRight` of such a collection is now computed once when
+  it is passed to a function, too: with `function two(xs) { (xs[1], xs[1]) }`,
+  `two(zip(map(bump, [1, 6]), [1, 2]))` gave `((1, 1), (2, 1))` and now gives
+  `((1, 1), (1, 1))`. `print` still writes the call for a collection with no
+  last element (`map(bump, 1..oo)`), for one that can have more than
+  `maxCollectionSize` elements (for a `filter` or a `takeWhile`, the length of
+  its source counts), and for a `filter` of a dictionary whose function has an
+  effect.
+
+- **`simplify()` moves the sign out of an odd or even function when the argument
+  is a product with a factor written negative, or a quotient with a denominator
+  written negative** (CE-3354). `erf(2(a + b)) + erf(2(-a - b))` and, in Epsil,
+  `sin(c * (a + b)) + sin(c * (-a - b))` were unchanged and are now `0`.
+  `sinh(c * (-2a - 3b))` is now `-sinh(c * (2a + 3b))`, and `sin(x / (-k - 1))`
+  is `-sin(x / (k + 1))`. One case is not fixed: a difference, as in
+  `erf(a - b) + erf(b - a)`, is still unchanged (CE-3463).
+
+- **A copy with one field changed of a variable with no declared type is
+  accepted where a record is expected** (CE-3358). After
+  `type alias bond = record{face: number, coupon: number}`,
+  `price(b: bond) = b.face * b.coupon` and `let b5 = {face: 100, coupon: 0.05}`,
+  `price(b5)` gave `5`, but `price({...b5, coupon: 2})` gave
+  ``error: Expected `bond`, got `dictionary<number>` ``. It now gives `200`. The
+  fields of the copy are checked when the call runs, as they are for `b5`. A
+  written field that the record does not have (`{...b5, z: 2}`) is still refused
+  before the program runs. The same holds for a copy of a parameter with no
+  declared type, `bump(b) = price({...b, coupon: 2})`.
+
+## 0.226.0 _2026-12-18_
+
+### New Features
+
+- **Compiled JavaScript can use a local mutable object as a priority queue.**
+  Helpers share its integer fields and arrays of integers or numbers. A caller
+  unpacking a heap entry can recover a proven integer vertex alongside a real
+  key. It can also unpack a pair of lists with run-time lengths. Together these
+  changes let the Epsil graph example compile closed calls to `dijkstra` and
+  `shortestRoute`.
+
+- **The `PDF` of the Poisson, binomial, negative binomial, chi-square, gamma,
+  beta and F distributions compiles to JavaScript.** 0.225.0 declined them
+  because the closed form of each overflows at parameters of a few hundred. The
+  code now calls a function of the runtime that has a value there: with `a`
+  declared `real` and `k` declared `integer`,
+  `compile(ce.expr(['PDF', ['PoissonDistribution', 'a'], 'k'])).run({ a: 1000, k: 1000 })`
+  gives `0.012614611348721503`. The value is 0 off the support, and `NaN` for a
+  parameter outside the domain of the distribution. GLSL and the interval target
+  still decline these, and a hypergeometric distribution declines on every
+  target.
+
+### Behavior Changes
+
+- **Compiled `Mod` and `Remainder` of an integer beyond the safe integers give
+  `NaN`** (CE-3234) in JavaScript, as `GCD` and `LCM` do. They gave the
+  remainder of a rounded number: `Mod(n * n, 7)` at `n = 1000000001` was `6` and
+  is now `NaN`; the exact value is `0`. A random-number generator such as
+  `x = (1103515245 * x + 12345) % 2147483648` gave wrong numbers with no
+  message. A comparison with `NaN` is false, so a test such as `n * n % 2 == 0`
+  is now false at `n = 1000000002`. One case is not fixed: an array of integers
+  holds no `NaN`, so a program that stores such a remainder in one, such as the
+  seed table of the Mersenne Twister, throws an `incompatible-type` error. For
+  exact values use `mode: 'bigint'` or the interpreter.
+
+- **The closed form of the `CDF` of a normal distribution is written with
+  `Erfc`** (CE-3394). `CDF(NormalDistribution(0, 1), x)` evaluated to
+  `1/2 * (Erf(√2/2 * x) + 1)` and now evaluates to the equal
+  `1/2 * Erfc(-√2/2 * x)`. `simplify()` combines the terms of a sum with `Erfc`:
+  `Erfc(x) + Erfc(-x)` gives `2`, `Erfc(x) + Erf(x)` gives `1` and `Erfc(x) - 1`
+  gives `-Erf(x)`.
+
+- **A function defined as an antiderivative reads the variables of its closed
+  form when it is called** (CE-3279). With `a = 5` and `F := x ↦ ∫ a·x dx`,
+  `F(2)` was `2a` and is now `10`, as for a function defined as a derivative.
+  The integral itself still takes `a` as a literal name: `∫ a·x dx` gives
+  `1/2 * a * x^2`. With `n = -1`, `∫ x^n dx` called at 1 uses the general form
+  `x^(n + 1) / (n + 1)`, so it gives `~oo`.
+
+- **Epsil: the diagnostic for an unclosed extended string holds its closing
+  delimiter** (CE-1578). The argument of the
+  `string-literal-closing-delimiter-expected` diagnostic that `parseEpsil()`
+  gives for `let t = ##"abc` was `##"`, the opening delimiter, and is now `"##`.
+  For `##"""` it is `"""##`. The text of `epsilDiagnosticMessage()` and the
+  fixit are unchanged. A host that reversed the argument must now use it as it
+  is.
+
+- **A value of a type with a constructor holds the elements of a collection that
+  it is made with** (CE-3178), as a list or a tuple literal does. With
+  `type tf = tuple<num: list, gain: number>`, `let k = 1`,
+  `let t = tf(filter([1, 2, 3], x => x > k), 4)` and then `k = 0`, `t.num` gave
+  `[1, 2, 3]` and now gives `[2, 3]`. A collection that prints, assigns a
+  variable or draws a random number does so once, when the value is made, and
+  not again at each read. One with no last element stays lazy, with the values
+  that its variables have at the assignment.
+
+- **Epsil: a function that returns a value outside its declared nominal type
+  gives the error itself** (CE-3301). With `type sps = list<sp>`, the function
+  `function make(k: integer) -> sps { [sp(k)] }` returned the plain list
+  `[sp(2)]`, and the error came only where another function received it. Now
+  `make(2)` is an `incompatible-type` error, and `epsil check` reports
+  `[sp(k)]`. Write `sps([sp(k)])`. The same holds for a plain tuple, set or
+  range, and for a value of another nominal type: with `type meters = real` and
+  `type feet = real`, `feet(3)` is not a result of a function declared
+  `-> meters`, nor `[feet(3)]` of one declared `-> list<meters>`, nor
+  `meters(3)` of one declared `-> string`. The elements of a set are checked
+  too: `set(1)` is not a `set<string>`.
+
+- **Two record types with no value in common are disjoint** (CE-3303), as two
+  such tuple types are: `record{n: string}` and `record{n: integer}`, or
+  `record{n: integer}` and `record{n: integer, m: integer}`. `isDisjointFrom()`
+  gave `false` for them and now gives `true`. `epsil check` reports a parameter
+  `r: record{n: string}` returned by a function declared
+  `-> record{n: integer}`. A function with one definition for each of the two
+  types selects the definition: with `function h(r: record{n: integer}) { 1 }`
+  and `function h(r: record{n: string}) { 2 }`, `h({n: "a"})` was left
+  unevaluated and now gives `2`.
+
+- **`Map`, `Filter`, `Dedup` and `TakeWhile` over a variable of a type such as
+  `number | list<number>` give a collection of the kind that the variable
+  holds** (CE-3348). With `u: number | list<number>` and `u := [0, 1, 1]`,
+  `Map(x ↦ 2x, u)` was the set `{0, 2}` and is now the list `[0, 2, 2]`. With
+  `u: number | collection<number>` and `u := {-1, 1, 2}`, the length of
+  `Map(x ↦ x^2, u)` was `3` and is now `2`, the number of elements of the set
+  `{1, 4}`.
+
+- **An operator over a variable whose type is not known does not compile when
+  its value is a list and the declared type of the result holds no list**
+  (CE-3348). In `function f(c) { let t = c[1]; let b: number = 2 * t; b }`, the
+  compiled call `f([[1, 2]])` gave `[2, 4]`, where the interpreter gives an
+  `incompatible-type` error. The program now does not compile. The same holds
+  for `let b: list<number> = [2 * t, 1]`, whose first element is a list. With a
+  number in `t`, both compile as before.
+
+### Resolved Issues
+
+- **`PDF` at `precision: 'machine'` has a value where a factor of its closed
+  form is outside the doubles** (CE-3392). With `ce.precision = 'machine'`,
+  `ce.box(['PDF', ['PoissonDistribution', 1000], 1000]).N()` was `0` and is now
+  `0.012614611348721503`;
+  `ce.box(['PDF', ['ChiSquareDistribution', 400], 400]).N()` was `NaN` and is
+  now `0.01409886384296041`. This applies to the Poisson, binomial, negative
+  binomial, chi-square, gamma, beta and F distributions. The values at the
+  default precision do not change.
+
+- **A compiled `PDF` or `CDF` no longer keeps one draw for every run.** With `a`
+  holding the value `1 + Random()`,
+  `compile(ce.expr(['PDF', ['NormalDistribution', 'a', 1], 'x']))` gave code
+  with one draw of `a` as a constant. The compilation now declines, as it does
+  for other operators that read such a name, and `run` calls the interpreter,
+  which draws at each evaluation.
+
+- **A `PDF` or a `CDF` compiles when the angular unit is not radians.** With
+  `ce.angularUnit = 'deg'`, 0.225.0 declined `PDF(NormalDistribution(0, 1), x)`.
+  The angles of the operands are converted as in any other expression.
+
+- **The elements of `map(f, xs)` and `scan(xs, f)` no longer have the type of
+  the elements of `xs` when `f` is a function parameter with no declared type**
+  (CE-3350). With
+  `function order(f, xs: list<list<number>>) { let v = map(f, xs); sort(1..2, (i, j) => v[i] < v[j]) }`,
+  the call `order(p => p[1], [[3, 1], [4, 2]])` gave an `incompatible-type`
+  error for the comparator, because the numbers in `v` were typed as lists; it
+  is now `[1, 2]`. The type of these elements is now `unknown`. The same holds
+  for a local variable that holds a function, for a function read from a
+  parameter (`map(fs[1], xs)`), and for `scan` with a function declared with no
+  known result. A `scan` of a string with such a function gives a list of its
+  results, not a string: with `(a, b) => b`, `"abc"` gives `["a", "b", "c"]`, as
+  it does when the function is written in the call. One case is not fixed: the
+  pipe form `xs |> map(f)`.
+
+- **An element of the result of an operator can be read when the operand is a
+  variable whose type is not known** (CE-3348). With
+  `function f(c) { let t = c[1]; let e = abs(t - 1); e[2] }`, the call
+  `f([[1, 2, 3]])` gave an `incompatible-type` error, because `e` had the type
+  `number` although it holds the list `[0, 1, 2]`; it is now `1`. The type of
+  `e` now says that it is a number or a list. `first(e)`, `map(f, e)`, a loop
+  over `e` and the assignment of a list to `e` work too, and `[...e, 9]` is
+  `[0, 1, 2, 9]`, not `[[0, 1, 2], 9]`.
+
+- **`Solve` gives no root for an equation whose coefficient of the unknown is
+  zero for each value of its parameters** (CE-3275). `(|a|^2 - a^2) u + 1 = 0`
+  gave the root `-1 / (|a|^2 - a^2)`, a division by zero, and now stays
+  unevaluated. So do a quadratic equation and a linear system with such a
+  coefficient. `(sin(a)^2 + cos(a)^2 - 1) u^2 + u + 1 = 0` gave an empty list,
+  although `-1` is a root, and now stays unevaluated. A coefficient that has a
+  float or a complex number, and that is very small relative to its terms but
+  not zero, can also give no answer.
+
+- **Epsil: `epsil check` reports a plain value held in a variable where a
+  nominal type is declared** (CE-3303). With `type sp = record{n: integer}`, the
+  function `function make(k: integer) -> sp { let a = {n: k}; a }` gave an
+  `incompatible-type` error when it ran, and `epsil check` reported nothing. It
+  now reports `a`, and also `let x: sp = a` in a function or a block. The
+  variable must be declared in that function or block, not assigned again, and
+  not declared with a type that admits an `sp`, such as `value`.
+
+- **An identity check gives `true` for two expressions that differ only at a
+  pole of one of them** (CE-3273). `isIdenticallyEqual()` of
+  `x/(x + 1) + 1/(x + 1)` and `1` was `undefined`, because of the pole at
+  `x = -1`, and is now `true`. So is that of `x/(x - y) - y/(x - y)` and `1`.
+  `checkIdentity()` gives `identical` for both pairs. The check also uses points
+  near 0 where the variables have different values: `(x - y) * e^(-(x - y)^2)`
+  and `0` gave `true` in most runs, and now give `undefined`.
+
+- **A `match` whose cases read variables has a type** (CE-3297). In Epsil, with
+  `let n = 3` and `let w = match c { 1 => [n, 2]; _ => [5, 6] }`, the assignment
+  `v = w / 5` to a list `v` gave the error "`v` has the type `list<number>`, and
+  the value has the type `number`", and now gives `[3/5, 2/5]`. The type of a
+  `match` is now the join of the types of its cases, as for an `if`, when each
+  case is made of literals, variables of a known type and calls of most library
+  functions: `function f(n: integer) { match n { 1 => [n, 2]; _ => [5, 6] } }`
+  returns a `vector<integer^2>`, where the result was `unknown`. The type is
+  still `unknown` when a case reads a name that its pattern binds, a parameter
+  with no type, the result of a function of the program, or, in a function, a
+  variable of the program. An assignment of such a `match` that cannot be valid,
+  such as `v = match c { 1 => n; _ => n + 5 }` to the list `v`, is now the error
+  `assignment-type-mismatch` before the program runs; it was an error when the
+  assignment ran.
+
+- **A numeric limit has its value when the function has none at a distance of 1
+  from the point** (CE-3224). The `.N()` of the limit of `x^(1/ln x)` at `0⁺`
+  was `NaN`, because `1/ln x` has a pole at 1, and is now `2.718281828…`. So is
+  that of `(1 + x)^(1/x)` at 0. `NLimit((x + 1)/(x - 1), Infinity)` was `NaN`
+  and is now `1`.
+
+- **A recursive function that returns a list of a constant length compiles when
+  its signature does not state the length** (CE-3054). With
+  `p: (number) -> list<tuple<number, number>>` and
+  `p(n) := Which(n = 0, [(1, 2), (3, 4)], True, [p(n - 1)[2], p(n - 1)[1]])`,
+  `p(3)` did not compile, and now gives `[(3, 4), (1, 2)]` in JavaScript, as the
+  interpreter does. Before, the result type had to be
+  `list<tuple<number, number>^2>`.
+
+- **A recursive function that passes a formula on gives its value** (CE-3162).
+  With `function dv(w, n) { if n == 0 { w } else { dv(w, n - 1) } }`,
+  `dv(x^3, 1)` stayed `dv(x^3, 1)` and now gives `x^3`. The value of each inner
+  call must be one of its arguments or a part of one, such as an element of a
+  list. A recursion that builds a larger formula at each level still stays as
+  written: with `s + f(n - 1, s)` in the body of `f`, so does `f(2, p)`.
+
+- **`FindRoot` and `FindFit` read an equation or a model that is in a variable**
+  (CE-3112), as `Solve` does. With `let G = x^2 - 2`, `findRoot(G, [(x, 1)])`
+  gave the error "starting point is not finite" and now gives the record with
+  `x = 1.41421356`. The options dictionary can be in a variable too. `Evaluate`
+  inserts a value before the search starts:
+  `findRoot(Evaluate(G) + 1, [(x, 1)])` for a part of an equation, and
+  `findRoot(x^2 - 2, Evaluate(ps))` for start points in `ps = [(x, 1)]`. Without
+  `Evaluate`, `ps` is still the name of a parameter; the call was returned
+  unevaluated with no message and is now an error that says to write
+  `Evaluate(ps)`.
+
+- **A numeric integral from a large negative number to infinity has its value**
+  (CE-3035), and so has one from negative infinity to a large positive number.
+  `\int_{-10^{7}}^{\infty} \frac{dx}{1+x^2}` gave `NaN`, and
+  `\int_{-1000}^{\infty} e^{-x^2} dx` gave `0`. They now give `3.14159255358979`
+  and `1.772453850906`. The last digits and the uncertainty of such an integral
+  can change when the finite bound is 128 or more from 0.
+
+- **`IntegerString` with a width compiles to JavaScript** (CE-3398).
+  `IntegerString(m, 2, 4)` did not compile, and now gives `"0101"` for `m = 5`,
+  as the interpreter does. A negative number loses its sign and a number with
+  more digits keeps the last ones: `IntegerString(-21, 2, 4)` gives `"0101"`.
+
+- **The `CDF` of a normal distribution keeps its digits in the lower tail**
+  (CE-3394). `CDF(NormalDistribution(0, 1), -11.5)` gave `0` and now gives
+  `6.595771446113675079e-31`.
+
+- **`GammaRegularized` and `BetaRegularized` of large parameters are accurate at
+  machine precision and in compiled code** (CE-3396), and so is a `CDF` that
+  uses them. With `ce.precision = 'machine'`, `GammaRegularized(100001, 100000)`
+  gave `0.50162…` and now gives `0.5008410430993401`. Compiled
+  `GammaRegularized(a, z)` at `a = 1000001`, `z = 1000000` gave `0.65855…` and
+  now gives `0.5002659614862837`. `BetaRegularized(1/2, 50000, 50001)` was right
+  to 10 digits and now is to 13. The last digits of other machine-precision
+  values can change: of `GammaRegularized` with an order of 100 or more, and of
+  `BetaRegularized` with any parameters.
+
+- **Epsil: a function declared `-> real` can return the literal `NaN`**
+  (CE-3339). `g(x) -> real = NaN` gave a static error, although a computed `NaN`
+  was accepted there. Now it gives no diagnostic and `g(1)` is `NaN`. The same
+  holds for the other numeric types, for a union with a numeric type, and for a
+  list, a set, a record or a tuple with a `NaN` in it: `[1, NaN]` is a result of
+  a function declared `-> list<real>`. The declaration `let y: real = NaN` is
+  still an error: declare `number`, or `real | nan`.
+
+- **Epsil: a declared result type made of two union aliases that name each other
+  no longer gives a `recursion-depth-exceeded` error** (CE-3339). With
+  `type alias a = list<real> | type b` and `type alias b = string | a`, a
+  function declared `-> a` that returns `[1, NaN]` now gives that list.
+
+- **The product of a list with a conditional that holds an error prints no
+  failed assertion** (CE-3382). The evaluation of
+  `2·[If(0 < x, Error("bad"), 0), 1]` gave `[Error("bad"), 2]` and printed
+  `Assertion failed` four times in the console. It gives the same value and
+  prints nothing. The product of two such lists gives the error too: with
+  `c = If(0 < x, Error("bad"), 0)`, `[c, 4]·[c, 1]` gave `[c², 4]`, and
+  `[c/3, 4]·[c/3, 1]` threw `Not canonical`. Both now give `[Error("bad"), 4]`.
+
+- **Epsil: a call of a function whose definition was refused no longer gives the
+  warning "Unknown function"** (CE-3271). With `let n = 0` and
+  `function swap1() { n := n + 1 }`, which needs the `scope` effect, the call
+  `swap1()` gave the warning "Unknown function `swap1`. Did you mean `swap`?".
+  Now the program gives only the error of the definition.
+
+- **A sum with a product of two square roots stays exact when the product has no
+  single root with a radicand up to 10⁶** (CE-3378). `√1009·√1013 + 1` evaluated
+  to `1 + 1010.998…` and now evaluates to `1 + √1009·√1013`, as the product
+  without a sum already did. A product that a sum distributes, such as
+  `√1013(√1009·y + z) + 1`, stays exact too. `simplify()` also keeps such a sum,
+  and a comparison with it: `√1009·√1013 + 1 < 1012` stays as it is, as
+  `√2 + √3 < 4` does, and `evaluate()` decides it. `.N()` gives the same number
+  as before. The evaluation of such a sum no longer prints `Assertion failed` in
+  the console.
+
+- **A `const` or a parameter that holds a finite `map`, `filter` or
+  comprehension computes each element once** (CE-3178). In Epsil, with
+  `const ys = map(slow, 1..5)`, each `sum(ys)`, `ys[2]` or `for e in ys` called
+  `slow` again when the body of `slow` had a `let`, a destructuring, a `match`
+  or a dictionary. Now the first read calls it five times and a later read does
+  not call it. A program whose tables are `const` takes about the time that it
+  takes with `let`.
+
+- **A pattern `a - b` matches a difference** (CE-3227). In Epsil,
+  `match x - y { a - b => [a, b]; _ => "no" }` gave `"no"` and now gives
+  `[x, y]`. A chain is one pattern, as a chain of `+` is: `a + b - c` matches
+  `x + y - z`. A term with a negative coefficient is a subtracted term, so
+  `a - b` matches `x - 3` and `x - 2y`, with `b` bound to `3` and `2y`. A rule
+  whose `match` is `["Subtract", "_a", "_b"]` did not apply to a canonical
+  difference and now applies, and so does a pattern made with
+  `ce.expr(["Subtract", "_a", "_b"], { form: "raw" })`.
+
+- **`map` over the reversed sorted characters of a string gives its characters**
+  (CE-3293). In Epsil, `map(c => c, reverse(sort("cab")))` gave `[]` and now
+  gives `["c", "b", "a"]`. The same holds for `take`, `drop`, `rest`, `most`,
+  `rotateLeft` and `rotateRight` of `sort(s)`, `unique(s)` or `toUpperCase(s)`
+  under `map`, `filter` or `flatMap`. `most(sort("cab"))` gave `""` and now
+  gives `"ab"`, and `reverse(map(c => c, join(sort("cab"), "z")))` gave `[]` and
+  now gives `["z", "c", "b", "a"]`. Over a list, a program that ends with
+  `map(c => c, most(sort(unique([3, 1, 2]))))` gave `[]`; it still has no value,
+  but now stays unevaluated. So does `dropWhile([3, y, 4], t => t > 0)` for a
+  `y` with no value, which gave `[]`, and the `takeWhile` of the same list,
+  which gave `[3]`: the test does not say where the prefix ends. So does a view
+  over another operator that reads a `filter` with an undecided test:
+  `take(sort(filter([y, 5, 3], t => t > 0)), 2)` gave `[]`, and
+  `zip([1, 2], filter([y, 5, 3], t => t > 0))` gave `[(1, 5), (2, 3)]`. A
+  `filter` itself still leaves out the element, with the warning
+  `undecided-predicate`, also under `map`, `take`, `drop`, `rest`, `join` and
+  `append`.
+
+- **A view of a join counts the characters of the joined string** (CE-3293).
+  `rest(join("a", "\u{301}b"))` gave a string that starts with the combining
+  accent and now gives `"b"`: the accent joins the `"a"` before it.
+
+- **A document can define a function named `D` below a row that calls it**
+  (CE-3404). With `createDocumentEnvironment()` and the rows `V(i) = D(i) + 1`,
+  then `D(i) = 2i`, `V(3)` was `2`, because the call was read as the library
+  derivative. It is now `7`, as with the rows in the other order. The same
+  applies to a function with the name of another operator that reads its operand
+  as written, such as `Series`, `Limit` or `Hold`. In such a document,
+  `\frac{d}{dt}` also calls the document's `D`, in either order.
+
+- **A function defined as an antiderivative, called with two lists, gives one
+  value for each pair** (CE-3279). With `F := (x, p) ↦ ∫ x^2·p dx`,
+  `F([1, 2], [10, 100])` was `[1/3 * [10,100], 8/3 * [10,100]]` and is now
+  `[10/3, 800/3]`, the values of `F(1, 10)` and `F(2, 100)`. Lists of different
+  lengths are an `incompatible-dimensions` error. The integral of a derivative
+  in such a function, `∫ D(x^3·p, x) dx`, stayed unevaluated for a list `p` and
+  now also pairs the elements. A definite integral with the list as its bound,
+  `∫_0^x t^2·p dt`, does not pair the elements yet.
+
+- **An integral is equal to its exact value in `isEqual()`** (CE-3225). With
+  `I = ce.parse("\\int_0^\\infty e^{-3t}\\,dt")`, `I.isEqual(1/3)` (the exact
+  fraction) was `false` and is now `true`, as the `Equal` operator says. The
+  integral was computed numerically, and the last digit was different. The order
+  methods, such as `isLessEqual()`, were `undefined` for such an integral and
+  now give an answer. An integral with no closed form is compared by its numeric
+  estimate, without the uncertainty: for `I` the integral of `sin(sin t)` from 0
+  to 1, `I.isLess(1)` is now `true`.
+
+- **`GammaRegularized` of order 1/2 has an exact value** (CE-3029).
+  `GammaRegularized(1/2, 2)` stayed unevaluated and now gives `Erfc(sqrt(2))`,
+  and `GammaRegularized(1/2, 1, 4)` gives `-Erfc(2) + Erfc(1)`. The CDF of a
+  distribution that uses this function follows:
+  `CDF(ChiSquareDistribution(1), 2)` gives `1 - Erfc(1)`. At a negative second
+  operand the value is complex: `GammaRegularized(0.5, -1)` also stayed
+  unevaluated and now gives `1 - 1.6504i`.
+
+- **A `compile` handler sees the type of a number given to a parameter that
+  takes a number or a list** (CE-3238). With
+  `f := (n: real | list<real>) ↦ Which(n < 3, [1, 2], True, -1)` and `x: real`,
+  `context.typeOf(n)` in the handler of `Which` was `any` for `f(x)` and is now
+  `real`; for `f(2)` it is `integer`. The type of an operand that reads `n`
+  follows: `n < 3` is `boolean`, and `list<boolean>` for a call with a list.
+  When the handler then rewrites the arm `-1` to `[-1, -1]`, `f(x)` and
+  `f(x)[1]` now compile.
+
+## 0.225.0 _2026-12-17_
+
+### Behavior Changes
+
+- **`solve` and `nSolve` read a bare first name once.** A stored equation or
+  system works with either `solve(eqs, [x,y])` or `solve(evaluate(eqs), [x,y])`.
+  Compound equations keep their names literal. Use `solve(x-evaluate(a), x)` to
+  read a stored coefficient. With `x = 5`, `solve(x, x)` gives `[]` and
+  `solve(x + 0, x)` gives `[0]`.
 
 - **Jacobians take literal formulas.** With `let g = [x*y, x+y]`,
   `jacobianMatrix(g, [x,y])` gives the gradient `[0,0]`. Use
-  `jacobianMatrix(evaluate(g), [x,y])` for the matrix `[[y,x],[1,1]]`.
-  A pipe supplies the topic value even when the stage is a bare
-  `jacobianMatrix`, `D` or `series`.
+  `jacobianMatrix(evaluate(g), [x,y])` for the matrix `[[y,x],[1,1]]`. A pipe
+  supplies the topic value even when the stage is a bare `jacobianMatrix`, `D`
+  or `series`.
 
 - **`BigDecimal.sqrt()` rounds once at the requested precision.** At two
   significant digits the square root of `1.822499999999999999999999999999999999`
@@ -33,43 +909,42 @@ import ChangeLog from '@site/src/components/ChangeLog';
   `1.8225` still gives `1.4`.
 
 - **Compiled `Repeat` evaluates the count first.** If computing the count
-  changes a variable used in the repeated value, both a list and an
-  `ArrayFrom` fill now use the updated value, as the interpreter does.
+  changes a variable used in the repeated value, both a list and an `ArrayFrom`
+  fill now use the updated value, as the interpreter does.
 
 - **Limits and series take literal formulas.** With `let p = sin(x)`,
-  `limit(p, x, 0)` and `series(p, x, 0, 3)` both give `p`.
-  Use `limit(evaluate(p), x, 0)` to get `0`, or `ReleaseHold(p)`
-  to splice a quoted formula. Points, directions and orders still
-  read values in the enclosing scope.
+  `limit(p, x, 0)` and `series(p, x, 0, 3)` both give `p`. Use
+  `limit(evaluate(p), x, 0)` to get `0`, or `ReleaseHold(p)` to splice a quoted
+  formula. Points, directions and orders still read values in the enclosing
+  scope.
 
-- **Symbolic derivatives and integrals take literal formulas.**
-  With `let p = x^2`, `D(p, x)` gives `0` and `integrate(p, x)` gives
-  `p*x`. Use `D(evaluate(p), x)` to differentiate the stored value.
-  With `let q = Hold(x^2)`, `D(ReleaseHold(q), x)` uses the stored syntax
-  even when `x` has a value. This also applies inside a larger formula
-  and to function parameters. Omitted variables are inferred from the
-  prepared formula. Give an ambiguous inner derivative its own variable.
-  A zero-order derivative now retains its `D` node until evaluation,
-  when it returns the prepared formula without executing it.
+- **Symbolic derivatives and integrals take literal formulas.** With
+  `let p = x^2`, `D(p, x)` gives `0` and `integrate(p, x)` gives `p*x`. Use
+  `D(evaluate(p), x)` to differentiate the stored value. With
+  `let q = Hold(x^2)`, `D(ReleaseHold(q), x)` uses the stored syntax even when
+  `x` has a value. This also applies inside a larger formula and to function
+  parameters. Omitted variables are inferred from the prepared formula. Give an
+  ambiguous inner derivative its own variable. A zero-order derivative now
+  retains its `D` node until evaluation, when it returns the prepared formula
+  without executing it.
 
-- **Keep quoted names literal across assignment and function return.**
-  With `v` bound to 3, `Hold(v)` keeps the name and `Hold(evaluate(v))`
-  captures 3. Released names resolve where the quotation is used.
-  In `replaceAll` targets and `Rule` patterns, `evaluate` inserts a value
-  and `ReleaseHold` splices syntax even inside a larger expression.
-  A stored rule prepares its pattern once. Use `Rule(evaluate(s), 1)`
-  to take a pattern from an iterator or function parameter.
+- **Keep quoted names literal across assignment and function return.** With `v`
+  bound to 3, `Hold(v)` keeps the name and `Hold(evaluate(v))` captures 3.
+  Released names resolve where the quotation is used. In `replaceAll` targets
+  and `Rule` patterns, `evaluate` inserts a value and `ReleaseHold` splices
+  syntax even inside a larger expression. A stored rule prepares its pattern
+  once. Use `Rule(evaluate(s), 1)` to take a pattern from an iterator or
+  function parameter.
 
-- **Construct quotations with explicit escapes.** Inside `Hold` and
-  `isSame`, `evaluate(e)` inserts a value and `ReleaseHold(h)` splices
-  one layer of quoted syntax. Escapes can occur inside an expression
-  and run once in written order. `canonicalForm(Hold(...))` prepares
-  them before simplifying. For a computed value where `isSame` used
-  to release and run a quotation, write `evaluate(ReleaseHold(h))`.
-  Hosts loading saved quotation data can use `ce.hold(body)`.
-  Free-variable analysis now counts active escapes and excludes
-  ordinary quoted names. A function named `Hold` follows the same
-  shadowing rules as other functions (CE-3379).
+- **Construct quotations with explicit escapes.** Inside `Hold` and `isSame`,
+  `evaluate(e)` inserts a value and `ReleaseHold(h)` splices one layer of quoted
+  syntax. Escapes can occur inside an expression and run once in written order.
+  `canonicalForm(Hold(...))` prepares them before simplifying. For a computed
+  value where `isSame` used to release and run a quotation, write
+  `evaluate(ReleaseHold(h))`. Hosts loading saved quotation data can use
+  `ce.hold(body)`. Free-variable analysis now counts active escapes and excludes
+  ordinary quoted names. A function named `Hold` follows the same shadowing
+  rules as other functions (CE-3379).
 
 - **A piped expression is the first argument of `replaceAll` and `findRoot`.**
   `x^2 + x |> replaceAll(Rule(x, 3))` was read as
@@ -337,30 +1212,29 @@ import ChangeLog from '@site/src/components/ChangeLog';
 
 - **`PDF` and `CDF` of a distribution compile.** `compile()` declined both
   before ("the operator `PDF` is not supported by the compiler"), and a host
-  compiled `expr.evaluate()` in their place. The code is the closed form of
-  the distribution: with `m`, `s` and `x` declared `real`,
+  compiled `expr.evaluate()` in their place. The code is the closed form of the
+  distribution: with `m`, `s` and `x` declared `real`,
   `compile(ce.expr(['PDF', ['NormalDistribution', 'm', 's'], 'x'])).run({ m: 0, s: 1, x: 0.5 })`
   gives `0.3520653267642995`, and the compiled
-  `CDF(NormalDistribution(0, 1), x)` gives `9.865876450376937e-10` at
-  `x = -6`. `PDF` and `CDF` compile for the normal, uniform, exponential,
-  geometric and Student t distributions, and `CDF` for the Poisson, binomial,
-  negative binomial, chi-square, gamma, beta and F distributions. The `PDF`
-  of these seven still declines, because its closed form overflows at
-  parameters of a few hundred, and so does a hypergeometric distribution. On
-  GLSL, the forms made of elementary functions and `Erfc` compile. A
-  parameter outside the domain of its distribution (a negative standard
-  deviation) gives an unspecified value.
+  `CDF(NormalDistribution(0, 1), x)` gives `9.865876450376937e-10` at `x = -6`.
+  `PDF` and `CDF` compile for the normal, uniform, exponential, geometric and
+  Student t distributions, and `CDF` for the Poisson, binomial, negative
+  binomial, chi-square, gamma, beta and F distributions. The `PDF` of these
+  seven still declines, because its closed form overflows at parameters of a few
+  hundred, and so does a hypergeometric distribution. On GLSL, the forms made of
+  elementary functions and `Erfc` compile. A parameter outside the domain of its
+  distribution (a negative standard deviation) gives an unspecified value.
 
-- **`LogGamma`, `Pochhammer`, `SinhIntegral`, `CoshIntegral` and
-  `ExpIntegralE` compile to JavaScript.** Each one declined before
-  ("the operator ... is not supported by the compiler"). With `x` declared
-  `real`, `compile(ce.box(['ExpIntegralE', 2, 'x'])).run({ x: 1.5 })` gives
+- **`LogGamma`, `Pochhammer`, `SinhIntegral`, `CoshIntegral` and `ExpIntegralE`
+  compile to JavaScript.** Each one declined before ("the operator ... is not
+  supported by the compiler"). With `x` declared `real`,
+  `compile(ce.box(['ExpIntegralE', 2, 'x'])).run({ x: 1.5 })` gives
   `0.07310078653848084`, and `Pochhammer(x, 0.5)` at `x = 2.5` gives
   `1.5045055561273502`. A value that is not real is `NaN`: `LogGamma(x)` and
-  `CoshIntegral(x)` at a negative `x`, and `ExpIntegralE(n, x)` at `x < 0`.
-  With `mode: 'complex'`, or an operand declared `complex`, `LogGamma` gives
-  its complex value: `-0.0562 - 9.4248i` at `x = -2.5`. `LogGamma` and
-  `Pochhammer` of real operands also compile to GLSL.
+  `CoshIntegral(x)` at a negative `x`, and `ExpIntegralE(n, x)` at `x < 0`. With
+  `mode: 'complex'`, or an operand declared `complex`, `LogGamma` gives its
+  complex value: `-0.0562 - 9.4248i` at `x = -2.5`. `LogGamma` and `Pochhammer`
+  of real operands also compile to GLSL.
 
 - **`BitRotateLeft(n, k, width)` and `BitRotateRight(n, k, width)` rotate the
   bits of an integer** (CE-3366), in Epsil `bitRotateLeft` and `bitRotateRight`:
@@ -421,63 +1295,75 @@ import ChangeLog from '@site/src/components/ChangeLog';
 
 - **`Same` and Epsil `===` compare evaluated values structurally** (CE-3120,
   CE-3333). Each operand runs once, from left to right, including calls with
-  side effects. After `let a = 1`, `a === 1` is true. To compare expressions
-  as written, use `isSame(a, 1)`, which is false even for a parameter or a
-  loop variable named `a`. Only `isSame` can trigger `same-of-variable`.
-  To compare canonical forms without reading assignments, use
+  side effects. After `let a = 1`, `a === 1` is true. To compare expressions as
+  written, use `isSame(a, 1)`, which is false even for a parameter or a loop
+  variable named `a`. Only `isSame` can trigger `same-of-variable`. To compare
+  canonical forms without reading assignments, use
   `canonicalForm(Hold(x + 0)) === Hold(x)`.
 
-- **`ReleaseHold` releases one layer in value arguments** (CE-3373).
-  For example, `(0, ReleaseHold(Hold(2 + 3)))` gives `(0, 5)`.
+- **`ReleaseHold` releases one layer in value arguments** (CE-3373). For
+  example, `(0, ReleaseHold(Hold(2 + 3)))` gives `(0, 5)`.
 
 ### Performance
 
+- **Compiled JavaScript can reuse the previous value in an array scan.** Forward
+  and backward loops over private real arrays can keep the last store in a local
+  variable. Arrays visible to a host callback still read the current cell.
+
+- **Compiled JavaScript can read neighboring list elements in one loop.** A heat
+  solver that pads a list and drops two entries from opposite ends can now
+  compute both neighbors without constructing three temporary lists per step.
+  Length checks and the final output list are preserved.
+
+- **Compiled JavaScript creates temporary real arrays faster.** A solver that
+  uses `arrayFrom(repeat(0.0, n), "real")` for local scratch space can allocate
+  zeroed storage directly. Each call still gets fresh storage, and allocation
+  and creation hooks still run when installed.
+
 - **Reuse calculations across JavaScript samples.** With
-  `compile(expr, { frameInputs: ['t'] })`, synchronous `broadcast()` can
-  compute terms such as `sin(t)` once per batch and `sin(k t)` once per
-  index of a bounded sum. A column or grid index for `t` still varies.
-  Each batch refreshes the values.
+  `compile(expr, { frameInputs: ['t'] })`, synchronous `broadcast()` can compute
+  terms such as `sin(t)` once per batch and `sin(k t)` once per index of a
+  bounded sum. A column or grid index for `t` still varies. Each batch refreshes
+  the values.
 
-- **High-precision decimal exponentials take about half the time.** At
-  5,000 digits, `BigDecimal.exp()` went from 1.73 to 0.87 ms on V8 and
-  from 2.62 to 1.29 ms on JavaScriptCore. At the same precision, logarithms,
-  arctangents, sines and cosines took 17% to 33% less time.
+- **High-precision decimal exponentials take about half the time.** At 5,000
+  digits, `BigDecimal.exp()` went from 1.73 to 0.87 ms on V8 and from 2.62 to
+  1.29 ms on JavaScriptCore. At the same precision, logarithms, arctangents,
+  sines and cosines took 17% to 33% less time.
 
-- **JavaScript compiles local distance tables.** A `"number"` array
-  built from a list or a repeated real value can hold infinity for
-  unreachable vertices. This lets the graph example compile closed
-  calls to Bellman–Ford.
+- **JavaScript compiles local distance tables.** A `"number"` array built from a
+  list or a repeated real value can hold infinity for unreachable vertices. This
+  lets the graph example compile closed calls to Bellman–Ford.
 
-- **JavaScript compiles graph traversals over adjacency lists.** A function
-  with a `list` parameter can iterate over a literal table of integer
-  pairs and read a row by vertex number. Rows can have different lengths
-  and isolated vertices can have empty rows.
+- **JavaScript compiles graph traversals over adjacency lists.** A function with
+  a `list` parameter can iterate over a literal table of integer pairs and read
+  a row by vertex number. Rows can have different lengths and isolated vertices
+  can have empty rows.
 
-- **JavaScript compiles the prime sieve.** A local array filled with a
-  repeated boolean supports indexed reads and writes. A comprehension
-  can filter on the table when the compiler proves its cells stay stable.
+- **JavaScript compiles the prime sieve.** A local array filled with a repeated
+  boolean supports indexed reads and writes. A comprehension can filter on the
+  table when the compiler proves its cells stay stable.
 
-- **JavaScript can call a helper declared in a block.** A pure local
-  function such as `let shift = x => x + offset` can read a numeric
-  `offset` initialized earlier in the block. Both bindings must stay
-  unchanged. This lets the polynomial example compile the rows of its
-  Sylvester matrix.
+- **JavaScript can call a helper declared in a block.** A pure local function
+  such as `let shift = x => x + offset` can read a numeric `offset` initialized
+  earlier in the block. Both bindings must stay unchanged. This lets the
+  polynomial example compile the rows of its Sylvester matrix.
 
 - **JavaScript compiles matrix products and cell reads for least squares.**
-  `Dot` of two real matrices keeps both dimensions, including a single
-  output column. With a real vector on either side of a matrix, the result
-  is a vector. Two lists of points still give one inner product per pair.
-  `M[i, j]` reads a numeric matrix cell with two scalar indices.
+  `Dot` of two real matrices keeps both dimensions, including a single output
+  column. With a real vector on either side of a matrix, the result is a vector.
+  Two lists of points still give one inner product per pair. `M[i, j]` reads a
+  numeric matrix cell with two scalar indices.
 
 - **JavaScript can format binary digits.** For integers `m` and `k`,
-  `String(floor(m / 2^k) % 2)` compiles. This lets the circuit example
-  build a bit string and check it against a pattern containing dashes.
+  `String(floor(m / 2^k) % 2)` compiles. This lets the circuit example build a
+  bit string and check it against a pattern containing dashes.
 
-- **JavaScript can call a known function stored in a record.** Given a
-  model whose `force` field holds `q => -stiffness*q` with `const stiffness = 2`,
-  a function that calls `m.force(3)` can now compile and return `-6`. The
-  compiler must know the function and any finite real constants it reads
-  when it compiles the call. A record supplied at run time still declines.
+- **JavaScript can call a known function stored in a record.** Given a model
+  whose `force` field holds `q => -stiffness*q` with `const stiffness = 2`, a
+  function that calls `m.force(3)` can now compile and return `-6`. The compiler
+  must know the function and any finite real constants it reads when it compiles
+  the call. A record supplied at run time still declines.
 
 - **JavaScript now compiles a sum of points in a function over a range that can
   be empty** (CE-3202), when the function declares a point result. With
@@ -486,21 +1372,21 @@ import ChangeLog from '@site/src/components/ChangeLog';
   throws. A parameter declared `integer<1..>` also makes the sum compile, with
   any result type.
 
-- **Build a set from repeated values without listing every copy.** In
-  the interpreter and compiled JavaScript, `SetFrom(Repeat(0, 1000000))`
-  needs just one zero. This also works for one-dimensional `Zeros` and
-  `Ones`. JavaScript can also compile `Sort(ListFrom(SetFrom(xs)))`
-  for a real list input, sorting a copy once.
+- **Build a set from repeated values without listing every copy.** In the
+  interpreter and compiled JavaScript, `SetFrom(Repeat(0, 1000000))` needs just
+  one zero. This also works for one-dimensional `Zeros` and `Ones`. JavaScript
+  can also compile `Sort(ListFrom(SetFrom(xs)))` for a real list input, sorting
+  a copy once.
 
 - **JavaScript now compiles indexed replacements in growing lists of numeric
-  tuples.** With `type alias Pair = tuple<integer, integer>`, a function
-  that starts with `let p: list<Pair> = []`, appends `(2,3)` and writes
+  tuples.** With `type alias Pair = tuple<integer, integer>`, a function that
+  starts with `let p: list<Pair> = []`, appends `(2,3)` and writes
   `p[-1] = (2,5)` now returns `[(2,5)]` in compiled code. It used to decline.
 
-- **JavaScript now compiles functions with numeric tuple aliases as parameters.**
-  With `type alias pair = tuple<integer, integer>` and
-  `function total(p: pair) -> integer { p[1] + p[2] }`, the call
-  `total((3,4))` used to decline compilation and now gives `7`.
+- **JavaScript now compiles functions with numeric tuple aliases as
+  parameters.** With `type alias pair = tuple<integer, integer>` and
+  `function total(p: pair) -> integer { p[1] + p[2] }`, the call `total((3,4))`
+  used to decline compilation and now gives `7`.
 
 - **`Xor`, `Equivalent`, `Nand`, `Nor` and `Implies` now compile on every
   target.** A function that used one of them ran on the interpreter. `Nand`,
@@ -509,18 +1395,17 @@ import ChangeLog from '@site/src/components/ChangeLog';
 
 - **JavaScript now compiles `Divides`, `Congruent`, `IsSquare`, `IsTriangular`
   and `IsComposite`.** For example, `Divides(3, n)` and `Congruent(n, 2, 7)`. In
-  the `bigint` mode these, and also `IsPrime`, `IsOdd` and `IsEven`, are exact at
-  any size: `IsPrime(n)` at `n = 2n ** 127n - 1n` is `true`.
+  the `bigint` mode these, and also `IsPrime`, `IsOdd` and `IsEven`, are exact
+  at any size: `IsPrime(n)` at `n = 2n ** 127n - 1n` is `true`.
 
 - **The `bigint` mode now compiles the exact functions of integers:**
   `FactorInteger`, `PrimeFactors`, `Divisors`, `NextPrime`, `Totient`,
   `MoebiusMu`, `PrimeNu`, `PrimeOmega`, `Sigma0`, `Sigma1`, `IntegerSqrt`,
   `PowerMod`, `ModularInverse`, `JacobiSymbol`, `LucasL`, `CatalanNumber`,
   `Subfactorial`, `BellNumber`, `NPartition`, `Stirling`, `Eulerian`,
-  `DigitSum`, `IntegerDigits` and `FromDigits`. For example,
-  `NextPrime(n)` at `n = 10n ** 30n` is `10n ** 30n + 57n`. They compile in the
-  default mode too, with operands in the safe integer range and the result
-  rounded to a double.
+  `DigitSum`, `IntegerDigits` and `FromDigits`. For example, `NextPrime(n)` at
+  `n = 10n ** 30n` is `10n ** 30n + 57n`. They compile in the default mode too,
+  with operands in the safe integer range and the result rounded to a double.
 
 - **JavaScript now compiles `Quantile` of a list, `LinearRegression`,
   `PolynomialFit`, `BinCounts` and `Histogram`.** For example,
@@ -537,8 +1422,8 @@ import ChangeLog from '@site/src/components/ChangeLog';
   the others, as the interpreter gives an error and an empty list.
 
 - **JavaScript now compiles the decompositions, the norms and the tests of a
-  matrix**: `LUDecomposition`, `QRDecomposition`, `CholeskyDecomposition`, `SVD`,
-  `SingularValues`, `MatrixRank`, `AdjugateMatrix`, `HadamardProduct`,
+  matrix**: `LUDecomposition`, `QRDecomposition`, `CholeskyDecomposition`,
+  `SVD`, `SingularValues`, `MatrixRank`, `AdjugateMatrix`, `HadamardProduct`,
   `IsSquareMatrix`, `IsSymmetric`, `IsDiagonal`, `Norm` of a matrix, and
   `RowReduce` of a matrix whose size is known at run time. They used to decline
   compilation. In Epsil, a function whose body is
@@ -592,23 +1477,23 @@ import ChangeLog from '@site/src/components/ChangeLog';
   was `0`. They are now `574557.9767613952`, `2241.0147412253855` and
   `7.660036957944415e-70`.
 
-- **Decimal logarithms, trigonometric functions and cube roots round
-  once at the requested precision** (CE-3384). At three significant
-  digits, `new BigDecimal(6033).ln(3)` now gives `8.7` instead of `8.71`
-  because the value is just below 8.705. At two digits the cube root of
-  `2.460374999999999999999999999999` now gives `1.3`. The exact
-  midpoint at `2.460375` still gives `1.4`.
+- **Decimal logarithms, trigonometric functions and cube roots round once at the
+  requested precision** (CE-3384). At three significant digits,
+  `new BigDecimal(6033).ln(3)` now gives `8.7` instead of `8.71` because the
+  value is just below 8.705. At two digits the cube root of
+  `2.460374999999999999999999999999` now gives `1.3`. The exact midpoint at
+  `2.460375` still gives `1.4`.
 
-- **`BigDecimal.ln()` works at 50,000 digits in JavaScriptCore.** For
-  example, `new BigDecimal(7).ln(50000)` previously threw a `RangeError`
-  because an intermediate integer was too large.
+- **`BigDecimal.ln()` works at 50,000 digits in JavaScriptCore.** For example,
+  `new BigDecimal(7).ln(50000)` previously threw a `RangeError` because an
+  intermediate integer was too large.
 
 - **`PolynomialFit` and `LinearRegression` of decimal data give coefficients
   that are correct at the working precision** (CE-3380). For 30 years from 1990
   and `y = (x - 1990)^2 + 0.5`, a fit of degree 8 gave
-  `-533661095543681616994.374` as its constant term. It is now `3960100.5`. A fit
-  of `x` values near `1e-300` is no longer the error `degenerate data`. A fit of
-  1,000 points at degree 8 took 628 ms and takes 17 ms.
+  `-533661095543681616994.374` as its constant term. It is now `3960100.5`. A
+  fit of `x` values near `1e-300` is no longer the error `degenerate data`. A
+  fit of 1,000 points at degree 8 took 628 ms and takes 17 ms.
 
 - **A sum of two exact rationals is exact when large products cancel.**
   `320194163917055 - 614446488292587/29` gave `8671184265302009/29`. It is

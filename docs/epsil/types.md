@@ -189,6 +189,17 @@ half(5)   // Error(ErrorCode("incompatible-type", "integer", "rational<2.5..2.5>
 A returned value whose type could still be the return type passes: with
 `function h(n) -> integer { n / 2 }`, `h(x)` gives `1/2 * x`.
 
+`NaN` is accepted as a result at `real`, `integer` and the other numeric types,
+so a function declared `-> real` can return it to say "no value":
+
+```epsil
+function root(x: real) -> real { if x >= 0 { sqrt(x) } else { NaN } }
+root(-4)   // NaN
+```
+
+A variable is stricter: `let y: real = NaN` is an error
+([Absence values](#absence-values)).
+
 ### 2. To choose between clauses
 
 When a function has several clauses, parameter types are how a call finds the
@@ -438,6 +449,20 @@ the value inside, and the result must be re-tagged on the way out.
 The editor also checks declarations. In `let t: celsius = fahrenheit(32)`,
 it reports `incompatible-type` before the program runs. When two modules
 declare types with the same name, the diagnostic names both modules.
+
+A declared result is checked in the same way. A function declared `-> celsius`
+returns a value that `celsius(…)` made: a plain number, or a `fahrenheit`, is an
+`incompatible-type` error at that function. With `type temps = list<celsius>`,
+the list `[celsius(1)]` is a plain list, so a function declared `-> temps`
+returns `temps([celsius(1)])`:
+
+```epsil-live
+type celsius = number
+type temps = list<celsius>
+function readings(k: number) -> temps { temps([celsius(k)]) }
+readings(1)
+// ➔ temps([celsius(1)])
+```
 
 Written with aliases instead, the same program computes just as well and
 protects nothing:
@@ -1059,6 +1084,10 @@ let a: pt = {x: 1, y: 2}
 norm1({...a, y: -5})
 // ➔ 6
 ```
+
+With `let a = {x: 1, y: 2}`, whose type does not keep the keys, `norm1(a)` and
+`norm1({...a, y: -5})` are accepted too: the fields are checked when the call
+runs.
 
 A **dictionary** has any keys, with values of one type: declare it
 `dictionary<V>` when a program reads keys that are not known in advance. A

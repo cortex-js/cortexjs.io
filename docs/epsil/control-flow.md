@@ -50,6 +50,21 @@ half(5)   // Error(ErrorCode("incompatible-type", "integer", "rational<2.5..2.5>
 A returned value whose type could still be the return type passes the
 check: with `function h(n) -> integer { n / 2 }`, `h(x)` gives `1/2 * x`.
 
+When compiling to JavaScript, a function can pass a list of named
+tuples or records to a parameter such as `edges: list<Edge>`. The compiler
+must be able to trace the elements to the same `Edge` declaration.
+It can do this for a list built inside the program, including a
+comprehension. A list supplied by the host with only that annotation
+still declines. A parameter declared simply `list` can also receive
+integer pairs and preserve their integer components when unpacked.
+
+A local helper, `let f = x => …` or a `function f(x) { … }` inside a
+function, can read the names around it and can be passed to another function.
+Compiled code declines a helper that calls itself or assigns a name around it.
+In `let ecdf = (s, t) => count(s, v => v <= t) / length(s)`, each
+invocation of the predicate binds its own `v` and reads the current
+helper argument `t`.
+
 ### Default values {#default-values}
 
 A parameter can have a **default value**, written `= value` after its name
@@ -136,6 +151,12 @@ runs.
 A default fills an argument that the call leaves out, and nothing else: an
 argument that the call supplies is passed to the body as it is, also when it
 is `missing` or `NaN`. Write `f(x ?? 2)` to replace an absent argument.
+
+`missing` and `nothing` are not default values. For a parameter that a call
+can leave out, write a constant that the body can test: with
+`f(n: integer, start: list = []) = [n] if start == [] else start`, `f(2)` is
+`[2]` and `f(2, [5])` is `[5]`. When the constant is also a useful argument,
+define a second function without the parameter.
 
 Any other default is the diagnostic `default-value-invalid`, and so is a
 default that names a parameter of the same list (`(x, k = x) => …`), a
@@ -1246,6 +1267,21 @@ match x + y + z {
 // ➔ y + z
 ```
 
+A difference is a sum with subtracted terms, so `a - b` matches `x - y`, and a
+chain such as `a + b - c` is one pattern with three terms. A subtracted term
+matches only a term with a minus sign or a negative coefficient: `a - b` does
+not match `x + y`. The engine writes `x - (y - 1) / z` and `x + (1 - y) / z` in
+the same way, so `a - b` matches both, with `(y - 1) / z` for `b`.
+
+```epsil
+match x + y - 2 * z {
+  a - b => [a, b]
+  a + b - c => [a, b, c]
+  _ => []
+}
+// ➔ [x, y, 2z]
+```
+
 A call pattern names its operator as an expression does: a library spelling
 is the library operator, so `sin(a)` matches `sin(1)` and `set(a, b)` matches
 a set of two elements, and a function of the program with the same name
@@ -1546,6 +1582,21 @@ L
 // ➔ [9, 5, 7]
 ```
 
+Contributions to the same element from different passes add up.
+Here each middle position receives one contribution from each of two passes.
+
+```epsil-live
+let xs = [0, 0, 0, 0]
+parallel for i in 1..3 { xs[[i, i + 1]] += [1, 1] }
+xs
+// ➔ [1, 2, 2, 1]
+```
+
+Use positions, spans or masks for `+=` and `-=`. Each update must name
+distinct destinations and supply a scalar or a matching shape. A predicate
+or set would read the accumulator to decide which elements to change,
+so the checker reports `parallel-accumulator-read`.
+
 To make the result the same for any order of the passes, the body follows
 these rules. `epsil check` reports each one with its own code:
 
@@ -1695,6 +1746,9 @@ See the
 [compile guide](/compute-engine/guides/compiling/#parallel-loops-runasync).
 
 ## Pipelines
+
+See [Pipelines](/pipelines/) for a tour of function stages, bracket
+selectors and symbolic replacement rules.
 
 `x |> f` gives the value `x` to the function `f`: `2 |> sqrt` is `sqrt(2)`.
 For a single call that is a wash — `sqrt(2)` says it better than

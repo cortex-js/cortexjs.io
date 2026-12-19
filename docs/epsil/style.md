@@ -140,7 +140,7 @@ variables at that moment. A collection literal snapshots its elements at
 once. When a later step will change a variable the pipeline reads, aggregate
 or index first.
 
-See [Pipelines](/control-flow/#pipelines) and
+See [Pipelines](/pipelines/) and
 [Collections: literals are values, pipelines are generators](/evaluation/#collections-literals-are-values-pipelines-are-generators).
 
 ## Building a list one element at a time

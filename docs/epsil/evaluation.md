@@ -293,6 +293,27 @@ let p = Hold(x^2)
 // ➔ (25, 9)
 ```
 
+A [rule stage](/operators/#pipe) matches a compound formula as
+written, including calls, member access and indexing. A bare name supplies
+its value if bound, including a function parameter. An unbound name
+supplies the symbol. A previous pipe supplies its result. Parentheses
+around the input or stage make no difference.
+
+```epsil-live
+let x = 5
+let r = Rule(x, 3)
+(x^2 + 1 |> r, Evaluate(x^2 + 1) |> r)
+// ➔ (10, 26)
+```
+
+This holds for a literal rule, the built-in `Rule`, a nonempty list of
+known rules and a stage whose type guarantees a rule or a collection of
+rules. A stage of type `expression<Rule> | function` is dynamic. Epsil
+evaluates the input first, then the stage, and applies a returned rule
+to that value. To match the formula even with a dynamic stage, write
+`replaceAll(formula, stage)`. To match a bound name itself, use
+`replaceAll(name, rule)`.
+
 Building a rule prepares its pattern once. Storing it copies the values
 its right side reads. A wildcard such as `_x` takes its value from the match.
 
@@ -351,6 +372,8 @@ In `solve` and `nSolve`, a bare first name supplies its value. With
 
 Inside a written equation or list, names are literal. With `let a = 5`,
 `solve(x-a, x)` gives `[a]` and `solve(x-evaluate(a), x)` gives `[5]`.
+After `let a: real`, with no value, `solve(x-a, x)` is the error
+`read-before-initialization`.
 To keep an equation intact when `x` has a value, store
 `let h = Hold(x^2 == 4)` and use `solve(ReleaseHold(h), x)`.
 
@@ -384,6 +407,18 @@ xs
 // ➔ [1, 2]
 ```
 
+A value of a type with a constructor is a snapshot in the same way: each
+finite collection that it is made with is stored as the list of its elements.
+
+```epsil
+type tf = tuple<num: list, gain: number>
+let k = 1
+let t = tf(filter([1, 2, 3], x => x > k), 4)
+k = 0
+t.num
+// ➔ [2, 3]
+```
+
 A spread inside a list literal, `[...xs, k]`, is a snapshot too: the literal
 holds the elements of each finite spread operand, also of a lazy one such as
 `take(xs, 2)`. Only an infinite spread (`[...1..oo]`) stays a lazy list. See
@@ -413,7 +448,11 @@ xs = filter(xs, c => c > 2)
 // ➔ ([3], [2, 3])
 ```
 
-A field of an object stores a snapshot in the same way, so a field can be
+A collection inside a list, a tuple, a set or a dictionary is stored in the
+same way: after `let k = 3`, `let d = {a: filter(1..oo, c => c > k)}` and
+`k = 10`, `first(d.a)` is `4`.
+
+An assignment to a field of an object stores a snapshot too, so a field can be
 computed from its own elements:
 
 ```epsil
@@ -439,6 +478,19 @@ first(big)
 // ➔ 4
 ```
 
+The variable that the statement initializes has no value yet, so an element
+that reads it is the error `read-before-initialization`, for a short
+collection as for one with no last element. In a collection with no last
+element, this includes a read in a function that is itself an element. Define
+a recursive sequence with a function:
+
+```epsil
+function fib(n) { if n < 3 { 1 } else { fib(n - 1) + fib(n - 2) } }
+let fibs = map(fib, 1..oo)
+fibs[6]
+// ➔ 8
+```
+
 A function that a `let` gives a name is a variable too, and is saved with the
 values of the variables that it reads. Three things are not saved:
 
@@ -453,7 +505,9 @@ values of the variables that it reads. Three things are not saved:
   functions). The function reads the variables when an element is computed.
 
 A collection that reads no variable and has no effect (`map(f, 1..1000000)`)
-stays lazy whatever its length: nothing can change it. A `filter` over a
+stays lazy whatever its length: nothing can change it. The elements that a
+read computes are kept (up to 100 000 of them), so a second read of the same
+`let` or `const` does not call the function again. A `filter` over a
 dictionary also stays lazy, with the values of its variables.
 
 To store the elements of a part of an infinite collection, list them with
@@ -470,7 +524,8 @@ A lazy collection that is not assigned (an argument, an operand) still reads
 program state **at materialization time**, like a generator in Python.
 
 A finite lazy collection **with an effect** is listed when it is assigned
-and when it is passed to a function of the program. It has an effect when
+and when it is passed to a function of the program, to `print`, which
+writes its elements, or to `dedup`, which compares them. It has an effect when
 its function assigns a variable outside itself, prints, draws a random
 number, or calls a function that does; here a named function counts. Its
 effects happen once, in the order of the elements, at the statement or at
@@ -505,8 +560,12 @@ let t = [[bump(i) for i in 1..2] for j in 1..2]
 ```
 
 A collection with an effect and no last element (`map(bump, 1..oo)`) stays
-lazy: its function runs when an element is read, at each read. A
-collection with no effect stays lazy too, whatever its length.
+lazy: its function runs when an element is read, at each read. An argument
+that can have more elements than the
+[materialization cap](/reference/collections/#the-materialization-cap)
+stays lazy too, so `print(map(bump, 1..1000000))` writes the call and does
+not run `bump`. For a `filter` or a `takeWhile`, the length of its source
+counts. A collection with no effect stays lazy, whatever its length.
 
 The **value of a program**, that is the value of its last statement, is a
 snapshot too. When the last statement gives a finite lazy collection, the

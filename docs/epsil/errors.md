@@ -91,6 +91,18 @@ A few operators read the callback's arity as a choice between two modes and acce
 
 A pipe stage is checked on the same grounds but reports `pipe-stage-arity`, because the remedy there is different.
 
+## `invalid-projection`
+
+A projection takes different field names in the requested order. Write `people[["age", "name"]]` for two fields or `people[[2, 1]]` for two positions.
+
+## `invalid-pipe-branch`
+
+Each branch takes the whole input. Write `xs |> (sum, ys => take(ys, 3))`. Materialize a bounded input first if it has effects.
+
+## `unitless-pipe`
+
+A unit after a pipe converts a quantity. Attach a unit to a number with a space, as in `2 feet`. Then convert it with `2 feet |> inches`.
+
 ## `pipe-stage-arity`
 
 A pipe stage declares a number of parameters it can never be called with — `[100, 200] |> (x, y, z) => x + y + z`. A pipe passes its stage exactly one value, so only a stage that accepts one argument can be applied.
@@ -152,7 +164,7 @@ The message gives the reason:
 - A symbol that names a variable (`k = n`, `k = weights`), or that is not declared and is not listed by a `symbol<…>` parameter type, is refused: a default is a constant, and such a symbol would be read when the call runs. Write a constant, or pass the argument.
 - A default that names a parameter of the same list (`(x, k = x) => …`) is refused.
 - A function with a rest parameter (`(x, k = 2, ...rest) => …`) has no defaults: drop the default or the rest parameter.
-- `Nothing` and `Missing` are refused: `Nothing` is the value of an empty block, not an argument value, and `Missing` is a result only, not a value that a call supplies.
+- `Nothing` and `Missing` are refused: `Nothing` is the value of an empty block, not an argument value, and `Missing` is a result only, not a value that a call supplies. Write a constant that the body can test (`f(n: integer, start: list = []) = [n] if start == [] else start`), or define a second function without the parameter (`run(n)` and `runFrom(n, start)`).
 - A `bind` parameter of a `hold` definition cannot have a default: it names a variable that the caller writes.
 - A default beside a literal parameter (`function f(0, k = 2)`) is refused: a literal parameter makes the definition a clause of a multi-clause function, and a default in a multi-clause function is not supported yet, because the clause that receives a call is not always known when the call is completed with the default. For the same reason, adding a second clause to a function with a default (or a clause with a default to a function that has several) is refused when the definition runs.
 
@@ -161,6 +173,10 @@ The message gives the reason:
 Indexing is 1-based: `xs[1]` is the first element of a collection and `xs[n]` the n-th, so the literal index 0 never names an element (it yields NaN).
 
 The last element is `xs[-1]` — negative indices count from the end, which is usually what a 0-index habit is reaching for.
+
+## `unmatched-pipe-rule`
+
+A pipe stage written with `->` replaces matches in the whole formula. To square each number, write `[1, 2, 3] |> x => x^2`.
 
 ## `mapsto-arrow-expected`
 
@@ -332,6 +348,18 @@ An operator was written with whitespace on one side only — `a+ b`. An operator
 
 The spacing rule is what lets line breaks alone separate statements: the parser decides where an expression ends from the spacing, so a program without semicolons still parses exactly one way. The same abutment idea splits postfix from prefix `!`: `x!` (abutting) is Factorial, while `x !y` ends the expression `x` and starts the prefix Not `!y`.
 
+## `infinite-span`
+
+Use `drop` for a suffix of an infinite sequence or write a bounded prefix such as `xs[..10]`.
+
+## `span-in-expression`
+
+Only a selector can omit a bound or use a stride. Use `Range(start, end, step)` to construct a range anywhere.
+
+## `invalid-span`
+
+Bounds are integer positions. A stride advances by a nonzero integer, for example `xs[..1 by -1]` reads the elements in reverse order.
+
 ## `range-empty`
 
 A range written with `..` has two literal bounds, and the first is greater than the second: `5..1`. The range `a..b` counts up from `a` by 1, so this one has no element: a `for` loop over it does not run, and a slice with it is the empty list.
@@ -415,6 +443,10 @@ A definition in math style, `Sin(x) := 5` or `Sin(x) = 5`, has the name of a fun
 To define a function of your own, give it another name: `mySin(x) := 5`. A name with an initial lowercase letter, `sin(x) := 5`, is a name of the program: it hides the library function `Sin` only where the program writes `sin`. To replace the library function on purpose, write a `function` statement: `function Sin(x) { 5 }`. A math-style definition after that statement in the same block adds to that function: `function Sin(x) { 5 }` then `Sin(0) := 7`. In a block inside it, the definition is accepted too, and defines a local function that hides it.
 
 `At(xs, k) := v` is not a definition: it assigns to the element `k` of the list `xs`, as `xs[k] := v` does.
+
+## `selection-write`
+
+A selection can update several elements of a list or matrix. Give all positions in the last bracket. Each destination must exist and occur only once, including positions counted from the end. Supply a scalar or a replacement with the same shape as the selection. The target must stay unchanged while the assignment runs.
 
 ## `assignment-to-list-element`
 

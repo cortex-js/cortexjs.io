@@ -13,7 +13,7 @@ anchors and sends each one to its new place: see reference-details/README.md.
 <ReferenceMoved
   to="/reference/collections/"
   names={[
-    "All", "Any", "Append", "ArgMax", "ArgMin", "At", "Chunk", "ChunkBy",
+    "All", "Any", "Append", "ArgMax", "ArgMin", "At", "By", "Chunk", "ChunkBy",
     "Comprehension", "Contains", "ContainsSequence", "Count", "CountIf",
     "Cycle", "Dedup", "DeleteAt", "Differences", "Drop", "DropWhile",
     "Exists", "Field", "Fill", "Filter", "Find", "First", "FlatMap", "Fold",
