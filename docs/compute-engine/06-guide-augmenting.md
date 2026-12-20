@@ -1851,7 +1851,10 @@ is `true`.
 
 A generic function requires conformance with the `is` slot of a `where`
 clause. A call whose argument does not conform is rejected with
-`protocol-constraint-unsatisfied`:
+`protocol-constraint-unsatisfied`. An argument of a type with a subtype that
+conforms is accepted (a `number` when `integer` conforms): the call of a
+protocol function in the body reports `protocol-implementation-missing` when
+the value does not conform:
 
 ```js
 ce.declare("smallest", {

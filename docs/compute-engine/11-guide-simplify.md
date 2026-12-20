@@ -549,8 +549,8 @@ Each rule applies specific identities:
 - **Morrie's law**: `cos(x)cos(2x)cos(4x)` → `sin(8x)/(8sin(x))`
 
 **Odd and even functions.** When the argument is `-x`, a negative number, or
-an expression written with a minus sign in front (`-2x`, `-a - c`,
-`(-a - c)/d`), `simplify()` moves the sign out of an odd function (`Sin`, `Tan`, `Cot`,
+an expression written with a minus sign (`-2x`, `-a - c`, `2(-a - c)`,
+`(-a - c)/d`, `a/(-c - d)`), `simplify()` moves the sign out of an odd function (`Sin`, `Tan`, `Cot`,
 `Csc`, `Sinh`, `Tanh`, `Arcsin`, `Arctan`, `Arsinh`, `Erf`, `Erfi`,
 `SinIntegral`, `FresnelS`, `FresnelC`, …) and drops it for an even function
 (`Cos`, `Sec`, `Cosh`, `Sech`). Terms of a sum that differ only by this sign
@@ -573,6 +573,19 @@ ce.parse('\\sin(-2x)').simplify();
 // ➔ -sin(2x)
 
 ce.parse('\\operatorname{erf}(\\frac{a+c}{d}) + \\operatorname{erf}(\\frac{-a-c}{d})').simplify();
+// ➔ 0
+```
+
+Two terms of a sum also combine when the argument of one call is the negation
+of the argument of the other, and neither is written with a minus sign in
+front, as `a - b` and `b - a` (also `|a - b|`). The sign moves out only when
+the terms then combine.
+
+```javascript
+ce.parse('\\operatorname{erf}(a-b) + \\operatorname{erf}(b-a)').simplify();
+// ➔ 0
+
+ce.parse('\\cos(a-b) - \\cos(b-a)').simplify();
 // ➔ 0
 ```
 

@@ -222,6 +222,54 @@ console.log("A*B ➔", ce.expr(["Multiply", "A", "B"]).match(["Multiply", "_x", 
 // ➔ null : no matrix is in front of `A`
 ```
 
+### Differences
+
+The canonical form of `x - y` is a sum, `["Add", "x", ["Negate", "y"]]`. A
+`Subtract` pattern matches this sum, in raw form and in canonical form: the
+canonical form of `["Subtract", "_a", "_b"]` is `["Add", "_a", ["Negate", "_b"]]`,
+and a `Negate` term of a sum pattern is a subtracted term. A term with a
+negative coefficient is a subtracted term, and a chain of `+` and `-` is one
+sum.
+
+```live example
+const pattern = ce.expr(["Subtract", "_a", "_b"], { form: "raw" });
+
+console.log("x-2y ➔", ce.parse("x-2y").match(pattern));
+// ➔ { _a: x, _b: 2y }
+
+console.log("x+y ➔", ce.parse("x+y").match(pattern));
+// ➔ null : no term is subtracted
+
+console.log("x+y-z ➔", ce.parse("x+y-z").match(pattern));
+// ➔ null : the sum has three terms
+
+console.log("x-3 ➔", ce.parse("x-3").match(["Subtract", "_a", "_b"]));
+// ➔ { _a: x, _b: 3 } : the pattern is in canonical form
+
+console.log("x-2y ➔", ce.parse("x-2y").match("p-q"));
+// ➔ { p: x, q: 2y } : a LaTeX pattern
+```
+
+### Opposites
+
+The canonical form of `-2y` is a product, `["Multiply", -2, "y"]`, and `-3` is
+a number: neither has a `Negate`. A `Negate` pattern matches a negative number
+and a term with a negative coefficient, at any position in the pattern.
+
+```live example
+console.log("-2y ➔", ce.parse("-2y").match(["Negate", "_a"]));
+// ➔ { _a: 2y }
+
+console.log("-3 ➔", ce.parse("-3").match(["Negate", "_a"]));
+// ➔ { _a: 3 }
+
+console.log("2y ➔", ce.parse("2y").match(["Negate", "_a"]));
+// ➔ null : the coefficient is positive
+
+console.log("sin(-2y) ➔", ce.parse("\\sin(-2y)").match(["Sin", ["Negate", "_x"]]));
+// ➔ { _x: 2y }
+```
+
 ### Exact Matching
 
 By default, the `expr.match()` method will match some variants of the same

@@ -1258,7 +1258,11 @@ The lists can have different lengths. For example,
 and `[1]` for `n = 1`, `2` and `3`. A single `is list` test covers both lists.
 The compiler still declines a choice between a scalar and a host list input.
 
-The list occupies one position when you store it with `ReplaceAt`.
+The list occupies one position when you store it with `ReplaceAt`. The
+stored list can be empty: `ReplaceAt([1, 0, 0], 2, [])` gives `[1, [], 0]`.
+`Join` takes each element of a list literal that mixes numbers and lists:
+with `n: integer`, `Join([1, []], Range(1, n))` gives `[1, [], 1, 2]` at
+`n = 2`.
 You can also append one such choice per step with `Join` in a fold
 starting from an empty list if the choice is pure and independent of the
 accumulator.
@@ -2062,7 +2066,14 @@ prefixes.run({ n: 3 });                                // ➔ [[1], [1, 2], [1, 
 
 const more = compile(ce.box(["Append", "g", ["Range", 1, "n"]]));
 more.run({ g: [[1, 2, 3], [4]], n: 2 });               // ➔ [[1, 2, 3], [4], [1, 2]]
+
+const group = compile(ce.box(["Join", "g", ["List", ["List"]]]));
+group.run({ g: [[1, 2, 3], [4]] });                    // ➔ [[1, 2, 3], [4], []]
 ```
+
+A conditional can choose between such a list and a literal of rows. With
+`n: integer`, `If(n < 1, [[1, 2], [3, 4]], g)` gives `[[1, 2], [3, 4]]` at
+`n = 0` and `g` otherwise.
 
 A tuple input whose parts are lists of numbers can be read at an index known
 only at run time; out of range the row is absent, so its `Length` is `NaN`. A
@@ -2497,8 +2508,11 @@ keep the least significant digits. A negative or excessive literal
 width prevents compilation. An invalid computed width throws a
 `RangeError`.
 
-The integer operations `Mod` and `GCD` compile, and compute with doubles: an
-operand beyond the safe integer range (±2^53) is not checked. `IntegerDigits`,
+The integer operations `Mod`, `Remainder`, `GCD` and `LCM` compile, and compute
+with doubles. On JavaScript, they give `NaN` for an integer beyond the safe
+integer range (±(2^53 − 1)), where the double may stand for another integer: with
+`n` declared `integer`, `Mod(n * n, 7)` is `NaN` at `n = 1000000001`. For `Mod`
+and `Remainder`, only the dividend is checked. `IntegerDigits`,
 `FromDigits`, `DigitSum`, `Divisors`, `PrimeFactors`, `Sigma0`, `IsOdd`,
 `IsEven`, `IsPrime`, `IsComposite`, `IsSquare`, `IsTriangular`, `Divides`,
 `Congruent`, `PowerMod`, `ModularInverse`, `FactorInteger`, `NextPrime`,
@@ -2540,6 +2554,137 @@ exact(['FactorInteger', 'n']).run({ n: 2n ** 64n + 1n });
 // ➔ [[274177n, 1n], [67280421310721n, 1n]]
 exact(['BellNumber', 'n']).run({ n: 30n });
 // ➔ 846749014511809332450147n
+```
+
+In the `bigint` mode a name with no declared type is an integer input, so an
+expression needs no declaration. An input is a `bigint`, or a `number` that is
+a safe integer. A name declared `real` or `number`, and an operation whose
+value is not an integer, such as `\sqrt{n}`, do not compile in the mode:
+`success` is `false` and `run()` uses the interpreter.
+
+```javascript
+const triangle = compile(ce.parse('\\frac{n(n+1)}{2}'), { mode: 'bigint' });
+triangle.run({ n: 10n ** 20n });
+// ➔ 5000000000000000000050000000000000000000n
+triangle.freeSymbolTypes;
+// ➔ { n: { type: 'integer', lowered: 'number', provenance: 'inferred' } }
+compile(ce.parse('n^2'), { mode: 'bigint' }).run({ n: 1.5 });
+// ➔ throws TypeError: `n` was compiled in mode `"bigint"` as an integer, and
+//   received the number 1.5. Pass a bigint, or a number that is a safe integer.
+compile(ce.parse('\\sqrt{n}'), { mode: 'bigint' }).success;
+// ➔ false
+```
+
+A quotient or a power compiles in the mode. When the code needs its value as
+an integer and the value is not one, the call throws a `RangeError`: the
+compiled code never rounds it. A quotient under `Floor`, `Ceil`, `Round` or
+`Truncate`, or in a comparison, is computed exactly and does not throw.
+
+```javascript
+exact(['Divide', 'n', 2]).run({ n: 8n });
+// ➔ 4n
+exact(['Divide', 'n', 2]).run({ n: 7n });
+// ➔ throws RangeError: The quotient 7/2 is not an integer (the bigint mode)
+exact(['Floor', ['Divide', 'n', 2]]).run({ n: 7n });
+// ➔ 3n
+exact(['Less', ['Divide', 'n', 'm'], 3]).run({ n: 7n, m: 2n });
+// ➔ false
+exact(['Power', 2, 'm']).run({ m: 100n });
+// ➔ 1267650600228229401496703205376n
+exact(['Power', 2, 'm']).run({ m: -1n });
+// ➔ throws RangeError: The power 2^-1 is not an integer
+```
+
+A result that is a `number` (`NaN` or `Infinity`) means that the expression
+had no finite value: a division by zero, a read out of range, or a value that
+is absent, such as an `If` with no else whose condition is false.
+
+```javascript
+exact(['Divide', 'n', 'm']).run({ n: 1n, m: 0n });
+// ➔ Infinity
+exact(['If', ['Greater', 'n', 5], 'n']).run({ n: 3n });
+// ➔ NaN
+```
+
+A list of integers is an array of `bigint` values. Two lists that an operation
+reads at each index must have the same length: the code compares the lengths
+once, before its loop, and throws a `RangeError` when they differ, as the
+default mode does.
+
+```javascript
+ce.declare('L', 'list<integer>');
+ce.declare('M', 'list<integer>');
+exact(['Add', 'L', 'M']).run({ L: [1n, 2n], M: [10n, 20n] });
+// ➔ [11n, 22n]
+exact(['Add', 'L', 'M']).run({ L: [1n, 2n], M: [10n, 20n, 30n] });
+// ➔ throws RangeError: incompatible-dimensions: lists of lengths 2 and 3
+exact(['Dot', 'L', 'M']).run({ L: [2n ** 70n, 1n], M: [3n, 4n] });
+// ➔ 3541774862152233910276n
+```
+
+Strings compile in the mode. An integer that a string operator gives is a
+`bigint`, and `NumberFrom` of an integer numeral of any length is exact. A
+numeral with a decimal point throws a `RangeError`. `String(n)` writes the
+text that `evaluate()` writes.
+
+```javascript
+ce.declare('s', 'string');
+exact(['Length', 's']).run({ s: 'hello' });
+// ➔ 5n
+exact(['Add', ['NumberFrom', 's'], 1]).run({
+  s: '123456789012345678901234567890',
+});
+// ➔ 123456789012345678901234567891n
+exact(['NumberFrom', 's']).run({ s: '1.5' });
+// ➔ throws RangeError: `NumberFrom`: "1.5" is not an integer numeral (the
+//   bigint mode)
+exact(['String', ['Add', ['Power', 'n', 2], 1]]).run({ n: 10n ** 15n });
+// ➔ "1000000000000000000000000000001"
+```
+
+Records and dictionaries compile in the mode too. A field that holds an
+integer is a `bigint`, and a key that a dictionary does not hold gives `NaN`.
+A field that holds a real declines.
+
+```javascript
+exact([
+  'DictionaryFrom',
+  ['List', ['Tuple', "'a'", 'n'], ['Tuple', "'b'", ['Power', 'n', 2]]],
+]).run({ n: 2n ** 40n });
+// ➔ { a: 1099511627776n, b: 1208925819614629174706176n }
+const price = exact(['At', { dict: { adult: 12, child: 6 } }, 's']);
+price.run({ s: 'child' });
+// ➔ 6n
+price.run({ s: 'refund' });
+// ➔ NaN
+```
+
+A matrix of integers whose size the compiler knows is an array of arrays of
+`bigint` values. `Determinant` and `MatrixPower` by an exponent of 0 or more
+are exact, and an element can be read at an index known only at run time; an
+index out of range gives `NaN`. `Inverse` and `MatrixPower` by a negative
+literal exponent, whose entries are fractions in general, do not compile in
+the mode, and a negative exponent known only at run time throws a
+`RangeError`. A matrix whose size is known only at run time, such as
+`IdentityMatrix(n)`, does not compile in the mode either.
+
+```javascript
+const fib = exact([
+  'At',
+  ['MatrixPower', ['List', ['List', 1, 1], ['List', 1, 0]], 'k'],
+  1,
+  2,
+]);
+fib.run({ k: 90n });
+// ➔ 2880067194370816120n
+exact(['Determinant', ['List', ['List', 'n', 1], ['List', 2, 'n']]]).run({
+  n: 2n ** 70n,
+});
+// ➔ 1393796574908163946345982392040522594123774n
+fib.run({ k: -1n });
+// ➔ throws RangeError: MatrixPower(m, -1) of a matrix of order 2: a negative
+//   exponent gives the inverse of a power, which the bigint mode does not
+//   compute
 ```
 
 The bitwise operators `BitAnd`, `BitOr`, `BitXor`, `BitNot`, `BitShiftLeft`,
@@ -4110,6 +4255,12 @@ console.log(x, y);
 This is particularly useful for parametric curves. Both `Tuple` and `List`
 expressions compile to arrays.
 
+A function declared to return `number` must return a scalar. If its
+body produces a point, compilation declines even if both coordinates
+are numbers. For a named tuple constructor, the compiler can use the
+shape it determined for each argument to check the field declaration
+when the static type leaves that shape open.
+
 JavaScript accepts a named tuple of two to four real or integer fields
 as an object keyed by its field names. You can pass a compiled result of
 the same type directly as the input value.
@@ -4316,8 +4467,8 @@ The list can be a local that starts as `[]` and grows by
 another loop, or in an `if` whose test is known only when the code runs,
 does not compile.
 
-A dictionary does not compile to `glsl`, to `interval-js` or in the `bigint`
-mode.
+A dictionary does not compile to `glsl` or to `interval-js`. In the `bigint`
+mode a value of the dictionary that is an integer is a `bigint`.
 
 ### Control Structures
 
@@ -4459,8 +4610,11 @@ declared or inferred type of `x` is a subtype of `T`, and to `false` when
 the two types have no value in common; the compiled code has no test of a
 type. With `x: real`, `x is real` is `true` and `x is string` is `false`,
 and `x is integer` does not compile. The type of a `Match` is the type of
-its case values only when each value is a literal and a case takes every value
-(`_`). Otherwise it is `unknown`, and `x is T` of that `Match` does not compile.
+its case values only when a case takes every value (`_`) and each value is
+made of literals, variables with a known type and calls of most library
+functions. With `x: real`, a `Match` with the values `2x` and `0` is a
+`real`. Otherwise, for example when a value reads a name that its pattern
+binds, the type is `unknown`, and `x is T` of that `Match` does not compile.
 
 `N(x)` and `N(x, p)` of a number, a string or a boolean compile to `x`, for a
 literal integer precision `p` of at least 15 digits. A smaller precision
@@ -4518,7 +4672,8 @@ of places in compiled code:
   out of range (`P[i]` with `P: list<list<real^2>>`) is `undefined` on
   JavaScript; it compiles only as the whole program (`P[i]`, or the body of a
   function literal), so every discharge of it is refused. The discharges
-  are refused in the `bigint` mode,
+  of a number are refused in the `bigint` mode (those of a string compile
+  there),
   and for an operand computed as a real number that can have a complex value
   (`Coalesce(Sqrt(x), 0)` with `x: real`; with `mode: 'complex'` it
   compiles). A refused compilation falls back to the interpreter.
@@ -5393,6 +5548,13 @@ results:
   reuse the objects you are given. An operand rebuilt (for example from its
   JSON) is a created node, and an operator inside it no longer gets its
   handler.
+
+The context also has `typeOf(operand)`, the type that the compiler knows for an
+operand at this call. It can say more than `operand.type`. In the body of
+`f := (n: real | list<real>) ↦ Which(n < 3, [1, 2], True, -1)` with `x: real`,
+`typeOf(n)` is `real` for `f(x)`, `integer` for `f(2)` and `list<number>` for
+`f([x, 1])`; `typeOf(n < 3)` is `boolean` for the first two. The handler can also
+be asked about the body as written, where `typeOf(n)` is the declared type.
 
 A handler that throws an error makes the compilation decline
 (`success: false`), and `run()` uses the interpreter, which calls the

@@ -583,10 +583,13 @@ inverse([[2, 1.0], [1, 3]])
 ```
 
 The matrix must be square. A singular matrix, whose determinant is 0, has no
-inverse, and `inverse` stays unevaluated. A vector, a scalar, or a tensor of
-more than two axes is not a matrix:
+inverse, and `inverse` gives an error. A singular matrix with a cell that is
+not a real number, or with a radical cell, leaves `inverse` unevaluated. A
+vector, a scalar, or a tensor of more than two axes is not a matrix:
 
 ```epsil
+inverse([[1, 2], [2, 4]])
+// ➔ error: Singular matrix at `[[1,2],[2,4]]`
 inverse([[1, 2, 3], [4, 5, 6]])
 // ➔ error: Expected square matrix at `[[1,2,3],[4,5,6]]`
 inverse(4)
@@ -624,14 +627,14 @@ linearSolve([[2, 1], [1, 3]], identityMatrix(2))
 ```
 
 The product `dot(inverse(A), b)` gives the same solution. A singular matrix
-leaves `linearSolve` unevaluated, and a right-hand side whose length is not
-the number of rows is an error:
+is an error, as for `inverse`, and so is a right-hand side whose length is
+not the number of rows:
 
 ```epsil
 dot(inverse([[2, 1], [1, 3]]), [1, 2])
 // ➔ [1/5,3/5]
 linearSolve([[1, 2], [2, 4]], [1, 2])
-// ➔ LinearSolve([[1,2],[2,4]], [1,2])
+// ➔ error: Singular matrix at `[[1,2],[2,4]]`
 linearSolve([[1, 2], [3, 4]], [5, 6, 7])
 // ➔ error: Incompatible dimensions at `2 vs 3`
 ```
@@ -1270,13 +1273,13 @@ element by element: it is not parsed as `Cross`.
 An integer power is the repeated matrix product `A·A·…·A`. The power 0 is
 the identity matrix, and a negative power is the power of the inverse,
 $A^{-n} = (A^n)^{-1}$. A singular matrix has no negative power, and the
-result stays unevaluated. The matrix must be square.
+result is the error of `inverse`. The matrix must be square.
 
 ```epsil
 matrixPower([[1, 2], [3, 4]], -2)
 // ➔ [[11/2,-5/2],[-15/4,7/4]]
 matrixPower([[1, 2], [2, 4]], -1)
-// ➔ Inverse([[1,2],[2,4]])
+// ➔ error: Singular matrix at `[[1,2],[2,4]]`
 matrixPower([[1, 2, 3], [4, 5, 6]], 2)
 // ➔ error: Expected square matrix at `[[1,2,3],[4,5,6]]`
 ```
