@@ -552,8 +552,17 @@ ce.parse('\\operatorname{tr}(A)');  // → ["Trace", "A"]
 
 ### Inverse
 
-For a singular matrix, `Inverse` stays unevaluated. This also applies to
-matrices with complex decimal entries.
+For a singular matrix of real numbers, `Inverse` gives the `singular-matrix`
+error, and so do `LinearSolve` and a negative `MatrixPower`. A singular matrix
+with a complex entry or a radical entry leaves `Inverse` unevaluated.
+
+```js example
+ce.expr(['Inverse', ['List',
+  ['List', 1, 2],
+  ['List', 2, 4]
+]]).evaluate();
+// → Error("singular-matrix", "[[1,2],[2,4]]")
+```
 
 ```js example
 ce.expr(['Inverse', ['List',

@@ -328,7 +328,7 @@ bound structural growth independently of the clock:
 | Property | Default | Description |
 | :--- | :--- | :--- |
 | `ce.iterationLimit` | 1 024 | Maximum iterations of a looping control structure (`Loop`, `Comprehension`, `While`, `FixedPoint`) and of collection iteration |
-| `ce.recursionLimit` | 1 024 | Maximum depth of user-function recursion |
+| `ce.recursionLimit` | 256 | Maximum depth of user-function recursion and nested lazy collection expansion |
 
 </div>
 
@@ -345,6 +345,13 @@ ce.box(["Loop", ["Add", "i", 1], ["Element", "i", ["Range", 1, 1e9]]]).evaluate(
 
 When user-function recursion exceeds `ce.recursionLimit`, a `CancellationError`
 with cause `"recursion-depth-exceeded"` is thrown instead.
+
+Materializing a lazy collection uses the same limit when an element is
+itself a lazy collection. The engine counts nested views along each branch,
+including successive maps over the first source of a nested map. Sibling
+elements have independent budgets. To protect the host stack, expansion
+stops at 256 levels even if the configured limit is higher or disabled.
+Reading one element need not expand the collection it returns.
 
 Setting `ce.iterationLimit` to `0` or a negative value disables the iteration
 limit; a span (if any) still applies.

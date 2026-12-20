@@ -576,6 +576,19 @@ ce.parse('\\operatorname{erf}(\\frac{a+c}{d}) + \\operatorname{erf}(\\frac{-a-c}
 // ➔ 0
 ```
 
+Two terms of a sum also combine when the argument of one call is the negation
+of the argument of the other, and neither is written with a minus sign in
+front, as `a - b` and `b - a` (also `|a - b|`). The sign moves out only when
+the terms then combine.
+
+```javascript
+ce.parse('\\operatorname{erf}(a-b) + \\operatorname{erf}(b-a)').simplify();
+// ➔ 0
+
+ce.parse('\\cos(a-b) - \\cos(b-a)').simplify();
+// ➔ 0
+```
+
 ### Using the Fu Algorithm
 
 There are two ways to apply trigonometric simplification:

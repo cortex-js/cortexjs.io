@@ -1493,6 +1493,19 @@ ce.assign("draw", ce.box(["Function", ["Add", ["Random"], "n"], "n"]));
 ce.assign("draw", ce.box(["Function", ["Add", "n", 1], "n"]));
 ```
 
+When a function calls another function that you define later, its inferred
+result and effects update when you supply the definition. This also works
+through a chain of calls with no arguments.
+
+```js
+ce.assign("reading", ce.box(["Function", ["sourceX"]]));
+ce.assign("displayX", ce.box(["Function", ["reading"]]));
+ce.box("displayX").type.toString(); // "() any -> unknown"
+
+ce.assign("sourceX", ce.box(["Function", ["Random"]]));
+ce.box("displayX").type.toString(); // "() random -> real"
+```
+
 **`scope` is the one exception: it is opt-in.** A named definition that states
 no effects promises it does not write outside itself, so a body with a *proven*
 escaping write — an assignment to an enclosing binding, or an `Assume` — is

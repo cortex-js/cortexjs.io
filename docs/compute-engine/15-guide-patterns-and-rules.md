@@ -250,6 +250,26 @@ console.log("x-2y ➔", ce.parse("x-2y").match("p-q"));
 // ➔ { p: x, q: 2y } : a LaTeX pattern
 ```
 
+### Opposites
+
+The canonical form of `-2y` is a product, `["Multiply", -2, "y"]`, and `-3` is
+a number: neither has a `Negate`. A `Negate` pattern matches a negative number
+and a term with a negative coefficient, at any position in the pattern.
+
+```live example
+console.log("-2y ➔", ce.parse("-2y").match(["Negate", "_a"]));
+// ➔ { _a: 2y }
+
+console.log("-3 ➔", ce.parse("-3").match(["Negate", "_a"]));
+// ➔ { _a: 3 }
+
+console.log("2y ➔", ce.parse("2y").match(["Negate", "_a"]));
+// ➔ null : the coefficient is positive
+
+console.log("sin(-2y) ➔", ce.parse("\\sin(-2y)").match(["Sin", ["Negate", "_x"]]));
+// ➔ { _x: 2y }
+```
+
 ### Exact Matching
 
 By default, the `expr.match()` method will match some variants of the same
