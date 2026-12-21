@@ -1812,6 +1812,12 @@ parameter) is accepted provisionally and checked against its actual value
 when the operator evaluates; only a provable mismatch (a flat `list<number>`
 can never be a matrix) errors immediately at canonicalization.
 
+In a strict engine, a host function declared with `ce.declare()` checks
+the shape of a list before its handler runs. For a `vector<2>` parameter,
+a two-row matrix passed through an untyped parameter gives
+`incompatible-type` even though the outer list has length two. The same
+check applies to an object constructor.
+
 A function with a body checks the elements that a list argument holds
 against the element type of its parameter: with `h` declared
 `(list<integer>) -> integer`, `h([1.5])` and `h([1, "a"])` are
@@ -3917,6 +3923,17 @@ Two kinds of nominal types are subtypes of a type that their definition
 names: a type defined as an object type is a subtype of `object`, and a type
 defined as exactly `value` is a subtype of `value` (a
 [kind type](#kind-types)).
+
+A nominal type whose definition is a value type (a number, a string, a
+collection, a tuple, a record, an object) is a subtype of `value`, and so of
+`expression`: a parameter or a symbol typed `value` accepts its values. It is
+still not a subtype of its definition:
+
+```js
+ce.declareType("meters", "number");
+ce.type("meters").matches("value");   // ➔ true
+ce.type("meters").matches("number");  // ➔ false
+```
 
 ### Equality of Nominal Values
 

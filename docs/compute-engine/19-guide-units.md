@@ -387,6 +387,17 @@ kelvin. The unit `K` can represent a reading or a difference in conversions.
 Use `deltaK` to preserve the distinction. Direct conversion between a
 difference and a reading in `degC` or `degF` gives an error.
 
+A compound unit with the dimension of a temperature is a difference when it
+holds `deltaK` or `deltaF`, and a reading in kelvin otherwise. A temperature
+change computed with a heat capacity in `J/(kg*deltaK)` is a difference, and
+`UnitSimplify` gives it in `deltaK`.
+
+```live
+const dT = ['Quantity', 84000, ['Divide', ['Multiply', 'deltaK', 'ms'], 's']];
+console.log(evaluate(['Subtract', ['Quantity', 150, 'degC'], dT]));
+// → ["Quantity", 66, "degC"]
+```
+
 ### Information and Data Rates
 
 One byte (`B`) equals eight bits (`bit`). Both units take decimal prefixes

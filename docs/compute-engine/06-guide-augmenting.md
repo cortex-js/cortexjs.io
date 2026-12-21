@@ -1057,7 +1057,9 @@ can be a value of another kind or a number. An empty list folds nothing.
 
 1. The operands are evaluated.
 2. The kinds of the operands are listed in the order of their first
-   occurrence, by the head of each value.
+   occurrence, by the head of each value. An operand `Negate(v)`, where `v`
+   is a value of a kind, is an operand of the kind of `v`: a `negate` hook
+   can keep the negation as its value.
 3. Each kind, in that order, gets one call of its `add` hook, with the
    operands that are left: the operands that no fold took, and the values
    that the folds of the kinds before it made. Each fold replaces the
@@ -1640,9 +1642,11 @@ with a physical unit.
 temperatures is a temperature interval: `20 degC − 5 degC` is `15 K`. A sum
 of two temperatures adds their absolute values: `20 degC + 5 degC` is
 `571.3 K`. The negation `−(5 degC)` is not the temperature `−5 degC`, so the
-`negate` hook of `Quantity` declines a temperature with an offset, and the
-term stays `Negate(5 degC)`. The `add` hook then reads the sign of each term
-from the operand as it was written. A kind of your own can do the same:
+`negate` hook of `Quantity` keeps the negation of a temperature with an
+offset: its value is `Negate(5 degC)`, also when a variable holds it, and the
+`add` hook reads the sign of each term from that value. A kind whose `negate`
+hook declines leaves the term `Negate(…)` too, and its `add` hook can read
+the sign from the operand as it was written. A kind of your own can do this:
 
 ```js
 // A temperature in degrees Celsius. A difference of two temperatures is a

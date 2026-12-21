@@ -1753,8 +1753,33 @@ store the result in a local variable first.
 You can test integer membership in a local set. For instance, a graph
 algorithm can collect the current colors of neighboring vertices in
 a set before it writes a new color to a bounded integer array. The set
-keeps the values it collected. Reassigning the set or passing it to a
-helper still declines.
+keeps the values it collected. Reassigning a set made by `setFrom` or
+passing it to a helper still declines.
+
+A set of integers made with `set(…)` and `union(…)` can be a local that a
+loop rewrites, on JavaScript and in the `bigint` mode. For example,
+`isHappyByHand(7)` returns `true`:
+
+```epsil
+isHappyByHand(n: integer) = do {
+  let seen = set()
+  let m = n
+  while m != 1 and m not in seen {
+    seen = union(seen, set(m))
+    m = integerDigits(m) |> _^2 |> sum
+  }
+  m == 1
+}
+```
+
+Such a set can be tested with `in` and `not in` for an integer and
+counted with `length`. `listFrom(set(3, 1, 2))` gives `[1, 2, 3]`, and so
+does `listFrom` of a `union` of `set(…)` operands of at most 100 elements
+in all; `listFrom` of a local set and of any other `union` declines. Any
+other read of a set, a set with an element that is not an integer, and
+the other set operations, such as `intersection`, decline. State the
+type of a parameter that is tested against the set (`n: integer`): with
+no stated type the test declines.
 
 ### Two Lists of Run-Time Length
 
@@ -1825,6 +1850,77 @@ position it finds.
 A pure two-argument comparator can sort a list of numeric tuples.
 For example, a nearest-neighbor classifier can sort pairs by distance
 and break ties by the row number stored in each pair.
+
+### Searching a Range With No End
+
+JavaScript can search a range that ends at infinity, in the default mode
+and in the `bigint` mode. `Find` and `First` compile to a loop that stops
+at the element found, `At` gives the element at an index, `Take` gives
+the list of the first elements, and `TakeWhile` gives the elements before
+the first that a predicate fails for. The range can be under `Map`,
+`Filter`, `Drop`, `DropWhile` and a comprehension.
+
+```js
+ce.declare("k", "integer");
+const next = compile(
+  ce.box([
+    "Find",
+    ["Range", "k", "PositiveInfinity"],
+    ["Function", ["IsPrime", "n"], "n"],
+  ])
+);
+next.run({ k: 90 }); // ➔ 97
+
+const multiples = compile(
+  ce.box([
+    "Take",
+    [
+      "Filter",
+      ["Range", 1, "PositiveInfinity"],
+      ["Function", ["Equal", ["Mod", "n", 7], 0], "n"],
+    ],
+    4,
+  ])
+);
+multiples.run({}); // ➔ [7, 14, 21, 28]
+```
+
+In Epsil these are `find(k..oo, isPrime)` and
+`(1..oo)[n => n % 7 == 0][..4]`. The tenth prime is
+`filter(1..oo, isPrime)[10]`, which gives 29. More reads that compile:
+
+| Program | Value |
+| :--- | :--- |
+| `sum(takeWhile(filter(1..oo, isPrime), p => p < 100))` | `1060` |
+| `first(drop(filter(1..oo, isPrime), 3))` | `7` |
+| `filter(1..oo, isPrime)[3..6]` | `[5, 7, 11, 13]` |
+
+A local can hold the list, when the block assigns it once:
+
+```epsil
+do {
+  let primes = filter(1..oo, isPrime)
+  primes[10]
+}
+```
+
+This gives 29. The compiled code reads the local with `find`, `first`,
+`take`, `takeWhile`, an index or a span; any other read of it declines.
+
+A search that finds no element does not end, as in the interpreter. Run
+it with a time limit (`ce.withTimeLimit()`) when that can happen.
+
+The list of a `takeWhile` is built whole, so a `takeWhile` of a range
+with no end compiles only where every element is read: under `sum`,
+`product`, `reduce`, `length`, `listFrom`, `last`, `max` or `min`, also
+through a `map` or a `filter`, as in
+`sum(map(n => n^2, takeWhile(filter(1..oo, isPrime), p => p < 100)))`,
+which gives 65796. Under any other read it declines.
+
+The step of the range must be a constant integer of at least 1, and the
+functions must have no side effect. Every other read of a range with no
+end declines: a sum, a length, the last element, a span with no end
+(`S[3..]`).
 
 ### Lists of Lists
 
@@ -2200,8 +2296,9 @@ its sums are written out, and a length is compared only beside an operand
 whose length is known at run time. A matrix with one stated dimension, and a
 matrix of complex numbers or of booleans without stated dimensions, decline.
 
-A list of lists of booleans, of points or of complex numbers, GLSL, the
-interval target and the `bigint` mode decline.
+A list of lists of booleans, of points or of complex numbers, GLSL and the
+interval target decline, and so does the `bigint` mode a list of lists of
+reals.
 
 `Contains`, `IndexOf`, `Element` and `Unique` of a list of lists of integers
 or reals compile: a row matches a list of the same length with the same
@@ -2536,8 +2633,26 @@ are exact, and an element can be read at an index known only at run time; an
 index out of range gives `NaN`. `Inverse` and `MatrixPower` by a negative
 literal exponent, whose entries are fractions in general, do not compile in
 the mode, and a negative exponent known only at run time throws a
-`RangeError`. A matrix whose size is known only at run time, such as
-`IdentityMatrix(n)`, does not compile in the mode either.
+`RangeError`.
+
+A list of lists of integers whose rows have a length known only at run time
+compiles too: a comprehension that makes rows, an input of type
+`list<list<integer>>` or `matrix<integer>`, `IdentityMatrix(n)`, `Chunk` and
+`Partition`. Every element, length and index is a `bigint`, and an element out
+of range gives `NaN`. A list of lists of reals, and `Inverse`, `LinearSolve`,
+`Norm` and the other numeric kernels of such a matrix, do not compile in the
+mode.
+
+```javascript
+exact(['Determinant', ['IdentityMatrix', 'n']]).run({ n: 3n });
+// ➔ 1n
+ce.declare('G', 'list<list<integer>>');
+const G = [[1, 2], [], [2n ** 70n, 1]];
+exact(['Map', ['Function', ['Sum', 'r'], 'r'], 'G']).run({ G });
+// ➔ [3n, 0n, 1180591620717411303425n]
+exact(['At', 'G', 2, 1]).run({ G });
+// ➔ NaN
+```
 
 ```javascript
 const fib = exact([
@@ -3430,9 +3545,9 @@ interpreter keeps the `Filter` in the record, and the compiled code passes
 the `List`. A list that `Reduce` builds compiles too, also of a length known
 only at run time, when the reducer is a function literal whose step joins the
 accumulator, at most once, with list literals: `hostDraw(reduce(points, (acc: list, p: any) => [...acc, p[1], p[2]], []))`
-passes the `List` of the coordinates, as the interpreter does. When the list
-has more than `ce.maxCollectionSize` elements, the interpreter passes a lazy
-`ListJoin` of the same elements, and the compiled code passes the `List`. The
+passes the `List` of the coordinates, as the interpreter does, whatever the
+length of the list. A step that adds more than `ce.maxCollectionSize`
+elements (10,000 by default) declines. The
 result type must be `real`, `integer`, `boolean` or `nothing`: with the
 signature `(real) -> any`, the call declines. A value `nothing` can only be
 the value of the compiled function, also through a function of the program
