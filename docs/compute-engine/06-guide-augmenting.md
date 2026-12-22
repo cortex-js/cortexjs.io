@@ -3149,7 +3149,9 @@ counterpart of an operator definition's `lazy` flag — pass the attribute
 prefix: `hold f(e) = Head(e)`). The arguments are bound to the parameters as
 written, canonical and bound in the caller's scope but unevaluated; reading a
 parameter in the body evaluates the argument there, and a structural operator
-(`Head`, `Tail`, `Hold`) sees the expression itself. A hold definition is
+(`Head`, `Tail`, `Hold`) sees the expression itself. `Latex` of a parameter
+gives the LaTeX of the argument as written: with `hold show(e) = Latex(e)`,
+`show(a + 1)` is `a+1`. A hold definition is
 installed as a `lazy` operator and is single-clause: a second clause, or a
 value-typed (literal) parameter, is refused. A hold `DefineFunction` that is a
 statement of a `Block` installs the definition in the scope of the block, and
