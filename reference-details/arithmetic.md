@@ -1806,3 +1806,72 @@ See also: [n-th root](https://en.wikipedia.org/wiki/Nth_root),
 ```json example
 ["ComplexRoots", 1, 3]
 ```
+
+## Enclosure
+
+`enclosure(lo, hi)` is a closed interval that holds one real number: the
+number is somewhere between `lo` and `hi`. It is a value, not a set: the set
+of the reals between two bounds is `interval`. Two endpoints in the wrong
+order are swapped, and one number is the point enclosure `[x, x]`.
+
+Arithmetic and the numeric functions accept an enclosure where they accept a
+real, and give an enclosure of every value they can take on it. With exact
+endpoints the result is exact; under `N` the endpoints are rounded outward,
+so the result still holds the true value.
+
+```epsil
+let X = enclosure(1, 2)
+[X + enclosure(0, 1/3), X * X, sin(enclosure(0, pi))]
+// ➔ [Enclosure(1, 7/3),Enclosure(1, 4),Enclosure(0, 1)]
+N(enclosure(0, pi))
+// ➔ Enclosure(0, 3.1415926535897936)
+```
+
+#### Reading and combining enclosures
+
+`enclosureLower`, `enclosureUpper`, `enclosureWidth` and `enclosureMidpoint`
+read an enclosure; `enclosureHull` and `enclosureIntersection` combine
+several. A real number is read as the point enclosure `[x, x]`. Two
+enclosures with no common point give `NaN`: there is no empty enclosure.
+
+```epsil
+let X = enclosure(1/3, 2)
+[enclosureLower(X), enclosureUpper(X), enclosureWidth(X), enclosureMidpoint(X)]
+// ➔ [1/3,2,5/3,7/6]
+[enclosureHull(enclosure(0, 1), enclosure(3, 4)), enclosureIntersection(enclosure(0, 2), enclosure(1, 3)), enclosureIntersection(enclosure(0, 1), enclosure(2, 3))]
+// ➔ [Enclosure(0, 4),Enclosure(1, 2),NaN]
+```
+
+`infimum` and `supremum` of an enclosure return the enclosure itself: an
+enclosure stands for one number. Use `enclosureLower` and `enclosureUpper`
+to read the endpoints.
+
+#### Containment
+
+`x in X` is `true` when the real `x` is between the endpoints of `X`, and
+`A in B` when the enclosure `A` is a part of `B`. The endpoints are compared
+by their exact values, also when an endpoint is a machine number.
+
+```epsil
+[1.5 in enclosure(1, 2), 3 in enclosure(1, 2), pi in enclosure(3, 4), enclosure(1.2, 1.4) in enclosure(1, 2)]
+// ➔ [true,false,true,true]
+14/15 in N(enclosure(14/15))
+// ➔ true
+```
+
+See also: [Interval arithmetic](https://en.wikipedia.org/wiki/Interval_arithmetic).
+
+### MathJSON
+
+`["Enclosure", lo, hi]`, or `["Enclosure", ["Interval", a, b]]` to enclose a
+set interval. The accessors are `["EnclosureLower", X]`,
+`["EnclosureUpper", X]`, `["EnclosureWidth", X]` and
+`["EnclosureMidpoint", X]`; the combinations are `["EnclosureHull", X, Y, ...]`
+and `["EnclosureIntersection", X, Y, ...]`.
+
+```json example
+["Enclosure", 2, 1]
+// ➔ ["Enclosure", 1, 2]
+["EnclosureWidth", ["Enclosure", ["Rational", 1, 3], 2]]
+// ➔ ["Rational", 5, 3]
+```

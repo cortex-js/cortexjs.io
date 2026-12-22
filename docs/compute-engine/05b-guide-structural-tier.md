@@ -732,6 +732,26 @@ type annotations in `promotedContracts`. A proposal is declined if it would
 give a previously valid formula the static type `error`. Independent proposals
 can still be accepted in the same revision.
 
+To prepare an edited document faster, pass the revision that it replaces as
+`previous`:
+
+```js
+const next = imports.prepare(rows, syntax, writableNames, { previous });
+previous.dispose();
+```
+
+Every row is parsed again. A definition row whose LaTeX, stated types and
+parse are unchanged, and whose reads (the other rows and names in its body)
+have the bindings they had in `previous`, is not checked again: it keeps its
+checked body and its contract, and the two revisions share its binding. A
+row that reads an edited row is checked again. Nothing is reused when the
+data of the syntax (`fieldAxes`, `fieldSamples`, `reservedImportNames`,
+`ownValueSubscripts`, `formalsAreFactors`) changed, and a writable row is
+never reused. With the engine configuration unchanged, the new revision
+gives the same results as one prepared without `previous`. The previous
+revision must be open and must come from the same imports. Once the
+new revision is prepared, either revision can be disposed first.
+
 A field definition exposes its generated callable as `fieldHelper` and its
 argument order as `fieldParameters`. CE gives each generated field binding a
 distinct name within the engine. Treat the name as opaque and resolve it in

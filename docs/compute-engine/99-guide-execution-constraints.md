@@ -377,6 +377,14 @@ programs too. A host that shares one engine between Epsil and other evaluation,
 and wants the cap for the latter, assigns `ce.iterationLimit` after the program
 has run.
 
+The experimental `compileHostProgram()` in
+`@cortex-js/compute-engine/epsil` has its own optional `limits`.
+`iterations` counts loop passes per top-level statement including calls,
+`recursion` bounds active calls and `elements` caps each range.
+`timeMs` and `cancellation` are cooperative during execution. Use a
+worker with an external deadline for hard stops, including preparation.
+See [Compiling an isolated script](/epsil/implementation/#compiling-an-isolated-script-experimental).
+
 The time of an Epsil program is bounded by a span around the call, or by the
 option `timeLimitMs` of `executeEpsil()` and `executeEpsilAsync()`, which
 bounds the whole run. When it expires, the statement that is running gets the

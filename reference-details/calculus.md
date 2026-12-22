@@ -22,7 +22,8 @@ $$\int_a^b f(x) \,\mathrm{d}x = F(b) - F(a)$$
 The variable of `D`, `integrate` and `limit` is a **bound variable**: its
 declared type and the assumptions about it apply, but a value assigned to a
 symbol of the same name does not, and the variable stays symbolic in the
-result. Every other symbol is free, and is replaced by its value:
+result. Inside a compound formula, every other symbol stays symbolic too:
+insert its value with `evaluate`.
 
 ```epsil
 let x = 5
@@ -30,17 +31,18 @@ let x = 5
 // ➔ [2x,1/3 * x^3,0]
 let x = 5
 let a = 3
-D(a * x^2, x)
-// ➔ 6x
+[D(a * x^2, x), D(evaluate(a) * x^2, x)]
+// ➔ [2a * x,6x]
 ```
 
-A symbol whose value is a formula in the variable is replaced by that
-formula too, so `D`, `integrate`, `limit` and `series` apply to a formula
-stored in a variable:
+A single name whose value is a formula in the variable supplies that
+formula, so `D`, `integrate`, `limit` and `series` apply to a formula
+stored in a variable. Inside a larger formula, such as `G / x`, write
+`evaluate(G)`:
 
 ```epsil
 let G = sin(x)
-[D(G, x), integrate(G, x), limit(G / x, x, 0), series(G, x, 0, 3)]
+[D(G, x), integrate(G, x), limit(evaluate(G) / x, x, 0), series(G, x, 0, 3)]
 // ➔ [cos(x),-cos(x),1,x - 1/6 * x^3 + BigO(x^5)]
 ```
 
@@ -667,11 +669,11 @@ analytic operations, so that it does not depend on the direction.
 
 ```epsil
 series(arctan(x), x, oo)
-// ➔ 1/2 * pi - 1 / x + 1/3 * x^(-3) - 1/5 * x^(-5) + BigO(x^(-7))
+// ➔ 1/2 * pi - 1 / x + 1 / (3x^3) - 1 / (5x^5) + BigO(x^(-7))
 series(1/(sqrt(x^2) + 1), x, -oo, 3)
-// ➔ -1 / x - x^(-2) - x^(-3) + BigO(x^(-4))
+// ➔ -1 / x - 1 / x^2 - 1 / x^3 + BigO(x^(-4))
 series(1/(x + 1), x, complexInfinity, 3)
-// ➔ 1 / x - x^(-2) + x^(-3) + BigO(x^(-4))
+// ➔ 1 / x - 1 / x^2 + x^(-3) + BigO(x^(-4))
 ```
 
 **Special functions.** `series` of a library function whose derivatives the
@@ -730,9 +732,9 @@ It diverges, so the remainder is at the first omitted term.
 
 ```epsil
 series(gammaLn(x), x, oo)
-// ➔ x * (ln(x) - 1) - 1/2 * ln(x) + 1/2 * ln(2pi) + 1/12 * 1 / x - 1/360 * x^(-3) + BigO(x^(-5))
+// ➔ x * (ln(x) - 1) - 1/2 * ln(x) + 1/2 * ln(2pi) + 1 / (12x) - 1 / (360x^3) + BigO(x^(-5))
 series(logGamma(x), x, oo)
-// ➔ x * (ln(x) - 1) - 1/2 * ln(x) + 1/2 * ln(2pi) + 1/12 * 1 / x - 1/360 * x^(-3) + BigO(x^(-5))
+// ➔ x * (ln(x) - 1) - 1/2 * ln(x) + 1/2 * ln(2pi) + 1 / (12x) - 1 / (360x^3) + BigO(x^(-5))
 ```
 
 **An exact expansion has no remainder:** when the truncated sum is the whole
@@ -743,7 +745,7 @@ an irrational or symbolic exponent, or the reciprocal of a logarithm, leaves
 
 ```epsil
 [series(sqrt(x), x), series(ln(x), x), series(x/(x - 2)^2, x, 2)]
-// ➔ [sqrt(x),ln(x),2(x - 2)^(-2) + 1 / (x - 2)]
+// ➔ [sqrt(x),ln(x),1 / (x - 2) + 2 / (x - 2)^2]
 [series(e^(1/x), x), series(1/ln(x), x)]
 // ➔ [Series(e^(1 / x), x, 0, 5),Series(1 / ln(x), x, 0, 5)]
 ```

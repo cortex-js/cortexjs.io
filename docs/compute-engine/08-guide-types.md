@@ -3617,7 +3617,10 @@ The library kinds differ in where their values are accepted:
   `complex`, not `integer`). The result of an operator whose image can be
   empty is typed `enclosure | nan` (`Ln(Enclosure(-2, -1))` is
   indeterminate), and the image of `Sin`, `Cos`, `Abs` and the other
-  functions whose image is never empty is typed `enclosure`. Under `.N()`,
+  functions whose image is never empty is typed `enclosure`. The functions
+  that read an enclosure type their own result: `EnclosureLower(X)` is
+  typed `real | signed_infinity`, and `EnclosureHull(X, Y)` is typed
+  `enclosure`. Under `.N()`,
   the endpoints of an enclosure are machine doubles, rounded outward,
   whatever `ce.precision` is: `Enclosure(0, Pi).N()` is
   `Enclosure(0, 3.1415926535897936)` also with `ce.precision = 50`.

@@ -121,7 +121,8 @@ Use canonical symbols in MathJSON. The Epsil input `60 mph` represents
 In Epsil, a name in a unit operand is the unit also when it is the name of a
 function, such as `min` (minute) or `lb` (pound):
 `unitConvert(quantity(2, h), min)` gives `120 min`. In another place, a bare
-`min` is the function `Min`.
+`min` is the function `Min`. After a pipe, write such a unit as a string:
+`2 h |> "min"` gives `120 min`, where `2 h |> min` gives `2 h`.
 
 
 ## Parsing LaTeX with Units
@@ -386,6 +387,31 @@ The sum of two readings involving `degC` or `degF` is still expressed in
 kelvin. The unit `K` can represent a reading or a difference in conversions.
 Use `deltaK` to preserve the distinction. Direct conversion between a
 difference and a reading in `degC` or `degF` gives an error.
+
+A reading in `degC` or `degF` that is multiplied, divided, negated or raised
+to a power is read in kelvin, also when the other operand is a plain number.
+A formula with a temperature gives the same value for a reading on any scale.
+To attach a unit to a number `x`, write `["Quantity", "x", "degC"]`: the
+product of `x` and `1 degC` is `x` times 274.15 K.
+
+```live
+console.log(evaluate(['Multiply', ['Quantity', 2, ['Divide', 'J', 'K']], ['Quantity', 100, 'degC']]));
+// → ["Quantity", ["Rational", 7463, 10], "J"]
+
+console.log(evaluate(['Power', ['Quantity', 100, 'degC'], 2]));
+// → ["Quantity", ["Rational", 55696369, 400], ["Power", "K", 2]]
+
+console.log(evaluate(['Multiply', 2, ['Quantity', 100, 'degC']]));
+// → ["Quantity", ["Rational", 7463, 10], "K"]
+```
+
+In a compound unit, `degC` and `degF` mean the size of a degree. A product
+that leaves a degree alone gives a difference:
+
+```live
+console.log(evaluate(['Multiply', ['Quantity', 3, ['Divide', 'degC', 'm']], ['Quantity', 2, 'm']]));
+// → ["Quantity", 6, "deltaK"]
+```
 
 ### Information and Data Rates
 

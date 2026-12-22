@@ -164,6 +164,9 @@ ce.parse('\\begin{vmatrix} 1 & 2 \\\\ 3 & 4 \\end{vmatrix}');
 - Use `&` to separate columns
 - Use `\\` to separate rows
 - Spaces are optional but improve readability
+- An empty entry is `Nothing`, also at the end of a row:
+  `\begin{bmatrix} 1 & \\ 3 & 4 \end{bmatrix}` has the rows `[1, Nothing]` and
+  `[3, 4]`. A `&` after the last column that has an entry adds no column
 
 ```latex
 % Row vector (1×3)

@@ -241,6 +241,11 @@ console.log(ce.parse('0.000000000001 = 0').evaluate());
 // ➔ False
 ```
 
+The endpoints of a numeric enclosure are machine numbers, also when the
+working precision is higher. Such a number is compared with an exact number
+by its exact binary value: the upper endpoint of `N(Enclosure(14/15))` is
+greater than `14/15`, although it prints as `0.9333333333333333`.
+
 To compare two computed values within a tolerance, use `lhs.is(rhs)`, which
 compares within `ce.tolerance`, or the `ApproxEqual` function.
 

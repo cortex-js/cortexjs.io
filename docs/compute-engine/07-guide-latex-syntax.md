@@ -451,6 +451,26 @@ the integers 0 and 1 would give a wrong value. The name alone decides:
 bound, such as `\min_{i \le n} a_i`, is an error too: write `\min_{i=1}^{n}
 a_i`.
 
+### A stored formula in a derivative
+
+With `y = x²`, `\frac{\mathrm{d}y}{\mathrm{d}x}` gives `2x`. The bare
+name supplies its stored formula. Parentheses in
+`\frac{\mathrm{d}\left(y\right)}{\mathrm{d}x}` make `y` the literal
+body of the function `x ↦ y`, so its derivative is zero.
+
+### A stored formula in a limit
+
+A single name in the body of a limit supplies its stored formula. With
+`G = sin(x)`, the limit `\lim_{x\to 0} G` is zero. The parser keeps
+the name and the variable separate so the engine can read the current
+value of `G` when it evaluates the limit.
+
+```js
+ce.assign('G', ce.box(['Sin', 'x']));
+ce.parse('\\lim_{x\\to 0} G').evaluate().print();
+// ➔ 0
+```
+
 ### Notation Recoveries
 
 The parser applies maximum effort to recover common notation that would

@@ -60,8 +60,8 @@ later entry wins.
 ```epsil
 set(1, ...[2, 2, 3])
 // ➔ Set(1, 2, 3)
-let d = {"a" -> 1, "b" -> 2}; {...d, "a" -> 5}
-// ➔ {"a" -> 5, "b" -> 2}
+let d = {"a": 1, "b": 2}; {...d, "a": 5}
+// ➔ {"a": 5, "b": 2}
 ```
 
 ### MathJSON
@@ -653,7 +653,7 @@ The keys are in the iteration order of the dictionary, which is the order of
 the entries.
 
 ```epsil
-keys({"b" -> 1, "a" -> 2})
+keys({"b": 1, "a": 2})
 // ➔ ["b","a"]
 ```
 
@@ -693,7 +693,7 @@ Circle(2).radius
 // ➔ 2
 type Circle = tuple<radius: number>
 Circle(2).area
-// ➔ error: `area` is not a field at `Circle(2)`
+// ➔ error: `area` is not a field; the fields are `radius` at `Circle(2)`
 type Circle = tuple<radius: number>
 first(Circle(2))
 // ➔ error: Expected `indexed_collection | tuple`, got `Circle`
@@ -2201,7 +2201,7 @@ is converted to a string.
 
 ```epsil
 groupBy([1, 2, 3, 4], isEven)
-// ➔ {"False" -> [1,3], "True" -> [2,4]}
+// ➔ {"False": [1,3], "True": [2,4]}
 ```
 
 ### MathJSON
@@ -2274,7 +2274,7 @@ join("ab", "cd", "ef")
 // ➔ ["é",1]
 ```
 
-String interpolation also concatenates a few strings: `"\(a)\(b)"`. It
+String interpolation also concatenates a few strings: `"{a}{b}"`. It
 converts each value to text, where `join` concatenates strings only and
 reads any other argument as a collection or an element.
 
@@ -2367,10 +2367,10 @@ On a dictionary, a key that is not there gives the dictionary unchanged. A
 record type loses the field.
 
 ```epsil
-deleteAt({a -> 1, b -> "x"}, "zz")
-// ➔ {"a" -> 1, "b" -> "x"}
-type(deleteAt({a -> 1, b -> "x"}, "b"))
-// ➔ TypeFrom("record{a: integer}")
+deleteAt({a: 1, b: "x"}, "zz")
+// ➔ {"a": 1, "b": "x"}
+type(deleteAt({a: 1, b: "x"}, "b"))
+// ➔ TypeFrom("record\{a: integer\}")
 ```
 
 ### MathJSON
@@ -2571,19 +2571,19 @@ a string. When several pairs have the same key, the last one wins.
 
 ```epsil
 dictionaryFrom([("a", 1), ("a", 9), ("b", 2)])
-// ➔ {"a" -> 9, "b" -> 2}
+// ➔ {"a": 9, "b": 2}
 ```
 
 This is how a dictionary literal with spread entries is evaluated: the
 entries are joined and passed to `dictionaryFrom`, so a later entry,
-written or spread, replaces an earlier one. `{->, ...d1, ...d2}` merges two
+written or spread, replaces an earlier one. `{...d1, ...d2}` merges two
 dictionaries. The same key written twice in one literal is an error instead.
 
 ```epsil
-let defaults = {"verbose" -> False, "depth" -> 2}
-{...defaults, "verbose" -> True}
-// ➔ {"verbose" -> true, "depth" -> 2}
-{"a" -> 1, "a" -> 2}
+let defaults = {"verbose": False, "depth": 2}
+{...defaults, "verbose": True}
+// ➔ {"verbose": true, "depth": 2}
+{"a": 1, "a": 2}
 // ➔ error: The key `a` is in this dictionary twice. Remove one of the two entries
 ```
 
@@ -2595,8 +2595,8 @@ is a record.
 ```epsil
 type(dictionaryFrom([("a", 1), ("b", "x")]))
 // ➔ TypeFrom("dictionary<integer | string>")
-type({"a" -> 1, "b" -> "x"})
-// ➔ TypeFrom("record{a: integer, b: string}")
+type({"a": 1, "b": "x"})
+// ➔ TypeFrom("record\{a: integer, b: string\}")
 ```
 
 ### MathJSON

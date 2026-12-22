@@ -315,9 +315,17 @@ matrixRank([[1, 2, 3], [2, 4, 6], [1, 1, 1]])
 // ➔ [2,1]
 ```
 
+With the option `{modulus: p}`, for a prime `p`, the rank is over the
+integers modulo `p`. It can be lower than over the rationals:
+
+```epsil
+[matrixRank([[1, 2], [3, 4]], {modulus: 2}), matrixRank([[1, 2], [3, 4]], {modulus: 3})]
+// ➔ [1,2]
+```
+
 ### MathJSON
 
-`["MatrixRank", matrix]`. In LaTeX, `\operatorname{rank}(A)`.
+`["MatrixRank", matrix]` or `["MatrixRank", matrix, options]`. In LaTeX, `\operatorname{rank}(A)`.
 
 ```json example
 ["MatrixRank", ["List", ["List", 1, 2], ["List", 2, 4]]]
@@ -654,15 +662,17 @@ linearSolve([[1, 2], [3, 4]], [5, 6, 7])
 
 The [Moore-Penrose pseudoinverse](https://en.wikipedia.org/wiki/Moore%E2%80%93Penrose_inverse)
 `A⁺` of a matrix with m rows and n columns is a matrix with n rows and m
-columns. For an invertible matrix, it is the inverse. A matrix whose rank is
-less than both its number of rows and its number of columns stays
-unevaluated, also with `N`. A vector is not a matrix.
+columns. For an invertible matrix, it is the inverse. A matrix that is not of
+full rank also has a pseudoinverse, computed from the exact rank of its
+rational cells; it stays unevaluated when a cell is not a real number or is
+an exact number that is not rational, such as `sqrt(2)`. A vector is not a
+matrix.
 
 ```epsil
 pseudoInverse([[1, 2], [3, 4]])
 // ➔ [[-2,1],[3/2,-1/2]]
 pseudoInverse([[1, 2], [2, 4]])
-// ➔ PseudoInverse([[1,2],[2,4]])
+// ➔ [[1/25,2/25],[2/25,4/25]]
 ```
 
 ### MathJSON
@@ -845,9 +855,17 @@ rowReduce([[a, b], [c, d]])
 // ➔ RowReduce([[a,b],[c,d]])
 ```
 
+With the option `{modulus: p}`, for a prime `p`, the elimination is over the
+integers modulo `p`, and the entries of the result are from 0 to `p - 1`:
+
+```epsil
+rowReduce([[2, 3, 1], [4, 1, 3]], {modulus: 5})
+// ➔ [[1,4,0],[0,0,1]]
+```
+
 ### MathJSON
 
-`["RowReduce", matrix]`.
+`["RowReduce", matrix]` or `["RowReduce", matrix, options]`.
 
 ```json example
 ["RowReduce", ["List", ["List", 1, 2], ["List", 2, 4]]]
@@ -951,7 +969,10 @@ trace(T, 1, 2)
 The [kernel](https://en.wikipedia.org/wiki/Kernel_(linear_algebra)), or null
 space, of a matrix `A` is the set of vectors `x` with `A·x = 0`. `kernel`
 gives a basis of it, as a list of vectors. When the kernel holds only the
-zero vector, the basis is the empty list.
+zero vector, the basis is the empty list. The basis is read from the reduced
+row echelon form: one vector for each column without a pivot, in the order of
+these columns, with 1 at that column and 0 at the other columns without a
+pivot.
 
 ```epsil
 kernel([[1, 2, 3], [4, 5, 6]])
@@ -979,9 +1000,33 @@ kernel([[[1]]])
 // ➔ error: Expected matrix at `[[[1]]]`
 ```
 
+#### Over the integers modulo a prime
+
+`matrixRank`, `rowReduce` and `kernel` take an option `{modulus: p}`, for a
+prime `p`: the elimination is then over the integers modulo `p` (the field
+GF(p)), and the entries of the result are from 0 to `p - 1`. Coding theory
+uses it over GF(2): the kernel of the parity-check matrix of the Hamming(7,4)
+code is a basis of its codewords.
+
+```epsil
+let H = [[1, 0, 1, 0, 1, 0, 1], [0, 1, 1, 0, 0, 1, 1], [0, 0, 0, 1, 1, 1, 1]]
+(matrixRank(H, {modulus: 2}), kernel(H, {modulus: 2}))
+// ➔ (3, [[1,1,1,0,0,0,0],[1,0,0,1,1,0,0],[0,1,0,1,0,1,0],[1,1,0,1,0,0,1]])
+```
+
+An entry must be an integer, or a rational whose denominator is not a
+multiple of `p`: a decimal, a symbol, or `1/2` modulo 2 leaves the call
+unevaluated. A modulus that is not a prime, or an unknown option, is an
+error.
+
+```epsil
+kernel([[1, 2], [3, 4]], {modulus: 4})
+// ➔ error: Unexpected argument
+```
+
 ### MathJSON
 
-`["Kernel", matrix]`. In LaTeX, `\ker A`.
+`["Kernel", matrix]` or `["Kernel", matrix, options]`. In LaTeX, `\ker A`.
 
 ```json example
 ["Kernel", ["List", ["List", 1, 0], ["List", 0, 0]]]
@@ -1728,7 +1773,7 @@ N(fourier([1, 2, 3, 4]))
 
 #### Conventions
 
-The option `{parameters -> (a, b)}` selects a convention, as Mathematica's
+The option `{parameters: (a, b)}` selects a convention, as Mathematica's
 `FourierParameters`: `v_s = n^(−(1−a)/2) · Σ_r u_r · e^(2πi·b (r−1)(s−1)/n)`.
 `a` is a real number and `b` is `1` or `-1`.
 
@@ -1738,9 +1783,9 @@ The option `{parameters -> (a, b)}` selects a convention, as Mathematica's
 - `(-1, 1)`, data analysis: the scale `1/n`.
 
 ```epsil
-fourier([1.0, 2, 3, 4], {parameters -> (1, -1)})
+fourier([1.0, 2, 3, 4], {parameters: (1, -1)})
 // ➔ [10,(-2 + 2i),-2,(-2 - 2i)]
-fourier([1.0, 2, 3, 4], {parameters -> (-1, 1)})
+fourier([1.0, 2, 3, 4], {parameters: (-1, 1)})
 // ➔ [2.5,(-0.5 - 0.5i),-0.5,(-0.5 + 0.5i)]
 ```
 
@@ -1750,7 +1795,7 @@ wave of 3 periods over 16 samples has its peaks at the positions 4 and 14
 
 ```epsil
 let x = map(k => sin(2 * pi * 3 * k / 16), 0..15)
-round(abs(N(fourier(x, {parameters -> (1, -1)}))))
+round(abs(N(fourier(x, {parameters: (1, -1)}))))
 // ➔ [0,0,0,8,0,0,0,0,0,0,0,0,0,8,0,0]
 ```
 
@@ -1771,7 +1816,7 @@ different lengths and an unknown option are errors.
 ```epsil
 fourier([])
 // ➔ error: Unexpected argument
-fourier([1.0, 2], {parameters -> (0, 2)})
+fourier([1.0, 2], {parameters: (0, 2)})
 // ➔ error: Unexpected argument
 ```
 
@@ -1792,7 +1837,7 @@ default one,
 
 `u_r = (1/√n) · Σ_s v_s · e^(−2πi (r−1)(s−1)/n)`
 
-and with `{parameters -> (a, b)}`, the scale `n^(−(1+a)/2)` and the kernel
+and with `{parameters: (a, b)}`, the scale `n^(−(1+a)/2)` and the kernel
 `e^(−2πi·b…)`. So `inverseFourier(fourier(v))` is `v`, up to rounding, when
 both use the same convention:
 
@@ -1800,7 +1845,7 @@ both use the same convention:
 inverseFourier([5.0, -1 - i, -1, -1 + i])
 // ➔ [1,2,3,4]
 let v = [0.5, 2, -1, 3, 0.25]
-max(abs(inverseFourier(fourier(v, {parameters -> (1, -1)}), {parameters -> (1, -1)}) - v)) < 1e-15
+max(abs(inverseFourier(fourier(v, {parameters: (1, -1)}), {parameters: (1, -1)}) - v)) < 1e-15
 // ➔ true
 ```
 
