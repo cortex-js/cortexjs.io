@@ -523,23 +523,23 @@ groebnerBasis([x^2 + 1, x*y - 1], [x, y], {modulus: 5})
 ```
 
 The first variable of the list is the largest in the monomial order. In the
-lexicographic order (`{order -> "lex"}`) the last elements of the basis
+lexicographic order (`{order: "lex"}`) the last elements of the basis
 eliminate the first variables: here the last element is a polynomial in `y`
 alone.
 
 ```epsil
-groebnerBasis([x^2 + y^2 - 1, x - y], [x, y], {order -> "lex"})
+groebnerBasis([x^2 + y^2 - 1, x - y], [x, y], {order: "lex"})
 // ➔ [x - y,2y^2 - 1]
 groebnerBasis([x^3 - 2x*y, x^2*y - 2y^2 + x], [x, y])
 // ➔ [x^2,x * y,2y^2 - x]
 ```
 
-With `{modulus -> p}` the coefficients are integers modulo the prime `p`.
+With `{modulus: p}` the coefficients are integers modulo the prime `p`.
 A system with no solution has the basis `[1]`, and a polynomial with a
 symbol that is not in the list of variables leaves the call unevaluated:
 
 ```epsil
-groebnerBasis([x*y - 1, x^2 + y], [x, y], {order -> "lex", modulus -> 7})
+groebnerBasis([x*y - 1, x^2 + y], [x, y], {order: "lex", modulus: 7})
 // ➔ [y^2 + x,y^3 + 1]
 groebnerBasis([x + y - 1, x + y - 2], [x, y])
 // ➔ [1]

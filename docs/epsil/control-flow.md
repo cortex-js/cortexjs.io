@@ -162,9 +162,12 @@ Any other default is the diagnostic `default-value-invalid`, and so is a
 default that names a parameter of the same list (`(x, k = x) => …`), a
 default that is `Nothing`, and a default on a function with a rest
 parameter. A symbol default that is not constant is the static error
-`expected-a-literal-default`, reported when the function is defined. A default is not supported yet in a function with several
-clauses (a [literal parameter](#multiple-clauses-literal-parameters) makes
-one), on a [`bind` parameter](#bound-variable-parameters-bind), or in a
+`expected-a-literal-default`, reported when the function is defined, and so is
+such a default in the function type of a `let`
+(`let g: (x: number, k: number = n) -> number = …`). A default is not
+supported yet in a function with several clauses (a
+[literal parameter](#multiple-clauses-literal-parameters) makes one), on a
+[`bind` parameter](#bound-variable-parameters-bind), or in a
 [protocol](/protocols/) requirement.
 
 ### Which form to use
@@ -229,6 +232,11 @@ g()
 ```
 
 A [hold function](#hold-functions) statement does not declare a local.
+
+An [effect specifier](#effect-specifiers) of a local function is a contract,
+as at the top level: in a block, `function bad() pure -> real { random() }` is
+refused with the error "expected `pure effects`, got `random effects`". A
+local function with no effect specifier can change a variable of its block.
 
 The type of a local function is its declared type, or `function` when it has
 none, and a call of it is typed from that type. A call of a local function
@@ -1132,7 +1140,7 @@ still an ordinary structural pattern.
 A negative upper bound may touch the `..`: `-5..-1` is `-5 .. -1`, because a
 run of operator characters that is an infix operator followed by a prefix `-`
 reads as these two tokens (see [the whitespace
-rule](/operators/#the-whitespace-rule)). The formatter writes `-5 .. -1`.
+rule](/operators/#the-whitespace-rule)). The formatter writes `-5..-1`.
 
 ```epsil-live
 match -3 {
@@ -1189,9 +1197,19 @@ match p {
 }
 ```
 
+When compiling to JavaScript, you can match two constructors together.
+For example, with `type slot = vacant | full(value: integer)`, a match
+on `(a, b)` can handle `(vacant(), _)` and `(_, vacant())` first. The
+remaining case `(full(u), full(v))` binds both values. If the first case
+has a guard, it may fail even when `a` is vacant. Supply a fallback for
+that possibility. Named tuples can also be unpacked in pairs by writing
+their constructors in the pattern.
+
 `...rest` (or bare `...`) captures the remaining elements of a list pattern;
 at most one rest is allowed per pattern — a second one is a
-`match-multiple-rest` diagnostic.
+`match-multiple-rest` diagnostic. The name is bound to the elements
+themselves, not to a list of them: write `[rest]` for the list, which is `[]`
+when no element remains.
 
 Dictionary pattern keys are literal (not patternized); the values are full
 patterns — bindings, literals, pins, or nested shapes. Dictionary matching is
@@ -1861,10 +1879,15 @@ sequence of stages. `sqrt(1 + x^2)` is how the formula is written on paper;
 `1 + x^2 |> Sqrt` is the same value spelled worse. One or two calls rarely
 benefit either way — `mean(xs)` needs no pipe.
 
-Prefer named intermediates when a value is **used twice**, deserves a name that
-explains what it is, or is worth inspecting while you develop. A pipeline is a
-straight line: it cannot fork, so the moment a result feeds two places, give it
-a `let`.
+When several functions need the same input, put them together in a
+tuple or name their results in a dictionary. With `xs = [-2, 3, 1]`,
+`xs[_ > 0] |> (min, mean, max)` gives `(1, 2, 3)`. Each function receives
+the whole list of positive numbers. Compiled JavaScript can compute
+all three results in one pass. For named results,
+`xs |> {count: length, total: sum}` gives `{count: 3, total: 2}`.
+
+Use `let` when the intermediate value deserves a name, when you need it
+in a later statement, or when you want to inspect it while you develop.
 
 ### Precedence
 
@@ -1996,9 +2019,9 @@ call form (`Break()`, `Continue()`), like the loop they belong to.
 
 ## `return`
 
-`return` is **not implemented**: Epsil's expression-oriented style (an `if` is
-a value, a block's value is its last expression) doesn't need an explicit
-`return` yet. It is listed among the words the language reserves the right to
-claim later, but nothing claims it today — so `return` is an ordinary
-identifier and carries no control-flow meaning at all, rather than producing a
-diagnostic. Prefer not to use it as a name.
+Epsil has no `return`: an `if` is a value, and a function gives the value of
+its last expression. `return x` is the diagnostic
+[`other-language-syntax`](/errors/#other-language-syntax). When the
+`return` ends the body of a function, the fixit removes it. An early `return`
+in a nested block has no local rewrite: restructure with `if … else`, whose
+branches are values.

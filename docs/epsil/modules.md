@@ -133,6 +133,11 @@ imports it, so it keeps no state that can change:
 - the first statement whose value is an error fails the module
   (`module-failed`), and the program does not run.
 
+A module can export a function with the name of a library function, such as
+`Add`. The program that imports it calls it as `Add(…)`, and the `+` of the
+program stays the operator of the library. See
+[Operators and types of your own](/operators/#overloading).
+
 A module can declare types, protocols and conformances. They belong to the
 module: two modules that both declare `Point` declare two types, and a
 program that imports a function of the module can use the values that it

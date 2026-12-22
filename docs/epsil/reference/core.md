@@ -608,28 +608,26 @@ Without the `broadcastable<integer>` types, each list binds whole, and
 
 ### Tuple arguments
 
-A parameter declared `broadcastable<T>`, where `T` cannot hold a tuple
-(a number type or `boolean`), is also applied to each component of a tuple
-argument, as `sin((a, b))` is `(sin(a), sin(b))`. The result is a tuple,
-with one component type for each component.
+A tuple is one value at every parameter: no function maps over the
+components of a tuple, and `sin((a, b))` is a type error. A parameter
+declared `broadcastable<T>`, where `T` cannot hold a tuple (a number type or
+`boolean`), binds a tuple whole and refuses it, also as an element of a
+list. A parameter declared `tuple<…>`, or with no type, takes the tuple
+whole, and point arithmetic such as `2 * u` applies to it:
 
 ```epsil
 g(u: broadcastable<real>) = 2 * u
+g((a, b))
+// ➔ error: Expected `broadcastable<real>`, got `tuple<unknown, unknown>`
+g(u: tuple<real, real>) = 2 * u
+g((1, 2))
+// ➔ (2, 4)
+g(u) = 2 * u
 [g((a, b)), g([(1, 2), (3, 4)])]
 // ➔ [(2a, 2b),[(2, 4),(6, 8)]]
-```
-
-A list of tuples is mapped over the list, then over each tuple. With
-`g(u: real)`, both calls are errors: a strict type accepts no tuple and no
-list. A parameter with no type takes the tuple whole:
-
-```epsil
 ((u) => 7)((a, b))
 // ➔ 7
 ```
-
-Compiled code gives the same tuple: an array on the `javascript` target,
-and a `vecN` on the GLSL target.
 
 ### Taking a list whole
 
@@ -1017,7 +1015,7 @@ it:
 ```epsil
 parse(#"\textcolor{blue}{\pi}"#)
 // ➔ pi
-Latex(Hold(Annotated(pi, {"color" -> "blue"})))
+Latex(Hold(Annotated(pi, {"color": "blue"})))
 // ➔ "\operatorname{Hold}(\textcolor{blue}{\pi})"
 ```
 
@@ -1040,7 +1038,7 @@ expression are serialized one by one, each with the commands of its
 formatting.
 
 ```epsil
-Latex(Hold(Text("Hello ", Annotated("world", {"color" -> "blue"}))))
+Latex(Hold(Text("Hello ", Annotated("world", {"color": "blue"}))))
 // ➔ "\operatorname{Hold}(\text{Hello }\textcolor{blue}{\text{world}})"
 ```
 
@@ -1049,9 +1047,9 @@ formatting of an annotated argument is lost. Evaluating a `Text` expression
 gives the same plain string:
 
 ```epsil
-String("Hello ", Annotated("world", {"color" -> "blue"}))
+String("Hello ", Annotated("world", {"color": "blue"}))
 // ➔ "Hello world"
-Text("Hello ", Annotated("world", {"color" -> "blue"}))
+Text("Hello ", Annotated("world", {"color": "blue"}))
 // ➔ "Hello world"
 ```
 
@@ -1151,7 +1149,7 @@ meaning for display, such as a color, a tooltip or a highlight. See
 [Annotated expressions](#annotated-expressions).
 
 ```epsil
-Annotated(1 + 1, {"color" -> "red"})
+Annotated(1 + 1, {"color": "red"})
 // ➔ 2
 ```
 
@@ -2078,6 +2076,40 @@ type string is Copyable
 conforms("abc", "Copyable")
 ```
 
+### decimalString
+
+MathJSON `DecimalString` · `(x: broadcastable<real>, digits: integer) -> string`
+
+- `x` — The real number: an integer, an exact rational or a float of any precision. Sample: `3.14159`.
+- `digits` — The number of digits after the decimal point, from 0 to 1,000,000. Sample: `3`.
+
+`decimalString(x, digits)` return the decimal text of the real number `x` with exactly `digits` digits after the decimal point, as `%.3f` in C or Python, and no decimal point when `digits` is 0. The value is rounded as `round(x, 10^-digits)`: a tie away from zero by default, or by the rule of the `roundingTies` setting. A float is rounded from its decimal digits, so `decimalString(1.005, 2)` is `"1.01"`, and an exact rational from its exact value. The text is that of the rounded value: a negative value keeps its sign, and a value that rounds to zero has none, so `decimalString(-0.0004, 3)` is `"0.000"` where `%.3f` writes `-0.000`. A value that is not a finite real number, as `NaN`, an infinity or a complex number, is a type error. A value whose text would have more than 1,000,000 digits before the decimal point stays unevaluated, as a `digits` above 1,000,000 does. An operand that is not a number literal, as `pi` or a symbol with no value, stays unevaluated; `N(decimalString(pi, 5))` gives the text of the constant, `"3.14159"`.
+
+```epsil
+decimalString(3.14159, 3)
+// ➔ "3.142"
+```
+
+```epsil
+decimalString(-12.3456, 3)
+// ➔ "-12.346"
+```
+
+```epsil
+decimalString(1/3, 4)
+// ➔ "0.3333"
+```
+
+```epsil
+decimalString(2.5, 0)
+// ➔ "3"
+```
+
+```epsil
+decimalString(-0.0004, 3)
+// ➔ "0.000"
+```
+
 ### Declare
 
 `(symbol, type: (string | symbol)?, value: any?, attributes: dictionary<any>?) scope -> any`
@@ -2548,11 +2580,11 @@ Export names of a program: `Export(item, …)`, where an item is a name or `Tupl
 MathJSON `FindRoot` · `(equations: any, params: list<symbol | tuple> | symbol | tuple, options: dictionary?) -> dictionary`
 
 - `equations` — An equation, a residual expression read as `= 0`, or a list of either; a bare name that is not a parameter supplies its value. Sample: `x^2 - 2`.
-- `params` — The list of parameter specs: a symbol, `(a, a0)` with a start value, or `(a, a0, lo, hi)` with bounds. Sample: `[(x, 1)]`.
+- `params` — A parameter spec or a list of them: a symbol, `(a, a0)` with a start value, or `(a, a0, lo, hi)` with bounds. Sample: `[(x, 1)]`.
 - `options` — The options of the search; an unknown key is an error. Sample: `{global: {x: [0, 2]}}`.
   - `global` (`dictionary<list<real>>`) — The parameters (at most two) to search over a range `[lo, hi]` or `[lo, hi, step]` for the lowest sum of squared residuals. Sample: `{x: [0, 2]}`.
 
-FindRoot(equations, params): numerically find parameter values that zero the residuals. `equations` is an equation (`lhs == rhs`), a bare residual expression (read as `= 0`), or a list of either. `params` is a list of specs (a bare symbol, `(a, a0)`, or `(a, a0, lo, hi)` with box constraints), matching `findFit`. Returns a record &#123;parameters, converged, stationary, residualNorm, iterations&#125;.
+FindRoot(equations, params): numerically find parameter values that zero the residuals. `equations` is an equation (`lhs == rhs`), a bare residual expression (read as `= 0`), or a list of either. `params` is a spec or a list of specs (a bare symbol, `(a, a0)`, or `(a, a0, lo, hi)` with box constraints), matching `findFit`: a tuple is one spec, so `(x, 1)` is `[(x, 1)]`. Returns a record &#123;parameters, converged, stationary, residualNorm, iterations&#125;.
 
 `converged` is true only at a root: every residual is within the engine's tolerance scaled by its own equation, `|r_i| ≤ tolerance · (1 + Σ_j |J_ij| · max(1, |θ_j|))`, with `J` the Jacobian and `θ` the parameters, so a minimum of the sum of squared residuals that is not a root (`a^2 + 1 = 0`) is `converged: False`.
 
@@ -2926,9 +2958,9 @@ input("Your name? ")
 
 - `n` — The integer; a negative one keeps its sign. Sample: `255`.
 - `base` — The base, from 2 to 36, 10 by default. Sample: `16`.
-- `length` — The number of digits: fewer digits are padded on the left with zeros, more are cut to the last ones. Sample: `8`.
+- `length` — The number of digits, not counting the sign: fewer digits are padded on the left with zeros, more are cut to the last ones. Sample: `8`.
 
-`integerString(n, base=10, length)`       return a string representation of the integer `n` in base `base`.       With `length`, the digits of |n| are padded on the left with zeros,       or cut to the last `length` digits.
+`integerString(n, base=10, length)`       return a string representation of the integer `n` in base `base`.       With `length`, the digits of |n| are padded on the left with zeros,       or cut to the last `length` digits, and a negative `n` keeps its       sign before them.
 
 ```epsil
 integerString(255, 16)
@@ -2943,6 +2975,11 @@ integerString(10, 2)
 ```epsil
 integerString(5, 2, 8)
 // ➔ "00000101"
+```
+
+```epsil
+integerString(-5, 10, 2)
+// ➔ "-05"
 ```
 
 The base is from 2 to 36, 10 by default. The sign is kept, and an integer
@@ -3198,20 +3235,20 @@ precision.
 // ➔ [3.1415926535897932385,0.3333,0.666666666666666666667]
 ```
 
-With a list `[p, a]`, `N` aims at a precision goal `p` (correct significant
+With a tuple `(p, a)`, `N` aims at a precision goal `p` (correct significant
 digits) or an accuracy goal `a` (an absolute error below `10^-a`), whichever
 is met first; either can be `oo`. The engine doubles its precision until two
 values agree within the goal. A goal that needs more than 1,000 digits, or
 cannot be checked, leaves the expression unevaluated.
 
 ```epsil
-N(1000pi, [10, 3])
+N(1000pi, (10, 3))
 // ➔ 3141.593
 ```
 
 <MathJson name="N">
 
-`["N", expr]`, `["N", expr, precision]`, `["N", expr, ["List", p, a]]`. The
+`["N", expr]`, `["N", expr, precision]`, `["N", expr, ["Tuple", p, a]]`. The
 result of `N` with a precision is a float, also when its value is an integer:
 `["N", 2, 10]` is `2.0`. The elements of a list result are rounded floats,
 and the constants of a symbolic result stay exact. The value of an exact
@@ -3221,7 +3258,7 @@ rational is a float, so `["N", ["Rational", 1, 3]]` has the type
 ```json example
 ["N", ["Multiply", ["Power", 10, 10],
   ["Subtract", ["Exp", 100], ["Exp", ["Divide", 999999999999, ["Power", 10, 10]]]]],
-  ["List", "PositiveInfinity", 20]]
+  ["Tuple", "PositiveInfinity", 20]]
 // ➔ 2.688117141681729591326298974395630530648558808379370953675983977e+43
 ```
 
@@ -3542,7 +3579,7 @@ parse(#"\frac{\pi}{2}"#)
 evaluating it.
 
 ```epsil
-parse("\\frac{\\pi}{2}")
+parse(#"\frac{\pi}{2}"#)
 // ➔ 1/2 * pi
 D(parse("y^2"), y)
 // ➔ 2y
@@ -3580,7 +3617,7 @@ A set tests membership or filters a sequence. A dictionary looks up one or more 
 
 A tuple or nonempty dictionary of functions passes the whole input to each in order.
 
-An unbound unit expression converts a quantity to that unit.
+An unbound unit expression, or a unit written as a string literal (`"min"`), converts a quantity to that unit.
 
 `Pipe(x, f)` calls `f(x)`. When `x` is a list and `f` takes one of its elements, the pipe applies `filter(x, f)` when `f` returns a boolean and `map(f, x)` otherwise.
 
@@ -4168,6 +4205,8 @@ A compound equation is literal. Use `evaluate(a)` to read a coefficient or `Rele
 
 If a host function returns an error while reducing a coefficient, Solve stays unevaluated. An empty list means there are no solutions.
 
+A solution outside the declared range of an unknown (`u: real<0..>`) or outside an assumption on it (`u > 0`) is removed, also for a system. When this is not decided, Solve stays unevaluated.
+
 The Lambert forms `p(x)·b^q(x) = c`, with `p` and `q` linear in `x` or `p = a·x^m` and `q = g·x^n + d` (`m` divides `n`), are solved with `lambertW`: `solve(x·e^x == 2, x)` → `[lambertW(2)]`. For an unknown declared `real`, the roots are the principal branch `W₀` and, when `-1/e < z < 0` for the argument `z` of `W`, the branch `W₋₁`, the second real root; there is none for `z < -1/e`. For an unknown with no type, a linear `q` gives the family `lambertW(z, k)` for an integer `k`.
 
 Solve([eq1, eq2, …], [x, y, …]): solve a system of equations; each solution is a tuple of values in the order of the variable list, e.g. Solve([x + y == 3, x - y == 1], [x, y]) → [(2, 1)].
@@ -4604,34 +4643,36 @@ is not finite leaves the expression unevaluated.
 
 ```epsil
 stringJoin(["a", 1])
-// ➔ error: Type error: expected `collection<character | string>`, got `list<integer | string>` at `["a", 1]` in `stringJoin(["a", 1])`
+// ➔ error: Expected `list<character | string>`, got `list<integer | string>` at `["a", 1]`
 stringJoin(repeat("a"))
 // ➔ StringJoin(Repeat("a"))
 ```
 
-A string is the collection of its characters, so joining a string with a
-separator puts the separator between its characters, as Python's
-`sep.join(s)` does. A character is not a collection: put it in a list, or
-use `String`.
+`stringJoin` takes a list. A string, a set, a tuple or a character is a type
+error. To put a separator between the characters of a string, as Python's
+`sep.join(s)` does, join its [`characters`](#characters). A set has no order:
+sort it into a list first.
 
 ```epsil
 stringJoin("abc", "-")
+// ➔ error: Expected `list<character | string>`, got `string`
+stringJoin(characters("abc"), "-")
+// ➔ "a-b-c"
+stringJoin(sort(listFrom(set("b", "a", "c"))), "-")
 // ➔ "a-b-c"
 stringJoin(characterFrom("a"))
-// ➔ error: Expected `collection<character | string>`, got `character`
+// ➔ error: Expected `list<character | string>`, got `character`
 ```
 
 #### Migrating from the variadic stringJoin
 
 `stringJoin` used to take any number of strings and concatenate them:
-`stringJoin("ab", "cd")` was `"abcd"`. It now takes one collection, and the
-same call is still accepted with another meaning: the characters of `"ab"`
-joined with the separator `"cd"`. There is no error, only a different
-result, so check every call of `stringJoin` with more than one argument.
+`stringJoin("ab", "cd")` was `"abcd"`. It now takes one list and an optional
+separator, so the same call is a type error.
 
 ```epsil
 stringJoin("ab", "cd")
-// ➔ "acdb"
+// ➔ error: Expected `list<character | string>`, got `string`
 ```
 
 To concatenate a fixed number of strings, use
@@ -4641,7 +4682,7 @@ To concatenate a fixed number of strings, use
 ```epsil
 let a = "ab"
 let b = "cd"
-[join(a, b), "\(a)\(b)"]
+[join(a, b), "{a}{b}"]
 // ➔ ["abcd","abcd"]
 ```
 
@@ -4893,7 +4934,7 @@ Subtype("integer", "number")
 
 `(broadcastable<any>*) -> unknown`
 
-Construct a new symbol with a name formed by concatenating the arguments
+Construct a new symbol with a name formed by concatenating the arguments: the text of a string, the digits of an integer. An argument that is a symbol gives its value when that value is a string, or an integer after the first argument, and its own name otherwise. The value is the value of the new symbol, as for the name written out: with `x = 5` and `nm = "x"`, `symbol(nm) + 1` is 6. In the formula of `D`, `integrate`, `limit`, `series`, `solve` or `jacobianMatrix`, the new symbol stays a symbol and its value does not apply, also as a coefficient and inside an `evaluate` of the formula
 
 ```epsil
 symbol("x", 2)
@@ -5426,6 +5467,8 @@ Scoping is dynamic: the frame is active through user-function calls, not just le
 Counters are per-frame, so a nested frame does not perturb its parent's subsequent draws.
 
 Outside any frame, draws are live (non-deterministic).
+
+A lazy collection (a comprehension, a `map`) draws when it is read, which can be after the frame has ended: read it inside the frame to replay it, `withRandomSeed(42, listFrom([random(1..6) for k in 1..5]))`.
 
 ```epsil
 withRandomSeed(42, [random(1..6), random(1..6), random(1..6)])

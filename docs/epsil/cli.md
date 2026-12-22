@@ -320,14 +320,20 @@ and the exit status is `1`. Formatting changes only the space between tokens,
 the line breaks, the trailing commas and the `;` between statements. Names,
 numbers, strings, comments, LaTeX islands and the spelling of each operator
 (`:=` stays `:=`) are kept. Before it writes anything, the formatter parses its
-output and checks that it is the same program with the same comments. The
-style has no options:
+output and checks that it is the same program with the same comments. A
+position or clock pragma (`#line`, `#column`, `#date`, `#time`) is compared
+as written, not by its value: after formatting, `#line` and `#column` give
+the position in the formatted text. The style has no options:
 
 - An indent is two spaces. A line breaks only where it does not fit in 80
   columns; a line longer than that remains only when nothing in it can break
   (a long string, a comment).
-- `^` and `..` are written tight (`x^2`, `1..10`); every other infix operator
-  has a space on each side (`1 / k`, `2 * x`). A type keeps its spelling
+- `^` and `..` are written tight (`x^2`, `1..10`), also before a prefix `-`
+  or `!` (`x^-1`, `0..-1`), but not after a postfix operator (`n! ^ 2`);
+  every other infix operator has a space on each side (`1 / k`, `2 * x`). A
+  compound unit written tight after a pipe stays tight, as in a quantity
+  (`36 km/h |> m/s`). A type keeps
+  its spelling
   (`list<real>`). A type written on several lines is put on one line. A type
   declaration that does not fit has each field of its record type on a line,
   with no comma after the last field, or each variant of its sum type on a
@@ -448,6 +454,41 @@ type; `Range(a, b)` becomes `a..b` only when `a` and `b` are integers with
 `Length(xs)` stays when the program defines `length`. Each operand keeps its
 text, its comments and its LaTeX islands.
 
+A conversion to a unit that the call writes out becomes a pipe:
+`unitConvert(d, km)` becomes `d |> km`, and `unitConvert(v, "m/s")` becomes
+`v |> m/s`. The call stays when the pipe would not read the same unit: when a
+name of the unit is also a name of the library (`unitConvert(t, min)`,
+`unitConvert(f, N)`) or a name that the program defines around the call, and
+when the unit is computed or has a number in it (`"1/s"`). It also stays
+where the pipe would need parentheses (`unitConvert(d, km) + 1 km`). For a
+quantity the two forms give the same value. For a plain number the call stays
+unevaluated, and the pipe is the error `unitless-pipe`: the call stays when
+`epsil check` would report that error (`unitConvert(2, cm)`, a variable
+declared `real`). A value whose type the program does not declare, such as an
+untyped parameter, is taken to be a quantity.
+
+A `quantity` call with a number becomes a quantity literal:
+`quantity(0.25, "L/(mol*s)")` becomes `0.25 L/(mol*s)`, and
+`quantity(12e-6, "1/K")` becomes `12e-6 K^-1`. The number keeps its spelling.
+The literal is in parentheses where it would take what follows into its
+unit: `quantity(2, m)^2` becomes `(2 m)^2`. The call stays when its magnitude
+or its unit is computed (`quantity(k, min)`, `quantity(205 / 9, degC)`).
+
+A program that imports every name of a module
+(`from "./trajectory.epsil" import all`) defines the names that the module
+exports: `epsil fix` reads the module, without running it, from the folder of
+the file. The modules of a file also give their types to the names that the
+program imports, by name or with `import all`: `unitConvert(d, cm)` stays when
+a module exports `const d: real = 2`. A conversion to a unit that the module
+exports as a name stays, and so does every conversion when the module exports
+`unitConvert`, and every `quantity` call when it exports `quantity`;
+`Range(a, b)` stays when it exports `Range`, and the loops of `--loops` and the
+chains of `--pipes` stay when it exports a name of the library. When a module
+cannot be read, or the program comes from standard input, all of these stay.
+A program that imports a module, by name, with `import all` or as a namespace,
+that declares or imports a `hold function` is left as written by these rules,
+as a program that declares one.
+
 The MathJSON spelling is valid Epsil: `epsil fix` changes the style of a
 program, and `epsil check` does not report it. In VS Code, the light bulb on
 such a call offers its rewrite.
@@ -474,6 +515,23 @@ is its only argument). A chain is rewritten only when each call has exactly
 one call among its arguments, and not when the pipeline would need parentheses
 around it, as inside a comparison. Two nested calls, such as
 `sum(filter(xs, p))`, stay as they are.
+
+The same `--pipes` option shortens selections when it can identify a list
+or a range and a suitable predicate or ordering.
+
+```shell
+$ echo 'let xs = [3, -1, 4]
+filter(xs, x => x > 0)' | npx epsil fix --pipes
+let xs = [3, -1, 4]
+xs[_ > 0]
+```
+
+A simple key such as `by(row => row.age)` becomes `by(_.age)`.
+An assignment such as `xs = replaceAt(xs, [1, 2], 0)` becomes
+`xs[[1, 2]] = 0`. The editor also offers these shortcuts individually.
+A dictionary or an unknown source keeps the explicit `filter` call.
+This matters because a dictionary accepts a string key in brackets and
+does not accept a predicate there.
 
 With `--loops`, `epsil fix` also writes a loop that builds a list or counts
 as the expression it stands for. A declaration followed by its loop becomes one

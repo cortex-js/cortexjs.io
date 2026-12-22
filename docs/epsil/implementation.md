@@ -445,6 +445,56 @@ interpret mode.
 `mode: 'compile-only'` makes a statement that does not compile an error,
 `compile-declined`, for tests that check that a program compiles whole.
 
+### Compiling an isolated script (experimental)
+
+Use `compileHostProgram(source, options?)` to prepare a whole numerical
+script once and run it repeatedly with different finite real inputs.
+It needs dynamic JavaScript code generation. Each run starts with fresh
+locals. A completed result is a JavaScript number or boolean. Arithmetic
+uses binary64, including its rounding, infinities and NaN.
+
+```js
+import { compileHostProgram } from "@cortex-js/compute-engine/epsil";
+
+const unit = compileHostProgram("let a = 2 * gain\na + 1", {
+  inputs: { gain: "real" },
+  limits: { iterations: 10000, recursion: 32, elements: 10000, timeMs: 500 },
+});
+if (unit.kind === "compiled") {
+  const inputs = { gain: { type: "real", value: 2 } };
+  const link = unit.program.link({ inputs });
+  if (link.kind === "linked") {
+    console.log(link.run()); // { kind: "completed", value: 5 }
+    inputs.gain.value = 5;
+    console.log(link.run()); // { kind: "completed", value: 11 }
+  }
+}
+```
+
+- **Prepare.** The compiler accepts a restricted set of arithmetic,
+  comparisons, conditionals, private writes, named functions and loops.
+  End with a scalar expression. Prints, diagnostics, random draws, writable
+  inputs and unproven results preclude compilation, even in unused branches.
+  An `invalid` or `declined` result has a message and source range. For a
+  compiled script, `program.sites` describes source locations and
+  `program.valueRange` spans the result expression. Ranges are half-open
+  UTF-16 offsets.
+- **Link.** Call `program.link()` for a script without inputs. Update an
+  input's `value` in place. Replacing an input location requires a new
+  link. A `link-failure` from linking or running means execution did not start.
+- **Run.** A run can also return `exhausted`, `cancelled` or `exception`,
+  each with a source site. Treat these as terminal. The compiler never
+  retries or invokes the interpreter.
+
+Limits are optional. Use nonnegative safe integers. Each top-level
+statement shares its `iterations` allowance with its callees. `elements`
+caps each range, `recursion` caps active calls and `timeMs` covers one
+invocation. For cooperative cancellation, set `limits.cancellation` to
+`true` and pass a `signal` at link time. The script polls only its
+read-only boolean `aborted` property. A synchronous getter can check a
+monotonic deadline established before compilation. Use a worker and an
+external deadline to bound preparation or interrupt busy code.
+
 ### Asynchronous execution
 
 `executeEpsilAsync(ce, source, options?)` runs a program as `executeEpsil`
@@ -1390,7 +1440,11 @@ same call. The option `pipes` (`false` by default) also writes a chain of
 three or more nested calls as a pipeline, as `epsil fix --pipes` does; the
 guard then reads each stage that has one `_` as the call it stands for. It
 needs `ce`, whose library tells which functions read their operand as
-written; without `ce`, no pipeline is written. The option `loops` (`false` by
+written. With `ce`, the same option also shortens selection expressions.
+For instance, `filter(1..10, isPrime)` becomes `(1..10)[isPrime]`.
+The guard checks the new parse against the intended bracket expression
+and checks for static errors. `epsilIdioms()` offers these changes when
+given `ce`. The option `loops` (`false` by
 default) also writes a loop that builds a list or counts as a comprehension or
 the length of a comprehension, as `epsil fix --loops` does. The two forms parse to different
 MathJSON, so the rule checks conditions instead (the body and the collection
@@ -1649,6 +1703,10 @@ Destructuring assignment puts the pattern in the target position:
 ```json
 ["Assign", ["Tuple", "a", "b"], ["Tuple", "b", "a"]]
 ```
+
+An element or a field in the pattern is an `At` or a `Field`:
+`(a[1], p.x) := t` is
+`["Assign", ["Tuple", ["At", "a", 1], ["Field", "p", "'x'"]], "t"]`.
 
 ### Type annotations
 

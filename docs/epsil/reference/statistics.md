@@ -45,7 +45,7 @@ stays exact.
 
 ```epsil
 cdf(normalDistribution(0, 1), x)
-// ➔ 1/2 * (Erf(sqrt(2)/2 * x) + 1)
+// ➔ 1/2 * Erfc(-sqrt(2)/2 * x)
 [pdf(normalDistribution(0, 1), 0.5), cdf(poissonDistribution(2), 2.5)]
 // ➔ [0.352065326764299477774,5 / e^2]
 [mean(normalDistribution(mu, sigma)), variance(binomialDistribution(n, p))]
@@ -570,7 +570,7 @@ cdf(fRatioDistribution(2, 3), 1.0)
 - `options` — The options of the fit. Sample: `{global: {a: [0, 5]}}`.
   - `global` (`dictionary<list<real>>`) — The parameters (at most two) searched over a range [lo, hi] or [lo, hi, step] for the lowest sum of squared residuals, instead of the local minimum nearest the start. Sample: `{a: [0, 5]}`.
 
-Nonlinear least-squares fit of a model to data. FindFit(data, model, params, vars): fit `model` (an expression in `vars` and the parameters) to `data`, a list of (x…, y) tuples or a plain list of y values. Each parameter spec is a bare symbol, (a, a0), or (a, a0, lo, hi) with box constraints. A model given as a bare name supplies its value; use `evaluate(M)` for a stored model inside a larger expression or a list, and `evaluate(ps)` for stored parameters or variables. Returns a record &#123;parameters, converged, residualNorm, iterations, standardErrors, covariance, rSquared&#125;. `covariance` is the covariance matrix of the parameters, in the order of `params`: `s² (JᵀJ)⁻¹`, with `J` the Jacobian of the residuals at the returned point, `s² = Σr² / (n − p)`, `n` the number of data rows and `p` the number of free parameters. `standardErrors` has the square root of each diagonal entry, keyed by parameter name as `parameters`. `rSquared` is `1 − Σr² / Σ(y − ȳ)²`, with one mean `ȳ` over every row. A parameter held fixed by its bounds (lo = hi) has a standard error of 0; the linear approximation ignores the bounds of the other parameters, also of one at its bound. The values are computed at the returned point when the fit did not converge. The entries of `standardErrors` and `covariance` are NaN when they are not defined: when n ≤ p, when `J` is numerically rank deficient (for example, with a parameter that the model does not mention), when the fit timed out or has no residual. `rSquared` is NaN when the fit has no residual or every y is the same. `converged` is true at a stationary point of the sum of squared residuals (a minimum of the misfit, which is not zero for noisy data), and at an exact fit: every residual within the engine's tolerance of the terms its own row computes. The joint form takes a list of models and matching datasets sharing parameters. An optional fifth argument is a dictionary of options: `{global: {b: [lo, hi]}}` searches the named parameters (at most two) over the given range for the lowest sum of squared residuals instead of returning the local minimum nearest the start; `iterations` is then the total over every solver run. The search samples each parameter on a grid: a parameter that scales the phase of a periodic function of a variable (`b` in `cos(b x + c)`) gets a point in every basin of the residual, about `π / (span of x)` apart; `{global: {b: [lo, hi, step]}}` sets the step of the grid instead (when the model is linear in the other parameters; otherwise the solver runs from each point of a coarse grid of 24 points, or 6 × 6). A step on the phase `c` of `a cos(b x + c)` keeps it on the grid; without a step the phase is solved by least squares. With more than 300 data rows the grid is scanned on a stratified sample of 300 rows, and the best grid points are then solved again and refined on every row. With a kernel pool on the engine (`ce.workers`), `evaluateAsync()` scans the grid on the workers and gives the record of `evaluate()`; the solver runs stay on the calling thread. The record of `evaluateAsync()` also has `route`: "pool" when the workers scanned the grid, or "calling-thread" with a `reason` ("no-pool", "pool-unusable", "no-global-search", "not-separable", "not-compilable", "pool-declined", "no-points-to-ship", "step-budget", "setup-timeout"). On the calling thread `evaluateAsync()` gives the event loop a turn about every 8 ms, and it keeps the limit of a `withTimeLimit` span that encloses the call.
+Nonlinear least-squares fit of a model to data. FindFit(data, model, params, vars): fit `model` (an expression in `vars` and the parameters) to `data`, a list of (x…, y) tuples or a plain list of y values. `params` is a spec or a list of specs, and each parameter spec is a bare symbol, (a, a0), or (a, a0, lo, hi) with box constraints: a tuple is one spec, so `(a, 1)` is `[(a, 1)]`, not two parameters. A model given as a bare name supplies its value; use `evaluate(M)` for a stored model inside a larger expression or a list, and `evaluate(ps)` for stored parameters or variables. Returns a record &#123;parameters, converged, residualNorm, iterations, standardErrors, covariance, rSquared&#125;. `covariance` is the covariance matrix of the parameters, in the order of `params`: `s² (JᵀJ)⁻¹`, with `J` the Jacobian of the residuals at the returned point, `s² = Σr² / (n − p)`, `n` the number of data rows and `p` the number of free parameters. `standardErrors` has the square root of each diagonal entry, keyed by parameter name as `parameters`. `rSquared` is `1 − Σr² / Σ(y − ȳ)²`, with one mean `ȳ` over every row. A parameter held fixed by its bounds (lo = hi) has a standard error of 0; the linear approximation ignores the bounds of the other parameters, also of one at its bound. The values are computed at the returned point when the fit did not converge. The entries of `standardErrors` and `covariance` are NaN when they are not defined: when n ≤ p, when `J` is numerically rank deficient (for example, with a parameter that the model does not mention), when the fit timed out or has no residual. `rSquared` is NaN when the fit has no residual or every y is the same. `converged` is true at a stationary point of the sum of squared residuals (a minimum of the misfit, which is not zero for noisy data), and at an exact fit: every residual within the engine's tolerance of the terms its own row computes. The joint form takes a list of models and matching datasets sharing parameters. An optional fifth argument is a dictionary of options: `{global: {b: [lo, hi]}}` searches the named parameters (at most two) over the given range for the lowest sum of squared residuals instead of returning the local minimum nearest the start; `iterations` is then the total over every solver run. The search samples each parameter on a grid: a parameter that scales the phase of a periodic function of a variable (`b` in `cos(b x + c)`) gets a point in every basin of the residual, about `π / (span of x)` apart; `{global: {b: [lo, hi, step]}}` sets the step of the grid instead (when the model is linear in the other parameters; otherwise the solver runs from each point of a coarse grid of 24 points, or 6 × 6). A step on the phase `c` of `a cos(b x + c)` keeps it on the grid; without a step the phase is solved by least squares. With more than 300 data rows the grid is scanned on a stratified sample of 300 rows, and the best grid points are then solved again and refined on every row. With a kernel pool on the engine (`ce.workers`), `evaluateAsync()` scans the grid on the workers and gives the record of `evaluate()`; the solver runs stay on the calling thread. The record of `evaluateAsync()` also has `route`: "pool" when the workers scanned the grid, or "calling-thread" with a `reason` ("no-pool", "pool-unusable", "no-global-search", "not-separable", "not-compilable", "pool-declined", "no-points-to-ship", "step-budget", "setup-timeout"). On the calling thread `evaluateAsync()` gives the event loop a turn about every 8 ms, and it keeps the limit of a `withTimeLimit` span that encloses the call.
 
 ```epsil
 findFit([(0, 1), (1, 3), (2, 5)], a * x + b, [a, b], [x])
@@ -623,7 +623,7 @@ not mention), and when the fit timed out or has no residual. `rSquared` is
 
 ```epsil
 findFit([(1, 2), (2, 5)], a * x + b, [a, b], [x]).standardErrors
-// ➔ {"a" -> NaN, "b" -> NaN}
+// ➔ {"a": NaN, "b": NaN}
 ```
 
 <MathJson name="FindFit">
@@ -678,14 +678,15 @@ $$
 
 Special values fold: for a numeric `a`, `gammaRegularized(a, 0)` is 1, and
 `gammaRegularized(1, z)` is $e^{-z}$. For a positive integer `a` and an
-exact `z` the value is a closed form. Other exact arguments stay symbolic;
+exact `z` the value is a closed form, and for `a = 1/2` it is
+`erfc(sqrt(z))`. Other exact arguments stay symbolic;
 `N` gives their value, at machine or arbitrary precision.
 
 ```epsil
 [gammaRegularized(2, 0), gammaRegularized(1, z), gammaRegularized(3, 5)]
 // ➔ [1,e^(-z),37 / (2e^5)]
 [gammaRegularized(1/2, 2), N(gammaRegularized(1/2, 2))]
-// ➔ [GammaRegularized(1/2, 2),0.0455002638963584144006]
+// ➔ [Erfc(sqrt(2)),0.0455002638963584144006]
 ```
 
 The cumulative distribution function of a Poisson distribution evaluates to
@@ -1256,14 +1257,15 @@ quantile(normalDistribution(mu, sigma), p)
 // ➔ [14,5]
 ```
 
-Of a collection, it is the **empirical quantile**, which interpolates the
-sorted data. It agrees with `quartiles` and `median`: `p = 1/4`, `1/2` and
-`3/4` give the three quartiles, and `p = 0` and `p = 1` the minimum and the
-maximum.
+Of a collection, it is the **empirical quantile**, which interpolates
+linearly between two sorted data, as numpy, R and Julia do (method 7 of
+Hyndman and Fan). `p = 1/2` gives the median, and `p = 0` and `p = 1` the
+minimum and the maximum. `quartiles` has its own rule, so at `p = 1/4` and
+`3/4` the two can differ: the first quartile of the data below is `5/2`.
 
 ```epsil
 [quantile([1, 2, 3, 4, 5, 6, 7, 8], 1/4), quantile([1, 2, 3, 4, 5, 6, 7, 8], 1)]
-// ➔ [5/2,8]
+// ➔ [11/4,8]
 ```
 
 <MathJson name="Quantile">

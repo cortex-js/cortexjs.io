@@ -110,7 +110,7 @@ A boolean expression is simplified with these laws when it is evaluated:
 
 ```epsil
 [A && (A || B), A || (A && B), A && A && B]
-// ➔ [A,A,A && B]
+// ➔ [A,A,A and B]
 [A && !A, A || !A, A && true, A || false, A && false, A || true, !!A]
 // ➔ [false,true,A,A,false,true,A]
 ```
@@ -195,7 +195,7 @@ exists(x, x^2 == 1)
 [notForAll(x in set(1, 2, 3), x > 1), notExists(x in set(1, 2, 3), x > 5)]
 // ➔ [true,true]
 !forAll(x, x > 1)
-// ➔ !ForAll(x, 1 < x)
+// ➔ not ForAll(x, 1 < x)
 ```
 
 ## LaTeX syntax for logic
@@ -728,7 +728,7 @@ minimal cover of them: the result is a CNF with the fewest disjunctions.
 minimalCNF((A || B) && (A || !B))
 // ➔ A
 minimalCNF(xor(A, B))
-// ➔ (A || B) && (!A || !B)
+// ➔ (A or B) and (not A or not B)
 ```
 
 <MathJson name="MinimalCNF">
@@ -764,11 +764,11 @@ minimal cover of them: the result is a DNF with the fewest conjunctions.
 
 ```epsil
 minimalDNF((A && B) || (A && !B) || (!A && B))
-// ➔ B || A
+// ➔ B or A
 minimalDNF((A && B) || (A && !B))
 // ➔ A
 minimalDNF((A && B) || (!A && C) || (B && C))
-// ➔ !A && C || A && B
+// ➔ not A and C or A and B
 minimalDNF(A || !A)
 // ➔ true
 ```
@@ -957,9 +957,9 @@ primeImplicants((A && B) || (A && !B))
 primeImplicants(A || B)
 // ➔ [B,A]
 primeImplicants(xor(A, B))
-// ➔ [!A && B,A && !B]
+// ➔ [not A and B,A and not B]
 primeImplicants((A && B) || (!A && C) || (B && C))
-// ➔ [!A && C,B && C,A && B]
+// ➔ [not A and C,B and C,A and B]
 ```
 
 A contradiction has no prime implicants.
@@ -1005,9 +1005,9 @@ are the clauses of a minimal CNF. The result is a list of them. See
 primeImplicates(A && B)
 // ➔ [A,B]
 primeImplicates(A || B)
-// ➔ [A || B]
+// ➔ [A or B]
 primeImplicates(xor(A, B))
-// ➔ [A || B,!A || !B]
+// ➔ [A or B,not A or not B]
 ```
 
 <MathJson name="PrimeImplicates">
@@ -1057,15 +1057,15 @@ literals, such as `(A || B) && (!A || C)`. The **disjunctive normal form**
 
 ```epsil
 toCNF((A && B) || C)
-// ➔ (A || C) && (B || C)
+// ➔ (A or C) and (B or C)
 toCNF(implies(A, B))
-// ➔ !A || B
+// ➔ not A or B
 toCNF(!(A && B))
-// ➔ !A || !B
+// ➔ not A or not B
 toCNF(equivalent(A, B))
-// ➔ (!A || B) && (!B || A)
+// ➔ (not A or B) and (not B or A)
 toCNF(xor(A, B))
-// ➔ (A || B) && (!A || !B)
+// ➔ (A or B) and (not A or not B)
 ```
 
 The result is not always the shortest CNF: see
@@ -1104,11 +1104,11 @@ toDNF((a or b) and c)
 
 ```epsil
 toDNF((A || B) && C)
-// ➔ A && C || B && C
+// ➔ A and C or B and C
 toDNF(!(A || B))
-// ➔ !A && !B
+// ➔ not A and not B
 toDNF(implies(A, B))
-// ➔ !A || B
+// ➔ not A or B
 ```
 
 The result is not always the shortest DNF: see

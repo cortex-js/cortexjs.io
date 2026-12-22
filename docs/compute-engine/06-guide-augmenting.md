@@ -50,7 +50,7 @@ the calls that the engine builds too. This is a way to configure the engine.
 In that scope, a derivative, an integral or a simplification can contain your
 function. For a function of your own, use a name that the library does not use.
 
-An [Epsil](/epsil/) program cannot replace a library function: a
+An [Epsil](/introduction/) program cannot replace a library function: a
 `function Sqrt(x) { … }` in a program is reached only where the program writes
 `Sqrt`.
 

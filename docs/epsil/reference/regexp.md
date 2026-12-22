@@ -244,9 +244,9 @@ stringMatch("abc123def", regExp("[0-9]+"))
 
 ```epsil
 stringMatch("abc123", regExp(#"[0-9]+"#))
-// ➔ {"match" -> "123", "range" -> Range(4, 6), "groups" -> [], "names" -> {->}}
+// ➔ {"match": "123", "range": Range(4, 6), "groups": [], "names": {}}
 stringMatch("2026-11", regExp(#"(?<y>\d+)-(?<m>\d+)"#))["names"]
-// ➔ {"y" -> "2026", "m" -> "11"}
+// ➔ {"y": "2026", "m": "11"}
 stringMatch("ab", regExp(#"(x)?b"#))["groups"]
 // ➔ [missing]
 stringMatch("abc", regExp(#"[0-9]+"#)) == Nothing

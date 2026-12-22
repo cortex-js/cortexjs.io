@@ -70,7 +70,7 @@ For an isolated numerical Epsil script, the experimental
 execution with finite real inputs. It accepts a scalar final expression
 and declines unsupported operations, prints and warnings before execution.
 A completed run returns a binary64 number or boolean. See
-[Compiling an isolated script](/epsil/implementation/#compiling-an-isolated-script-experimental)
+[Compiling an isolated script](/implementation/#compiling-an-isolated-script-experimental)
 for linking, execution limits and terminal outcomes.
 
 ### Targets
