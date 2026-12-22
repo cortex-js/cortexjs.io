@@ -273,7 +273,7 @@ symbol cancels exactly, with no conversion factor introduced:
 
 ```live
 console.log(evaluate(['Divide', ['Quantity', 18, 'in'], ['Quantity', 12, ['Divide', 'in', 'ft']]]));
-// → ["Quantity", 1.5, "ft"]
+// → ["Quantity", ["Rational", 3, 2], "ft"]
 
 console.log(evaluate(['Divide', ['Quantity', 6, 'm'], ['Quantity', 2, 'm']]));
 // → 3   (dimensionless)
@@ -288,7 +288,7 @@ console.log(evaluate(['Divide',
   ['Multiply', ['Quantity', 10, 'm'], ['Quantity', 1, 's']],
   ['Quantity', 5, 'in']
 ]));
-// → ["Quantity", 78.74015748031496, "s"]
+// → ["Quantity", 78.7401574803149606299, "s"]
 
 console.log(evaluate(['Multiply', ['Quantity', 2, 'in'], ['Quantity', 3, 'ft']]));
 // → ["Quantity", 6, ["Multiply", "ft", "in"]]
@@ -340,7 +340,16 @@ console.log(evaluate(['UnitConvert', ['Quantity', 1500, 'm'], 'km']));
 // → ["Quantity", 1.5, "km"]
 
 console.log(evaluate(['UnitConvert', ['Quantity', 180, 'deg'], 'rad']));
-// → ["Quantity", 3.14159..., "rad"]
+// → ["Quantity", "Pi", "rad"]
+```
+
+An exact magnitude stays exact when one unit is a whole multiple of the other,
+such as an hour and a minute, and between radians and another angle unit, where
+the result can hold π. Use `N()` to get a decimal number.
+
+```live
+console.log(evaluate(['UnitConvert', ['Quantity', 185, 'min'], 'h']));
+// → ["Quantity", ["Rational", 37, 12], "h"]
 ```
 
 Compound unit conversion is also supported:

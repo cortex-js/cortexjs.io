@@ -346,6 +346,13 @@ ce.box(["Loop", ["Add", "i", 1], ["Element", "i", ["Range", 1, 1e9]]]).evaluate(
 When user-function recursion exceeds `ce.recursionLimit`, a `CancellationError`
 with cause `"recursion-depth-exceeded"` is thrown instead.
 
+The same error is thrown when the JavaScript stack is nearly full before the
+depth reaches `ce.recursionLimit`. Each nested call uses several kilobytes of
+the stack, so a higher `ce.recursionLimit` does not always allow a deeper
+recursion. With the default stack of Node.js, about 1 MB, a function with one
+`If` and one addition in its body reaches about 140 nested calls in a new
+process, and more after the JavaScript engine has optimized the code.
+
 Materializing a lazy collection uses the same limit when an element is
 itself a lazy collection. The engine counts nested views along each branch,
 including successive maps over the first source of a nested map. Sibling
@@ -389,6 +396,12 @@ collection that is known to be finite has no bound:
 `Take(Filter(Range(1, ∞), x ↦ x > 2000), 3)` shows `[2001,2002,2003]`, and a
 finite view that asks for more elements than exist,
 `Take(Filter(Range(1, ∞), x ↦ x < 5), 6)`, does not end.
+
+On an engine with an iteration limit, a preview that reaches the limit also
+shows the collection as written: `Filter(Range(1, ∞), x ↦ x < 5)` shows as
+`Filter(Range(1, +oo), (x) => x < 5)`. The mark `...` at the end of a preview
+means that more elements were found: `Filter(Range(1, ∞), x ↦ x < 7)` shows as
+`[1,2,3,4,5,...]`.
 
 The time of an Epsil program is bounded by a span around the call, or by the
 option `timeLimitMs` of `executeEpsil()` and `executeEpsilAsync()`, which

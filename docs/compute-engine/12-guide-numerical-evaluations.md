@@ -567,6 +567,9 @@ tolerance for the entire input. For example,
 numbers exactly: a floating point number as it is, and an exact number at the
 working precision. So $10^{-12} > 0$ is `True`, $\frac{1}{10} = 0.1$ is
 `True`, and $\frac{1}{3}$ and $\frac{3333333333333}{10^{13}}$ are not equal.
+At machine precision, an exact number is compared with a floating point number
+as the double nearest to it: $\frac{1}{3}$ is equal to its value `0.3333333333333333`
+and greater than `0.333333333333333`.
 To compare two computed values within a tolerance, use `ApproxEqual(a, b)`,
 `Chop(a - b) = 0`, or `a.is(b)`.
 

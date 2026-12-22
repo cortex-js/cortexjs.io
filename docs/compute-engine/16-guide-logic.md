@@ -633,18 +633,18 @@ Use `TruthTable` to generate a complete truth table for any Boolean expression:
 // Truth table for AND
 ce.expr(['TruthTable', ['And', 'A', 'B']]).evaluate();
 // → [["A", "B", "Result"],
-//    ["False", "False", "False"],
-//    ["False", "True", "False"],
-//    ["True", "False", "False"],
-//    ["True", "True", "True"]]
+//    [False, False, False],
+//    [False, True, False],
+//    [True, False, False],
+//    [True, True, True]]
 
 // Truth table for implication
 ce.expr(['TruthTable', ['Implies', 'P', 'Q']]).evaluate();
 // → [["P", "Q", "Result"],
-//    ["False", "False", "True"],
-//    ["False", "True", "True"],
-//    ["True", "False", "False"],
-//    ["True", "True", "True"]]
+//    [False, False, True],
+//    [False, True, True],
+//    [True, False, False],
+//    [True, True, True]]
 ```
 
 Truth tables are limited to 10 variables (1024 rows) to prevent excessive output.

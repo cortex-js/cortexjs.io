@@ -1824,10 +1824,9 @@ isHappyByHand(n: integer) = do {
 ```
 
 Such a set can be tested with `in` and `not in` for an integer and
-counted with `length`. `listFrom(set(3, 1, 2))` gives `[1, 2, 3]`, and so
-does `listFrom` of a `union` of `set(…)` operands of at most 100 elements
-in all; `listFrom` of a local set and of any other `union` declines. Any
-other read of a set, a set with an element that is not an integer, and
+counted with `length`. `listFrom` gives its elements in ascending order:
+`listFrom(set(3, 1, 2))` gives `[1, 2, 3]`, and so does `listFrom(s)` after
+`let s = set(3, 1)` and `s = union(s, set(2))`. Any other read of a set, a set with an element that is not an integer, and
 the other set operations, such as `intersection`, decline. State the
 type of a parameter that is tested against the set (`n: integer`): with
 no stated type the test declines.
@@ -1955,8 +1954,12 @@ do {
 }
 ```
 
-This gives 29. The compiled code reads the local with `find`, `first`,
-`take`, `takeWhile`, an index or a span; any other read of it declines.
+This gives 29. The compiled code reads the local with `find`, `any`, `all`,
+`indexWhere`, `first`, `take`, `takeWhile`, an index or a span; any other
+read of it declines.
+
+`any`, `all` and `indexWhere` with a predicate stop at the element that
+decides: `indexWhere(filter(1..oo, isPrime), p => p > 20)` gives 9.
 
 A search that finds no element does not end, as in the interpreter. Run
 it with a time limit (`ce.withTimeLimit()`) when that can happen.
@@ -2610,7 +2613,9 @@ integer range (±(2^53 − 1)), where the double may stand for another integer: 
 `n` declared `integer`, `Mod(n * n, 7)` is `NaN` at `n = 1000000001`. For `Mod`
 and `Remainder`, only the dividend is checked. `IntegerDigits`,
 `FromDigits`, `DigitSum`, `Divisors`, `PrimeFactors`, `Sigma0`, `IsOdd`,
-`IsEven`, `IsPrime`, `IsComposite`, `IsSquare`, `IsTriangular`, `Divides`,
+`IsEven`, `IsPrime`, `IsComposite`, `IsSquare`, `IsTriangular`,
+`IsCenteredSquare`, `IsOctahedral`, `IsHappy`, `IsPerfect`, `IsAbundant`,
+`IsPerfectPower`, `IsSquareFree`, `Divides`,
 `Congruent`, `PowerMod`, `ModularInverse`, `FactorInteger`, `NextPrime`,
 `IntegerSqrt`, `Sigma1`, `JacobiSymbol`, `LucasL`, `CatalanNumber`,
 `Subfactorial`, `BellNumber`, `NPartition`, `Stirling` and `Eulerian` compile to

@@ -3623,10 +3623,16 @@ The library kinds differ in where their values are accepted:
   `complex`, not `integer`). The result of an operator whose image can be
   empty is typed `enclosure | nan` (`Ln(Enclosure(-2, -1))` is
   indeterminate), and the image of `Sin`, `Cos`, `Abs` and the other
-  functions whose image is never empty is typed `enclosure`. Under `.N()`,
-  the endpoints of an enclosure are machine doubles, rounded outward,
+  functions whose image is never empty is typed `enclosure`. An operand
+  that can also be `NaN` is accepted: with `x` declared `enclosure | nan`,
+  `Sin(x)` is typed `enclosure | nan`. Under `.N()`, the endpoints of an enclosure are machine doubles, rounded outward,
   whatever `ce.precision` is: `Enclosure(0, Pi).N()` is
   `Enclosure(0, 3.1415926535897936)` also with `ce.precision = 50`.
+  Above machine precision, such an endpoint is compared by its exact binary
+  value, not by the digits it prints. The upper endpoint of
+  `Enclosure(1/10).N()` prints as `0.1`, but it is the double just above
+  $1/10$, so it is greater than both `1/10` and the literal `0.1`, which is
+  the decimal $0.1$.
 
 **Why `{ mint: false }`.** By default, a type declaration also declares a
 [constructor](#type-constructors) of the same name. The values of a kind are

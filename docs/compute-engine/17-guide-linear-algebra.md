@@ -497,6 +497,13 @@ ce.expr(['Determinant', ['List',
   ['List', 'c', 'd']
 ]]).evaluate();
 // → a*d - b*c
+
+// An element can apply a function that is not declared
+ce.expr(['Determinant', ['List',
+  ['List', ['f', 't'], 'b'],
+  ['List', 'c', 'd']
+]]).evaluate();
+// → d*f(t) - b*c
 ```
 
 **LaTeX:** Use `vmatrix` environment or `\det` command:

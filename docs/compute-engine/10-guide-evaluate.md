@@ -576,10 +576,21 @@ ce.box(['Limit', ['Divide', ['Sin', ['Multiply', 'a', 't']], 't'], 't', 1])
   .evaluate()
   .print();
 // ➔ sin(a)
-ce.box(['Limit', ['Divide', 't', ['Add', 't', 'a']], 't', 'PositiveInfinity'])
+ce.box(['Limit', ['Power', ['Add', 1, ['Divide', 'a', 't']], 't'], 't', 'PositiveInfinity'])
   .evaluate()
   .print();
-// ➔ 1
+// ➔ e^2
+```
+
+The limit at infinity of a rational function is the ratio of its leading
+terms, also when its coefficients are symbols. The result is the one for
+generic values of these symbols.
+
+```js
+ce.box(['Limit', ['Divide', ['Add', ['Multiply', 'b', 't'], 1], 't'], 't', 'PositiveInfinity'])
+  .evaluate()
+  .print();
+// ➔ b
 ```
 
 The numerical operators `ND`, `NIntegrate` and `NLimit` still look up
