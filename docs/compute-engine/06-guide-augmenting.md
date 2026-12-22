@@ -1060,7 +1060,9 @@ can be a value of another kind or a number. An empty list folds nothing.
 
 1. The operands are evaluated.
 2. The kinds of the operands are listed in the order of their first
-   occurrence, by the head of each value.
+   occurrence, by the head of each value. An operand `Negate(v)`, where `v`
+   is a value of a kind, is an operand of the kind of `v`: a `negate` hook
+   can keep the negation as its value.
 3. Each kind, in that order, gets one call of its `add` hook, with the
    operands that are left: the operands that no fold took, and the values
    that the folds of the kinds before it made. Each fold replaces the

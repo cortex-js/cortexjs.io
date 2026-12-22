@@ -377,6 +377,19 @@ programs too. A host that shares one engine between Epsil and other evaluation,
 and wants the cap for the latter, assigns `ce.iterationLimit` after the program
 has run.
 
+A preview of a lazy collection (`toString()`, or `evaluate()` with a number or
+a `[head, tail]` pair as `materialization`) of a collection that is not known
+to be finite keeps a bound on such an engine: it reads only
+the first elements, and it stops after 1024 elements in a row that a `Filter`
+of an infinite collection rejects or a `Dedup` of one drops. The collection
+then shows as written. The walk of a finite collection, a loop, and the default
+maximum of `FixedPoint` keep the absence of a limit. After an Epsil program, `Filter(PositiveIntegers, x ↦ x < 5)`,
+which has 4 elements, shows as written, not as a walk that never ends. A
+collection that is known to be finite has no bound:
+`Take(Filter(Range(1, ∞), x ↦ x > 2000), 3)` shows `[2001,2002,2003]`, and a
+finite view that asks for more elements than exist,
+`Take(Filter(Range(1, ∞), x ↦ x < 5), 6)`, does not end.
+
 The experimental `compileHostProgram()` in
 `@cortex-js/compute-engine/epsil` has its own optional `limits`.
 `iterations` counts loop passes per top-level statement including calls,
