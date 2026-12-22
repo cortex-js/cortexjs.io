@@ -83,6 +83,9 @@ for a symbol with no assumptions: `ce.parse('x^a x^b').simplify()` is
 $x^{a+b}$ and `ce.parse('x^a x^{-a}').simplify()` is $1$. `evaluate()` leaves
 $x^a \cdot x^b$ as it is.
 
+Powers with a symbolic exponent are combined in the terms of a sum too:
+`ce.parse('\\frac{x^n}{x^2} - x^{n-2}').simplify()` is $0$.
+
 ## Numeric Simplifications
 
 The `expr.simplify()` function will apply some numeric simplifications, such as
@@ -96,17 +99,17 @@ significant digit, so `expr.simplify()` will return the expression unmodified.
 
 ## Polynomial Simplifications
 
-For univariate rational expressions (fractions with polynomials in a single
-variable), `simplify()` automatically cancels common factors in the numerator
-and denominator.
+For rational expressions (fractions with polynomials in one or more variables),
+`simplify()` automatically cancels common factors in the numerator and
+denominator.
 
 For example:
 - $ \frac{x^2 - 1}{x - 1} $ simplifies to $ x + 1 $
 - $ \frac{x^3 - x}{x^2 - 1} $ simplifies to $ x $
 - $ \frac{x + 1}{x^2 + 3x + 2} $ simplifies to $ \frac{1}{x + 2} $
+- $ \frac{ax - ay}{x^2 - y^2} $ simplifies to $ \frac{a}{x + y} $
 
-For more control over polynomial operations, or for multivariate expressions,
-use the explicit `Cancel`, `PolynomialGCD`, `PolynomialQuotient`, and
+For more control over polynomial operations, use the explicit `Cancel`, `PolynomialGCD`, `PolynomialQuotient`, and
 `PolynomialRemainder` functions.
 
 To check if an expression is a polynomial and extract its coefficients, use
@@ -282,7 +285,7 @@ This supports distinct and repeated linear factors, irreducible quadratic factor
 
 When a `Divide` expression has a denominator already in factored form (a product or power), `simplify()` applies partial fraction decomposition if the result is simpler: `\frac{2x+3}{(x+1)(x+2)}` becomes `\frac{1}{x+1}+\frac{1}{x+2}`. A quotient whose decomposition is not simpler is kept: `\frac{1}{(x+1)(x+2)}`.
 
-In the other direction, `simplify()` puts a small sum of polynomial quotients over one denominator, and cancels the common factors, if the result is simpler: `\frac{1}{x}+\frac{1}{y}` becomes `\frac{x+y}{xy}`. A sum whose quotient is not simpler is kept: `\frac{1}{x+1}+\frac{1}{x+2}`. A term whose numerator or denominator holds a quotient is put over one denominator first: `\frac{x}{\frac{x}{y}+1}-\frac{y}{\frac{y}{x}+1}` becomes `0`. To put any sum of quotients over one denominator, use `Together`.
+In the other direction, `simplify()` puts a small sum of polynomial quotients over one denominator if a common factor cancels and the result is simpler: `\frac{a^2-b^2}{a+b}-\frac{a^2-b^2}{a-b}` becomes `-2b`. A sum in which no factor cancels is kept: `\frac{1}{x}+\frac{1}{y}`. A term whose numerator or denominator holds a quotient is put over one denominator first: `\frac{x}{\frac{x}{y}+1}-\frac{y}{\frac{y}{x}+1}` becomes `0`. A larger sum of quotients, or one that holds functions, becomes `0` if its numerator over one denominator is always zero: `\frac{p\cos(u)}{p^2\cos(u)+cp}-\frac{\cos(u)}{c+p\cos(u)}` becomes `0`. To put any sum of quotients over one denominator, use `Together`.
 
 <ReadMore path="/compute-engine/reference/arithmetic/" > Read more about
 <strong>Polynomial Arithmetic</strong> <Icon name="chevron-right-bold" /></ReadMore>
@@ -397,6 +400,21 @@ ce.parse('\\sqrt{y^2}').simplify().latex;
 
 ce.parse('|y|').simplify().latex;
 // ➔ "-y"
+```
+
+The sign can also follow from an interval or from the order of two symbols:
+
+```javascript
+// The sine is positive between 0 and π
+ce.assume(ce.parse('0 < t < \\pi'));
+ce.parse('|\\sin(t)|').simplify().latex;
+// ➔ "\sin(t)"
+
+// c + r cos(u) is at least c - r
+ce.assume(ce.parse('r > 0'));
+ce.assume(ce.parse('c > r'));
+ce.parse('|c + r\\cos(u)|').simplify().latex;
+// ➔ "c+r\cos(u)"
 ```
 
 For real $x$, $\ln(\exp(x))$ simplifies to $x$. For a complex variable,
@@ -587,6 +605,21 @@ ce.parse('\\operatorname{erf}(a-b) + \\operatorname{erf}(b-a)').simplify();
 
 ce.parse('\\cos(a-b) - \\cos(b-a)').simplify();
 // ➔ 0
+```
+
+**Identities.** A sum of circular or hyperbolic functions whose value does not
+depend on the angles is replaced by that value. To check an identity, simplify
+the difference of its two sides. The coefficients must be exact.
+
+```javascript
+ce.parse('\\cos(2x) - (1 - 2\\sin(x)^2)').simplify();
+// ➔ 0
+
+ce.parse('\\tan(x)\\cos(x) - \\sin(x)').simplify();
+// ➔ 0
+
+ce.parse('r^2\\sinh(x)^2 - r^2\\cosh(x)^2').simplify();
+// ➔ -r^2
 ```
 
 ### Using the Fu Algorithm

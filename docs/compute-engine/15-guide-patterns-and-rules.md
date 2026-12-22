@@ -407,7 +407,10 @@ A rewrite rule is an object with these properties:
 
 - `match`: a matching pattern
 - `replace`: a substitution pattern
-- `condition`: an optional condition predicate
+- `condition`: an optional condition predicate. It receives the captures of a
+  match and returns `true` to accept it. When a sum or a product matches in
+  several ways, the condition is asked for each one until it returns `true`:
+  `["Multiply", "_k", "__v"]` matches `3bc` with `3`, `b` or `c` for `_k`
 - `useVariations`: an optional boolean (default `false`); when `true` the rule
   may match equivalent variants, e.g. matching `x` against `a + x`
 - `operators`: an optional dispatch hint — a list of operators this rule can
@@ -448,6 +451,22 @@ until no rules are applicable.
 
 If `expr` is not canonical, the result of the replace operation is not
 canonical either.
+
+If `expr` is canonical, the result is canonical. With the `recursive: true`
+option, the rules are also applied to the subexpressions of `expr`, and the
+result is the canonical form of the expression with the replacements written
+in. An operand that its operator keeps as written, such as the operand of
+`Hold`, stays as written.
+
+```live example
+const rule = { match: "x", replace: ["Add", 1, 1] };
+
+console.log(ce.expr(["f", "x"]).replace(rule, { recursive: true }));
+// ➔ ["f", 2]
+
+console.log(ce.expr(["Hold", "x"]).replace(rule, { recursive: true }));
+// ➔ ["Hold", ["Add", 1, 1]]
+```
 
 ### Rule Purpose
 

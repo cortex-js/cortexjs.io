@@ -206,7 +206,8 @@ value?". It is the JavaScript counterpart of the `=` operator (`==` in Epsil).
 The comparison is deliberately **cheap and predictable**:
 
 1. Both operands are evaluated (so assigned symbol values are substituted).
-2. If the results are structurally identical, they are equal.
+2. If the results are structurally identical, they are equal. The two forms
+   $-(y^{-2})$ and $-1/y^2$ of a negated reciprocal are equal too.
 3. Otherwise, if both results are exact numbers (integers, rationals, or
    rational multiples of a square root), they are compared exactly.
 4. Otherwise, if neither has unknowns, their values are compared exactly at

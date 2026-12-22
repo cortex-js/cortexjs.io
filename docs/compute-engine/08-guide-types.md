@@ -736,6 +736,11 @@ where `K1`, `K2`, ... are the keys and `T1`, `T2`, ... are the types of the valu
 For example: `record{red: integer, green: integer, blue: integer}` is a record that
 contains three elements with keys `red`, `green` and `blue`, and values of type `integer`.
 
+A comma is allowed after the last field, which is convenient when the type is
+written on several lines: `record{red: integer, green: integer,}` is
+`record{red: integer, green: integer}`. The same holds after the last element
+of a tuple type and after the last argument of a function signature.
+
 A record type is **closed**: a value of the type has exactly the keys that the
 type lists. A key that a value can leave out is an **optional field**, written
 with a `?` after its type: `record{red: integer, green: integer, alpha: real?}`.

@@ -145,6 +145,26 @@ ce.parse("x").isGreater(0);
 // ➔ true
 ```
 
+The terms of the comparison can be on either side, and the assumption can have
+several unknowns:
+
+```js
+ce.assume(ce.parse("p > 1"));
+
+ce.parse("1 - p < 0").evaluate();
+// ➔ True
+
+ce.parse("2p < 2").evaluate();
+// ➔ False
+
+ce.assume(ce.parse("u + v < 3"));
+ce.parse("u < 3 - v").evaluate();
+// ➔ True
+```
+
+Each comparison is decided from one assumption. Two assumptions are not added:
+`u < 1` and `v < 2` do not decide `u + v < 3`.
+
 ## Assumptions and Static Types
 
 Use `ce.declare()` to give a variable a static type and `ce.verify()` to
