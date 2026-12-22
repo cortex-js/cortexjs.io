@@ -44,12 +44,15 @@ using a LaTeX](#definitions-using-latex) expression, or an [explicit declaration
 
 ### Redefining the Name of a Library Function
 
-A function that you define with the name of a library function, such as
-`Sqrt` or `Sin`, replaces it in its scope. The rules of `D` and `Integrate`
-build their results by name, so in that scope a derivative or an integral of
-another library function can contain your function: with your own `Sqrt`
-defined as `y ↦ y + 100`, the derivative of `Arcsin(x)` is `1/(101 − x²)`.
-Give your functions names that the library does not use.
+A function that you define with `ce.declare()` or `ce.assign()` under the name
+of a library function, such as `Sqrt` or `Sin`, replaces it in its scope, for
+the calls that the engine builds too. This is a way to configure the engine.
+In that scope, a derivative, an integral or a simplification can contain your
+function. For a function of your own, use a name that the library does not use.
+
+An [Epsil](/introduction/) program cannot replace a library function: a
+`function Sqrt(x) { … }` in a program is reached only where the program writes
+`Sqrt`.
 
 ### Declarations are Scoped
 
@@ -1641,12 +1644,10 @@ with a physical unit.
 `degF`) shows why a hook reads `ops.written[i]`. A difference of two
 temperatures is a temperature interval: `20 degC − 5 degC` is `15 K`. A sum
 of two temperatures adds their absolute values: `20 degC + 5 degC` is
-`571.3 K`. The negation `−(5 degC)` is not the temperature `−5 degC`, so the
-`negate` hook of `Quantity` keeps the negation of a temperature with an
-offset: its value is `Negate(5 degC)`, also when a variable holds it, and the
-`add` hook reads the sign of each term from that value. A kind whose `negate`
-hook declines leaves the term `Negate(…)` too, and its `add` hook can read
-the sign from the operand as it was written. A kind of your own can do this:
+`571.3 K`. The negation `−(5 degC)` is not the temperature `−5 degC`: the
+`negate` hook of `Quantity` gives `−278.15 K`. The `add` hook reads the
+operand as it was written, `Negate(5 degC)`, to subtract the numbers of
+degrees with no rounding of the offsets. A kind of your own can do the same:
 
 ```js
 // A temperature in degrees Celsius. A difference of two temperatures is a

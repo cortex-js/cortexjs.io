@@ -78,13 +78,13 @@ function, compare their `canonicalForm(…, "Order")`.
 
 ## Same
 
-`a === b`, also written `≣`, is `True` when the canonical forms of the
-operands are the same expression. It always answers, with no tolerance and
-no numeric approximation of an exact value. It never reads the value of a
-variable: with `x` assigned `5`, `x === 5` is `False` and `x == 5` is `True`.
-A parameter of a function is different: it stands for its argument, so in
-the predicate of `any`, `filter` or `find`, `x => x === 2` compares each
-element with `2`. Numbers compare by exact value, not by notation. With more
+`a === b`, also written `≣`, is `True` when the evaluated operands are the
+same expression. It always answers, with no tolerance and no numeric
+approximation of an exact value. It reads the value of a variable: with `x`
+assigned `5`, `x === 5` and `x == 5` are both `True`. In the predicate of
+`any`, `filter` or `find`, `x => x === 2` compares each element with `2`.
+`isSame` compares the operands as written, so `isSame(x, 3)` is `False` even
+for a parameter `x`, and the `find` below finds no element. Numbers compare by exact value, not by notation. With more
 operands it is a chain: `a === b === c`.
 
 ```epsil
@@ -92,9 +92,9 @@ operands it is a chain: `a === b === c`.
 // ➔ [false,true,true]
 let x = 5
 [x === 5, x == 5]
-// ➔ [false,true]
+// ➔ [true,true]
 [any([1, 2, 3], x => x === 2), filter([1, 2, 3, 2], x => x === 2), find([1, 2, 3], x => isSame(x, 3))]
-// ➔ [true,[2,2],3]
+// ➔ [true,[2,2],NaN]
 ```
 
 `==` is the comparison of values: it can stay unevaluated when the answer is

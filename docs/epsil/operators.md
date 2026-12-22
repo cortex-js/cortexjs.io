@@ -82,6 +82,10 @@ precedence (for example `+` and `-`, or `*` and `/`).
 | 110  | Power                 |        | `x²` `xⁿ⁺¹` | postfix |        |
 | 110  | Subscript             |        | `xₖ₊₁` | postfix |              |
 
+The second column names the library function that the operator calls. A
+function of the program with that name does not change the operator (see
+[Operators and types of your own](#overloading)).
+
 Postfix calls and indexing (`f(x)`, `xs[i]`) bind tighter than every entry in
 this table — they are handled directly by the parser rather than through the
 operator table, since they are not spelled with an operator symbol.
@@ -695,9 +699,11 @@ std::floor(2.5) + floor
 ```
 
 The `::` must follow the module name with no space, as the `.` of a field
-follows its base. `std` is the only module name; any other name before `::`
-is the error `unknown-module`. A qualified name does not nest (`std::a::b`
-is an error). See [Naming Conventions](/naming/) for the rules of
+follows its base. A module name is `std`, or a namespace that the program
+imports with `import "./file.epsil" as name` (see
+[Importing a file module as a namespace](/modules/#importing-a-file-module-as-a-namespace));
+any other name before `::` is the error `unknown-module`. A qualified name
+does not nest (`std::a::b` is an error). See [Naming Conventions](/naming/) for the rules of
 shadowing.
 
 ## Spread: `...` {#spread}
@@ -720,7 +726,8 @@ max(...t)        // variadic built-ins accept spreads
 
 In a call, a **tuple** or a finite **list** spreads, so a rest parameter,
 which holds a list, forwards its arguments: `(...args) => g(...args)`.
-Another value (a number, a string) is an `incompatible-type` error. A
+Another value (a number, a string, a set, a dictionary) is an
+`incompatible-type` error: spread a set with `...listFrom(s)`. A
 literal tuple splices immediately; a symbolic argument is spliced when the call evaluates,
 and until then the call stays symbolic (the spread never binds positionally
 to a single parameter).
@@ -1036,9 +1043,9 @@ means `not (x == y)`. The prefix symbols `!` and `¬` bind more tightly:
   booleans (`[true, false] and xs`) makes the result a list, cell by cell, and
   every operand is then evaluated once.
 
-The word forms `and`, `or`, and `not`, and the equivalence infix operator
-`<=>`, are reserved but not implemented. The token `=>` is not available as
-logical implication: it is the mapsto arrow (see
+The equivalence infix operator `<=>` is reserved but not implemented: write
+`equivalent(a, b)`. The token `=>` is not available as logical implication
+(write `implies(a, b)`): it is the mapsto arrow (see
 [Function literals](#anonymous-functions)), which is also what separates a
 `match` pattern from its result.
 
@@ -1152,8 +1159,8 @@ whose result is discarded — the swap it looks like silently does nothing:
 Write `(a, b) := (b, a)` to
 [destructure](/declarations/#destructuring-assignment), or `==` if the
 comparison really was intended. The diagnostic is narrow: it fires only when
-the left side is shaped exactly like a destructuring pattern (bare names, `_`,
-nested tuples), so a genuine tuple equation with computed components —
+the left side is shaped exactly like the target of a destructuring assignment
+(bare names, elements `a[i]`, fields `p.x`, `_`, nested tuples), so a genuine tuple equation with computed components —
 `(x + 1, y) = t` — stays silent.
 
 **A body that is only `name = value` is a warning when nothing reads its value.**
@@ -1190,3 +1197,51 @@ Write `==` to compare, or assign in a statement before the condition. See
 by the formatter or serializer always uses `:=` for assignment and `==` for
 comparison, never a bare `=` — so a round-trip is exact regardless of position.
 `=` is an input convenience.
+
+## Operators and types of your own {#overloading}
+
+Each operator is a notation for a function of the standard library, named in
+the [Precedence](#precedence) table: `a + b` is `std::Add(a, b)`, `a < b` is
+`std::Less(a, b)`, and `xs[i]` is `std::At(xs, i)`. A program cannot change
+what an operator does. A function of the program named `Add` is an ordinary
+function, which only a call written `Add(…)` reaches:
+
+```epsil-live
+function Add(a, b) { a * b }
+(Add(2, 3), 2 + 3, std::Add(2, 3))
+// ➔ (6, 5, 5)
+```
+
+For the arithmetic of a type of your own, define functions with ordinary
+names, with one [clause](/control-flow/#multiple-clauses-literal-parameters)
+for each combination of operand types. The operands arrive in the written
+order, so a mixed operation needs a clause for each order:
+
+```epsil-live
+type vec = tuple<x: real, y: real>
+
+function add(a: vec, b: vec) -> vec { vec(a.x + b.x, a.y + b.y) }
+function scale(k: real, v: vec) -> vec { vec(k * v.x, k * v.y) }
+function scale(v: vec, k: real) -> vec { scale(k, v) }
+
+let u = vec(1, 2)
+let w = vec(3, 5)
+(add(u, w), scale(2, u), scale(u, 2), 1 + 2 * 3)
+// ➔ (vec(4, 7), vec(2, 4), vec(2, 4), 7)
+```
+
+A function with the lowercase name of a library function can have clauses for
+your types too, and pass every other argument to the library with
+[`std::`](/naming/#the-qualified-name-stdname):
+
+```epsil-live
+type dual = tuple<v: real, d: real>
+function sin(x: dual) -> dual { dual(std::sin(x.v), std::cos(x.v) * x.d) }
+function sin(x) { std::sin(x) }
+
+(sin(dual(0, 1)), sin(0))
+// ➔ (dual(0, 1), 0)
+```
+
+An operator applied to a value that the library does not accept is the error
+`incompatible-type`, as in `vec(1, 2) + vec(3, 5)`.

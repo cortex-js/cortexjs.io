@@ -426,7 +426,7 @@ ce.parse('\\int x^2 \\,dx').evaluate().print();
 // ➔ x^3/3     (not 125/3)
 ```
 
-Symbolic `D` and `Integrate` keep free names literal too. With `a := 3`,
+Inside compound formulas, `D` and `Integrate` keep ordinary coefficients symbolic. With `a := 3`,
 the derivative of `a·x²` with respect to `x` is `2a·x`. Write `Evaluate(a)`
 in the formula to use the value of `a` and get `6x`.
 
@@ -437,18 +437,20 @@ after `ce.assign('v', 'x')`, the derivative
 `['D', ['Power', 'x', 3], ['Evaluate', 'v']]` to differentiate with
 respect to `x` and get `3x^2`. The engine reads `v` before it binds `x`.
 
-The first operand of `JacobianMatrix` is a literal formula. A bare data
-name denotes a scalar, even when it holds a list. Use `['Evaluate', 'g']`
-as the first operand to differentiate a system stored in `g`, or
+A single name supplies its stored formula to `D`, `Integrate`, `Limit`,
+`Series`, `JacobianMatrix`, `Solve` and `NSolve`. A function parameter
+supplies its argument even inside a compound formula. Other coefficients
+stay symbolic unless you use `Evaluate`. The mathematical variable takes
+precedence over these rules.
+
+A list stored in `g` supplies a system to `JacobianMatrix`. Use
 `['ReleaseHold', 'h']` to insert a held system. A named function supplies
 its body and its declared parameter order.
 
-In `Solve` and `NSolve`, a bare first name supplies its value once.
-Use this to pass a stored equation or a system. A compound equation
-keeps its names literal. With `ce.assign('x', 5)`, `['Solve', 'x', 'x']`
-solves the constant equation and gives `[]`. The written expression
-`['Solve', ['Add', 'x', 0], 'x']` gives `[0]`. Use `Evaluate` to read a
-coefficient inside an equation or `ReleaseHold` to splice a held equation.
+With `ce.assign('x', 5)`, both `['Solve', 'x', 'x']` and
+`['Solve', ['Add', 'x', 0], 'x']` give `[0]`. To solve the constant
+equation instead, write `['Solve', ['Evaluate', 'x'], 'x']`, which gives
+`[]`.
 
 In `Solve`, `NSolve` and `JacobianMatrix`, use `Evaluate` to read a list
 of variables. After `ce.assign('vs', ce.box(['List', 'y', 'x']))`,
@@ -499,18 +501,18 @@ ce.box(['Integrate', ['Power', 'x', 2], 'x']).evaluate().print();
 
 ### Using a stored formula
 
-A name in a symbolic derivative or integral denotes the written symbol.
-Use `Evaluate` to insert the value of a variable or a function parameter.
+A single name supplies the formula. Inside a product, use `Evaluate` to
+insert the value of a stored coefficient.
 These examples start with a fresh engine.
 
 ```js
 ce.assign('G', ce.parse('\\sin(x)'));
 ce.box(['D', 'G', 'x']).evaluate().print();
-// ➔ 0
+// ➔ cos(x)
 ce.box(['D', ['Evaluate', 'G'], 'x']).evaluate().print();
 // ➔ cos(x)
 ce.box(['Integrate', 'G', 'x']).evaluate().print();
-// ➔ G * x
+// ➔ -cos(x)
 ce.box(['Integrate', ['Evaluate', 'G'], 'x']).evaluate().print();
 // ➔ -cos(x)
 ```
@@ -536,8 +538,8 @@ ce.box(['s', 2]).evaluate().print();
 ```
 
 When you omit the differentiation variable, the engine looks at the
-prepared formula. `D(G)` differentiates `G` with respect to itself
-and gives `1`.
+prepared formula. Here `D(G)` differentiates the stored sine with respect
+to `x` and gives `cos(x)`.
 
 `Evaluate` reads the value before the calculus operator binds its
 variable. To preserve a formula even when its variables have values,
@@ -550,18 +552,17 @@ ce.box(['D', ['ReleaseHold', 'p'], 'x']).evaluate().print();
 // ➔ 2x
 ```
 
-`Limit` and `Series` use the same rule. The formula and the variable are
-literal. The limit point, direction, expansion point and series order are
+`Limit` and `Series` use the same rule. The variable keeps its name. The limit point, direction, expansion point and series order are
 values. In a fresh engine, try the same stored sine formula.
 
 ```js
 ce.assign('G', ce.parse('\\sin(x)'));
 ce.box(['Limit', 'G', 'x', 0]).evaluate().print();
-// ➔ G
+// ➔ 0
 ce.box(['Limit', ['Evaluate', 'G'], 'x', 0]).evaluate().print();
 // ➔ 0
 ce.box(['Series', 'G', 'x', 0, 3]).evaluate().print();
-// ➔ G
+// ➔ x - 1/6 * x^3 + BigO(x^5)
 ce.box(['Series', ['Evaluate', 'G'], 'x', 0, 3]).evaluate().print();
 // ➔ x - 1/6 * x^3 + BigO(x^5)
 ```

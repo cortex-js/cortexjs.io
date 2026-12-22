@@ -736,6 +736,11 @@ where `K1`, `K2`, ... are the keys and `T1`, `T2`, ... are the types of the valu
 For example: `record{red: integer, green: integer, blue: integer}` is a record that
 contains three elements with keys `red`, `green` and `blue`, and values of type `integer`.
 
+A comma is allowed after the last field, which is convenient when the type is
+written on several lines: `record{red: integer, green: integer,}` is
+`record{red: integer, green: integer}`. The same holds after the last element
+of a tuple type and after the last argument of a function signature.
+
 A record type is **closed**: a value of the type has exactly the keys that the
 type lists. A key that a value can leave out is an **optional field**, written
 with a `?` after its type: `record{red: integer, green: integer, alpha: real?}`.
@@ -3625,7 +3630,11 @@ The library kinds differ in where their values are accepted:
   indeterminate), and the image of `Sin`, `Cos`, `Abs` and the other
   functions whose image is never empty is typed `enclosure`. An operand
   that can also be `NaN` is accepted: with `x` declared `enclosure | nan`,
-  `Sin(x)` is typed `enclosure | nan`. Under `.N()`, the endpoints of an enclosure are machine doubles, rounded outward,
+  `Sin(x)` is typed `enclosure | nan`. The functions
+  that read an enclosure type their own result: `EnclosureLower(X)` is
+  typed `real | signed_infinity`, and `EnclosureHull(X, Y)` is typed
+  `enclosure`. Under `.N()`,
+  the endpoints of an enclosure are machine doubles, rounded outward,
   whatever `ce.precision` is: `Enclosure(0, Pi).N()` is
   `Enclosure(0, 3.1415926535897936)` also with `ce.precision = 50`.
   Above machine precision, such an endpoint is compared by its exact binary

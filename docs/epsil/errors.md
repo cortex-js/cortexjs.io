@@ -99,6 +99,10 @@ A projection takes different field names in the requested order. Write `people[[
 
 Each branch takes the whole input. Write `xs |> (sum, ys => take(ys, 3))`. Materialize a bounded input first if it has effects.
 
+## `invalid-pipe-unit`
+
+A string after a pipe is a unit, written as a literal: `90 s |> "min"` converts to minutes. An interpolated string (`q |> "{u}"`) is not a literal, so it is not a unit stage, and a string is never a function. To convert to a unit computed at run time, write `unitConvert(q, evaluate(u))`: a bare name in the unit position of `unitConvert` is a unit name, not a variable.
+
 ## `unitless-pipe`
 
 A unit after a pipe converts a quantity. Attach a unit to a number with a space, as in `2 feet`. Then convert it with `2 feet |> inches`.
@@ -244,6 +248,8 @@ Write two statements, `b := 5; a := b`, or `a := (b == 5)` if the comparison was
 
 Use `Floor(a / b)` for the integer quotient.
 
+The warning is for a comment that holds only numbers and arithmetic after code on the same line. It is not given after a whole call of the command `print`, where such a comment gives the expected output (`print(f(3)) // 9`).
+
 ## `control-outside-loop`
 
 `break` and `continue`, and their call forms `Break()` and `Continue()`, are only valid directly inside a `while` or `for` body — and the loop context resets at every function, so a `break` inside a function literal DEFINED in a loop is still outside the loop.
@@ -276,6 +282,10 @@ The warning applies to the whole body of a `match` case, of a branch of a condit
 
 Write `a === 1` for structural identity of the values or `a == 1` for mathematical equality. To evaluate only one operand before comparing the expressions, write `isSame(evaluate(a), 1)`. The warning lets the program run.
 
+## `function-named-unit`
+
+A name after a pipe is a function when the program or the library defines it, and a unit otherwise. A few units have the name of a library function, such as `min` (minute) and `second`. With `let q = 90 s`, `q |> min` calls the function `min` and gives `90 s`. Write the unit as a string to convert: `q |> "min"` gives `1.5 min`. The string form also writes a compound unit, as `unitConvert` does: `q |> "gal/min"`. The newton `N` is not reported: `q |> N` is the numeric approximation of `q`, and `q |> "N"` converts to newtons.
+
 ## `pipe-into-variable`
 
 A pipe adds the piped value to a call only when a required argument is missing. The variable of `solve`, `D`, `factor`, `series` and the other operators on polynomials can be left out (`solve(x^2 == 4)` finds its unknown), so `solve(x)` is a complete call that solves the expression `x`. As a result, `x^2 == 4 |> solve(x)` gives `[0]`, and `x^3 |> D(x)` gives `1`.
@@ -297,6 +307,8 @@ Remove the first value (`let s = n * n`), or read the name where it was meant. T
 ## `undecided-condition`
 
 The condition of an `if` or a `while` calls a function that the library, the host and the program do not define: `g(x) = "{x}" if isInteger(x) else "{N(x)}"`, where the library has no `isInteger`. A call of an unknown function is not an error: it stays as written, as a symbolic value. So the condition is neither `true` nor `false` and stays unevaluated: `g(2)` gives `If(isInteger(2), …)`.
+
+The same holds for the guard of a `match` case (`a^q if isInteger(q) => …`) and for the predicate of a rule (`Rule(_x^_n, _x, (x, n) => isInteger(n))`): a case or a rule applies only when its test is `true`, so this case is never selected and this rule never replaces anything.
 
 Call a function that exists (`epsil doc <keyword>` searches the library), or define the function in the program. To test the type of a value, write `x is integer`. It is a warning: the program still runs.
 
@@ -438,9 +450,9 @@ An assignment writes a variable that is declared, and never declares one. In `do
 
 ## `assignment-to-library-function`
 
-A definition in math style, `Sin(x) := 5` or `Sin(x) = 5`, has the name of a function of the library. At the top level of a program it would replace that function for every later computation on the engine: a later LaTeX `\sin(0)` would give `5`. The statement is refused there and in a block or a function body too, and it defines no function.
+A definition in math style, `Sin(x) := 5` or `Sin(x) = 5`, has the name of a function of the library. The definitions of the library do not change, so the statement is refused, and it defines no function.
 
-To define a function of your own, give it another name: `mySin(x) := 5`. A name with an initial lowercase letter, `sin(x) := 5`, is a name of the program: it hides the library function `Sin` only where the program writes `sin`. To replace the library function on purpose, write a `function` statement: `function Sin(x) { 5 }`. A math-style definition after that statement in the same block adds to that function: `function Sin(x) { 5 }` then `Sin(0) := 7`. In a block inside it, the definition is accepted too, and defines a local function that hides it.
+To define a function of your own, give it another name: `mySin(x) := 5`. A name with an initial lowercase letter, `sin(x) := 5`, is a name of the program: it hides the library function `Sin` only where the program writes `sin`. A `function` statement can use the name too: after `function Sin(x) { 5 }`, the calls that the program writes `Sin(…)` call that function, and `sin(0)` is still `0`. A math-style definition after that statement in the same block adds to that function: `function Sin(x) { 5 }` then `Sin(0) := 7`. In a block inside it, the definition is accepted too, and defines a local function that hides it.
 
 `At(xs, k) := v` is not a definition: it assigns to the element `k` of the list `xs`, as `xs[k] := v` does.
 

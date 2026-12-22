@@ -403,6 +403,14 @@ shows the collection as written: `Filter(Range(1, ∞), x ↦ x < 5)` shows as
 means that more elements were found: `Filter(Range(1, ∞), x ↦ x < 7)` shows as
 `[1,2,3,4,5,...]`.
 
+The experimental `compileHostProgram()` in
+`@cortex-js/compute-engine/epsil` has its own optional `limits`.
+`iterations` counts loop passes per top-level statement including calls,
+`recursion` bounds active calls and `elements` caps each range.
+`timeMs` and `cancellation` are cooperative during execution. Use a
+worker with an external deadline for hard stops, including preparation.
+See [Compiling an isolated script](/implementation/#compiling-an-isolated-script-experimental).
+
 The time of an Epsil program is bounded by a span around the call, or by the
 option `timeLimitMs` of `executeEpsil()` and `executeEpsilAsync()`, which
 bounds the whole run. When it expires, the statement that is running gets the

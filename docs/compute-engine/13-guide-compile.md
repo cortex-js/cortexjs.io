@@ -64,6 +64,15 @@ JavaScript result of `2`. Invalid subexpressions still prevent compilation.
 Compilation returns the final result; it does not provide interpreted Program
 statement callbacks or publish variable values back to the caller's scope.
 
+For an isolated numerical Epsil script, the experimental
+`compileHostProgram(source, options?)` export of
+`@cortex-js/compute-engine/epsil` prepares a whole script for repeated
+execution with finite real inputs. It accepts a scalar final expression
+and declines unsupported operations, prints and warnings before execution.
+A completed run returns a binary64 number or boolean. See
+[Compiling an isolated script](/implementation/#compiling-an-isolated-script-experimental)
+for linking, execution limits and terminal outcomes.
+
 ### Targets
 
 The `to` option of `compile()` names the target. There are three:
@@ -972,6 +981,12 @@ gives `[0, 2, 3]`. Each element can also serve as a summation bound or
 decide which branch of a conditional to take. A parameter declared
 `list<number>` receives the whole list.
 
+A direct call can return a string or a flat list on one branch and
+`missing` on another. When Epsil infers this result and JavaScript can
+prove both branches, you get the string or array when present and
+`undefined` otherwise. A nested caller that takes the length of that
+result can still decline.
+
 A parameter of a function declared with a union type compiles to JavaScript,
 because the argument of each call settles its type. The function is compiled
 once for the type of the argument of each call, as for a parameter of type
@@ -1065,6 +1080,27 @@ Cover every case unconditionally or end with a wildcard. Fields can hold
 real numbers, integers, booleans, strings, other declared sums and flat
 lists of these values. Numeric batches, GLSL, interval JavaScript and
 bigint mode decline declared sums.
+
+In Epsil, declare a local with the sum type if its constructor can
+change. For example, given `type node = block(stmts: list<node>) | intLit(v: integer)`,
+you can write `let left: node = intLit(0)` and later
+`left = block([left])` inside a loop. Each assignment replaces the whole
+value. With `let left = intLit(0)`, the compiler can prove replacements
+that keep the same constructor.
+
+A recursive Epsil function can return a list of these values. State
+the element type so JavaScript can compile the recursive call before
+it knows how many elements the function will return.
+
+```epsil
+type node = block(stmts: list<node>) | intLit(v: integer)
+function layers(k: integer) -> list<node> {
+  if k <= 0 { [] } else { [block(layers(k - 1))] }
+}
+```
+
+Here `layers(2)` returns `[block([block([])])]`. This also works when
+two functions call each other, as in a parser for nested arrays.
 
 If a pattern reads a field declared `number`, JavaScript can treat it
 as real when the compiled expression has no inputs or host calls.
@@ -1766,7 +1802,14 @@ compile(ce.box(['SetFrom', ['Repeat', 0, 1_000_000]]), {
 }).run({}); // ➔ [0]
 ```
 
-An integer list input also works without the outer sort. A real list
+An integer list input also works without the outer sort. The compiler
+can also recognize average ranks calculated from positions and counts
+when their sum before division by two is a safe integer and the literals
+keep their values. For example, the statistics application's `ranks`
+gives a set of `[3, 1.5]` for the sample `[1, 1, 2]`. The whole rank
+comes first, followed by the tied rank.
+
+A real list
 input needs the sort. A computed list can decline when rounding might
 change the number of distinct values. For example, the engine can
 evaluate `0.1 + 0.2` and `0.3` to the same value where JavaScript
@@ -1882,6 +1925,20 @@ ce.declare("votes", "list<integer>");
 compile(ce.box(["IndexOf", "votes", ["Max", "votes"]]))
   .run({ votes: [1, 4, 4] }); // ➔ 2
 ```
+
+Default JavaScript can also count all occurrences of a numeric value.
+For the same votes, `Count(votes, 4)` gives 2. A function in the second
+position is still a predicate. Counting a value uses structural equality,
+so a search that could confuse an exact fraction with its rounded
+approximation can decline.
+
+When a helper sorts a numeric input and searches that copy for each
+original element, the compiler checks where the numbers came from.
+`IndexOf`, `Count`, `Contains` and `Element` can follow them through
+calls, sorting and mapping back to JavaScript inputs or literals that
+keep their values. For example, the statistics application's `ranks`
+uses the first position and the count of each value to average tied
+ranks. For `[2, 1, 2]` it returns `[2.5, 1, 2.5]`.
 
 A call such as `pos([0.125, 0.54], 0.54)` can also compile in default
 JavaScript when the helper searches its two parameters with `indexOf`.
@@ -2032,6 +2089,12 @@ row still counts as one row. In Epsil a local table can start with
 `let a:list<list<real>> = []` or a single numeric row and grow by
 appending longer rows. Use the explicit type for an empty table because
 a bare `[]` defaults to a flat list of integers.
+
+In default JavaScript mode, `[v for (_, v) in xs]` selects the second
+coordinate of each numeric pair. You can also ignore the second
+coordinate. When the index matters, a second clause can unpack a
+single integer pair with `for i in 1..length(xs), (k, v) in [xs[i]]`.
+Use the same list for the bound and the indexed read.
 
 For a graph, each row can list pairs of integers giving the neighbouring
 vertex and the edge weight. In default JavaScript mode the compiler can
@@ -2445,6 +2508,28 @@ where the interpreter keeps an exact integer or decimal), and `Equal`,
 operators count characters (grapheme clusters), and a string input is read
 as the engine reads one (NFC, a lone surrogate replaced with U+FFFD).
 
+You can pipe text into a transformation with `_` as its first argument
+and literal options after it. In JavaScript machine mode,
+`s |> padEnd(_, 4, "0")` compiles as the direct call. You can chain
+replacements such as `s |> stringReplace(_, "&", "&amp;")`.
+
+If an Epsil function needs an integer field, an explicit base in
+`numberFrom(text, 10)` tells the compiler the result is an integer.
+The input must be an integer numeral in that base. Leave out the base
+to accept decimals and exponents. Use `bigint` mode for exact integers
+beyond JavaScript's safe range.
+
+In Epsil you can start with `let lines: list<string> = []` and append
+text in a loop with `lines = [...lines, line]`. JavaScript also compiles
+`String(i - 1)` for an integer counter and `map(String, operands)` for
+a local `list<integer>` built by appending operands. A missing numeric
+operand throws when formatted.
+
+In JavaScript machine mode, `Take`, `Drop`, `Rest` and `Most` return a
+string when their input is a string. They count grapheme clusters, so a
+flag emoji stays together. A negative count takes or drops characters
+from the end. With a list input the result stays a list.
+
 A list of strings compiles as an input declared `list<string>`, a list
 literal, `Characters(s)` (also `GraphemeClusters(s)`), `StringSplit(s)`,
 `StringSplit(s, sep)` (a `RegExp` separator does not compile) or the result
@@ -2455,11 +2540,56 @@ characters, and `Map`, `Filter`, `Count`, `Any`, `All`, `Reverse`, `Take`,
 `Drop`, `Rest`, `Most` and the rotations read its elements. Each element is
 read with the interpreter's text (NFC), also an element of an input list.
 `At(L, i)`, `First(L)` and `Last(L)` compile as the result, which is
-`undefined` out of range, and in `IsMissing`, `Coalesce` and `AssertPresent`;
-use `Coalesce` before passing a possibly absent element to another text
-operation.
+`undefined` out of range, and in `IsMissing`, `Coalesce` and `AssertPresent`.
+You can also search for an indexed element with `IndexOf`, directly or
+through a helper that only uses the element as a search key. If the index
+can be out of range, use `Coalesce` to supply a default before searching.
 
-Use `IndexOf` to find a string in a flat list of strings. JavaScript
+In a grid of constant strings, a bound such as `1 <= r <= length(maze)`
+can prove that the row exists before you read `maze[r][c]`. Use an integer
+row index and check the same index that you read.
+
+A map or comprehension can also collect indexed text for a single
+`StringJoin` or a second indexed read. The second read preserves a missing
+element. Guard `StringCompare` and `StringJoin` when an element might be
+absent, since either operation can throw. An interpolated indexed string
+renders as `"missing"` when absent.
+
+A loop can also build text from the end back to the start. Begin with
+`let out = []`, prepend one character or string at a time with an
+assignment such as `out = [s[i], ...out]`, then read the list only
+with `stringJoin(out)`. Make sure each index exists. The join can throw
+if a character is missing.
+
+A nonempty list of strings can grow by appending strings in a loop.
+For example, the Soundex program starts with the first letter in
+uppercase, looks up each subsequent letter in an integer dictionary
+and appends selected digits. In default JavaScript, `soundex("Robert")`
+gives `"R163"`. A missing character selects the default for a dictionary
+lookup with `??`. Guard the index before changing case, since converting
+a missing character to uppercase or lowercase can throw.
+
+For example, a parser can take a `list<character>`, read one position at
+a time and look up each character in a digit alphabet. In default
+JavaScript the compiler can also accept a literal list of boxed
+characters for this parameter. It keeps each list position separate
+and checks that the function only reads the length or looks up
+characters for those searches.
+
+In default JavaScript, use `Element` or `Contains` to test whether a
+string or character belongs to a string or a flat list of text. A string
+is a collection of grapheme clusters. In Epsil, `"ab" in "ab"` is false,
+while `"ab" in ["ab"]` is true. The emoji `"👩‍🔬"` is one cluster, so
+`"👩" in "👩‍🔬"` is false.
+
+The Monkey lexer uses a saved list of characters to recognize letters.
+With `cs = characters(src)`, it tests `cs[j] in letters` and collects
+each word with `stringJoin(cs[i..j - 1])`. Default JavaScript joins
+those positions directly. An empty range gives an empty string.
+A character read from `cs` can also appear in an interpolation.
+An out-of-range character renders as `"missing"`.
+
+Use `IndexOf` to find text in a flat list of strings or characters. JavaScript
 normalizes each string as it reads it and stops at the first match.
 The position starts at 1. A missing name gives 0. In bigint mode
 the result is a bigint.
@@ -2476,6 +2606,11 @@ For a string `s`, `At(s, i)` counts grapheme clusters from 1 or from the
 end for a negative index. The result is `undefined` for zero, a fraction
 or an index outside the string. You can compare characters directly for
 equality or inequality, including characters read from `Characters(s)`.
+A compiled Epsil helper can also receive an indexed character if it uses
+that parameter only for text equality or inequality. This works inside
+loops and recursive functions. When compiling a helper as a standalone
+function, declare its character parameter as `character`. An untyped
+positional parameter can default to a real number.
 Use `IsMissing` to check for an absent character before comparing it.
 
 ```js
@@ -2490,7 +2625,7 @@ over `L`) does not compile, and the interpreter computes it;
 `Sort` and `Unique` of a list of strings or of characters compile, and so do
 `Less`, `LessEqual`, `Greater` and `GreaterEqual` of two strings or of two
 characters, in the interpreter's order: two strings by UTF-16 code units, two
-characters by code points. `Max`, `Contains`, `Reduce` and the other operators
+characters by code points. `Max`, `Reduce` and the other operators
 that combine strings do not compile, and the interpreter computes them:
 
 ```javascript
@@ -2807,8 +2942,8 @@ fib.run({ k: -1n });
 ```
 
 The bitwise operators `BitAnd`, `BitOr`, `BitXor`, `BitNot`, `BitShiftLeft`,
-`BitShiftRight`, `BitGet`, `BitLength`, `BitRotateLeft` and `BitRotateRight`
-compile to `javascript`. A negative integer is read in
+`BitShiftRight`, `BitGet`, `BitLength`, `BitCount`, `BitRotateLeft` and
+`BitRotateRight` compile to `javascript`. A negative integer is read in
 two's complement, as the interpreter reads it, and an operand is not cut to
 32 bits. They compute with the integer that the double holds: for exact
 values beyond the safe integer range, use the `bigint` mode:
@@ -3149,6 +3284,33 @@ it declares it. In Epsil, after `let f = do { let k = 6; (x) => x + k }`,
 `compile(f).run(1)` is `7`. A variable that the block assigns again, and the
 variable of a loop, do not compile; give them in `inputs`.
 
+A direct call to a factory can itself return a native JavaScript function
+in the default mode. For example, define this factory in Epsil.
+
+```epsil
+function shift(xs: list<real>) {
+  let delta = xs
+  (row: list<real>) => row - delta
+}
+```
+
+Compile the call and use the result more than once.
+
+```js
+const fit = compile(ce.box(["shift", ["List", 2, 4]]), { fallback: false })
+const transform = fit.run({})
+transform([4, 7])  // ➔ [2, 3]
+transform([1, 2])  // ➔ [-1, -2]
+```
+
+Each call to `run()` copies the captured vectors. The factory can declare
+local values and must end with a function literal taking one `list<real>`.
+Its body can add, subtract, multiply and divide real vectors and numbers
+to produce a real vector. Use an inferred return type for the factory.
+The returned function runs synchronously in the current JavaScript
+environment. Mutable captures, stored code, batches and worker transfer
+are unsupported.
+
 **Declared parameter types are checked when compiling, not when running.** A
 call of a user function compiles only when the static type of each argument
 proves the type of its parameter. The compiled call does not test the value
@@ -3206,6 +3368,13 @@ must prove the component is an integer before combining it with the real
 priority. It never rounds the vertex. A caller can also unpack a known
 tuple of lists whose lengths are only available at run time.
 
+In the default JavaScript mode you can assign a helper's numeric tuple
+to existing integer or real locals. For example, `(n, j) := readCount(cs, j, 1)`
+calls the helper once with the old position `j`, then stores the count
+and the new position. Use a distinct name for each component. The
+compiler must know the tuple length and prove that each component fits
+its destination.
+
 ### Function Values
 
 Compiled code calls a function only when it can see the function where the
@@ -3236,7 +3405,10 @@ A nonempty list of numeric rows can supply the element type when a
 function takes the list whole. For example, with
 `function sums(a) { map(p => sum(p), a) }`, the call
 `sums([[1,2],[3]])` gives `[3,3]`. The rows can have different lengths.
-An operation that requires a matrix still needs proof of a common width.
+Most matrix operations require proof of a common width. In default
+JavaScript mode, `Diagonal` can check the lengths of numeric rows at
+run time when that proof is unavailable. It throws a `RangeError` if
+they differ. Declaring a matrix input avoids this check.
 
 A named function can get that proof from its argument. For example,
 with `function mv(a: list<list<real>>) { matrixMultiply(a, [1,2]) }`,
@@ -3276,6 +3448,44 @@ dictionaries or fixed-size numeric matrices at different calls. The
 JavaScript compiler uses each argument's layout. A function with an
 open result type such as `any` can return a numeric matrix with a known
 row width or a list of strings.
+
+With a `matrix<real>` input, the compiler can also prove a common row
+width for an unannotated parameter of a nonrecursive function. This
+lets the Cholesky example use `N(A)` even when the size of `A` is known
+only at run time. A function with an inferred result can return a local
+matrix, a comprehension of numeric rows, or a choice between two
+matrices. In the Householder example, the function returns a reflector
+for a nonzero vector and an identity matrix for the zero vector.
+
+The JavaScript compiler can carry a rectangular matrix through a loop
+even when its dimensions change between passes. It can also preserve
+the row width of each matrix returned in a tuple. The QR example uses
+both features to return Q and R. The least squares example selects the
+leading square block of R with two range indices, `R[1..n, 1..n]`.
+
+In inverse iteration, the compiler keeps the result type of the LU
+factorization when a local holds the factors. A pattern can extract
+the solution vector from a `list<number>` field as a list of reals
+when all inputs are real or integer scalars, vectors or matrices and
+there are no host calls. The compiler checks each constructor in the
+program. A host-supplied variant could contain complex values, so the
+same projection can decline for that input.
+
+A fixed-size numeric matrix also keeps its dimensions at a
+`collection` parameter. In the Gauss-Jordan example the compiler can
+prove that every row selected by the loop is in bounds because the
+row-count helper returns a constant for that input shape.
+
+The Jacobi singular value example passes a computed transpose to a
+row-count helper. A whole collection parameter can keep the width of
+that matrix even when the input dimensions are known only at run time.
+For a matrix comprehension such as the Hilbert example, an inferred
+element type of `real | infinity | nan` uses JavaScript numbers.
+
+The LU solver passes a permuted vector to forward substitution, then
+passes that result to back substitution. Both functions can update a
+local copy of their input vector. A list of indices produces a list
+even when the compiler cannot determine every element’s type.
 
 ```epsil
 function second(v) { v[2] }
@@ -4009,13 +4219,24 @@ function example(n: integer) {
 
 Each call creates a fresh counter. Use a named, non-generic object with
 stored fields of type `integer`, `real`, `number`, `array<integer>` or
-`array<number>`. You can also initialize a `list<integer>` field with
-`[]`. An integer field needs a proven integer. A controller
+`array<number>`. You can also initialize a `list<integer>` or
+`list<string>` field with `[]`. An integer field needs a proven integer. A controller
 or filter can use a `real` field for its running total, even if the
 initial value is an integer. Initializing or updating a `real` field
 with a non-finite value throws a `TypeError`. A `number` field accepts
 infinities and `NaN`. Reading a complex or symbolic value in either
 field throws a `TypeError`.
+
+A constructor can store another object in a field. For example, Monkey
+creates a compiler with its own symbol table and an empty list of errors.
+
+```epsil
+let c = Compiler(consts: [], scopes: [newScope()], syms: newSymTab([]), errors: [])
+```
+
+The child must be present and have the declared type. If two fields
+receive the same child, changes to that child are visible through both.
+Replacing one field leaves the other pointing to the original child.
 
 You can update a cell in place. An assignment statement can also
 replace an `array<number>` field with a fresh array built from a list.
@@ -4085,6 +4306,14 @@ Use `take(b.xs, -2)` for the last two elements or `drop(b.xs, -2)` for
 the rest. To sum all but the first element, `b.xs[2..] |> sum` reads the
 selected positions in one loop without building a temporary list.
 
+You can initialize a list field with the named tuples returned by a
+helper. For example, Monkey builds its parser with
+`Parser(toks: tokenize(src), pos: 1, errors: [])`. It reads the current
+token with `p.toks[p.pos]` and the final token with `p.toks[-1]`.
+An index of zero or a position outside the list gives a missing value.
+Use `isMissing` or supply a default with `??` before reading a field
+of a token that might be absent.
+
 Monkey's symbol resolver records a captured variable with
 `t.free = [...t.free, original]`. This appends one named tuple to a
 list field. References to the old list keep their previous contents.
@@ -4123,6 +4352,17 @@ functions. The compiler checks the constructors of that sum used by
 the program. They can have no fields, scalar integer, real, boolean
 or string fields, or flat lists of integers. Nested sum payloads
 fall back to the interpreter.
+
+You can return several list fields together in a named tuple. For
+example, after compiling a parsed Monkey tree, the helper returns
+`bytecode(c.scopes[1].ins, c.consts, c.errors)`. The JavaScript result
+has three arrays named `ins`, `consts` and `errors`. Each argument takes a
+snapshot when it runs, so later appends leave the result unchanged.
+
+Use matching variable-length list types for integers, strings or a
+declared sum. For a sum such as Monkey's constants, construct the objects
+inside the compiled call. An object supplied by the caller could contain
+constructors that the compiler has never seen.
 
 For a direct argument you can also read and replace a real vector or
 matrix of a declared size. For example, the XOR network in the Epsil
@@ -4182,7 +4422,8 @@ decline.
 A procedure can append one string to a direct argument's
 `list<string>` field. For example, `t.errors = [...t.errors, msg]`
 reads the old list before evaluating `msg`. Other references to the
-list keep their earlier contents. Returning the list still declines.
+list keep their earlier contents. You can read the current length of
+the field. Returning the field directly still declines.
 
 Inside a `match` arm, you can use a string captured by a constructor
 pattern in either update. For example, if `infixExpr(op, a, b)` binds
@@ -4227,7 +4468,8 @@ Reading a symbolic or complex cell throws a `TypeError`. This support
 is limited to local tables. Parameters and captured names of type
 `array<number>` still decline.
 
-You can build a table with a fresh number array for each row.
+You can build a table with a fresh number array for each row. Rows of
+bounded machine integers, such as `"integer<0..100>"`, work too.
 A name for a row refers to the same cells. For example, `table(2)`
 returns `[[1, 9], [2, 2]]`.
 
@@ -4586,6 +4828,15 @@ The list can be a local that starts as `[]` and grows by
 another loop, or in an `if` whose test is known only when the code runs,
 does not compile.
 
+In default JavaScript, a dictionary comprehension can also iterate
+over a known set of keys. For example, the Epsil Huffman decoder uses
+`{codes[s]: numberFrom(s) for s in keys(codes)}` to look up symbols by
+their codes. Both the original keys and the new keys must be known
+at compile time. A string of ASCII digits known then gives an integer
+when its value is in the safe integer range. A filter, an effect such
+as a random draw, or a codebook whose keys come from a run-time input
+still prevents compilation.
+
 A dictionary does not compile to `glsl` or to `interval-js`. In the `bigint`
 mode a value of the dictionary that is an integer is a `bigint`.
 
@@ -4694,6 +4945,11 @@ compile time from the shape of the subject: it is taken by a tuple of its
 length, and binds each name to an element. When the subject is a constant,
 one case remains, and the other cases need not have its shape.
 
+In ordinary JavaScript mode, use `|` to give several literals the same
+case body. For example, `"!" | "-" => 1` accepts either prefix operator.
+The first matching case wins. This works for unguarded alternatives
+of string literals and exact integers in the safe range.
+
 ```javascript
 ce.declare('k', 'string');
 ce.declare('x', 'real');
@@ -4741,6 +4997,15 @@ does not compile because the interpreter rounds to `p` digits. On
 `javascript`, an integer parameter can supply the precision if every call
 to that compiled version passes a literal of at least 15. The result still
 has machine precision.
+
+For a grid such as `x = (0..n) / n`, a broadcast like `sin(pi * x)`
+can have type `list<number>`. JavaScript can compile `N(sin(pi * x))`
+when it can prove the result is a flat list of real numbers. A
+broadcast that produces complex elements still declines here.
+
+JavaScript can compile `N(IdentityMatrix(n))` for a positive integer
+input `n`. The compiler checks that the matrix holds real numbers before
+erasing the approximation. At `n = 2` the result is `[[1, 0], [0, 1]]`.
 
 A product such as `h * f(h)` can have a number, list or tuple as its
 result. JavaScript can compile `N` of that product when the arguments
@@ -4913,6 +5178,32 @@ If a map or filter produces the target, call `listFrom` before the update.
 In a parallel loop, use positions, masks or spans for contributions with
 `+=` or `-=`. Different passes can contribute to the same position.
 
+Default JavaScript also supports two scalar indices for a numeric matrix
+or a list of numeric rows. `ReplaceAt(A, i, j, x)` returns a copy with
+one cell changed. A negative column counts from the end of the selected
+row. For local assignments such as `L[2, 1] = offset`, the compiler can
+copy the matrix once before a loop and update individual cells in place.
+This applies when all writes are to individual cells and no function
+literal captures the local. The input and any earlier values you saved
+stay unchanged. Other writes can still cost a copy per update.
+
+You can also replace a whole row with a flat numeric list using
+`ReplaceAt(A, i, row)`. If the new row has a different length, the
+result can be a list of unequal rows. For a local matrix, a swap reads
+both rows before it writes either one and copies the matrix once.
+If a loop only swaps rows using names or literal indices and updates
+individual cells, the compiler can still use the result as a matrix.
+An Epsil function can return numeric rows in a record alongside other
+results, as the linear algebra example does with its LU factors. After
+a function call, you can read the rows and cells of such a field even
+when the compiler cannot prove that all rows have the same length.
+
+```epsil
+let M = [[offset, 2], [3, 4]]
+(M[1], M[2]) := (M[2], M[1])
+M[2, 1] // gives 3 when offset is 3
+```
+
 A standalone `ReplaceAt` with a list of positions still needs the interpreter.
 For example,
 `ReplaceAt([1, 2, 3], [1, 3], 9)` gives `[9, 2, 9]` in the interpreter.
@@ -4971,6 +5262,19 @@ The loop can produce any number of lines. To include the last line
 only when it has text, return `[...lines, current] if current != "" else lines`.
 Keep the appended values on this path typed as strings. A character
 read by index has different ordering rules.
+
+In default JavaScript, declare the element type when an empty list
+will collect different constructors of one non-generic sum. For example,
+a loop starting with `let out: list<lzToken> = []` can append a literal
+byte in one branch and a back-reference in another. Each replacement
+must stay within the declared type.
+
+A list of named tuples works the same way when all fields are strings
+or integers and at least one is a string. For example, with
+`type token = tuple<kind: string, text: string>`, start with
+`let out: list<token> = []` and append with `out = [...out, token("ID", x)]`
+for each string `x`. A different tuple type with the same fields still
+declines.
 
 On JavaScript you can grow a list of numeric tuples and replace a tuple
 by index. Each replacement builds a new list, so earlier reads keep their
@@ -6304,6 +6608,13 @@ The benchmarks test the same mathematical expressions across different targets:
 - GLSL enables GPU parallelism for millions of simultaneous operations
 
 ## Limitations
+
+**Errors in a result.** Default JavaScript can compile a final `if`
+with a literal error code in one branch. For example, a function
+ending in `if x < 0 { RuntimeError("negative") } else { 2*x }` returns
+8 for 4 and throws an `Error` with message `negative` for −1. This
+works when the host receives the result directly. If Epsil code needs
+to inspect the error or include it in a list, compilation declines.
 
 **Precision:** Compiled functions use machine-precision (64-bit) floating-point
 arithmetic only. Arbitrary-precision and symbolic calculations are not available.

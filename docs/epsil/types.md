@@ -167,13 +167,28 @@ function first(xs: list<integer>) -> integer { xs[1] }
 first([1, NaN])   // 1
 ```
 
-The same holds for a field of a record and an element of a tuple: `{a: NaN}`
-is accepted at `record{a: real}`, and `(1, NaN)` at `tuple<real, real>`. The
-other fields and elements are still checked.
+The same holds for a field of a record, a value of a dictionary and an element
+of a tuple: `{a: NaN}` is accepted at `record{a: real}` and at
+`dictionary<real>`, and `(1, NaN)` at `tuple<real, real>`. The other fields,
+values and elements are still checked.
 
 ```epsil
 function f(p: record{a: real}) { p.a + 1 }
 f({a: 0 / 0})   // NaN
+
+function g(d: dictionary<real>) { d["a"] + 1 }
+g({a: 0 / 0, b: 2})   // NaN
+```
+
+A field whose type is wider than the field of the parameter is checked when
+the call runs, as an argument of that type is: `L[1]` is a `number` (a read
+past the end gives `NaN`), and it is accepted at `real`, in a field too. A
+field whose value is of another type is then an `incompatible-type` error.
+
+```epsil
+function g(p: record{a: real}) { p.a }
+let L = [1, 2]
+g({a: L[1]})   // 1
 ```
 
 A **return** annotation (`-> integer`) is recorded in the function's
@@ -452,7 +467,11 @@ declare types with the same name, the diagnostic names both modules.
 
 A declared result is checked in the same way. A function declared `-> celsius`
 returns a value that `celsius(…)` made: a plain number, or a `fahrenheit`, is an
-`incompatible-type` error at that function. With `type temps = list<celsius>`,
+`incompatible-type` error at that function. The reverse holds too: a
+`celsius` is not a `number`, so a function declared `-> number` that returns
+`celsius(v)` is an `incompatible-type` error, as a parameter typed `number`
+refuses `celsius(v)`. A result declared `value` or `any` takes a value of
+every type. With `type temps = list<celsius>`,
 the list `[celsius(1)]` is a plain list, so a function declared `-> temps`
 returns `temps([celsius(1)])`:
 
@@ -1063,7 +1082,11 @@ The type of a local whose first value is a record with values that widen to
 one type does not keep the keys: it is the dictionary of that type
 (`let p = {x: 1}` gives `p` the type `dictionary<number>`), so the local
 can hold a copy with other keys. A record with values of several types keeps
-its fields. The type of the copy of a record follows:
+its keys, and the type of each field is widened as the type of a local
+(`let p = {ok: true, x: 1}` gives `p` the type
+`record{ok: boolean, x: number}`), so `p` can later hold
+`{ok: false, x: 0.5}`. A record inside a list keeps its keys and widens its
+fields the same way. The type of the copy of a record follows:
 
 ```epsil-live
 const p = {x: 1, y: 2}
@@ -1132,6 +1155,13 @@ The rules of an object type:
 - An object type is nominal: two object types with the same fields are
   different types, and a record is not an object.
 - A field of an object cannot be optional.
+- A vector or matrix field checks the shape of a list even when it comes
+  through an untyped parameter. With `type t = object{c: vector<2>}` and
+  `g(b) = t(c: b)`, `g([[1,2],[3,4]]).c` gives `incompatible-type` because
+  the two entries are rows.
+- A field of a record type checks its value when the object is made: with
+  `type t = object{c: record{x: number, r: number}}` and
+  `let a = {x: 1, q: 3}`, `t(c: a)` is the error `incompatible-type`.
 - A field is not a target of `+=` (`add-to-target`): write
   `a.balance = a.balance + 1`. A cell of an [array](/evaluation/#arrays)
   that a field holds is one: `s.pixels[i] += 1`.

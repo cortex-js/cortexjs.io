@@ -195,6 +195,12 @@ m[.., 2]
 // ➔ [2, 5, 8]
 ```
 
+When compiling to JavaScript, you can sum a suffix of a numeric list
+with `xs[2..] |> sum` or a column of numeric pairs with
+`pairs[.., 2] |> sum`. Both can run in one loop. A short row keeps its
+place in a projected column and contributes `NaN` for a missing number.
+For writes, see [Updating a selection](#updating-a-selection).
+
 ### Fields and projections
 
 One string reads a field. On a sequence of records or dictionaries, the
@@ -222,6 +228,11 @@ records is a dictionary, so a single string looks up a key in it.
 A missing field keeps its place, with `NaN` for a numeric field and
 `missing` otherwise.
 
+JavaScript can compile a column or a nonempty list of literal field names
+when the rows share a known dictionary layout. If you project a column
+from a prefix such as `rows[..3]["name"]`, make sure there are enough rows.
+A short prefix can cause a compilation decline or a run-time range error.
+
 ### Collections as pipe stages
 
 A set tests a single value for membership. On a sequence it filters,
@@ -237,6 +248,16 @@ a sequence of keys. Each string is one key.
 let prices = {pear: 2, apple: 3}
 ["pear", "kiwi"] |> prices
 // ➔ [2, NaN]
+```
+
+JavaScript can combine a string set filter, a price lookup and a sum in
+one pass. Filter out refunds before looking up the prices so a missing
+price won't make the total `NaN`.
+
+```epsil-live
+let prices = {adult: 12, child: 6}
+["child", "refund", "adult", "adult"][set("child", "adult")] |> prices |> sum
+// ➔ 30
 ```
 
 A nonempty dictionary of functions or a tuple of functions sends the
@@ -296,6 +317,21 @@ last. A `NaN` key also goes last in either direction.
 // ➔ [3, 1, NaN]
 ```
 
+To find the first element with the largest magnitude, reverse the
+ordering and ask for `first`. The tie between `3` and `-3` goes to `3`.
+
+```epsil
+let xs = [3, -3, 2, -2]
+let rank = by(abs(_))
+xs |> reverse(rank) |> first
+// ➔ 3
+```
+
+JavaScript can compile this example to one scan. It can also sort by
+several pure numeric keys. For example, `xs |> by(abs(_), -_)`
+puts the larger number first within each magnitude. Use the interpreter
+for a two-argument comparison inside `by`.
+
 ### Updating a selection
 
 A selection in the last bracket can update a mutable list or matrix.
@@ -329,6 +365,21 @@ swaps two old values. With `+=` or `-=` each predicate sees the old value
 once. If a position, shape or value fails validation, no selected element
 changes. If a callback or another task writes the target during the update,
 that write stands and the selection update fails.
+
+JavaScript can compile these updates on a local, flat list of numbers.
+Use a list of positions, a span, a boolean mask or a pure predicate.
+If the list comes from a lazy operation such as a map, use `listFrom`
+before updating it. The following example reads both values before
+writing either of them.
+
+```epsil-live
+let ys = [1, 2, 3]
+ys[[1, 2]] = ys[[2, 1]]
+ys
+// ➔ [2, 1, 3]
+```
+
+Use the interpreter for matrix updates and set selectors in assignments.
 
 Earlier brackets must select one position each. Use `m[.., 2]` to update
 a column. A sorted value and a field projection are read-only.
@@ -408,6 +459,17 @@ listFrom(1..10)
 // ➔ [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 ```
 
+`takeWhile` cuts an infinite collection where a predicate first fails:
+
+```epsil
+1..oo |> takeWhile(x => x^2 < 50) |> listFrom
+// ➔ [1, 2, 3, 4, 5, 6, 7]
+```
+
+The end is searched up to a limit (see
+[the materialization cap](#the-materialization-cap)). When the predicate holds
+for every element up to it, the call stays unevaluated.
+
 When a lazy collection is printed, only its first elements are computed. An
 ellipsis shows that more elements follow:
 
@@ -459,6 +521,12 @@ length(repeat(7, 20000))
 
 The cap applies only to materialization. An operation applied to each element
 of a lazy collection (such as `+` over a range) is not limited by it.
+
+A list literal with a spread, `join` and `append` count the elements that they
+add to their longest list, not the elements of that list, which already
+exist. So a loop that adds to a list, such as
+`for k in 1..n { out = [...out, k] }`, keeps a list in `out` whatever its
+length.
 
 ## Element types
 
@@ -1395,6 +1463,19 @@ countIf([1, 4, 9, 16], x => x > 5)
 
 </MathJson>
 
+### counts
+
+MathJSON `Counts` · `(xs: collection) -> dictionary<integer>`
+
+- `xs` — The finite collection whose elements are counted; elements with the same key are counted together. Sample: `["a", "b", "a"]`.
+
+Return a dictionary from each distinct element of the collection to the number of times it occurs, in the order of first occurrence (as in every dictionary, keys that read as non-negative integers come first, in increasing order). The keys of a dictionary are strings: as for `groupBy`, the key of an element is its text, a string or a character as it is, a symbol by its name and another value by its text (`counts([1, 2, 1])` is `{"1": 2, "2": 1}`), so two elements with the same text are counted together. An empty collection gives an empty dictionary. Unlike `tally`, the result is read by key: `counts(xs)["a"]`.
+
+```epsil
+counts(["a", "b", "a", "c", "a"])
+// ➔ {"a": 3, "b": 1, "c": 1}
+```
+
 ### cycle
 
 `(list<any>) -> list`
@@ -1506,10 +1587,10 @@ On a dictionary, a key that is not there gives the dictionary unchanged. A
 record type loses the field.
 
 ```epsil
-deleteAt({a -> 1, b -> "x"}, "zz")
-// ➔ {"a" -> 1, "b" -> "x"}
-type(deleteAt({a -> 1, b -> "x"}, "b"))
-// ➔ TypeFrom("record{a: integer}")
+deleteAt({a: 1, b: "x"}, "zz")
+// ➔ {"a": 1, "b": "x"}
+type(deleteAt({a: 1, b: "x"}, "b"))
+// ➔ TypeFrom("record\{a: integer\}")
 ```
 
 <MathJson name="DeleteAt">
@@ -1555,19 +1636,19 @@ a string. When several pairs have the same key, the last one wins.
 
 ```epsil
 dictionaryFrom([("a", 1), ("a", 9), ("b", 2)])
-// ➔ {"a" -> 9, "b" -> 2}
+// ➔ {"a": 9, "b": 2}
 ```
 
 This is how a dictionary literal with spread entries is evaluated: the
 entries are joined and passed to `dictionaryFrom`, so a later entry,
-written or spread, replaces an earlier one. `{->, ...d1, ...d2}` merges two
+written or spread, replaces an earlier one. `{...d1, ...d2}` merges two
 dictionaries. The same key written twice in one literal is an error instead.
 
 ```epsil
-let defaults = {"verbose" -> False, "depth" -> 2}
-{...defaults, "verbose" -> True}
-// ➔ {"verbose" -> true, "depth" -> 2}
-{"a" -> 1, "a" -> 2}
+let defaults = {"verbose": False, "depth": 2}
+{...defaults, "verbose": True}
+// ➔ {"verbose": true, "depth": 2}
+{"a": 1, "a": 2}
 // ➔ error: The key `a` is in this dictionary twice. Remove one of the two entries
 ```
 
@@ -1579,8 +1660,8 @@ is a record.
 ```epsil
 type(dictionaryFrom([("a", 1), ("b", "x")]))
 // ➔ TypeFrom("dictionary<integer | string>")
-type({"a" -> 1, "b" -> "x"})
-// ➔ TypeFrom("record{a: integer, b: string}")
+type({"a": 1, "b": "x"})
+// ➔ TypeFrom("record\{a: integer, b: string\}")
 ```
 
 <MathJson name="DictionaryFrom">
@@ -1897,7 +1978,7 @@ Circle(2).radius
 // ➔ 2
 type Circle = tuple<radius: number>
 Circle(2).area
-// ➔ error: `area` is not a field at `Circle(2)`
+// ➔ error: `area` is not a field; the fields are `radius` at `Circle(2)`
 type Circle = tuple<radius: number>
 first(Circle(2))
 // ➔ error: Expected `indexed_collection | tuple`, got `Circle`
@@ -2153,7 +2234,7 @@ is converted to a string.
 
 ```epsil
 groupBy([1, 2, 3, 4], isEven)
-// ➔ {"False" -> [1,3], "True" -> [2,4]}
+// ➔ {"False": [1,3], "True": [2,4]}
 ```
 
 <MathJson name="GroupBy">
@@ -2514,7 +2595,7 @@ join("ab", "cd", "ef")
 // ➔ ["é",1]
 ```
 
-String interpolation also concatenates a few strings: `"\(a)\(b)"`. It
+String interpolation also concatenates a few strings: `"{a}{b}"`. It
 converts each value to text, where `join` concatenates strings only and
 reads any other argument as a collection or an element.
 
@@ -2576,7 +2657,7 @@ The keys are in the iteration order of the dictionary, which is the order of
 the entries.
 
 ```epsil
-keys({"b" -> 1, "a" -> 2})
+keys({"b": 1, "a": 2})
 // ➔ ["b","a"]
 ```
 
@@ -2808,8 +2889,8 @@ later entry wins.
 ```epsil
 set(1, ...[2, 2, 3])
 // ➔ Set(1, 2, 3)
-let d = {"a" -> 1, "b" -> 2}; {...d, "a" -> 5}
-// ➔ {"a" -> 5, "b" -> 2}
+let d = {"a": 1, "b": 2}; {...d, "a": 5}
+// ➔ {"a": 5, "b": 2}
 ```
 
 <MathJson name="List" latex={["[","]"]}>
@@ -2906,6 +2987,8 @@ ListJoin(set(3, 1), [0])
 Return the collection where each element has been transformed by the mapping function.
 
 With a single collection, equivalent to `[f(x) for x in xs]`. With multiple collections, combines them element-wise (like `zipWith`): `Map(f, xs, ys) = [f(x1, y1), f(x2, y2), …]`, with the length of the shortest input.
+
+With multiple collections, a set, a dictionary or a record has no positions to pair, and it is an `incompatible-type` error, as for `zip`. Over a single set or dictionary, `map` gives a collection of the results.
 
 The mapping function is the first argument, because `map` takes any number of collections after it. Most other operations that take a function, such as `filter`, `flatMap` and `reduce`, take one collection and put it first: `filter(xs, p)`. `map(xs, f)` is an `incompatible-type` error.
 

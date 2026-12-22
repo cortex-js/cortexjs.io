@@ -135,12 +135,11 @@ See also: [Euler's totient function](https://en.wikipedia.org/wiki/Euler%27s_tot
 
 The number of positive integers that divide `n` with no remainder. The
 divisors of 6 are 1, 2, 3 and 6, so `sigma0(6)` is 4. It is
-`divisorSigma(0, n)`. For `n ≤ 0`, `sigma0` stays unevaluated, while
-`divisorSigma` ignores the sign of `n`:
+`divisorSigma(0, n)`. Both ignore the sign of `n`:
 
 ```epsil
 [sigma0(-6), divisorSigma(0, -6)]
-// ➔ [Sigma0(-6),4]
+// ➔ [4,4]
 ```
 
 See also: [Divisor function](https://en.wikipedia.org/wiki/Divisor_function).

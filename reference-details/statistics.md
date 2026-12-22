@@ -31,7 +31,7 @@ stays exact.
 
 ```epsil
 cdf(normalDistribution(0, 1), x)
-// ➔ 1/2 * (Erf(sqrt(2)/2 * x) + 1)
+// ➔ 1/2 * Erfc(-sqrt(2)/2 * x)
 [pdf(normalDistribution(0, 1), 0.5), cdf(poissonDistribution(2), 2.5)]
 // ➔ [0.352065326764299477774,5 / e^2]
 [mean(normalDistribution(mu, sigma)), variance(binomialDistribution(n, p))]
@@ -282,7 +282,7 @@ not mention), and when the fit timed out or has no residual. `rSquared` is
 
 ```epsil
 findFit([(1, 2), (2, 5)], a * x + b, [a, b], [x]).standardErrors
-// ➔ {"a" -> NaN, "b" -> NaN}
+// ➔ {"a": NaN, "b": NaN}
 ```
 
 ### MathJSON
@@ -528,14 +528,15 @@ quantile(normalDistribution(mu, sigma), p)
 // ➔ [14,5]
 ```
 
-Of a collection, it is the **empirical quantile**, which interpolates the
-sorted data. It agrees with `quartiles` and `median`: `p = 1/4`, `1/2` and
-`3/4` give the three quartiles, and `p = 0` and `p = 1` the minimum and the
-maximum.
+Of a collection, it is the **empirical quantile**, which interpolates
+linearly between two sorted data, as numpy, R and Julia do (method 7 of
+Hyndman and Fan). `p = 1/2` gives the median, and `p = 0` and `p = 1` the
+minimum and the maximum. `quartiles` has its own rule, so at `p = 1/4` and
+`3/4` the two can differ: the first quartile of the data below is `5/2`.
 
 ```epsil
 [quantile([1, 2, 3, 4, 5, 6, 7, 8], 1/4), quantile([1, 2, 3, 4, 5, 6, 7, 8], 1)]
-// ➔ [5/2,8]
+// ➔ [11/4,8]
 ```
 
 ### MathJSON
@@ -641,14 +642,15 @@ $$
 
 Special values fold: for a numeric `a`, `gammaRegularized(a, 0)` is 1, and
 `gammaRegularized(1, z)` is $e^{-z}$. For a positive integer `a` and an
-exact `z` the value is a closed form. Other exact arguments stay symbolic;
+exact `z` the value is a closed form, and for `a = 1/2` it is
+`erfc(sqrt(z))`. Other exact arguments stay symbolic;
 `N` gives their value, at machine or arbitrary precision.
 
 ```epsil
 [gammaRegularized(2, 0), gammaRegularized(1, z), gammaRegularized(3, 5)]
 // ➔ [1,e^(-z),37 / (2e^5)]
 [gammaRegularized(1/2, 2), N(gammaRegularized(1/2, 2))]
-// ➔ [GammaRegularized(1/2, 2),0.0455002638963584144006]
+// ➔ [Erfc(sqrt(2)),0.0455002638963584144006]
 ```
 
 The cumulative distribution function of a Poisson distribution evaluates to

@@ -223,28 +223,26 @@ Without the `broadcastable<integer>` types, each list binds whole, and
 
 ### Tuple arguments
 
-A parameter declared `broadcastable<T>`, where `T` cannot hold a tuple
-(a number type or `boolean`), is also applied to each component of a tuple
-argument, as `sin((a, b))` is `(sin(a), sin(b))`. The result is a tuple,
-with one component type for each component.
+A tuple is one value at every parameter: no function maps over the
+components of a tuple, and `sin((a, b))` is a type error. A parameter
+declared `broadcastable<T>`, where `T` cannot hold a tuple (a number type or
+`boolean`), binds a tuple whole and refuses it, also as an element of a
+list. A parameter declared `tuple<…>`, or with no type, takes the tuple
+whole, and point arithmetic such as `2 * u` applies to it:
 
 ```epsil
 g(u: broadcastable<real>) = 2 * u
+g((a, b))
+// ➔ error: Expected `broadcastable<real>`, got `tuple<unknown, unknown>`
+g(u: tuple<real, real>) = 2 * u
+g((1, 2))
+// ➔ (2, 4)
+g(u) = 2 * u
 [g((a, b)), g([(1, 2), (3, 4)])]
 // ➔ [(2a, 2b),[(2, 4),(6, 8)]]
-```
-
-A list of tuples is mapped over the list, then over each tuple. With
-`g(u: real)`, both calls are errors: a strict type accepts no tuple and no
-list. A parameter with no type takes the tuple whole:
-
-```epsil
 ((u) => 7)((a, b))
 // ➔ 7
 ```
-
-Compiled code gives the same tuple: an array on the `javascript` target,
-and a `vecN` on the GLSL target.
 
 ### Taking a list whole
 
@@ -1024,20 +1022,20 @@ precision.
 // ➔ [3.1415926535897932385,0.3333,0.666666666666666666667]
 ```
 
-With a list `[p, a]`, `N` aims at a precision goal `p` (correct significant
+With a tuple `(p, a)`, `N` aims at a precision goal `p` (correct significant
 digits) or an accuracy goal `a` (an absolute error below `10^-a`), whichever
 is met first; either can be `oo`. The engine doubles its precision until two
 values agree within the goal. A goal that needs more than 1,000 digits, or
 cannot be checked, leaves the expression unevaluated.
 
 ```epsil
-N(1000pi, [10, 3])
+N(1000pi, (10, 3))
 // ➔ 3141.593
 ```
 
 ### MathJSON
 
-`["N", expr]`, `["N", expr, precision]`, `["N", expr, ["List", p, a]]`. The
+`["N", expr]`, `["N", expr, precision]`, `["N", expr, ["Tuple", p, a]]`. The
 result of `N` with a precision is a float, also when its value is an integer:
 `["N", 2, 10]` is `2.0`. The elements of a list result are rounded floats,
 and the constants of a symbolic result stay exact. The value of an exact
@@ -1047,7 +1045,7 @@ rational is a float, so `["N", ["Rational", 1, 3]]` has the type
 ```json example
 ["N", ["Multiply", ["Power", 10, 10],
   ["Subtract", ["Exp", 100], ["Exp", ["Divide", 999999999999, ["Power", 10, 10]]]]],
-  ["List", "PositiveInfinity", 20]]
+  ["Tuple", "PositiveInfinity", 20]]
 // ➔ 2.688117141681729591326298974395630530648558808379370953675983977e+43
 ```
 
@@ -1235,7 +1233,7 @@ use is to annotate the parameters and the result of a
 evaluating it.
 
 ```epsil
-parse("\\frac{\\pi}{2}")
+parse(#"\frac{\pi}{2}"#)
 // ➔ 1/2 * pi
 D(parse("y^2"), y)
 // ➔ 2y
@@ -1686,7 +1684,7 @@ it:
 ```epsil
 parse(#"\textcolor{blue}{\pi}"#)
 // ➔ pi
-Latex(Hold(Annotated(pi, {"color" -> "blue"})))
+Latex(Hold(Annotated(pi, {"color": "blue"})))
 // ➔ "\operatorname{Hold}(\textcolor{blue}{\pi})"
 ```
 
@@ -1709,7 +1707,7 @@ expression are serialized one by one, each with the commands of its
 formatting.
 
 ```epsil
-Latex(Hold(Text("Hello ", Annotated("world", {"color" -> "blue"}))))
+Latex(Hold(Text("Hello ", Annotated("world", {"color": "blue"}))))
 // ➔ "\operatorname{Hold}(\text{Hello }\textcolor{blue}{\text{world}})"
 ```
 
@@ -1718,9 +1716,9 @@ formatting of an annotated argument is lost. Evaluating a `Text` expression
 gives the same plain string:
 
 ```epsil
-String("Hello ", Annotated("world", {"color" -> "blue"}))
+String("Hello ", Annotated("world", {"color": "blue"}))
 // ➔ "Hello world"
-Text("Hello ", Annotated("world", {"color" -> "blue"}))
+Text("Hello ", Annotated("world", {"color": "blue"}))
 // ➔ "Hello world"
 ```
 
@@ -1796,34 +1794,36 @@ is not finite leaves the expression unevaluated.
 
 ```epsil
 stringJoin(["a", 1])
-// ➔ error: Type error: expected `collection<character | string>`, got `list<integer | string>` at `["a", 1]` in `stringJoin(["a", 1])`
+// ➔ error: Expected `list<character | string>`, got `list<integer | string>` at `["a", 1]`
 stringJoin(repeat("a"))
 // ➔ StringJoin(Repeat("a"))
 ```
 
-A string is the collection of its characters, so joining a string with a
-separator puts the separator between its characters, as Python's
-`sep.join(s)` does. A character is not a collection: put it in a list, or
-use `String`.
+`stringJoin` takes a list. A string, a set, a tuple or a character is a type
+error. To put a separator between the characters of a string, as Python's
+`sep.join(s)` does, join its [`characters`](#characters). A set has no order:
+sort it into a list first.
 
 ```epsil
 stringJoin("abc", "-")
+// ➔ error: Expected `list<character | string>`, got `string`
+stringJoin(characters("abc"), "-")
+// ➔ "a-b-c"
+stringJoin(sort(listFrom(set("b", "a", "c"))), "-")
 // ➔ "a-b-c"
 stringJoin(characterFrom("a"))
-// ➔ error: Expected `collection<character | string>`, got `character`
+// ➔ error: Expected `list<character | string>`, got `character`
 ```
 
 #### Migrating from the variadic stringJoin
 
 `stringJoin` used to take any number of strings and concatenate them:
-`stringJoin("ab", "cd")` was `"abcd"`. It now takes one collection, and the
-same call is still accepted with another meaning: the characters of `"ab"`
-joined with the separator `"cd"`. There is no error, only a different
-result, so check every call of `stringJoin` with more than one argument.
+`stringJoin("ab", "cd")` was `"abcd"`. It now takes one list and an optional
+separator, so the same call is a type error.
 
 ```epsil
 stringJoin("ab", "cd")
-// ➔ "acdb"
+// ➔ error: Expected `list<character | string>`, got `string`
 ```
 
 To concatenate a fixed number of strings, use
@@ -1833,7 +1833,7 @@ To concatenate a fixed number of strings, use
 ```epsil
 let a = "ab"
 let b = "cd"
-[join(a, b), "\(a)\(b)"]
+[join(a, b), "{a}{b}"]
 // ➔ ["abcd","abcd"]
 ```
 
@@ -2656,7 +2656,7 @@ meaning for display, such as a color, a tooltip or a highlight. See
 [Annotated expressions](#annotated-expressions).
 
 ```epsil
-Annotated(1 + 1, {"color" -> "red"})
+Annotated(1 + 1, {"color": "red"})
 // ➔ 2
 ```
 

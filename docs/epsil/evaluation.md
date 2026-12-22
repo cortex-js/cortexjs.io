@@ -115,8 +115,9 @@ later, with values of the widened type of its first values: after
 `let d = {"a": 1}`, `d["b"] = "x"` is an error, and `d` keeps its value.
 Declare the type (`let d: dictionary<number | string> = …`) to hold values of
 more types. A local whose first value is a record with values of several
-types (`{ok: true, x: 1}`) keeps its fields, and a write of another key
-is an error too. A key in a nested target (`d["a"][1] = 9`), and a key with
+types (`{ok: true, x: 1}`) keeps its keys, and a write of another key is an
+error too. The type of each of its fields is widened (`x` holds a
+`number`). A key in a nested target (`d["a"][1] = 9`), and a key with
 no value when the write runs, are the error `assignment-to-list-element`. Each write copies the dictionary, so a write
 costs time in proportion to the number of entries.
 
@@ -329,9 +330,19 @@ let r = Rule(x, x + 1)
 // ➔ (Rule(x, 7 + 1), 64)
 ```
 
-`D`, `integrate`, `limit`, `series` and `jacobianMatrix` take the **formula as written**.
-A name in the formula stands for that symbol, even if it has a value.
-Use `evaluate` on just the part whose value you want.
+`D`, `integrate`, `limit`, `series`, `jacobianMatrix`, `solve` and `nSolve`
+use the same rules for formulas.
+
+- The mathematical variable keeps its name even if it has a value.
+- A function parameter supplies its argument anywhere in the formula.
+- A single name supplying the whole formula gives its stored value.
+- Inside a larger formula, other names stay symbolic. Use `evaluate`
+  to insert a value.
+
+With `let p = x^2`, `D(p, x)` gives `2x` and `D(2*p, x)` gives `0`.
+In `function f(v) { D(2*v, x) }`, the call `f(x^2)` gives `4x` when
+`x` is unassigned. If `x` is 5, the function receives 25 and gives 0.
+
 Here the first derivative keeps both symbols,
 the second uses the value of the coefficient, and the third differentiates
 the number `75`.
@@ -360,9 +371,7 @@ such as `polynomialDegree` is a name. With `let v = x`, `D(x^3, v)` gives
 variable is bound and must yield a symbol. In an order specification,
 write `D(x^3, [Evaluate(v), 2])` for `6x`.
 
-With `let g = [x*y, x+y]`, the gradient `jacobianMatrix(g, [x,y])`
-is `[0,0]` because neither variable occurs in the name `g`.
-Use `jacobianMatrix(evaluate(g), [x,y])` for the matrix
+With `let g = [x*y, x+y]`, `jacobianMatrix(g, [x,y])` gives
 `[[y,x],[1,1]]`. The pipe `g |> jacobianMatrix` also supplies the value.
 A named function supplies its body and its declared parameter order.
 
@@ -370,7 +379,7 @@ In `solve` and `nSolve`, a bare first name supplies its value. With
 `let eqs = [x+y == 3, x-y == 1]`, both `solve(eqs, [x,y])` and
 `solve(evaluate(eqs), [x,y])` give `[(2, 1)]`.
 
-Inside a written equation or list, names are literal. With `let a = 5`,
+Inside a written equation or list, ordinary coefficients stay symbolic. With `let a = 5`,
 `solve(x-a, x)` gives `[a]` and `solve(x-evaluate(a), x)` gives `[5]`.
 After `let a: real`, with no value, `solve(x-a, x)` is the error
 `read-before-initialization`.
@@ -419,6 +428,14 @@ t.num
 // ➔ [2, 3]
 ```
 
+`repeat(v, n)` holds the elements of a finite collection `v` too, as the list
+literal of `n` copies of `v` does:
+
+```epsil
+repeat(map(x => x + 1, [1, 6]), 2)
+// ➔ [[2, 7], [2, 7]]
+```
+
 A spread inside a list literal, `[...xs, k]`, is a snapshot too: the literal
 holds the elements of each finite spread operand, also of a lazy one such as
 `take(xs, 2)`. Only an infinite spread (`[...1..oo]`) stays a lazy list. See
@@ -462,6 +479,10 @@ c.counts = [n + 1 for n in c.counts]
 c.counts
 // ➔ [2, 3]
 ```
+
+The constructor of an object type stores each field in the same way, and
+`arrayFrom` each cell: with `type T = object{f: any}`, after `let k = 3`,
+`let o = T(f: filter(1..oo, c => c > k))` and `k = 5`, `first(o.f)` is `4`.
 
 The statement stores such a collection in one of two forms. A short one is
 stored as the list of its elements. One with no last element
@@ -508,7 +529,8 @@ A collection that reads no variable and has no effect (`map(f, 1..1000000)`)
 stays lazy whatever its length: nothing can change it. The elements that a
 read computes are kept (up to 100 000 of them), so a second read of the same
 `let` or `const` does not call the function again. A `filter` over a
-dictionary also stays lazy, with the values of its variables.
+dictionary that has no effect also stays lazy, with the values of its
+variables. One that has an effect is stored as a dictionary.
 
 To store the elements of a part of an infinite collection, list them with
 `listFrom`:
@@ -622,6 +644,24 @@ v
 To get the elements with the value of `n` at the `let`, write the function
 inline, or make a list literal of the elements:
 `let v = [...map(scale, 1..3)]` gives `[1, 2, 3]` after `n = 10`.
+
+Such a function can also read the collection that the statement assigns.
+By the time the function runs, the variable holds the collection. For
+example, the second element below needs only the first element.
+
+```epsil
+function f(x) { if x == 1 { 42 } else { take(v, 1) } }
+let v: any
+v = map(f, 1..oo)
+v[2][1]
+// ➔ 42
+```
+
+A single read can finish even when displaying the entire result would
+never finish. With `function f(x) { x + v }`, displaying `v[1]` expands
+another view of `v` at every step. The engine stops the expansion with
+`recursion-depth-exceeded`. Calling the collection as `v(x)` gives
+`incompatible-type` because a collection is not a function.
 
 ## Arrays: cells that change in place {#arrays}
 
@@ -1055,6 +1095,20 @@ runs an Epsil program, and it stays removed for everything that engine
 evaluates afterwards, so that a lazy collection the program returns can be
 read in full.
 
+The printed value of a lazy collection shows only its first elements, and that
+reading keeps a bound: it stops after 1024 elements in a row that a `filter`
+of an infinite collection rejects or that a set made from one drops as
+duplicates. A collection whose first elements it does not find prints as
+written. The value of `filter(1..oo, x => x < 5)` has 4 elements, and the
+reading looks for a fifth one, so it prints as `Filter(1..oo, (x) => x < 5)`;
+`filter(1..oo, x => x < 7)` prints as `[1,2,3,4,5,...]`.
+
+The reading of a collection that is known to be finite, such as a
+`take(…, n)`, has no bound, and neither has a loop:
+`print(take(filter(1..oo, x => x > 2000), 3))` prints
+`[2001,2002,2003]`. A request for more elements than exist does not end:
+`print(take(filter(1..oo, x => x < 5), 6))` looks for a fifth element forever.
+
 ```epsil
 let total = 0
 for i in 1..5000 { total = total + i * 2 }
@@ -1066,8 +1120,10 @@ A host that wants a count-based bound assigns `ce.iterationLimit` before it
 runs a program. An assigned limit is kept and applies to Epsil programs: a
 loop that exceeds it stops with `iteration-limit-exceeded`, and the host must
 then surface `diagnostics` with `value`, because the variables the loop
-assigned hold a partial result. The recursion limit (256 nested calls of user
-functions by default) always applies.
+assigned hold a partial result. The recursion limit defaults to 256 nested
+calls of user functions. The engine also checks this limit when it lists
+nested lazy collections. Each element gets the same remaining depth as its
+siblings. Expansion stops at 256 levels even if the host sets a higher limit.
 
 These limits are cooperative. A browser that evaluates untrusted or potentially
 unbounded programs should run Epsil in a Web Worker it can terminate from the

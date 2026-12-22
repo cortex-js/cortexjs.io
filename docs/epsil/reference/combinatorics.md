@@ -374,12 +374,14 @@ count(integerPartitions(100, 100, [1, 5, 10, 25, 50]))
 // ➔ 292
 ```
 
-A bound on the number of parts, or a part size, that is not an integer
-leaves the call unevaluated:
+A bound on the number of parts that is not an integer is a type error. A
+part size that is not an integer leaves the call unevaluated:
 
 ```epsil
 integerPartitions(6, 2.5)
-// ➔ IntegerPartitions(6, 2.5)
+// ➔ error: Expected `+oo | integer | list<+oo | integer> | symbol<All>`, got `2.5`
+integerPartitions(6, oo, [1, 2.5])
+// ➔ IntegerPartitions(6, +oo, [1,2.5])
 integerPartitions(6, oo, [1, 2], 2)
 // ➔ [[2,2,2],[2,2,1,1]]
 ```

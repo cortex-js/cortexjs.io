@@ -260,6 +260,17 @@ N(inverse([[1, 2], [3, 4]]))
 
 A matrix with a decimal element gives a decimal result.
 
+`matrixRank`, `rowReduce` and `kernel` also compute over the integers modulo
+a prime `p`, with the option `{modulus: p}`. The entries of the result are
+then from 0 to `p - 1`. Over GF(2), the kernel of the parity-check matrix of
+the Hamming(7,4) code is a basis of its codewords:
+
+```epsil
+let H = [[1, 0, 1, 0, 1, 0, 1], [0, 1, 1, 0, 0, 1, 1], [0, 0, 0, 1, 1, 1, 1]]
+(matrixRank(H, {modulus: 2}), kernel(H, {modulus: 2}))
+// ➔ (3, [[1,1,1,0,0,0,0],[1,0,0,1,1,0,0],[0,1,0,1,0,1,0],[1,1,0,1,0,0,1]])
+```
+
 `eigenvalues` and `eigenvectors` give exact values for a triangular matrix
 and for a 2×2 matrix whose eigenvalues are rational or complex rational.
 Otherwise they can give decimal values.
@@ -289,12 +300,20 @@ L * U
 // ➔ [[4,3],[2,1]]
 ```
 
-An operation that has no result for its argument stays unevaluated. For
+An operation that has no result for its argument gives an error. For
 example, a singular matrix has no inverse:
 
 ```epsil
 inverse([[1, 2], [2, 4]])
-// ➔ Inverse([[1,2],[2,4]])
+// ➔ Error("singular-matrix", "[[1,2],[2,4]]")
+```
+
+An operation that cannot decide its result stays unevaluated. This matrix
+is singular too, but its radical cells keep the engine from telling:
+
+```epsil
+inverse([[1, sqrt(2)], [sqrt(2), 2]])
+// ➔ Inverse([[1,sqrt(2)],[sqrt(2),2]])
 ```
 
 ## Tensors
@@ -1140,7 +1159,7 @@ N(fourier([1, 2, 3, 4]))
 
 #### Conventions
 
-The option `{parameters -> (a, b)}` selects a convention, as Mathematica's
+The option `{parameters: (a, b)}` selects a convention, as Mathematica's
 `FourierParameters`: `v_s = n^(−(1−a)/2) · Σ_r u_r · e^(2πi·b (r−1)(s−1)/n)`.
 `a` is a real number and `b` is `1` or `-1`.
 
@@ -1150,9 +1169,9 @@ The option `{parameters -> (a, b)}` selects a convention, as Mathematica's
 - `(-1, 1)`, data analysis: the scale `1/n`.
 
 ```epsil
-fourier([1.0, 2, 3, 4], {parameters -> (1, -1)})
+fourier([1.0, 2, 3, 4], {parameters: (1, -1)})
 // ➔ [10,(-2 + 2i),-2,(-2 - 2i)]
-fourier([1.0, 2, 3, 4], {parameters -> (-1, 1)})
+fourier([1.0, 2, 3, 4], {parameters: (-1, 1)})
 // ➔ [2.5,(-0.5 - 0.5i),-0.5,(-0.5 + 0.5i)]
 ```
 
@@ -1162,7 +1181,7 @@ wave of 3 periods over 16 samples has its peaks at the positions 4 and 14
 
 ```epsil
 let x = map(k => sin(2 * pi * 3 * k / 16), 0..15)
-round(abs(N(fourier(x, {parameters -> (1, -1)}))))
+round(abs(N(fourier(x, {parameters: (1, -1)}))))
 // ➔ [0,0,0,8,0,0,0,0,0,0,0,0,0,8,0,0]
 ```
 
@@ -1183,7 +1202,7 @@ different lengths and an unknown option are errors.
 ```epsil
 fourier([])
 // ➔ error: Unexpected argument
-fourier([1.0, 2], {parameters -> (0, 2)})
+fourier([1.0, 2], {parameters: (0, 2)})
 // ➔ error: Unexpected argument
 ```
 
@@ -1316,7 +1335,7 @@ identityMatrix(n)
 
 `(matrix) -> matrix`
 
-- argument 1 — The square matrix; a matrix that is not square gives an error, and a singular matrix leaves the call unevaluated. Sample: `[[1, 2], [3, 4]]`.
+- argument 1 — The square matrix; a matrix that is not square gives an error, and so does a singular matrix of real numbers. A singular matrix with a cell that is not a real number, or is an exact number that is not rational (a radical), leaves the call unevaluated. Sample: `[[1, 2], [3, 4]]`.
 
 Multiplicative inverse of a square matrix.
 
@@ -1337,10 +1356,13 @@ inverse([[2, 1.0], [1, 3]])
 ```
 
 The matrix must be square. A singular matrix, whose determinant is 0, has no
-inverse, and `inverse` stays unevaluated. A vector, a scalar, or a tensor of
-more than two axes is not a matrix:
+inverse, and `inverse` gives an error. A singular matrix with a cell that is
+not a real number, or with a radical cell, leaves `inverse` unevaluated. A
+vector, a scalar, or a tensor of more than two axes is not a matrix:
 
 ```epsil
+inverse([[1, 2], [2, 4]])
+// ➔ error: Singular matrix at `[[1,2],[2,4]]`
 inverse([[1, 2, 3], [4, 5, 6]])
 // ➔ error: Expected square matrix at `[[1,2,3],[4,5,6]]`
 inverse(4)
@@ -1382,7 +1404,7 @@ default one,
 
 `u_r = (1/√n) · Σ_s v_s · e^(−2πi (r−1)(s−1)/n)`
 
-and with `{parameters -> (a, b)}`, the scale `n^(−(1+a)/2)` and the kernel
+and with `{parameters: (a, b)}`, the scale `n^(−(1+a)/2)` and the kernel
 `e^(−2πi·b…)`. So `inverseFourier(fourier(v))` is `v`, up to rounding, when
 both use the same convention:
 
@@ -1390,7 +1412,7 @@ both use the same convention:
 inverseFourier([5.0, -1 - i, -1, -1 + i])
 // ➔ [1,2,3,4]
 let v = [0.5, 2, -1, 3, 0.25]
-max(abs(inverseFourier(fourier(v, {parameters -> (1, -1)}), {parameters -> (1, -1)}) - v)) < 1e-15
+max(abs(inverseFourier(fourier(v, {parameters: (1, -1)}), {parameters: (1, -1)}) - v)) < 1e-15
 // ➔ true
 ```
 
@@ -1505,21 +1527,31 @@ isSymmetric([[1, 2, 3], [4, 5, 6]])
 
 ### kernel
 
-`(value) -> list`
+`(value, options: dictionary?) -> list`
 
 - argument 1 — The matrix of the linear map; a vector is read as a matrix of one row. Sample: `[[1, 2], [2, 4]]`.
+- `options` — Optional: a dictionary `{modulus: p}` with a prime `p`, to compute over the integers modulo `p` (the field GF(p)) instead of the rationals; an unknown key is an error. Under `N()`, a call with an operand that has an effect, such as an assignment, stays unevaluated when an entry or the prime is not exact after the approximation. Sample: `{modulus: 2}`.
+  - `modulus` (`integer`) — A prime `p`. The entries must be exact integers or rationals whose denominator is not a multiple of `p`. Sample: `2`.
 
-Return a basis of the kernel (null space) of a matrix, as a list of vectors; the list is empty when the columns are independent.
+Return a basis of the kernel (null space) of a matrix, as a list of vectors; the list is empty when the columns are independent. The basis is read from the reduced row echelon form: one vector for each column without a pivot, in the order of these columns, with 1 at that column and 0 at the other columns without a pivot. With the option `{modulus: p}` the kernel is over the integers modulo the prime `p`, and the entries of the vectors are from 0 to `p - 1`.
 
 ```epsil
 kernel([[1, 2], [2, 4]])
 // ➔ [[-2,1]]
 ```
 
+```epsil
+kernel([[1, 1, 0], [0, 1, 1], [1, 0, 1]], {modulus: 2})
+// ➔ [[1,1,1]]
+```
+
 The [kernel](https://en.wikipedia.org/wiki/Kernel_(linear_algebra)), or null
 space, of a matrix `A` is the set of vectors `x` with `A·x = 0`. `kernel`
 gives a basis of it, as a list of vectors. When the kernel holds only the
-zero vector, the basis is the empty list.
+zero vector, the basis is the empty list. The basis is read from the reduced
+row echelon form: one vector for each column without a pivot, in the order of
+these columns, with 1 at that column and 0 at the other columns without a
+pivot.
 
 ```epsil
 kernel([[1, 2, 3], [4, 5, 6]])
@@ -1547,9 +1579,33 @@ kernel([[[1]]])
 // ➔ error: Expected matrix at `[[[1]]]`
 ```
 
+#### Over the integers modulo a prime
+
+`matrixRank`, `rowReduce` and `kernel` take an option `{modulus: p}`, for a
+prime `p`: the elimination is then over the integers modulo `p` (the field
+GF(p)), and the entries of the result are from 0 to `p - 1`. Coding theory
+uses it over GF(2): the kernel of the parity-check matrix of the Hamming(7,4)
+code is a basis of its codewords.
+
+```epsil
+let H = [[1, 0, 1, 0, 1, 0, 1], [0, 1, 1, 0, 0, 1, 1], [0, 0, 0, 1, 1, 1, 1]]
+(matrixRank(H, {modulus: 2}), kernel(H, {modulus: 2}))
+// ➔ (3, [[1,1,1,0,0,0,0],[1,0,0,1,1,0,0],[0,1,0,1,0,1,0],[1,1,0,1,0,0,1]])
+```
+
+An entry must be an integer, or a rational whose denominator is not a
+multiple of `p`: a decimal, a symbol, or `1/2` modulo 2 leaves the call
+unevaluated. A modulus that is not a prime, or an unknown option, is an
+error.
+
+```epsil
+kernel([[1, 2], [3, 4]], {modulus: 4})
+// ➔ error: Unexpected argument
+```
+
 <MathJson name="Kernel" latex={["\\ker"]}>
 
-`["Kernel", matrix]`. In LaTeX, `\ker A`.
+`["Kernel", matrix]` or `["Kernel", matrix, options]`. In LaTeX, `\ker A`.
 
 ```json example
 ["Kernel", ["List", ["List", 1, 0], ["List", 0, 0]]]
@@ -1610,9 +1666,9 @@ luDecomposition([[a, b], [c, d]])
 
 ### linearSolve
 
-`(matrix, matrix | vector) -> value`
+`(matrix, matrix | vector) -> matrix | vector`
 
-- argument 1 — The square matrix A of the coefficients; a singular matrix leaves the call unevaluated. Sample: `[[2, 1], [1, 3]]`.
+- argument 1 — The square matrix A of the coefficients; a singular matrix of real numbers gives an error. A singular matrix with a cell that is not a real number, or is an exact number that is not rational (a radical), leaves the call unevaluated. Sample: `[[2, 1], [1, 3]]`.
 - argument 2 — The right-hand side b: a vector with one element for each row of A, or a matrix with one row for each row of A. Sample: `[3, 5]`.
 
 Return the solution x of the linear system A·x = b, of the shape of b.
@@ -1637,14 +1693,14 @@ linearSolve([[2, 1], [1, 3]], identityMatrix(2))
 ```
 
 The product `dot(inverse(A), b)` gives the same solution. A singular matrix
-leaves `linearSolve` unevaluated, and a right-hand side whose length is not
-the number of rows is an error:
+is an error, as for `inverse`, and so is a right-hand side whose length is
+not the number of rows:
 
 ```epsil
 dot(inverse([[2, 1], [1, 3]]), [1, 2])
 // ➔ [1/5,3/5]
 linearSolve([[1, 2], [2, 4]], [1, 2])
-// ➔ LinearSolve([[1,2],[2,4]], [1,2])
+// ➔ error: Singular matrix at `[[1,2],[2,4]]`
 linearSolve([[1, 2], [3, 4]], [5, 6, 7])
 // ➔ error: Incompatible dimensions at `2 vs 3`
 ```
@@ -1905,7 +1961,7 @@ by element.
 `(matrix, real) -> matrix`
 
 - argument 1 — The square matrix to raise to a power. Sample: `[[1, 1], [1, 0]]`.
-- argument 2 — The exponent: 0 gives the identity matrix, and a negative integer a power of the inverse. Sample: `10`.
+- argument 2 — The exponent: 0 gives the identity matrix, and a negative integer a power of the inverse, with the error of `Inverse` for a singular matrix. Sample: `10`.
 
 Square matrix raised to a power. Integer powers are the repeated matrix product; a half-integer power (e.g. 1/2) of an exact 2×2 positive-semidefinite matrix is the principal matrix square root.
 
@@ -1917,13 +1973,13 @@ matrixPower([[1, 1], [1, 0]], 10)
 An integer power is the repeated matrix product `A·A·…·A`. The power 0 is
 the identity matrix, and a negative power is the power of the inverse,
 $A^{-n} = (A^n)^{-1}$. A singular matrix has no negative power, and the
-result stays unevaluated. The matrix must be square.
+result is the error of `inverse`. The matrix must be square.
 
 ```epsil
 matrixPower([[1, 2], [3, 4]], -2)
 // ➔ [[11/2,-5/2],[-15/4,7/4]]
 matrixPower([[1, 2], [2, 4]], -1)
-// ➔ Inverse([[1,2],[2,4]])
+// ➔ error: Singular matrix at `[[1,2],[2,4]]`
 matrixPower([[1, 2, 3], [4, 5, 6]], 2)
 // ➔ error: Expected square matrix at `[[1,2,3],[4,5,6]]`
 ```
@@ -1973,14 +2029,21 @@ by itself.
 
 ### matrixRank
 
-`(value) -> integer`
+`(value, options: dictionary?) -> integer`
 
 - argument 1 — The matrix whose independent rows are counted; a vector is read as a matrix of one row. Sample: `[[1, 2], [2, 4]]`.
+- `options` — Optional: a dictionary `{modulus: p}` with a prime `p`, to compute over the integers modulo `p` (the field GF(p)) instead of the rationals; an unknown key is an error. Under `N()`, a call with an operand that has an effect, such as an assignment, stays unevaluated when an entry or the prime is not exact after the approximation. Sample: `{modulus: 2}`.
+  - `modulus` (`integer`) — A prime `p`. The entries must be exact integers or rationals whose denominator is not a multiple of `p`. Sample: `2`.
 
-Rank of a matrix (number of linearly independent rows/columns).
+Rank of a matrix (number of linearly independent rows/columns). With the option `{modulus: p}` the rank is over the integers modulo the prime `p`.
 
 ```epsil
 matrixRank([[1, 2], [2, 4]])
+// ➔ 1
+```
+
+```epsil
+matrixRank([[1, 2], [3, 4]], {modulus: 2})
 // ➔ 1
 ```
 
@@ -1998,9 +2061,17 @@ matrixRank([[1, 2, 3], [2, 4, 6], [1, 1, 1]])
 // ➔ [2,1]
 ```
 
+With the option `{modulus: p}`, for a prime `p`, the rank is over the
+integers modulo `p`. It can be lower than over the rationals:
+
+```epsil
+[matrixRank([[1, 2], [3, 4]], {modulus: 2}), matrixRank([[1, 2], [3, 4]], {modulus: 3})]
+// ➔ [1,2]
+```
+
 <MathJson name="MatrixRank" latex={["rank"]}>
 
-`["MatrixRank", matrix]`. In LaTeX, `\operatorname{rank}(A)`.
+`["MatrixRank", matrix]` or `["MatrixRank", matrix, options]`. In LaTeX, `\operatorname{rank}(A)`.
 
 ```json example
 ["MatrixRank", ["List", ["List", 1, 2], ["List", 2, 4]]]
@@ -2180,15 +2251,17 @@ pseudoInverse([[1, 2], [3, 4], [5, 6]])
 
 The [Moore-Penrose pseudoinverse](https://en.wikipedia.org/wiki/Moore%E2%80%93Penrose_inverse)
 `A⁺` of a matrix with m rows and n columns is a matrix with n rows and m
-columns. For an invertible matrix, it is the inverse. A matrix whose rank is
-less than both its number of rows and its number of columns stays
-unevaluated, also with `N`. A vector is not a matrix.
+columns. For an invertible matrix, it is the inverse. A matrix that is not of
+full rank also has a pseudoinverse, computed from the exact rank of its
+rational cells; it stays unevaluated when a cell is not a real number or is
+an exact number that is not rational, such as `sqrt(2)`. A vector is not a
+matrix.
 
 ```epsil
 pseudoInverse([[1, 2], [3, 4]])
 // ➔ [[-2,1],[3/2,-1/2]]
 pseudoInverse([[1, 2], [2, 4]])
-// ➔ PseudoInverse([[1,2],[2,4]])
+// ➔ [[1/25,2/25],[2/25,4/25]]
 ```
 
 <MathJson name="PseudoInverse" latex={["^+"]}>
@@ -2365,15 +2438,22 @@ missing elements with zeros.
 
 ### rowReduce
 
-`(matrix) -> matrix`
+`(matrix, options: dictionary?) -> matrix`
 
 - argument 1 — The matrix to reduce, of any shape; exact entries give an exact result. Sample: `[[1, 2, 3], [4, 5, 6]]`.
+- `options` — Optional: a dictionary `{modulus: p}` with a prime `p`, to compute over the integers modulo `p` (the field GF(p)) instead of the rationals; an unknown key is an error. Under `N()`, a call with an operand that has an effect, such as an assignment, stays unevaluated when an entry or the prime is not exact after the approximation. Sample: `{modulus: 2}`.
+  - `modulus` (`integer`) — A prime `p`. The entries must be exact integers or rationals whose denominator is not a multiple of `p`. Sample: `2`.
 
-Return the reduced row echelon form (RREF) of a matrix.
+Return the reduced row echelon form (RREF) of a matrix. With the option `{modulus: p}` the elimination is over the integers modulo the prime `p`, and the entries of the result are from 0 to `p - 1`.
 
 ```epsil
 rowReduce([[1, 2, 3], [4, 5, 6]])
 // ➔ [[1,0,-1],[0,1,2]]
+```
+
+```epsil
+rowReduce([[2, 3, 1], [4, 1, 3]], {modulus: 5})
+// ➔ [[1,4,0],[0,0,1]]
 ```
 
 The [reduced row echelon form](https://en.wikipedia.org/wiki/Row_echelon_form)
@@ -2388,9 +2468,17 @@ rowReduce([[a, b], [c, d]])
 // ➔ RowReduce([[a,b],[c,d]])
 ```
 
+With the option `{modulus: p}`, for a prime `p`, the elimination is over the
+integers modulo `p`, and the entries of the result are from 0 to `p - 1`:
+
+```epsil
+rowReduce([[2, 3, 1], [4, 1, 3]], {modulus: 5})
+// ➔ [[1,4,0],[0,0,1]]
+```
+
 <MathJson name="RowReduce">
 
-`["RowReduce", matrix]`.
+`["RowReduce", matrix]` or `["RowReduce", matrix, options]`.
 
 ```json example
 ["RowReduce", ["List", ["List", 1, 2], ["List", 2, 4]]]

@@ -206,7 +206,8 @@ value?". It is the JavaScript counterpart of the `=` operator (`==` in Epsil).
 The comparison is deliberately **cheap and predictable**:
 
 1. Both operands are evaluated (so assigned symbol values are substituted).
-2. If the results are structurally identical, they are equal.
+2. If the results are structurally identical, they are equal. The two forms
+   $-(y^{-2})$ and $-1/y^2$ of a negated reciprocal are equal too.
 3. Otherwise, if both results are exact numbers (integers, rationals, or
    rational multiples of a square root), they are compared exactly.
 4. Otherwise, if neither has unknowns, their values are compared exactly at
@@ -240,6 +241,11 @@ console.log(ce.parse('\\frac{1}{10} = 0.1').evaluate());
 console.log(ce.parse('0.000000000001 = 0').evaluate());
 // ➔ False
 ```
+
+The endpoints of a numeric enclosure are machine numbers, also when the
+working precision is higher. Such a number is compared with an exact number
+by its exact binary value: the upper endpoint of `N(Enclosure(14/15))` is
+greater than `14/15`, although it prints as `0.9333333333333333`.
 
 To compare two computed values within a tolerance, use `lhs.is(rhs)`, which
 compares within `ce.tolerance`, or the `ApproxEqual` function.
