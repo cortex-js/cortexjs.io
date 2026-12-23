@@ -165,6 +165,21 @@ ce.parse("u < 3 - v").evaluate();
 Each comparison is decided from one assumption. Two assumptions are not added:
 `u < 1` and `v < 2` do not decide `u + v < 3`.
 
+The numbers in the comparison and in the assumption must be exact (integers,
+fractions, roots). With a decimal, or with `.N()`, such a comparison stays
+undecided:
+
+```js
+ce.parse("u < \\frac72 - v").evaluate();
+// ➔ True
+
+ce.parse("u < 3.5 - v").evaluate();
+// ➔ u < 3.5 - v
+
+ce.parse("u < 3 - v").N();
+// ➔ u < 3 - v
+```
+
 ## Assumptions and Static Types
 
 Use `ce.declare()` to give a variable a static type and `ce.verify()` to
