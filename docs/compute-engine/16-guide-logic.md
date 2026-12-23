@@ -163,20 +163,30 @@ ce.expr(['And', 'False', ['List', 'True', 'False']]).evaluate();
 // → ["List", "False", "False"]
 ```
 
-An operand that evaluates to an error also stops the walk: the error is the
-result, and the operands after it do not run.
-
-The converse matters just as much. An operand the walk never reaches is **dead
-code**: an error inside it never reaches the value. Because the walk follows
-the order written, the same two operands give different results depending on
-which comes first:
+An operand that evaluates to an error does not stop the walk: an operand after
+it can still decide the result. When no operand decides, the result is the
+error of the first operand that failed:
 
 ```js example
 ce.expr(['And', 'False', ['Divide', 'x']]).evaluate();
 // → "False"    — the malformed operand is never reached
 
 ce.expr(['And', ['Divide', 'x'], 'False']).evaluate();
-// → Error      — the malformed operand is reached first
+// → "False"    — the second operand decides
+
+ce.expr(['And', ['Divide', 'x'], 'True']).evaluate();
+// → Error      — no operand decides
+```
+
+An operand whose value is not a boolean is a failed operand too:
+
+```js example
+ce.declare('g', { signature: '(any) -> any', evaluate: ([x]) => x });
+ce.expr(['And', 'True', ['g', 5]]).evaluate();
+// → Error      — `incompatible-type`: expected `boolean`
+
+ce.expr(['And', ['g', 5], 'False']).evaluate();
+// → "False"
 ```
 
 Only *evaluation* skips the operand — the boxed expression still carries the

@@ -201,8 +201,12 @@ a list containing a missing datum is itself a collection value.
 
 Element names (used in tuples, records, dictionaries) and function argument names should:
 
-- start with a letter (`U+0041` to `U+005A` or `U+0061` to `U+007A`) or underscore (`U+005F`)
-- contain only letters, digits (`U+0030` to `U+0039`), or underscores
+- start with a letter or underscore (`U+005F`)
+- contain only letters, digits, or underscores
+
+The letters are those of a [symbol](/math-json/#symbols): `θ`, `durée` and `直径`
+are names, and so is an emoji. A subscript is a part of the name, spelled with an
+underscore: `x₁` is the name `x_1`. The letter `π` is the name `Pi`.
 
 Names that don’t follow these rules must be enclosed in backticks.
 The backticks are not part of the name, they are used to escape the name.
@@ -211,9 +215,12 @@ For example:
 
 ``tuple<`1st`: integer, `2nd`: integer, `3rd`: integer>``
 
-``record{`durée`: number, vitesse: number}``
+`record{durée: number, vitesse: number}`
 
-``(`直径`: number) -> number``
+`(θ: number) -> number`
+
+When a type is written as a string, a name with a character that is not ASCII is
+in backticks: ``(`θ`: number) -> number``.
 
 
 If the name contains a backtick or backslash, those characters must be escaped with a backslash:

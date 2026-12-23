@@ -51,7 +51,8 @@ Read more about **scopes**<Icon name="chevron-right-bold" />
 A symbol that has been declared, but has no values associated with it, is said
 to be an **unknown**. Use `expr.unknowns` or `expr.freeVariables` to get the
 list of unknowns in an expression. Symbols that are bound by scoping constructs
-(e.g., the index variable `k` in `\sum_{k=0}^{10} k \cdot x`) are excluded.
+(e.g., the index variable `k` in `\sum_{k=0}^{10} k \cdot x`) are excluded, and
+so are `Missing` and `Nothing`, which are values.
 
 A symbol whose value cannot be changed is a **constant**. Constants are
 identified by a special flag in their definition.
