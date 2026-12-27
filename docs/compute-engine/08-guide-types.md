@@ -3175,7 +3175,7 @@ ce.box("P").evaluate();
 ce.assign("a", 2);
 ce.box("P").evaluate();
 // ➔ Error(ErrorCode("incompatible-type", "tuple<real, real>",
-//          "tuple<imaginary, integer>"), (sqrt(3)i, 2))
+//          "tuple<imaginary, integer>"), (sqrt(3) * i, 2))
 
 ce.declare("s", "string");
 ce.assign("s", ce.parse("a + 1"));

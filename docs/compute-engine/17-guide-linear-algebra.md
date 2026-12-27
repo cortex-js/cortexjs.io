@@ -1041,12 +1041,77 @@ e.evaluate();
 // → [[7,10],[15,22]]
 ```
 
+A symbol declared `any` can hold a number or a list, and a list of rows with
+such a cell is a matrix only when the cell is a number. Its product with a
+matrix or a vector, and its integer power, stay as they are until the symbol
+has a value:
+
+```js example
+ce.declare('w', 'any');
+const e = ce.expr(['Power', ['List', ['List', 'w', 1], ['List', 2, 3]], 2]);
+e.evaluate();
+// → [[w,1],[2,3]]^2
+
+ce.assign('w', 7);
+e.evaluate();
+// → [[51,10],[20,11]]
+```
+
+A product with a part of a list that has no value yet, such as `Take(v, 2)` or
+`Range(1, n)`, also stays as it is:
+
+```js example
+ce.declare('v', 'list<number>');
+const p = ce.expr(['Multiply',
+  ['List', ['List', 5, 1], ['List', 2, 3]], ['Take', 'v', 2]]);
+p.evaluate();
+// → [[5,1],[2,3]] * Take(v, 2)
+
+ce.assign('v', ce.expr(['List', 3, 4, 9]));
+p.evaluate();
+// → [19,18]
+```
+
 `simplify()` follows the same reading. For `A` declared a `matrix`,
 `ce.parse('A A').simplify()` is `MatrixPower(A, 2)`, and
 `\sqrt{A}\sqrt{A}` is `MatrixPower(\sqrt{A}, 2)`. The same-base rules for
 numbers do not apply to a matrix: `e^A e^B` is not combined into `e^{A+B}`
 (`Exp` of a matrix is element-wise, see below), and `A^a / A^b` is left as it
 is.
+
+A parameter of a function with no declared type can receive a row, so
+`simplify()` keeps the product of a list of such parameters. Declare the
+parameters as numbers to get the computed product:
+
+```js example
+const m = ['List', ['List', 5, 1], ['List', 2, 3]];
+const product = ['Multiply', ['List', 'x', 'y'], m];
+
+const f = ce.expr(['Function', product, 'x', 'y']);
+f.simplify();
+// → (x, y) => [x,y] * [[5,1],[2,3]]
+
+ce.expr(['Apply', f, ['List', 7, 1], ['List', 2, 3]]).evaluate();
+// → [[37,10],[16,11]]
+
+ce.expr(['Function', product, ['Typed', 'x', "'number'"], ['Typed', 'y', "'number'"]]).simplify();
+// → (x, y) => [5x + 2y,x + 3y]
+```
+
+The product of such a parameter and a list also stays as it is, because the
+parameter can receive a number or a list:
+
+```js example
+const scale = ce.expr(['Function', ['Multiply', 'x', ['List', 5, 6]], 'x']);
+scale.simplify();
+// → (x) => x * [5,6]
+
+ce.expr(['Apply', scale, ['List', 7, 1]]).evaluate();
+// → [35,6]
+
+ce.expr(['Apply', scale, 7]).evaluate();
+// → [35,42]
+```
 
 :::warning[Exp of a matrix is element-wise]
 `Exp` applied to a matrix broadcasts **element-wise**: `["Exp", M]` computes

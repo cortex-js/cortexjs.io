@@ -720,7 +720,8 @@ the arguments as parameters), or a handler
 `(ops, { engine, argument }) => Expression | undefined` that returns the
 partial derivative with respect to argument number `argument` at `ops`. `D`
 applies the chain rule. A partial derivative that the key does not give stays
-symbolic.
+symbolic. A name of the literal that is not a parameter is read in the scope
+where the operator is declared, as in a function literal given as `evaluate`.
 
 ```js
 ce.declare("Sq", {
@@ -2102,6 +2103,10 @@ Some operators reach outside the engine. `Print` writes to the console and
 `Input` reads a line from the terminal or from the browser's `prompt()` dialog.
 They do not call the host directly: they use a **handler** that the engine
 holds in `ce.effects`, and your application can replace that handler or deny it.
+
+`Print` shows the first 100 elements of each list or range, followed by
+`...` if more elements remain. The same limit applies to each nested list.
+It affects console output only. The value itself remains available in full.
 
 **To redirect console output and supply input**, assign a `console` handler:
 

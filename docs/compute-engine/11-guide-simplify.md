@@ -116,6 +116,10 @@ For example:
 - $ \frac{x + 1}{x^2 + 3x + 2} $ simplifies to $ \frac{1}{x + 2} $
 - $ \frac{ax - ay}{x^2 - y^2} $ simplifies to $ \frac{a}{x + y} $
 
+A factor that can be a matrix is not canceled, because a quotient by a matrix is
+element-wise: with `Y` declared as `any`, $ \frac{Y^2}{Y} $ is unchanged. Declare
+`Y` as a number to simplify it to $ Y $.
+
 For more control over polynomial operations, use the explicit `Cancel`, `PolynomialGCD`, `PolynomialQuotient`, and
 `PolynomialRemainder` functions.
 
@@ -180,6 +184,12 @@ factor('x^2 - 4').latex;
 expand('(x+1)(x+2)').latex;
 // ➔ "x^2+3x+2"
 ```
+
+When expanding a function call, `Expand` may keep the call if replacing it
+with its body would discard an argument that can raise an error. For example,
+a function that returns its first argument still evaluates the second one.
+If that argument multiplies two matrices with incompatible dimensions,
+evaluating the expanded call reports the dimension error.
 
 The `Factor` function currently supports:
 - **Univariate polynomials with rational coefficients**: a complete
@@ -351,6 +361,10 @@ ce.assign('L', ce.box(['List', 1, 2, 3]));
 expr.evaluate().json;
 // ➔ ["List", 1, 1, 1]
 ```
+
+An identity that removes its operand does not apply to a list, because the
+result is a list and not a number: \\( \sin^2(L) + \cos^2(L) \\) stays as it is,
+and it gives a list of ones when `L` has a value.
 
 ## Testing an Identity
 

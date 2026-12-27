@@ -403,6 +403,11 @@ shows the collection as written: `Filter(Range(1, ∞), x ↦ x < 5)` shows as
 means that more elements were found: `Filter(Range(1, ∞), x ↦ x < 7)` shows as
 `[1,2,3,4,5,...]`.
 
+A read of one element of a `Filter`, `TakeWhile`, `DropWhile` or `Dedup` that
+reaches the limit stays unevaluated, because the element is not known: with the
+default limit, `First(Filter(Range(1, 3000), k ↦ k > 2000))` stays as written,
+and with `ce.iterationLimit = 5000` it is `2001`.
+
 The experimental `compileHostProgram()` in
 `@cortex-js/compute-engine/epsil` has its own optional `limits`.
 `iterations` counts loop passes per top-level statement including calls,

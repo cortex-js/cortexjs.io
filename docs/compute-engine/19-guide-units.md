@@ -368,6 +368,14 @@ console.log(evaluate(['UnitConvert', ['Quantity', 185, 'min'], 'h']));
 // → ["Quantity", ["Rational", 37, 12], "h"]
 ```
 
+Another conversion gives a decimal number with the digits of the working
+precision (21 by default), so a quantity is equal to its converted value.
+
+```live
+console.log(evaluate(['UnitConvert', ['Quantity', 1.1, 'm'], 'ft']));
+// → ["Quantity", 3.60892388451443569554, "ft"]
+```
+
 Compound unit conversion is also supported:
 
 ```live
