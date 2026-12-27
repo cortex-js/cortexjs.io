@@ -86,7 +86,9 @@ For structural equality, choose what to compare.
   includes names of parameters and loop variables. Inside either operand,
   `Evaluate` inserts a value and `ReleaseHold` splices quoted syntax. For
   example, `["IsSame", ["ReleaseHold", ["Hold", ["Add", 1, 2]]], 3]`
-  gives `False` because the left side is the written sum.
+  gives `False` because the left side is the written sum. A function, a
+  dictionary or a quantity as written is the same as its value: the Epsil
+  `isSame(evaluate(5 cm), 5 cm)` gives `True`.
 - The JavaScript method `lhs.isSame(rhs)` compares the two expressions you
   give it, without evaluating them.
 

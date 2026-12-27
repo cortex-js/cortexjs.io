@@ -106,6 +106,21 @@ same name. Use `Evaluate` to read a unit from a variable. Here the value of
 ["Quantity", 2000, "m"]
 ```
 
+The exponent of a unit is a number, and does not read a variable either. When
+`n` is 2, `["Quantity", 3, ["Evaluate", ["Power", "m", "n"]]]` is `3 m^2`.
+
+A function expression in a unit operand needs `Evaluate` too:
+
+```json example
+["UnitDimension", ["Evaluate", ["QuantityUnit", ["Quantity", 6, "J"]]]]
+// evaluates to:
+["List", 2, 1, -2, 0, 0, 0, 0, 0, 0]
+```
+
+Without `Evaluate`, the result is an `unknown-unit` error that contains the
+request to write, `Evaluate(QuantityUnit(6 J))`. `IsCompatibleUnit` and
+`UnitDimension` also give this error for a name that is not a unit.
+
 In [Epsil](/literals/#quantities), put a space between a number and
 its unit. Keep a compound unit together. For example,
 `unitConvert(36 km/h, "m/s")` gives `10 m/s`. The expression `2 m` means
@@ -351,6 +366,14 @@ the result can hold π. Use `N()` to get a decimal number.
 ```live
 console.log(evaluate(['UnitConvert', ['Quantity', 185, 'min'], 'h']));
 // → ["Quantity", ["Rational", 37, 12], "h"]
+```
+
+Another conversion gives a decimal number with the digits of the working
+precision (21 by default), so a quantity is equal to its converted value.
+
+```live
+console.log(evaluate(['UnitConvert', ['Quantity', 1.1, 'm'], 'ft']));
+// → ["Quantity", 3.60892388451443569554, "ft"]
 ```
 
 Compound unit conversion is also supported:

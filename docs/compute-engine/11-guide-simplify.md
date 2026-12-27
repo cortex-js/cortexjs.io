@@ -83,6 +83,13 @@ for a symbol with no assumptions: `ce.parse('x^a x^b').simplify()` is
 $x^{a+b}$ and `ce.parse('x^a x^{-a}').simplify()` is $1$. `evaluate()` leaves
 $x^a \cdot x^b$ as it is.
 
+Fractional exponents are combined only when the value at a negative base stays
+the same. The value of $x^{2/3}$ at a negative $x$ is the real root, and the
+value of $\sqrt{x}$ is a complex number, so
+`ce.parse('\\sqrt{x} x^{2/3}').simplify()` keeps both powers, and
+`ce.parse('x^{1/3} x^{2/3}').simplify()` is $x$. With
+`ce.assume(ce.parse('x > 0'))`, the first one is $x^{7/6}$.
+
 Powers with a symbolic exponent are combined in the terms of a sum too:
 `ce.parse('\\frac{x^n}{x^2} - x^{n-2}').simplify()` is $0$.
 
@@ -108,6 +115,10 @@ For example:
 - $ \frac{x^3 - x}{x^2 - 1} $ simplifies to $ x $
 - $ \frac{x + 1}{x^2 + 3x + 2} $ simplifies to $ \frac{1}{x + 2} $
 - $ \frac{ax - ay}{x^2 - y^2} $ simplifies to $ \frac{a}{x + y} $
+
+A factor that can be a matrix is not canceled, because a quotient by a matrix is
+element-wise: with `Y` declared as `any`, $ \frac{Y^2}{Y} $ is unchanged. Declare
+`Y` as a number to simplify it to $ Y $.
 
 For more control over polynomial operations, use the explicit `Cancel`, `PolynomialGCD`, `PolynomialQuotient`, and
 `PolynomialRemainder` functions.
@@ -173,6 +184,12 @@ factor('x^2 - 4').latex;
 expand('(x+1)(x+2)').latex;
 // ➔ "x^2+3x+2"
 ```
+
+When expanding a function call, `Expand` may keep the call if replacing it
+with its body would discard an argument that can raise an error. For example,
+a function that returns its first argument still evaluates the second one.
+If that argument multiplies two matrices with incompatible dimensions,
+evaluating the expanded call reports the dimension error.
 
 The `Factor` function currently supports:
 - **Univariate polynomials with rational coefficients**: a complete
@@ -285,7 +302,7 @@ This supports distinct and repeated linear factors, irreducible quadratic factor
 
 When a `Divide` expression has a denominator already in factored form (a product or power), `simplify()` applies partial fraction decomposition if the result is simpler: `\frac{2x+3}{(x+1)(x+2)}` becomes `\frac{1}{x+1}+\frac{1}{x+2}`. A quotient whose decomposition is not simpler is kept: `\frac{1}{(x+1)(x+2)}`.
 
-In the other direction, `simplify()` puts a small sum of polynomial quotients over one denominator if a common factor cancels and the result is simpler: `\frac{a^2-b^2}{a+b}-\frac{a^2-b^2}{a-b}` becomes `-2b`. A sum in which no factor cancels is kept: `\frac{1}{x}+\frac{1}{y}`. A term whose numerator or denominator holds a quotient is put over one denominator first: `\frac{x}{\frac{x}{y}+1}-\frac{y}{\frac{y}{x}+1}` becomes `0`. A larger sum of quotients, or one that holds functions, becomes `0` if its numerator over one denominator is always zero: `\frac{p\cos(u)}{p^2\cos(u)+cp}-\frac{\cos(u)}{c+p\cos(u)}` becomes `0`. To put any sum of quotients over one denominator, use `Together`.
+In the other direction, `simplify()` puts a small sum of polynomial quotients over one denominator if a common factor cancels and the result is simpler: `\frac{a^2-b^2}{a+b}-\frac{a^2-b^2}{a-b}` becomes `-2b`. A sum in which no factor cancels is kept: `\frac{1}{x}+\frac{1}{y}`. A term whose numerator or denominator holds a quotient is put over one denominator first: `\frac{x}{\frac{x}{y}+1}-\frac{y}{\frac{y}{x}+1}` becomes `0`. A larger sum of quotients, or one that holds functions, becomes `0` if its numerator over one denominator is always zero: `\frac{p\cos(u)}{p^2\cos(u)+cp}-\frac{\cos(u)}{c+p\cos(u)}` becomes `0`. The square of a square root is its radicand, so `\frac{1}{\sqrt{x+1}-1}-\frac{\sqrt{x+1}+1}{x}` becomes `0` too. To put any sum of quotients over one denominator, use `Together`.
 
 <ReadMore path="/compute-engine/reference/arithmetic/" > Read more about
 <strong>Polynomial Arithmetic</strong> <Icon name="chevron-right-bold" /></ReadMore>
@@ -344,6 +361,10 @@ ce.assign('L', ce.box(['List', 1, 2, 3]));
 expr.evaluate().json;
 // ➔ ["List", 1, 1, 1]
 ```
+
+An identity that removes its operand does not apply to a list, because the
+result is a list and not a number: \\( \sin^2(L) + \cos^2(L) \\) stays as it is,
+and it gives a list of ones when `L` has a value.
 
 ## Testing an Identity
 
@@ -620,6 +641,18 @@ ce.parse('\\tan(x)\\cos(x) - \\sin(x)').simplify();
 
 ce.parse('r^2\\sinh(x)^2 - r^2\\cosh(x)^2').simplify();
 // ➔ -r^2
+```
+
+**Quotients.** The functions of several multiples of an angle are written in one
+angle when a common factor then cancels and the result is simpler. The
+coefficients must be exact.
+
+```javascript
+ce.parse('\\frac{\\sin(2x)}{\\sin(x)}').simplify();
+// ➔ 2cos(x)
+
+ce.parse('\\frac{\\cosh(2x) - 1}{\\sinh(x)}').simplify();
+// ➔ 2sinh(x)
 ```
 
 ### Using the Fu Algorithm

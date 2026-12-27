@@ -765,8 +765,7 @@ Modifiers include:
   `\varepsilon` is `epsilonSymbol`. When a symbol with the word of the command
   is declared or assigned, the command is that symbol instead: after
   `ce.assign("varepsilon", 0.8)`, `ce.parse("\\varepsilon").json` is
-  `"varepsilon"`. This does not apply to `\varphi`, which is `GoldenRatio`, or
-  to `\Pi`.
+  `"varepsilon"`. This does not apply to `\Pi`.
 
 - The following names, when used as a subscript or superscript, may be replaced
   with a corresponding LaTeX command:

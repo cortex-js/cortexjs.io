@@ -137,7 +137,9 @@ scope of the assignment:
   is not one, so `f_3` is then a name): `f_3` reads `f(3)`, also in `\sum_{n=1}^{3} f_n`, and `f_3 := 7` is the
   error `assignment-to-function-value`. `f_n := 3n` defines `f` again. A
   parameter or an index spelled `f_0` is the name `f_0`, not `f(0)`:
-  `g(a, f_0) := a - f_0`, then `g(5, 2)` gives `3`.
+  `g(a, f_0) := a - f_0`, then `g(5, 2)` gives `3`. A group in parentheses
+  after `f_3` is a factor when `f(3)` is a number: with `f(x) := x^2`,
+  `f_3(2)` gives `18`. It is an argument when `f(3)` is a function.
 - `b` is a list of the scope: the error `assignment-to-list-element`. Write
   `b[2] := v` to change an element.
 - Otherwise, when the subscript is a symbol that the value uses, the

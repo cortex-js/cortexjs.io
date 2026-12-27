@@ -183,6 +183,17 @@ ce.expr(['And', ['Divide', 'x'], 'True']).evaluate();
 // → Error      — no operand decides
 ```
 
+The same applies to an operand whose value is not a boolean:
+
+```js example
+ce.declare('g', { signature: '(any) -> any', evaluate: ([x]) => x });
+ce.expr(['And', 'True', ['g', 5]]).evaluate();
+// → Error      — `incompatible-type`: expected `boolean`
+
+ce.expr(['And', ['g', 5], 'False']).evaluate();
+// → "False"
+```
+
 Only *evaluation* skips the operand — the boxed expression still carries the
 diagnostic, so nothing is lost to a tool that walks the expression.
 

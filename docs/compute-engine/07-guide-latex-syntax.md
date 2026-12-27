@@ -332,6 +332,17 @@ These parsing rules changed recently and may affect existing input:
   with three arguments, `\Phi(z, s, a)`, is the Lerch transcendent `LerchPhi`.
   `\psi(z)` and `\Phi(x)` are still applications of the functions `psi` and
   `Phi`, and a declaration of `psi` or `Phi` keeps its own reading.
+- **`\varphi`** is the constant `GoldenRatio`, **`\gamma`** is `EulerGamma`,
+  **`\zeta`** is the function `Zeta` and **`\delta_1`** is a `KroneckerDelta`,
+  unless you declare or assign a symbol with the name of the command: after
+  `ce.assign("varphi", 0.3)`, `\varphi` is `varphi`, and after
+  `ce.assign("gamma_1", 2)`, `\gamma_1` is `gamma_1`. The library names are then
+  `\operatorname{GoldenRatio}`, `\operatorname{EulerGamma}` and
+  `\operatorname{Zeta}`. When `zeta` is a number, `\zeta(2)` is a product.
+  A bare `\pi` is always the constant `Pi`. The `latex` property uses the
+  library names in the same cases, so that the LaTeX reads back as the same
+  expression: `ce.box("GoldenRatio").latex` is `\varphi`, and
+  `\operatorname{GoldenRatio}` when `varphi` is declared.
 
 ```javascript
 ce.parse("x \\rightarrow y").json;

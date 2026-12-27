@@ -536,6 +536,22 @@ ce.box(['Integrate', ['Evaluate', 'G'], 'x']).evaluate().print();
 // ➔ -cos(x)
 ```
 
+Inside a sum, the index binds a name from a stored formula. A free name
+in an argument still belongs to the caller. In this example, both `p` and
+`a` supply `x` to `Evaluate`. The sum uses 1 and 2 for the `x` from `a`
+and keeps the `x` from `p` in both terms.
+
+```js
+ce.assign('a', ce.symbol('x'));
+ce.assign('g', ce.box(['Function',
+  ['D', ['Sum', ['Multiply', 't', ['Evaluate', ['Add', 'p', 'a']]],
+    ['Tuple', 'x', 1, 2]], 't'],
+  'p'
+]));
+ce.box(['g', 'x']).evaluate().print();
+// 2x + 3
+```
+
 When a function returns an integral or a derivative that stays symbolic,
 the values of its parameters replace their names in the result.
 
