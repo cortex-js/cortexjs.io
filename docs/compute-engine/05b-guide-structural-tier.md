@@ -232,6 +232,10 @@ a promise that it never changes.
    ce.parse('-2', { form: 'raw' }).json;    // ➔ ["Negate", 2]
    ce.parse('-2').json;                          // ➔ -2
 
+   // In a list of numbers, the sign is part of the number in every form
+   ce.parse('[-2, 3]', { form: 'raw' }).json;    // ➔ ["List", -2, 3]
+   ce.parse('[-2, x]', { form: 'raw' }).json;    // ➔ ["List", ["Negate", 2], "x"]
+
    ce.parse('2+3\\imaginaryI').json;             // ➔ ["Complex", 2, 3]
    ce.parse('\\imaginaryI b').json;              // ➔ ["Multiply", ["Complex", 0, 1], "b"]
    ```
@@ -728,9 +732,18 @@ A dependency can change what a row means even when the row's text is the same.
 You can retain source MathJSON as syntax and prepare it again.
 
 When you pass `typePolicy` to `prepare()`, the revision reports accepted
-type annotations in `promotedContracts`. A proposal is declined if it would
-give a previously valid formula the static type `error`. Independent proposals
-can still be accepted in the same revision.
+type annotations in `promotedContracts` and those that it left out in
+`rejectedContracts`. A proposal is declined if it would make a valid row an
+error, or give a previously valid formula the static type `error`. The type of
+each parameter, result and value is accepted or declined alone.
+
+CE calls the policy again, with the accepted types in effect, until it proposes
+nothing new, so one `prepare()` carries the type of a call through a chain of
+functions. The policy also receives `promotedContracts` and `rejectedContracts`,
+and can propose another type for a parameter whose first type was declined. CE
+stops after four calls in a row whose proposals are all declined. An accepted
+type is withdrawn, at most once, when it refuses the argument of a call that got
+its type later in the same `prepare()`.
 
 To prepare an edited document faster, pass the revision that it replaces as
 `previous`:

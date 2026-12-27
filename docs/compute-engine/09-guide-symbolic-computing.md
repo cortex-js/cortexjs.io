@@ -248,7 +248,8 @@ by its exact binary value: the upper endpoint of `N(Enclosure(14/15))` is
 greater than `14/15`, although it prints as `0.9333333333333333`.
 
 To compare two computed values within a tolerance, use `lhs.is(rhs)`, which
-compares within `ce.tolerance`, or the `ApproxEqual` function.
+compares within `ce.tolerance`, or the `ApproxEqual` function (`\approxeq` in
+LaTeX, `~=` or `≈` in Epsil).
 
 The order comparisons (`isLess()`, `isGreater()`, …, and the `<`, `>`, `\le`,
 `\ge` operators) follow the same rule, so for two real numbers exactly one of

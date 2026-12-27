@@ -55,6 +55,12 @@ The `expr.N()` method is a shorthand for `expr.evaluate({numericApproximation: t
 :::
 
 
+`expr.N()` can round intermediate values. When the result depends on a rounding
+function or a comparison, use `expr.evaluate().N()`: it computes the exact value
+first, and rounds only the result. In an expression, write
+`["N", ["Evaluate", expr]]`. The exact computation can be much slower, for
+example in a loop that computes each value from the previous one.
+
 The MathJSON operator `N` accepts a real precision or a pair of precision
 and accuracy goals. It truncates precision to a whole number of significant
 digits and rounds accuracy up to a whole number of decimal places. For
@@ -426,6 +432,19 @@ ce.parse('\\int x^2 \\,dx').evaluate().print();
 // ➔ x^3/3     (not 125/3)
 ```
 
+The bounds of an integral are not in the scope of its variable. With `x` set to
+`5`, `\int_0^x x \,dx` is `25/2`. In a double integral, a bound can contain the
+outer variable, but a name whose value contains it reads the global variable
+instead. Use a function:
+
+```js
+ce.assign('top', ce.parse('x \\mapsto 1 - x'));
+ce.box(['Integrate', ['Function', 1, 'x', 'y'],
+  ['Limits', 'x', 0, 1], ['Limits', 'y', 0, ['top', 'x']]
+]).evaluate().print();
+// ➔ 1/2
+```
+
 Inside compound formulas, `D` and `Integrate` keep ordinary coefficients symbolic. With `a := 3`,
 the derivative of `a·x²` with respect to `x` is `2a·x`. Write `Evaluate(a)`
 in the formula to use the value of `a` and get `6x`.
@@ -596,7 +615,9 @@ ce.box(['Limit', ['Divide', ['Add', ['Multiply', 'b', 't'], 1], 't'], 't', 'Posi
 
 The numerical operators `ND`, `NIntegrate` and `NLimit` still look up
 stored formulas. With `G` defined as above, `ND(G, 1)` computes
-the slope of the sine function at 1.
+the slope of the sine function at 1. A formula passed to a function parameter
+is read in the variable of the operator: with
+`g := p ↦ NIntegrate(t ↦ p, 0, 1)`, `g(t^3)` is `0.25`.
 
 `D`, `Integrate`, `Limit`, `Solve` and `NSolve` read the body of a function
 that the formula calls in the same way: a symbol of the body with the name of

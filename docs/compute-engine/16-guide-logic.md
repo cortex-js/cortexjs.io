@@ -156,27 +156,31 @@ not depend on operand order.
 collection (by type — a list literal, a symbol bound to a list, or a call
 declared to return a `list<boolean>`), the conjunction or disjunction is
 applied cell by cell and the result is a list; every operand is then evaluated
-once, left to right, and there is no per-cell short-circuit:
+once, left to right, and there is no per-cell short-circuit. A comparison of two
+lists can be one boolean: with `v` the list `[3]`, `v == [1, 2]` is `False`, and it
+stops the evaluation of an `And`.
 
 ```js example
 ce.expr(['And', 'False', ['List', 'True', 'False']]).evaluate();
 // → ["List", "False", "False"]
 ```
 
-An operand that evaluates to an error also stops the walk: the error is the
-result, and the operands after it do not run.
+An operand that evaluates to an error, or to a value that is not a boolean, does
+not stop the evaluation: an operand after it can still decide the result. When no
+operand decides, the result is the error of the first operand that failed.
 
-The converse matters just as much. An operand the walk never reaches is **dead
-code**: an error inside it never reaches the value. Because the walk follows
-the order written, the same two operands give different results depending on
-which comes first:
+An operand after the one that decides is **dead code**: it is not evaluated, and an
+error inside it never reaches the value.
 
 ```js example
 ce.expr(['And', 'False', ['Divide', 'x']]).evaluate();
 // → "False"    — the malformed operand is never reached
 
 ce.expr(['And', ['Divide', 'x'], 'False']).evaluate();
-// → Error      — the malformed operand is reached first
+// → "False"    — the second operand decides
+
+ce.expr(['And', ['Divide', 'x'], 'True']).evaluate();
+// → Error      — no operand decides
 ```
 
 Only *evaluation* skips the operand — the boxed expression still carries the
@@ -189,6 +193,8 @@ first `False` (result `True`), `Nor` at the first `True` (result `False`), and
 result — so every operand is evaluated. Chained comparisons are conjunctions
 of their adjacent pairs and short-circuit too: in `Less(a, b, c)` (`a < b < c`)
 the operand `c` is not evaluated once `a < b` is `False`.
+Equality chains follow the same rule. `Equal(1, 1, 2)` compares adjacent
+values and returns `False`. Epsil writes this as `1 == 1 == 2`.
 
 ### Absent and undefined values
 

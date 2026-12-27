@@ -571,7 +571,10 @@ At machine precision, an exact number is compared with a floating point number
 as the double nearest to it: $\frac{1}{3}$ is equal to its value `0.3333333333333333`
 and greater than `0.333333333333333`.
 To compare two computed values within a tolerance, use `ApproxEqual(a, b)`,
-`Chop(a - b) = 0`, or `a.is(b)`.
+`Chop(a - b) = 0`, or `a.is(b)`. `ApproxEqual` also compares two lists or two
+matrices: it is `True` when they have the same length and their elements are
+approximately equal. Compiled code uses the tolerance that the engine has at the
+compilation.
 
 The tolerance is an absolute value, and it does not change with the precision:
 at 40 digits, `Chop` still removes a value of $10^{-12}$. A tolerance you set

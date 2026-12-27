@@ -717,6 +717,18 @@ for (const step of expr.explain('solve').steps)
 case-split (an absolute value, a zero product) is rendered as one step whose
 value lists the sub-equations.
 
+When a symbol or a function of the equation has a value that depends on the
+unknown, the first step shows the equation with that value:
+
+```javascript
+ce.assign("G", ce.parse("2x^2"));
+for (const step of ce.parse("G + x = 3").explain("solve", { variable: "x" }).steps)
+  console.log(step.value.latex, "—", step.description);
+// ➔ 2x^2+x=3     — Write the values of the symbols and functions that depend on the unknown
+// ➔ 2x^2+x-3=0   — Move all terms to one side
+// ➔ [x=1, x=-3/2] — Apply the quadratic formula
+```
+
 #### Systems
 
 A `List` (or `And`) of equations is traced through the same solvers
