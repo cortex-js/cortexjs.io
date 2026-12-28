@@ -28,6 +28,9 @@ approximation. An exact value is a rational number, an integer, the square root
 of an integer and some constants such as \\(\pi\\) or \\(e\\). A numeric
 approximation is a floating point number.
 
+`expr.N()` can round intermediate values. To compute exactly and round only the
+result, use `expr.evaluate().N()`.
+
 
 
 <div className="first-column-header">
