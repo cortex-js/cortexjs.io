@@ -385,6 +385,8 @@ The signature of the `evaluate` handler is `(args[], options)`, where:
 - `options`: an object literal which includes an `engine` property that is the
   Compute Engine instance that is evaluating the expression, a `numericApproximation` property that is true if the result should be a numeric approximation, an `expression` property that is the expression being evaluated, and a `precision` property with the number of significant digits requested: inside `N(x, p)` it is `p`, also when `p` is lower than `ce.precision`; under `.N()` it is `ce.precision`; in an exact evaluation it is `undefined`.
 
+Evaluating a bounded collection with observable effects computes its elements once in order, even if the consumer needs only its length. A seeded sample draws while its seed frame is active. An automatic capture that exceeds `ce.maxCollectionSize` reports `collection-size-limit`. Explicit conversion and direct iteration of an unevaluated expression have their own limits.
+
 **An argument that is a finite lazy collection arrives as a list.** When the
 function is not `lazy`, an argument that evaluates to a finite `Range`,
 `Linspace`, `Reverse`, `Map`, `Filter`, `Take`, `Tabulate` or comprehension is replaced by

@@ -409,6 +409,23 @@ call failed because `m` held `1.5` at an integer parameter, replacing the
 function body while keeping that integer parameter preserves the error.
 A replacement that accepts real numbers can make the call valid again.
 
+### Reusing a Factored Polynomial
+
+With an explicit variable and numeric coefficients, the two-argument
+form of `Factor` keeps the variable symbolic. Use the MathJSON operator
+`Evaluate` to resolve it in the current scope.
+
+```js
+ce.assign('k', 7);
+const p = ce.box(['Factor', ['Add', 'k', 1], 'k']).evaluate();
+p.evaluate().toString(); // "k + 1"
+ce.box(['Evaluate', p]).evaluate().toString(); // "8"
+```
+
+This applies to scalar polynomial arithmetic. If you serialize a letter
+to MathJSON, only its spelling survives. Boxing the JSON again looks up
+the name in the receiving scope.
+
 ### Bound Variables and Assigned Values
 
 Some operators **bind** a variable of their own: `D`, `Integrate`, `Limit`,
@@ -459,10 +476,21 @@ the variable is `vs`. Passing `['Evaluate', 'vs']` as the second operand
 gives `[x, y]`, the derivatives in the order `y`, `x`. A literal list
 can contain a request for one name, as in `['List', 'x', ['Evaluate', 'v']]`.
 
+A whole name as the target of `ReplaceAll` supplies its value. With
+`x` assigned 3, `['ReplaceAll', 'x', ['Rule', 'x', 5]]` gives 3. To
+match the name itself, use `['ReleaseHold', ['Hold', 'x']]` as the
+target. The same rule then gives 5.
+
 The target of `ReplaceAll` also accepts an explicit request. With
 `x` assigned 3, `['ReplaceAll', ['Power', 'x', 2], ['Rule', 'x', 5]]`
 gives 25. Wrapping the target in `['Evaluate', ['Power', 'x', 2]]`
 gives 9 because the rule sees the value of the power.
+
+In a `ReplaceAll` rule, a wildcard keeps the free names of the part it
+matches. If `_x` matches `t` in `Sin(t)`, a function parameter named `t`
+in the replacement binds only its own occurrences. The matched `t`
+stays free. Structural rules passed to `.replace()` can still bind names
+in the matched expression.
 
 A `Pipe` stage known to supply a rule or a collection of rules follows the
 same convention for compound formulas. With `x` still assigned 3,
@@ -885,6 +913,18 @@ ce.popScope();
 console.log(inner.evaluate()); // 501: it keeps the definitions of the popped scope
 console.log(e.evaluate()); // 101
 ```
+
+### Declarations in an Epsil Session
+
+Each top-level `let`, `const` or function declaration in a later Epsil program
+creates a fresh binding. Previously boxed expressions and functions keep
+the program bindings they already read. Use assignment to change the value
+seen by existing callers of a writable binding. To change which declaration
+they use, rerun the dependent definitions. The engine never reruns cells
+automatically.
+
+Put all overloads of a function in the same program. Declaring the function
+in another cell starts a new family with only that cell's clauses.
 
 ### Importing a Definition from Another Scope
 

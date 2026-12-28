@@ -200,6 +200,12 @@ result — so every operand is evaluated. Chained comparisons are conjunctions
 of their adjacent pairs and short-circuit too: in `Less(a, b, c)` (`a < b < c`)
 the operand `c` is not evaluated once `a < b` is `False`.
 
+Comparisons evaluate operands left to right. This includes `Greater` and
+`GreaterEqual`. The engine can reverse a pure comparison into `Less` or
+`LessEqual`. When the order can affect a result, it keeps the operands
+in their written order. A bounded collection with effects finishes before
+the comparison reads the next operand.
+
 ### Absent and undefined values
 
 Logic in the Compute Engine has two values. A comparison is `True` or

@@ -107,17 +107,19 @@ ce.expr(['MatrixMultiply', 'q', 'p']).evaluate();
 // → [[3,4],[1,2]]
 ```
 
-The same holds for the parameters of a function: `(A, B) ↦ A * B - B * A`
-with no parameter types is a function of two numbers, and gives the zero
-matrix for two matrices. Write `(A: matrix, B: matrix) ↦ A * B - B * A`.
-The order is also kept for a parameter annotated `expression`, for a
-function declared with `matrix` or `expression` parameters before its
-untyped literal is assigned, and for a parameter that another use in the
-body makes a matrix. A parameter declared `any` is read as an untyped one:
+Function parameters without annotations can receive matrices. The engine
+keeps the order of their factors, including for parameters declared `any`.
+For example, `(A, B) ↦ A * B - B * A` gives the matrix commutator even
+without type annotations. Declare scalar parameters when you want to
+simplify a product using commutativity before calling the function.
 
 ```js example
 const A = ['List', ['List', 1, 2], ['List', 3, 4]];
 const B = ['List', ['List', 0, 1], ['List', 1, 0]];
+
+const commutator = ce.parse('(A, B) \\mapsto A B - B A');
+ce.expr(['Apply', commutator, A, B]).evaluate();
+// → [[-1,-3],[3,1]]
 
 ce.declare('comm', '(matrix, matrix) -> matrix');
 ce.assign('comm', ce.parse('(A, B) \\mapsto A B - B A'));
@@ -978,7 +980,7 @@ ce.expr(['MatrixMultiply', A, B]).latex;
 
 ## Matrix Power
 
-Raising a square matrix to an integer power `A^n` computes the **matrix power**
+Raising a square matrix to an exact integer power `A^n` computes the **matrix power**
 (repeated matrix product), consistent with `*` being the matrix product:
 
 ```js example
@@ -995,7 +997,8 @@ ce.expr(['Power', ['List', ['List', 1, 2], ['List', 3, 4]], -1]).evaluate();
 // → [[-2,1],[1.5,-0.5]]
 ```
 
-`A^n` (an integer power) routes to `MatrixPower`. A non-square base returns an
+`A^n` (an exact integer power) routes to `MatrixPower`. An approximate
+exponent applies to each entry separately. For a matrix power a non-square base returns an
 `expected-square-matrix` error. For an element-wise power of the entries, map
 `Power` over the matrix.
 
@@ -1015,6 +1018,11 @@ The exception is `B^{-1}` built before the assignment: with `B` undeclared,
 it canonicalizes to `Divide(1, B)`, so it evaluates to the element-wise
 reciprocal `[[1, 1/2], [1/3, 1/4]]`, not the inverse. Declare `B` as a
 `matrix` first, or parse `B^{-1}` after the assignment, to get `Inverse(B)`.
+
+The same exception applies to an undeclared function call of unknown
+type. The engine writes `g(x)^{-1}` as `1/g(x)`. If the function might
+return a matrix, declare its result before boxing the expression. Even
+`ce.declare('g', '(any) -> any')` keeps the power until the result is known.
 
 A **non-integer** exponent is element-wise: `[[1, 2], [3, 4]]^{1/2}` is
 `[[1, √2], [√3, 2]]`, the square root of each entry, not the matrix square
@@ -1055,6 +1063,24 @@ e.evaluate();
 ce.assign('w', 7);
 e.evaluate();
 // → [[51,10],[20,11]]
+```
+
+An element-wise operation on such a symbol and a list, a range or a variable
+that holds a list also stays as it is, because the elements are paired when the
+symbol is a list:
+
+```js example
+ce.declare('a', 'any');
+const s = ce.expr(['Add', 'a', ['List', 5, 6]]).evaluate();
+// → a + [5,6]
+
+ce.assign('a', ['List', 7, 1]);
+s.evaluate();
+// → [12,7]
+
+ce.assign('a', 2);
+s.evaluate();
+// → [7,8]
 ```
 
 A product with a part of a list that has no value yet, such as `Take(v, 2)` or
