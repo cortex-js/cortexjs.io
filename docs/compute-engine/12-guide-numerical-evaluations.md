@@ -63,6 +63,22 @@ console.log(parse('1/3 + 1/4').N());
 console.log(parse('\\sqrt{2} + \\sqrt{3} + \\sqrt{75}').N());
 ```
 
+`expr.N()` can round intermediate values. When the result depends on a rounding
+function or a comparison, use `expr.evaluate().N()`: it computes the exact value
+first, and rounds only the result.
+
+```js
+ce.assign('g', ce.box(['Function', ['Divide', 'x', 2], 'x']));
+ce.assign('f', ce.box(['Function', ['Floor', ['Multiply', 3, 'x']], 'x']));
+const expr = ce.box(['f', ['g', ['Rational', 2, 3]]]);
+
+expr.N();             // ➔ 0  (the value of g is rounded to just below 1/3)
+expr.evaluate().N();  // ➔ 1
+```
+
+The exact computation can be much slower, for example in a loop that computes
+each value from the previous one. Use `expr.N()` there.
+
 
 When using `expr.evaluate()`, if one of the arguments is not an exact value 
 the expression is automatically evaluated as a **numeric approximation**.
@@ -571,7 +587,10 @@ At machine precision, an exact number is compared with a floating point number
 as the double nearest to it: $\frac{1}{3}$ is equal to its value `0.3333333333333333`
 and greater than `0.333333333333333`.
 To compare two computed values within a tolerance, use `ApproxEqual(a, b)`,
-`Chop(a - b) = 0`, or `a.is(b)`.
+`Chop(a - b) = 0`, or `a.is(b)`. `ApproxEqual` also compares two lists or two
+matrices: it is `True` when they have the same length and their elements are
+approximately equal. Compiled code uses the tolerance that the engine has at the
+compilation.
 
 The tolerance is an absolute value, and it does not change with the precision:
 at 40 digits, `Chop` still removes a value of $10^{-12}$. A tolerance you set

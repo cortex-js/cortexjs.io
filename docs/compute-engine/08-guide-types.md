@@ -1628,6 +1628,18 @@ ce.box(["Assign", "g", ce.box(["Function",
 // ➔ Error(ErrorCode("incompatible-type", "pure effects", "scope effects"))
 ```
 
+When the body calls a function that has no definition yet, the contract is
+trusted for that function, and is not checked when the function is defined
+later. The rest of the body is still checked:
+
+```js
+ce.declare("p", { type: "(number) pure -> number" });
+ce.assign("p", ce.box(["Function", ["later", "n"], "n"]));
+ce.assign("later", ce.box(["Function", ["Add", "n", 1], "n"]));
+ce.box(["p", 3]).evaluate().print();
+// ➔ 4
+```
+
 The contract also covers the functions that the body calls. A new body for one
 of them is refused when it would break the declared effects of a function that
 calls it, and the function keeps its previous body:

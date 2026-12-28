@@ -28,6 +28,9 @@ approximation. An exact value is a rational number, an integer, the square root
 of an integer and some constants such as \\(\pi\\) or \\(e\\). A numeric
 approximation is a floating point number.
 
+`expr.N()` can round intermediate values. To compute exactly and round only the
+result, use `expr.evaluate().N()`.
+
 
 
 <div className="first-column-header">
@@ -250,7 +253,8 @@ by its exact binary value: the upper endpoint of `N(Enclosure(14/15))` is
 greater than `14/15`, although it prints as `0.9333333333333333`.
 
 To compare two computed values within a tolerance, use `lhs.is(rhs)`, which
-compares within `ce.tolerance`, or the `ApproxEqual` function.
+compares within `ce.tolerance`, or the `ApproxEqual` function (`\approxeq` in
+LaTeX, `~=` or `≈` in Epsil).
 
 The order comparisons (`isLess()`, `isGreater()`, …, and the `<`, `>`, `\le`,
 `\ge` operators) follow the same rule, so for two real numbers exactly one of

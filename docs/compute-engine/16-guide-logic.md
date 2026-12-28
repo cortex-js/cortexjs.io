@@ -156,16 +156,21 @@ not depend on operand order.
 collection (by type — a list literal, a symbol bound to a list, or a call
 declared to return a `list<boolean>`), the conjunction or disjunction is
 applied cell by cell and the result is a list; every operand is then evaluated
-once, left to right, and there is no per-cell short-circuit:
+once, left to right, and there is no per-cell short-circuit. A comparison of two
+lists can be one boolean: with `v` the list `[3]`, `v == [1, 2]` is `False`, and it
+stops the evaluation of an `And`.
 
 ```js example
 ce.expr(['And', 'False', ['List', 'True', 'False']]).evaluate();
 // → ["List", "False", "False"]
 ```
 
-An operand that evaluates to an error does not stop the walk: an operand after
-it can still decide the result. When no operand decides, the result is the
-error of the first operand that failed:
+An operand that evaluates to an error, or to a value that is not a boolean, does
+not stop the evaluation: an operand after it can still decide the result. When no
+operand decides, the result is the error of the first operand that failed.
+
+An operand after the one that decides is **dead code**: it is not evaluated, and an
+error inside it never reaches the value.
 
 ```js example
 ce.expr(['And', 'False', ['Divide', 'x']]).evaluate();
@@ -178,7 +183,7 @@ ce.expr(['And', ['Divide', 'x'], 'True']).evaluate();
 // → Error      — no operand decides
 ```
 
-An operand whose value is not a boolean is a failed operand too:
+The same applies to an operand whose value is not a boolean:
 
 ```js example
 ce.declare('g', { signature: '(any) -> any', evaluate: ([x]) => x });
@@ -199,6 +204,8 @@ first `False` (result `True`), `Nor` at the first `True` (result `False`), and
 result — so every operand is evaluated. Chained comparisons are conjunctions
 of their adjacent pairs and short-circuit too: in `Less(a, b, c)` (`a < b < c`)
 the operand `c` is not evaluated once `a < b` is `False`.
+Equality chains follow the same rule. `Equal(1, 1, 2)` compares adjacent
+values and returns `False`. Epsil writes this as `1 == 1 == 2`.
 
 Comparisons evaluate operands left to right. This includes `Greater` and
 `GreaterEqual`. The engine can reverse a pure comparison into `Less` or
