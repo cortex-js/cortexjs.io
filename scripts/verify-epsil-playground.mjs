@@ -93,6 +93,10 @@ try {
   assert.equal(engines.size, 1);
 
   await page.goto("/playground/");
+  await visible(`Compute Engine ${version}`);
+  const program = page.locator(".cm-content");
+  await visible("Ready");
+  const original = await program.innerText();
   await click("Run");
   await visible("55");
   assert.equal(engines.size, 1);
@@ -139,12 +143,49 @@ try {
     ),
   );
 
+  // A reload flushes pending edits, even before the autosave timer runs.
+  const custom = "// Saved Ω & + #\nlet saved = 21\nsaved * 2";
+  await program.fill(custom);
+  await line(2);
+  await page.reload();
+  await visible("Ready");
+  assert.equal(await program.innerText(), custom);
+  await page.locator(".gp-epsil-breakpoint:visible").waitFor();
+  await click("Debug");
+  await visible("Paused on line 2");
+  await click("Stop");
+
   await page.goto(shared);
   await visible("Ready");
+  assert.equal(await program.innerText(), original);
   await page.locator(".gp-epsil-breakpoint:visible").waitFor();
   await click("Debug");
   await visible("Paused on line 6");
   await click("Stop");
+
+  // Opening or debugging a shared example leaves the local draft intact.
+  await page.goto("/playground/");
+  await visible("Ready");
+  assert.equal(await program.innerText(), custom);
+  page.once("dialog", (d) => d.dismiss());
+  await click("Reset");
+  assert.equal(await program.innerText(), custom);
+  page.once("dialog", (d) => d.accept());
+  await click("Reset");
+  await visible("Ready");
+  assert.equal(await program.innerText(), original);
+  await page.reload();
+  await visible("Ready");
+  assert.equal(await program.innerText(), original);
+  assert.equal(await page.locator(".gp-epsil-breakpoint:visible").count(), 0);
+  await page.goto("/playground/#code=");
+  await visible("Ready");
+  await program.locator(".cm-placeholder").waitFor();
+  page.once("dialog", (d) => d.accept());
+  await click("Reset");
+  await page.waitForURL("**/playground/");
+  await visible("Ready");
+  assert.equal(await program.innerText(), original);
 
   await page.goto("/examples/");
   const example = page.locator(".theme-code-block.language-epsil").first();
@@ -245,6 +286,25 @@ try {
   await editor.fill("let x = )");
   await tab.getByRole("button", { name: "Run", exact: true }).click();
   await tab.getByText("Failed", { exact: true }).waitFor();
+  await tab.getByText("Saved locally").waitFor();
+  await tab.getByText(`Compute Engine ${version}`).waitFor();
+  await tab.goto("/playground/");
+  await tab.getByText("Ready", { exact: true }).waitFor();
+  assert.equal(await editor.innerText(), "let x = )");
+
+  // Storage may be disabled by the visitor's browser.
+  await tab.addInitScript(() => {
+    Object.defineProperty(window, "localStorage", {
+      get() { throw new DOMException("Disabled", "SecurityError"); },
+    });
+  });
+  await tab.reload();
+  await tab.getByText("Ready", { exact: true }).waitFor();
+  assert.equal(await editor.innerText(), original);
+  await editor.fill("7 * 8");
+  await tab.getByText("Local saving unavailable").waitFor();
+  await tab.getByRole("button", { name: "Run", exact: true }).click();
+  await tab.getByText("56", { exact: true }).first().waitFor();
   assert.deepEqual(errors, []);
   console.log("Epsil playground checks passed.");
 } finally {

@@ -28,6 +28,7 @@
     "write-translations": "docusaurus write-translations",
     "write-heading-ids": "docusaurus write-heading-ids",
     "update": "bash scripts/update.sh",
+    "update:ce": "node scripts/update-ce.mjs",
     "sync:epsil": "node scripts/sync-epsil-docs.mjs",
     "verify:snippets": "node scripts/verify-landing-snippets.mjs",
     "verify:details": "../compute-engine/node_modules/.bin/tsx scripts/verify-reference-details.mjs",
@@ -60,6 +61,7 @@
     "cheerio": "1.0.0-rc.12",
     "mathlive": "^0.111.1",
     "pagefind": "1.6.0",
+    "serve-handler": "6.1.8",
     "typescript": "^7.0.2"
   },
   "overrides": {

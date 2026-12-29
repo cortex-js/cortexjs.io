@@ -17,6 +17,7 @@ export { iconDebugContinue } from "@tycho/ui/icons/icons/debug-continue.ts";
 export { iconStepOver } from "@tycho/ui/icons/icons/step-over.ts";
 export { iconStepInto } from "@tycho/ui/icons/icons/step-into.ts";
 export { iconStepOut } from "@tycho/ui/icons/icons/step-out.ts";
+export { iconRestart } from "@tycho/ui/icons/icons/restart.ts";
 export { iconStop } from "@tycho/ui/icons/icons/stop.ts";
 export { iconPause } from "@tycho/ui/icons/icons/pause.ts";
 export { iconLink } from "@tycho/ui/icons/icons/link.ts";

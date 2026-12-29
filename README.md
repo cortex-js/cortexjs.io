@@ -32,6 +32,12 @@ the sample, choose **Debug**, then **Step into** to inspect the argument of
 `square`. Run `node scripts/verify-epsil-playground.mjs` with the dev server
 running to test the integration with Tycho's Playwright and Chromium.
 
+The playground shows the pinned Compute Engine version below the editor.
+It saves the last edited program and its breakpoints in this browser.
+A shared link opens its own code and replaces the saved draft only after
+an edit. **Reset** clears the saved draft and restores the sum of squares
+example after confirmation.
+
 Epsil search uses the index from the last `build-epsil/` build. Rebuild
 after changing headings or adding pages to test search results.
 
@@ -123,12 +129,17 @@ the same self-hosted module. The editor bundles just the syntax highlighter
 from that release. Updating Tycho or publishing a new package leaves the
 deployed version unchanged.
 
-1. Run `npm install --save-exact @cortex-js/compute-engine@<version>` with
-   the desired release. Keep both `package.json` and `package-lock.json`.
-2. Run `npm run verify:snippets`. Restart `npm run start:epsil` and run
-   `node scripts/verify-epsil-playground.mjs` in another terminal.
-3. Stop the dev server and run `npm run stage:epsil`. Review the synced
-   docs and preview the result before publishing with `npm run deploy:epsil`.
+Run `npm run update:ce` for the latest published release. To select a
+specific release, use `npm run update:ce -- 0.238.0` with the desired version.
+The command pins the dependency, checks the snippets and TypeScript, builds
+epsil.dev in a temporary directory, and runs the Chromium checks against
+that build. It uses the same Tycho checkout and browser as the playground
+test. It leaves the package changes in place for review if a check fails.
+
+Review `package.json` and `package-lock.json` together. Restart any running
+Epsil dev server to see the new version. To publish, stop that server,
+run `npm run stage:epsil`, review the synced docs and preview the build,
+then run `npm run deploy:epsil`.
 
 The docs sync and `verify:details` still use the sibling `../compute-engine`
 checkout. Check its revision if the docs describe features missing from the

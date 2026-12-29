@@ -8,6 +8,7 @@ export function createSession(
   parent,
   { source, breakpoints },
   update,
+  save,
 ) {
   const editor = mod.createEpsilEditor({
     parent,
@@ -139,13 +140,29 @@ export function createSession(
     });
   }
 
+  // Coalesce typing and breakpoint moves. Flush before navigation, including
+  // full page reloads where React may never unmount the editor.
+  let saveTimer;
+  function flushDraft() {
+    if (!saveTimer) return;
+    clearTimeout(saveTimer);
+    saveTimer = undefined;
+    save(editor.getValue(), editor.getBreakpoints());
+  }
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flushDraft, 250);
+  }
+  window.addEventListener("pagehide", flushDraft);
   editor.onInput(() => {
+    scheduleSave();
     executable = null;
     update({ type: "idle" });
     clearTimeout(timer);
     timer = setTimeout(check, 300);
   });
   editor.onBreakpointsChange((lines) => {
+    scheduleSave();
     queueMicrotask(markBreakpoints);
     if (running) worker.postMessage({ type: "breakpoints", lines });
   });
@@ -199,7 +216,19 @@ export function createSession(
       disconnect();
       finish({ type: "stopped" });
     },
+    reset(text) {
+      clearTimeout(timer);
+      editor.setValue(text);
+      editor.setBreakpoints([]);
+      clearTimeout(saveTimer);
+      saveTimer = undefined;
+      executable = null;
+      finish({ type: "idle", diagnostics: [] });
+      check();
+    },
     destroy() {
+      window.removeEventListener("pagehide", flushDraft);
+      flushDraft();
       clearTimeout(timer);
       disconnect();
       editor.destroy();

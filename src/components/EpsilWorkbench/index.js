@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
+import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
+import { useHistory } from "@docusaurus/router";
 import worker from "@generated/epsil-workbench/default/worker.bundle";
 import ConsoleMarkup from "@site/src/components/ConsoleMarkup";
 import EpsilCode from "@site/src/components/EpsilCode";
-import { readPlaygroundLink } from "../EpsilPlayground/links";
+import { clearDraft, initialDraft, saveDraft } from "./draft";
 import { createSession } from "./session";
 import styles from "./styles.module.css";
 
@@ -140,13 +142,16 @@ function Output({ state }) {
 }
 
 export default function EpsilWorkbench() {
+  const { siteConfig } = useDocusaurusContext();
+  const history = useHistory();
+  const [saveStatus, setSaveStatus] = useState("");
   const parent = useRef(null);
   const session = useRef(null);
   const [state, setState] = useState({ type: "loading" });
   useEffect(() => {
     let disposed = false;
     // A linked example is editable data. Only Run or Debug executes it.
-    const draft = readPlaygroundLink(location.hash, sample);
+    const draft = initialDraft(sample);
     import("@generated/epsil-workbench/default/editor.js")
       .then((mod) => {
         if (disposed) return;
@@ -156,6 +161,13 @@ export default function EpsilWorkbench() {
           parent.current,
           draft,
           setState,
+          (source, lines) => {
+            const saved = saveDraft(source, lines);
+            if (!disposed)
+              setSaveStatus(
+                saved ? "Saved locally" : "Local saving unavailable",
+              );
+          },
         );
         setState({ type: "idle" });
       })
@@ -172,6 +184,18 @@ export default function EpsilWorkbench() {
       session.current = null;
     };
   }, []);
+
+  function reset() {
+    if (
+      !window.confirm(
+        "Restore the sum of squares example and clear your saved code and breakpoints?",
+      )
+    )
+      return;
+    session.current.reset(sample);
+    setSaveStatus(clearDraft() ? "" : "Local saving unavailable");
+    if (location.hash) history.replace({ ...history.location, hash: "" });
+  }
 
   const icons = session.current?.icons;
   const paused = state.type === "paused";
@@ -216,6 +240,14 @@ export default function EpsilWorkbench() {
                 onClick={() => session.current.run(true)}
               >
                 Debug
+              </Action>
+              <Action
+                icon={icons?.iconRestart}
+                disabled={!session.current}
+                title="Restore the sum of squares example"
+                onClick={reset}
+              >
+                Reset
               </Action>
             </>
           )}
@@ -287,10 +319,18 @@ export default function EpsilWorkbench() {
           </aside>
         </div>
       </div>
-      <p id="editor-keys" className={styles.keys}>
-        <kbd>⌘ / Ctrl + Enter</kbd> Run <kbd>F9</kbd> Toggle breakpoint{" "}
-        <kbd>Esc</kbd> Leave editor
-      </p>
+      <div className={styles.footer}>
+        <span id="editor-keys" className={styles.keys}>
+          <kbd>⌘ / Ctrl + Enter</kbd> Run <kbd>F9</kbd> Toggle breakpoint{" "}
+          <kbd>Esc</kbd> Leave editor
+        </span>
+        <span className={styles.saveStatus} aria-live="polite">
+          {saveStatus}
+        </span>
+        <span>
+          Compute Engine {siteConfig.customFields.computeEngineVersion}
+        </span>
+      </div>
     </main>
   );
 }
