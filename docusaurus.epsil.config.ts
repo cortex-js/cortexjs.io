@@ -300,7 +300,7 @@ const config: Config = {
   themeConfig:
     /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
     {
-      image: 'img/social-card.jpg',
+      image: 'img/epsil-card.png',
       colorMode: {
         disableSwitch: true,
         respectPrefersColorScheme: true,
