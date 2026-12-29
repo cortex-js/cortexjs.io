@@ -518,6 +518,29 @@ ce.box(['Integrate', ['Power', 'x', 2], 'x']).evaluate().print();
 // ➔ 1/3 * x^3
 ```
 
+**Version note.** The following examples use a feature in the development
+version of the Compute Engine. It is unavailable in 0.238.0.
+
+`D`, `Integrate`, `Limit`, `Solve` and `NSolve` also accept a function of one
+variable alone, as a literal or as the name of a function. The function
+supplies the variable. The derivative and the antiderivative are functions:
+
+```js
+ce.assign('f', ce.parse('t \\mapsto t^2'));
+ce.box(['D', 'f']).evaluate().print();
+// ➔ (t) => 2t
+
+ce.box(['Integrate', 'f', 0, 1]).evaluate().print();
+// ➔ 1/3
+
+ce.box(['Limit', 'f', 2]).evaluate().print();
+// ➔ 4
+
+ce.box(['Solve', ['Function', ['Subtract', ['Power', 't', 2], 4], 't']])
+  .evaluate().print();
+// ➔ [2,-2]
+```
+
 ### Using a stored formula
 
 A single name supplies the formula. Inside a product, use `Evaluate` to
