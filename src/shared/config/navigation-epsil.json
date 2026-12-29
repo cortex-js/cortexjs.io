@@ -26,6 +26,11 @@
         "label": "Compute Engine"
       },
       {
+        "label": "Playground",
+        "href": "/playground/",
+        "position": "left"
+      },
+      {
         "label": "GitHub",
         "href": "https://github.com/cortex-js/compute-engine",
         "position": "right",

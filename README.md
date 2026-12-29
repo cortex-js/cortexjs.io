@@ -20,6 +20,22 @@ git submodule update
 npm start
 ```
 
+## Epsil playground
+
+The Epsil site needs a sibling `../tycho` checkout with its npm dependencies
+installed. The [playground plugin](plugins/epsil-workbench/) bundles the editor
+and debugger directly from Tycho source. You can skip building Tycho itself.
+Restart the dev server after updating Tycho.
+
+To try the [playground](http://localhost:3001/playground/), click line 6 of
+the sample, choose **Debug**, then **Step into** to inspect the argument of
+`square`. Run `node scripts/verify-epsil-playground.mjs` with the dev server
+running to test the integration with Tycho's Playwright and Chromium.
+
+Inline examples load a published engine from a CDN.
+The full playground uses the engine installed in Tycho. These versions can
+differ from each other and from the local Compute Engine checkout.
+
 ## To update the documentation after a new release
 
 ```bash

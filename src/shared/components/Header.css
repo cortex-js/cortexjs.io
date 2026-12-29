@@ -246,3 +246,11 @@
   visibility: visible;
   transform: translateY(0);
 }
+
+/* Keep the extra Playground link and search inside the 1024px Epsil bar. */
+@media (min-width: 997px) {
+  .shared-header .navbar__inner:has(a[href="/playground/"]) .navbar__link {
+    font-size: 0.82rem;
+    padding-inline: 10px;
+  }
+}

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import useIsBrowser from "@docusaurus/useIsBrowser";
+import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
 import ConsoleMarkup from "@site/src/components/ConsoleMarkup";
 import EpsilCode from "@site/src/components/EpsilCode";
 import styles from "./styles.module.css";
@@ -67,6 +68,7 @@ export default function EpsilPlayground({
   autorun?: boolean;
 }): React.ReactNode {
   const isBrowser = useIsBrowser();
+  const { siteConfig } = useDocusaurusContext();
   const [code, setCode] = useState(source.replace(/\n$/, ""));
   const [result, setResult] = useState<Result | null>(null);
   const [status, setStatus] = useState<"idle" | "loading" | "ready">("idle");
@@ -142,6 +144,16 @@ export default function EpsilPlayground({
             {status === "loading" ? "Loading…" : "Run ⏎"}
           </button>
           <span className={styles.hint}>{"⌘/Ctrl + Enter"}</span>
+          {siteConfig.url === "https://epsil.dev" && (
+            <a
+              className={styles.open}
+              href={`/playground/#code=${encodeURIComponent(code)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open in playground ↗
+            </a>
+          )}
         </div>
       </div>
 

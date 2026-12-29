@@ -1,0 +1,190 @@
+.main {
+  margin: 2.5rem auto;
+  width: min(72rem, 94%);
+}
+.main h1 {
+  font-size: 2rem;
+  letter-spacing: -0.03em;
+}
+.workbench {
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 12px;
+  background: var(--ifm-background-surface-color);
+}
+.toolbar,
+.keys {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.75rem;
+  font-size: 0.9rem;
+}
+.toolbar {
+  border-bottom: 1px solid var(--ifm-color-emphasis-300);
+}
+.toolbar span {
+  margin-left: auto;
+  padding: 0 0.5rem;
+  font-size: 0.85rem;
+}
+.toolbar button,
+.stack button {
+  background: transparent;
+  color: inherit;
+  padding: 0.45rem 1rem;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border-radius: 6px;
+  border: 1px solid var(--ifm-color-emphasis-300);
+}
+.toolbar button:hover,
+.stack button:hover,
+.stack button[aria-pressed="true"] {
+  background: var(--ifm-color-emphasis-200);
+}
+.toolbar .primary {
+  color: white;
+  background: var(--cortex-primary);
+  border-color: transparent;
+}
+.toolbar .primary:hover {
+  background: var(--cortex-primary-dark);
+}
+.toolbar button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.panes {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+/* CodeMirror mounts its popups on the document body. */
+.editor,
+:global(.gp-epsil-completions),
+:global(.gp-epsil-signature-hint),
+:global(.gp-epsil-tooltip) {
+  --gp-epsil-bg: #202b38;
+  --gp-epsil-fg: #edf2fa;
+  --gp-epsil-comment: #a6b6c8;
+  --gp-epsil-number: #ffcb85;
+  --gp-epsil-constant: #ffc68c;
+  --gp-epsil-function: #8dd5ff;
+  --gp-epsil-keyword: #d8b6ff;
+  --gp-epsil-string: #98dfbc;
+  --gp-epsil-operator: #c0cfe0;
+  --gp-epsil-error: #ff8787;
+  --gp-epsil-warning: #ffd875;
+  --gp-epsil-paused: #ffc95b;
+  --gp-epsil-paused-edge: #ffdf99;
+  --gp-epsil-paused-line: #ffc95b1a;
+  --gp-epsil-paused-range: #ffc95b29;
+  --gp-epsil-popup-bg: #263445;
+  --gp-epsil-popup-selected: #415571;
+  --gp-epsil-popup-border: #50637b;
+  --gp-epsil-border: var(--gp-epsil-popup-border);
+  --gp-epsil-sig-name: var(--gp-epsil-function);
+  --gp-epsil-sig-keyword: var(--gp-epsil-keyword);
+  --gp-epsil-sig-type: #abc9fc;
+  --gp-epsil-kind-function: #2869ba;
+  --gp-epsil-kind-variable: #227970;
+  --gp-epsil-kind-constant: #9b611a;
+  --gp-epsil-kind-type: #8049b0;
+  --gp-epsil-kind-keyword: #a53771;
+  --gp-epsil-kind-fix: #407a31;
+  --gp-epsil-kind-other: #64646a;
+  --_tycho-color-text: var(--gp-epsil-fg);
+  --_tycho-color-border: #415267;
+  --_tycho-font-mono: var(--ifm-font-family-monospace);
+  --gp-epsil-font-size: 0.95rem;
+}
+.editor {
+  --gp-epsil-min-height: clamp(18rem, 50vh, 38rem);
+  --gp-epsil-padding-block: 1.2rem;
+  --gp-epsil-padding-inline: 1rem;
+  background: var(--gp-epsil-bg);
+  border-radius: 0 0 0 11px;
+  min-height: var(--gp-epsil-min-height);
+  overflow: hidden;
+}
+.editor :global(.cm-editor) {
+  max-height: 70vh;
+}
+.editor :global(.cm-scroller) {
+  overflow: auto;
+}
+.inspector {
+  padding: 1.25rem;
+  overflow: auto;
+  max-height: 70vh;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+.inspector h2 {
+  font: 650 0.78rem var(--ifm-font-family-base);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  margin-bottom: 1rem;
+}
+.inspector * + h2 {
+  margin-top: 1.5rem;
+}
+.inspector summary {
+  cursor: pointer;
+  margin-bottom: 0.75rem;
+}
+.inspector .result {
+  background: #202b38;
+  color: white;
+  white-space: pre-wrap;
+}
+.inspector dl div,
+.stack button {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  font: 0.88rem var(--ifm-font-family-monospace);
+  padding: 0.5rem;
+}
+.inspector dl div {
+  border-bottom: 1px solid var(--ifm-color-emphasis-200);
+}
+.inspector dd {
+  margin: 0;
+}
+.stack button {
+  width: 100%;
+  border: none;
+}
+.stack span {
+  font: 0.8rem var(--ifm-font-family-base);
+  white-space: nowrap;
+}
+.keys {
+  font-size: 0.8rem;
+  padding-left: 0;
+}
+.keys kbd:not(:first-child) {
+  margin-left: 0.75rem;
+}
+@media (max-width: 760px) {
+  .main {
+    margin: 1rem auto;
+  }
+  .panes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .editor {
+    --gp-epsil-min-height: 14rem;
+    --gp-epsil-font-size: 0.85rem;
+    border-radius: 0;
+  }
+  .toolbar button {
+    padding: 0.5rem 0.6rem;
+  }
+  .keys {
+    display: none;
+  }
+}

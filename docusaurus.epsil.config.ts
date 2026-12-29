@@ -19,6 +19,7 @@ import styles from './src/prism/theme-light';
 import loadScripts from './plugins/load-scripts';
 import llmsTxt from './plugins/llms-txt';
 import epsilSearch from './plugins/epsil-search';
+import epsilWorkbench from './plugins/epsil-workbench';
 import remarkMath from 'remark-math';
 
 import codePlaygroundRemarkPlugin from './plugins/code-playground';
@@ -241,6 +242,7 @@ const config: Config = {
 
   plugins: [
     separateWebpackCache,
+    epsilWorkbench,
     loadScripts,
     // Search. mathlive.io uses Algolia DocSearch, whose index holds no
     // epsil.dev URLs. This site indexes itself after the build: a symbol table
