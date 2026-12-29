@@ -315,8 +315,8 @@ the block. This also works with older engines that deferred the draws
 until after the seeded block ended.
 
 ```epsil
-let a = withRandomSeed(3, listFrom([random() for k in 1..3]))
-let b = withRandomSeed(3, listFrom([random() for k in 1..3]))
+let a = withRandomSeed(3, [random() for k in 1..3] |> listFrom)
+let b = withRandomSeed(3, [random() for k in 1..3] |> listFrom)
 a == b
 // ➔ true
 ```
@@ -1814,7 +1814,7 @@ stringJoin("abc", "-")
 // ➔ error: Expected `list<character | string>`, got `string`
 stringJoin(characters("abc"), "-")
 // ➔ "a-b-c"
-stringJoin(sort(listFrom(set("b", "a", "c"))), "-")
+set("b", "a", "c") |> listFrom |> sort |> stringJoin(_, "-")
 // ➔ "a-b-c"
 stringJoin(characterFrom("a"))
 // ➔ error: Expected `list<character | string>`, got `character`

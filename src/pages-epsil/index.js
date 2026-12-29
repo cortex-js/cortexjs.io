@@ -27,9 +27,8 @@ const FEATURES = [
     // docs/epsil/tour.md — pipelines
     title: "Expressive",
     body: "Read a pipeline from top to bottom. Start with the numbers from 1 to 10, keep the even ones, square each one and add the results.",
-    code: `1..10
-  |> filter(n => n % 2 == 0)
-  |> n => n^2
+    code: `(1..10)[_ % 2 == 0]
+  |> _^2
   |> sum
 // ➔ 220`,
     href: "/tour/",
@@ -59,9 +58,9 @@ $\\sqrt{\\frac1n}$    // √(1/n)`,
     // and the quadrature error comes out at 0.32 m².
     title: "Units and uncertainty",
     body: "Quantities carry their units through a computation and reconcile as they go, while measurements propagate their error — 10 ± 0.1 m by 250 ± 2 cm is 25.00 ± 0.32 m².",
-    code: `let L = measurement($10\\,\\mathrm{m}$, 0.1)
-let W = measurement($250\\,\\mathrm{cm}$, 2)
-N(unitConvert(L * W, $\\mathrm{m^2}$))
+    code: `let L = measurement(10 m, 0.1)
+let W = measurement(250 cm, 2)
+L * W |> m^2 |> N
 // ➔ (25.00 ± 0.32) m^2`,
     href: "/examples/#units-and-measurements",
     cta: "See it work",
@@ -103,8 +102,10 @@ function double(x) pure -> number { 2x }
     // docs/epsil/from-python.md — "Errors"
     title: "Errors are values",
     body: "If one square root fails, the other results are still available. Count the failures by selecting the error values.",
-    code: `let roots = map(x => sqrt(x), [16, -4, "banana", 81])
-length(filter(roots, isError))
+    code: `[16, -4, "banana", 81]
+  |> map(sqrt)
+  |> filter(isError)
+  |> length
 // ➔ 1`,
     href: "/control-flow/",
     cta: "Control flow",

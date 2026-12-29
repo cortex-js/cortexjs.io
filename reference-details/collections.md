@@ -1408,13 +1408,13 @@ Over a list, the comparison is structural identity, as for
 [`isSame`](/reference/relop/#issame). To test a predicate instead of one
 value, use [`any`](#any).
 
-A symbol with no value is a different expression from a number, even when
-the symbol could hold that number, so `contains` answers `False`. To leave
-the answer open until the symbols have values, use `in`
-([`Element`](#element)), which stays unevaluated:
+With unassigned symbols, use `any` and `===` to ask whether the literal
+number `3` occurs in the list. Neither symbol is that number. Membership
+with [`in`](#element) stays open because either symbol could have the
+value `3`.
 
 ```epsil
-contains([a, b], 3)
+[a, b] |> any(_, x => x === 3)
 // ➔ false
 3 in [a, b]
 // ➔ Element(3, [a,b])

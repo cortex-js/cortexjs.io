@@ -115,9 +115,9 @@ prefix is the micro sign `µ` or the Greek letter `μ`; `u` is not a prefix,
 and `ug` is not a known unit, so it converts to nothing.
 
 ```epsil
-unitConvert(quantity(2, µg), mg)
+2 µg |> mg
 // ➔ 0.002 mg
-unitConvert(quantity(1, keV), eV)
+1 keV |> eV
 // ➔ 1000 eV
 isError(unitConvert(quantity(2, ug), g))
 // ➔ true
@@ -172,7 +172,7 @@ In the temperature formulas, *x* is the reading in `degC` or `degF`.
 Converting a reading to kelvin accounts for the zero of its scale.
 
 ```epsil
-[unitConvert(quantity(100, degC), K), unitConvert(quantity(212, degF), degC)]
+[100 degC |> K, 212 degF |> degC]
 // ➔ [373.15 K,100 degC]
 ```
 
@@ -188,9 +188,9 @@ megabyte. Decimal multiples start at `k` and increase by factors of
 1000. Binary multiples start at `Ki` and increase by factors of 1024.
 
 ```epsil
-[unitConvert(1 MB, B), unitConvert(1 MiB, B)]
+[1 MB |> B, 1 MiB |> B]
 // ➔ [1000000 B,1048576 B]
-unitConvert(100 Mbit/s, "MB/s")
+100 Mbit/s |> MB/s
 // ➔ 12.5 MB/s
 1 GiB / (128 MiB/s)
 // ➔ 8 s
@@ -233,7 +233,7 @@ Angular units are dimensionless. The trigonometric functions (`sin`,
 </div>
 
 ```epsil
-unitConvert(quantity(25, percent), ppm)
+25 percent |> ppm
 // ➔ 250000 ppm
 ```
 
@@ -242,7 +242,7 @@ ln(10)/20 Np, about 0.1151 Np. A level does not convert to a linear unit
 such as `percent`:
 
 ```epsil
-[unitConvert(quantity(10, dB), Np), unitConvert(quantity(20, dB), Np)]
+[10 dB |> Np, 20 dB |> Np]
 // ➔ [1.151292546497023 Np,2.302585092994046 Np]
 unitConvert(quantity(10, dB), percent)
 // ➔ error: Expected `percent`, got `dB`
@@ -274,9 +274,9 @@ quantity.
 </div>
 
 ```epsil
-unitSimplify(quantity(2, kg) * standardGravity)
+2 kg * standardGravity |> unitSimplify
 // ➔ 19.6133 N
-unitConvert(speedOfLight, km/s)
+speedOfLight |> km/s
 // ➔ 299792.458 km/s
 ```
 

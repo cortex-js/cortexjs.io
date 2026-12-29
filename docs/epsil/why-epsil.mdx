@@ -83,7 +83,7 @@ print(2^200)
 
 ```epsil-live ➔ 7_381 / 2_520
 // The sum of 1/k for k from 1 to 10, exactly
-sum(1 / (1..10))
+[1 / k for k in 1..10] |> sum
 ```
 
 A decimal is one step away. `N(x)` gives the value of `x` as a decimal,
@@ -91,7 +91,7 @@ and `N(x, n)` asks for `n` significant digits. Keeping the exact value
 until that step lets you choose the precision when you need it.
 
 ```epsil
-print(N(sum(1 / (1..10))))
+[1 / k for k in 1..10] |> sum |> N
 // ➔ 2.92896825396825396825
 ```
 
@@ -108,14 +108,14 @@ named unit when one exists. Adding metres to seconds gives an error.
 
 ```epsil
 // A quantity is a number with a unit. Arithmetic keeps track of the units.
-let speed = quantity(42.195, km) / quantity(2, h)
+let speed = 42.195 km / (2 h)
 print(speed)
 // ➔ 21.0975 km/h
-print(unitConvert(speed, "m/s"))
+print(speed |> m/s)
 // ➔ 5.86041666666666666667 m/s
-print(quantity(3, m) + quantity(50, cm))
+print(3 m + 50 cm)
 // ➔ 3.5 m
-print(unitSimplify(quantity(1, kg * m / s^2)))
+print(1 kg*m/s^2 |> unitSimplify)
 // ➔ 1 N
 ```
 
@@ -223,20 +223,19 @@ the order in which you think of them.
 print(nthPrime(1..100) |> sum)
 // ➔ 24133
 
-// A pipe gives a value to the next stage, where `_` stands for it.
-// A stage written with operators, such as `_^2`, broadcasts.
-print(1..10 |> filter(_, isPrime) |> _^2 |> sum)
+// Keep the primes, square each one, then add the squares.
+print(1..10 |> isPrime |> _^2 |> sum)
 // ➔ 87
 ```
 
-A range such as `1..oo` has no end. Epsil computes its elements only
-when they are read. Here `take` stops the search after eight pairs of
-twin primes.
+A comprehension can be lazy, even over an infinite range. Each `p`
+below starts a pair of twin primes, `p` and `p + 2`. The search stops
+as soon as `take` has eight matches.
 
 ```epsil-live ➔ [3, 5, 11, 17, 29, 41, 59, 71]
-// A range can have no end: its elements are computed when they are read.
-let twins = filter(1..oo, p => isPrime(p) and isPrime(p + 2))
-take(twins, 8) |> listFrom
+[p for p in 1..oo if isPrime(p) and isPrime(p + 2)]
+  |> take(_, 8)
+  |> listFrom
 ```
 
 ## 6. Types that catch mistakes {#types-that-catch-mistakes}
@@ -352,9 +351,9 @@ print(d.area(), d.scale(2).area())
 
 // `area` is also a function, so it works with `map` and pipes.
 let shapes = [Disc(1), Sheet(2, 3), Disc(1 / 2)]
-print(map(area, shapes))
+print(shapes |> map(area))
 // ➔ [pi,6,1/4 * pi]
-shapes |> map(area, _) |> sum
+shapes |> map(area) |> sum
 ```
 
 The total area is $6 + \frac{5\pi}{4}$.
@@ -409,7 +408,7 @@ A function with an effect is called each time. Here all six rolls are drawn.
 
 ```epsil
 die() = random(1..6)
-[die(), die(), die(), die(), die(), die()]
+[die() for k in 1..6]
 // ➔ [4, 5, 2, 1, 6, 5] (one possible run)
 ```
 
@@ -419,7 +418,7 @@ the same rolls at every run.
 
 ```epsil-live ➔ [1, 2, 2, 5, 2, 6]
 // With a seed, the draws are the same at every run.
-withRandomSeed(7, listFrom(map(k => random(1..6), 1..6)))
+withRandomSeed(7, [random(1..6) for k in 1..6] |> listFrom)
 ```
 
 The notebook uses the same information. A function that formats the cells
@@ -485,23 +484,18 @@ timer(16, t => {
 })
 ```
 
-A loop can declare its passes independent with `parallel for`. The passes
-can run in any order. A host that gives Epsil a pool of worker threads,
-such as the prelude of a graph, can divide them among the cores of the
-computer. The result is the same as with one thread. In a notebook code
-cell and in the examples here, the passes run one after the other.
+Use `parallel for` in a comprehension when each term can be computed
+independently. A host with a pool of worker threads can divide this work
+among several cores. In a notebook code cell and on this page, the terms
+are computed one after another.
 
 ```epsil
-// Each pass of a `parallel for` is independent of the others: the
-// passes can run in any order, and on several threads.
-let s = 0
-parallel for k in 1..1000 { s += 1 / k^2 }
-print("sum of 1/k^2 for k = 1..1000:", N(s))
-// ➔ sum of 1/k^2 for k = 1..1000: 1.64393456668155980314
+// Compute the terms independently, then add them.
+[1 / k^2 parallel for k in 1..1000] |> sum |> N
+// ➔ 1.64393456668155980314
 ```
 
 ```epsil-live ➔ [1, 4, 9, 16, 25, 36, 49, 64, 81, 100]
-// The passes of a comprehension can also be independent.
 [k^2 parallel for k in 1..10]
 ```
 

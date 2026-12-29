@@ -474,7 +474,7 @@ When a lazy collection is printed, only its first elements are computed. An
 ellipsis shows that more elements follow:
 
 ```epsil
-map(x => x^2, 1..oo)
+[x^2 for x in 1..oo]
 // ➔ [1, 4, 9, 16, 25, …]
 ```
 
@@ -490,7 +490,7 @@ For an infinite source that you can index and take from, use `1..oo`. To test
 membership in a number set, use `in`:
 
 ```epsil
-filter(1..30, x => x in primes)
+(1..30)[_ in primes]
 // ➔ [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]
 ```
 
@@ -592,9 +592,9 @@ The pipe `|>` passes a collection to the next operation, so a sequence of
 operations reads from left to right. The collection fills the argument slot
 the operation is missing, so the pipe is the same for both orders:
 `xs |> filter(isPrime)` is `filter(xs, isPrime)`, and `xs |> map(f)` is
-`map(f, xs)`. A
-[comprehension](/syntax/#comprehensions) is another way to make a
-filtered and transformed list:
+`map(f, xs)`. The following pipeline and
+[comprehension](/syntax/#comprehensions) both square the primes
+from 1 through 10.
 
 ```epsil
 1..10 |> filter(isPrime) |> map(x => x^2)
@@ -602,8 +602,8 @@ filtered and transformed list:
 ```
 
 ```epsil
-[x^2 for x in 1..10 if x % 2 == 1]
-// ➔ [1, 9, 25, 49, 81]
+[x^2 for x in 1..10 if isPrime(x)]
+// ➔ [4, 9, 25, 49]
 ```
 
 See [Pipe](/operators/#pipe) for the complete rules of the pipe.
@@ -1237,13 +1237,13 @@ Over a list, the comparison is structural identity, as for
 [`isSame`](/reference/relop/#issame). To test a predicate instead of one
 value, use [`any`](#any).
 
-A symbol with no value is a different expression from a number, even when
-the symbol could hold that number, so `contains` answers `False`. To leave
-the answer open until the symbols have values, use `in`
-([`Element`](#element)), which stays unevaluated:
+With unassigned symbols, use `any` and `===` to ask whether the literal
+number `3` occurs in the list. Neither symbol is that number. Membership
+with [`in`](#element) stays open because either symbol could have the
+value `3`.
 
 ```epsil
-contains([a, b], 3)
+[a, b] |> any(_, x => x === 3)
 // ➔ false
 3 in [a, b]
 // ➔ Element(3, [a,b])

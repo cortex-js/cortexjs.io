@@ -89,14 +89,15 @@ solve(T^2 == 4 * pi^2 * L / g, L)
 
 The solution is $L = \frac{g T^2}{4\pi^2}$. If you already have the
 formula in LaTeX, you can paste it between dollar signs. Epsil reads
-`g` and `T` from the program, units included. The pipe `|> "cm"` converts
-the result to centimeters.
+`g` and `T` from the program, units included. The first pipe converts
+the length to centimeters. In `N(_, 4)`, the underscore stands for that
+length and `4` sets the number of significant digits.
 
 ```epsil-live ➔ quantity(99.4, cm)
 let T = 2 s
 let g = 9.81 m/s^2
 let length = $\frac{g T^2}{4\pi^2}$
-N(length |> "cm", 4)
+length |> cm |> N(_, 4)
 ```
 
 The clock needs a **99.4 cm** pendulum. Try `1 s` for the period.
@@ -116,7 +117,7 @@ string.
 ```epsil-live ➔ [quantity(33.08, cm), quantity(31.85, cm), quantity(30.68, cm)]
 function lengthFor(n: broadcastable<number>) {
   let T = 60 s / n
-  N(9.81 m/s^2 * (T / (2 * pi))^2 |> "cm", 4)
+  9.81 m/s^2 * (T / (2 * pi))^2 |> cm |> N(_, 4)
 }
 lengthFor(52..54)
 ```

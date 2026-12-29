@@ -8,9 +8,9 @@ import { clearDraft, initialDraft, saveDraft } from "./draft";
 import { createSession } from "./session";
 import styles from "./styles.module.css";
 
-const sample = `// Sum of squares
+const sample = `// Sum of squares  →  1..5 |> _^2 |> sum
 square(x) = x^2
-
+// Set a breakpoint on line 6 to watch the total grow.
 let total = 0
 for n in 1..5 {
   total += square(n)
