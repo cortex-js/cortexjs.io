@@ -1,5 +1,6 @@
 ---
 title: The Structural Tier
+description: Keep the structure of a parsed expression while resolving operators and types. Compare raw, structural and canonical expressions.
 slug: /compute-engine/guides/structural-tier/
 layout: single
 date: Last Modified

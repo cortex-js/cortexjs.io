@@ -1,5 +1,6 @@
 ---
 title: Sequences
+description: Define sequences by formula or recurrence, evaluate indexed terms and work with more than one index.
 slug: /compute-engine/guides/sequences/
 ---
 

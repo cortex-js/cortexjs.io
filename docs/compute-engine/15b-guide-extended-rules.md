@@ -1,5 +1,6 @@
 ---
 title: Extended Rules — The Identities Library
+description: Load the optional identities library and apply guarded transformations to special functions under the right assumptions.
 slug: /compute-engine/guides/identities/
 ---
 

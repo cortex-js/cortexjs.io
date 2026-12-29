@@ -1,5 +1,6 @@
 ---
 title: Symbolic Computing
+description: Compare mathematical expressions, substitute values for symbols and transform formulas with the Compute Engine.
 slug: /compute-engine/guides/symbolic-computing/
 date: Last Modified
 ---

@@ -1,5 +1,6 @@
 ---
 title: Patterns and Rules
+description: Match expressions with wildcards, capture subexpressions and use substitution rules to rewrite formulas.
 slug: /compute-engine/guides/patterns-and-rules/
 ---
 

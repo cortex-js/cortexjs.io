@@ -1,5 +1,6 @@
 ---
 title: Linear Algebra
+description: Create vectors and matrices from LaTeX or JavaScript, inspect tensor shapes and perform linear algebra operations.
 slug: /compute-engine/guides/linear-algebra/
 ---
 

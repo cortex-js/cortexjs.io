@@ -1,5 +1,6 @@
 ---
 title: Sets
+description: Work with sets and intervals, check membership and relations, and construct rings, vector spaces and matrix spaces.
 slug: /compute-engine/reference/sets/
 ---
 

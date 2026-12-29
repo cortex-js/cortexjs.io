@@ -1,5 +1,6 @@
 ---
 title: Execution Constraints
+description: Limit evaluation time, recursion and iterations, and cancel long calculations to keep an application responsive.
 slug: /compute-engine/guides/execution-constraints/
 date: Last Modified
 ---

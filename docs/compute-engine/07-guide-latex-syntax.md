@@ -1,6 +1,7 @@
 ---
 title: Parsing and Serializing LaTeX
 sidebar_label: LaTeX Syntax
+description: Parse LaTeX into expressions, customize the dictionary of recognized commands and control how expressions are written back to LaTeX.
 slug: /compute-engine/guides/latex-syntax/
 date: Last Modified
 ---

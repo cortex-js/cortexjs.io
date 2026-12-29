@@ -1,5 +1,6 @@
 ---
 title: Types
+description: Describe numbers, collections and functions with Compute Engine types. Check compatibility and inspect the type of an expression.
 slug: /compute-engine/guides/types/
 ---
 

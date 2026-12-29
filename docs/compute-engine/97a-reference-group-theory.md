@@ -1,5 +1,6 @@
 ---
 title: Group Theory
+description: Load the optional group theory library and compute with permutations, finite groups, exact matrices and polycyclic groups.
 slug: /compute-engine/reference/group-theory/
 ---
 

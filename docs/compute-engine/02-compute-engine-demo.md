@@ -1,5 +1,6 @@
 ---
 title: Compute Engine Demo
+description: Try the Compute Engine in your browser. Edit a formula, inspect its MathJSON representation and evaluate it in JavaScript.
 slug: /compute-engine/demo/
 date: Last Modified
 hide_table_of_contents: true

@@ -1,5 +1,6 @@
 ---
 title: Custom Functions and Symbols
+description: Define symbols and functions in LaTeX or JavaScript, declare their types and choose when to capture the value of an expression.
 slug: /compute-engine/guides/augmenting/
 ---
 

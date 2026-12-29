@@ -1,5 +1,6 @@
 ---
 title: Evaluation of Expressions
+description: Evaluate expressions with the Compute Engine. Work with scopes, handle errors and cancel asynchronous calculations.
 slug: /compute-engine/guides/evaluate/
 preamble:
 ---

@@ -1,5 +1,6 @@
 ---
 title: Compiling Expressions
+description: Compile expressions into functions, run compiled Epsil programs and check which operations each compilation target supports.
 slug: /compute-engine/guides/compiling/
 ---
 

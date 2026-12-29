@@ -1,5 +1,6 @@
 ---
 title: Logic and First-Order Logic
+description: Build Boolean expressions, work with quantifiers and convert logical formulas to normal forms.
 slug: /compute-engine/guides/logic/
 ---
 

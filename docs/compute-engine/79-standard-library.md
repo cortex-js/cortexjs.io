@@ -1,5 +1,6 @@
 ---
 title: MathJSON Standard Library
+description: Find the MathJSON names and definitions of standard symbols and functions, or extend the library with your own.
 slug: /compute-engine/standard-library/
 hide_table_of_contents: true
 ---

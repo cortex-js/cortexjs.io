@@ -1,5 +1,6 @@
 ---
 title: Simplify
+description: Simplify expressions and polynomials, choose transformations and control how the Compute Engine compares alternative forms.
 slug: /compute-engine/guides/simplify/
 ---
 

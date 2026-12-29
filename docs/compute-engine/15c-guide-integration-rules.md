@@ -1,5 +1,6 @@
 ---
 title: Extended Rules — Symbolic Integration
+description: Load the optional Rubi integration rules, simplify antiderivatives and inspect the steps used to integrate an expression.
 slug: /compute-engine/guides/integration-rules/
 ---
 

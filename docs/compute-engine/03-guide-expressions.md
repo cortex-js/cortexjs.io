@@ -1,5 +1,6 @@
 ---
 title: Expressions
+description: Create expressions from LaTeX or MathJSON, inspect their structure and convert the results to JavaScript values or strings.
 slug: /compute-engine/guides/expressions/
 layout: single
 date: Last Modified
