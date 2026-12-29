@@ -60,7 +60,7 @@ const INTRODUCTION_PATH = "/introduction/";
 // link is noticed here rather than by a reader hitting a 404.
 // The Compute Engine and MathJSON docs are published on epsil.dev too, at the
 // same paths, so links to them stay relative and the build checks them.
-const EPSIL_SECTIONS = ["compute-engine", "math-json"];
+const EPSIL_SECTIONS = new Set(["compute-engine", "math-json", "playground"]);
 const MATHLIVE_SECTIONS = ["mathfield", "mathlive", "about", "sdk"];
 
 /**
@@ -87,7 +87,7 @@ function rewriteUrl(url, onUnknown) {
   if (url.startsWith("/epsil/")) return url.slice("/epsil".length);
 
   const section = url.split("/")[1];
-  if (EPSIL_SECTIONS.includes(section)) return url;
+  if (EPSIL_SECTIONS.has(section)) return url;
   if (MATHLIVE_SECTIONS.includes(section)) return MATHLIVE_URL + url;
 
   onUnknown(url);
@@ -172,7 +172,7 @@ async function checkSidebarCoverage(pageIds) {
   if (missing.length > 0) {
     console.warn(
       `[sync-epsil-docs] sidebars.epsil.js lists ${missing.length} page(s) that no ` +
-        `longer exist upstream (the build will fail on these):\n  ` +
+        `longer exist (the build will fail on these):\n  ` +
         missing.join("\n  ")
     );
   }
@@ -372,6 +372,14 @@ async function main() {
 
   await fs.mkdir(TARGET_DIR, { recursive: true });
 
+  // Site-authored MDX guides share the sidebar with the upstream pages.
+  // Count them for navigation and recognize links to their local routes,
+  // but leave the files out of the generated Markdown cleanup below.
+  const guides = (await fs.readdir(TARGET_DIR))
+    .filter((name) => name.endsWith(".mdx"))
+    .map((name) => name.slice(0, -4));
+  for (const id of guides) EPSIL_SECTIONS.add(id);
+
   // Remove stale pages: a doc deleted upstream would otherwise linger here and
   // keep being published.
   for (const existing of await listMarkdown(TARGET_DIR)) {
@@ -436,7 +444,7 @@ async function main() {
   await syncSearchSymbols(unknown);
   await syncComputeEngineCard(unknown);
 
-  await checkSidebarCoverage(sources.map((name) => name.replace(/\.md$/, "")));
+  await checkSidebarCoverage([...guides, ...sources.map((name) => name.slice(0, -3))]);
 
   const shouldFail = reportLint(lintDocs(linted), {
     strict: process.env.EPSIL_DOCS_LINT !== "warn",

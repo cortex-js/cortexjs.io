@@ -29,6 +29,21 @@
   tab-size: 2;
 }
 
+/* Count wrapped lines as well as newlines on small screens. Browsers
+   without field-sizing keep the editor's explicit row count. */
+@supports (field-sizing: content) {
+  .textarea {
+    field-sizing: content;
+    min-height: calc(2lh + 1.75rem);
+    max-height: 65vh;
+  }
+}
+
+.textarea:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: -2px;
+}
+
 .toolbar {
   display: flex;
   flex-wrap: wrap;

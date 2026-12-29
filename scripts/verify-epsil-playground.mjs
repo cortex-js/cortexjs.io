@@ -65,9 +65,14 @@ try {
   await page.getByText(version, { exact: true }).first().waitFor();
   assert.equal(engines.size, 0);
 
-  // Reading Discover Epsil or using its figures should not fetch the engine.
+  // Reading a preview or using an article's figures should not fetch the engine.
   // Editing an example must clear its server-rendered answer.
+  await page.goto("/");
+  await visible("Expected result");
+  assert.equal(await page.locator("main pre").first().textContent(), "2 * pi * r");
+  assert.equal(engines.size, 0);
   for (const [slug, count] of [
+    ["cookbook", 12],
     ["why-epsil", 8],
     ["pendulum-wave", 6],
     ["collatz-conjecture", 4],
@@ -78,6 +83,14 @@ try {
     const previews = article.getByText("Expected result", { exact: true });
     assert.equal(await previews.count(), count);
     assert.equal(await article.locator("textarea").count(), count);
+    if (slug === "why-epsil") {
+      const links = await article.locator(".markdown ul").first()
+        .locator("li a").evaluateAll((items) => items.map((a) => a.hash.slice(1)));
+      assert.equal(links.length, 9);
+      const headings = await article.locator("h2[id]")
+        .evaluateAll((items) => items.slice(0, 9).map((h) => h.id));
+      assert.deepEqual(links, headings);
+    }
     if (slug === "collatz-conjecture") {
       await article.getByRole("button", { name: "54", exact: true }).click();
       await article.getByText(/From 54 to 1 in 112 steps/).waitFor();
@@ -235,12 +248,15 @@ try {
     new URL(engineUrl).pathname,
   );
 
+  await page.goto("/introduction/");
+  await page.getByLabel("Epsil source code").first().locator("../..")
+    .locator("pre").first().getByText("3 * sqrt(2)", { exact: true }).waitFor();
   await page.goto("/getting-started/");
   const field = page.getByLabel("Epsil source code").first();
   await page.getByText(version, { exact: true }).first().waitFor();
   // Wait for the automatic first run before editing.
   const output = field.locator("../..").locator("pre").first();
-  await output.waitFor();
+  await output.getByText("[1, 4, 9, 16, 25]", { exact: true }).waitFor();
   await field.fill("6 * 7");
   await field.press("Control+Enter");
   await output.getByText("42", { exact: true }).first().waitFor();

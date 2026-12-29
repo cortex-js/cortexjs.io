@@ -15,14 +15,9 @@ import styles from "./index.module.css";
 
 // The playground reuses the engine. Verify the result on both runs with
 // npm run verify:snippets.
-const HERO_SOURCE = `// Fibonacci
-fib(0) = 0
-fib(1) = 1
-fib(n: integer) = fib(n - 1) + fib(n - 2)
-
-// Add the terms from F(5) through F(10)
-map(fib, 5..10) |> sum
-// ➔ 136`;
+const HERO_SOURCE = `area(r) = pi * r^2
+D(area(r), r)`;
+const HERO_PREVIEW = "2 * pi * r";
 
 // These static examples come from docs/epsil/. Run npm run verify:snippets
 // to check their printed results and the expected type error against the
@@ -169,15 +164,21 @@ export default function Home() {
           </div>
         </header>
 
-        <GraphPaperBanner />
-
         <section className={styles.playground} aria-label="Try Epsil">
-          <h2 className={styles.sectionTitle}>Try it</h2>
+          <h2 className={styles.sectionTitle}>How fast does a circle grow?</h2>
           <p className={styles.sectionLead}>
-            This runs in your browser. Edit the source and re-run it.
+            Differentiate a circle’s area with respect to its radius and you
+            get its circumference. Change the last line to <code>area(3)</code>{" "}
+            and press <strong>Run</strong> to find the exact area for a radius of 3.
           </p>
-          <EpsilPlayground source={HERO_SOURCE} />
+          <EpsilPlayground source={HERO_SOURCE} preview={HERO_PREVIEW} />
+          <p className={styles.sectionLead}>
+            Try the <a href="/cookbook/">Epsil Cookbook</a> to fit a curve,
+            compare prices or simulate a roll of the dice.
+          </p>
         </section>
+
+        <GraphPaperBanner />
 
         <section className={styles.features} aria-label="Highlights">
           {FEATURES.map((feature) => (

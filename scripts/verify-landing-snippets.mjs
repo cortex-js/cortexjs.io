@@ -41,7 +41,9 @@ export function extractSamples(source) {
 
   const hero = source.match(/const HERO_SOURCE = `([\s\S]*?)`;/);
   if (!hero) throw new Error("HERO_SOURCE not found in the page");
-  samples.push({ title: "(hero)", code: unescapeTemplate(hero[1]), rerun: true });
+  const preview = source.match(/const HERO_PREVIEW = "([^"]+)";/);
+  if (!preview) throw new Error("HERO_PREVIEW not found in the page");
+  samples.push({ title: "(hero)", code: unescapeTemplate(hero[1]), preview: preview[1], rerun: true });
 
   const featureRe =
     /title: "([^"]+)",\n\s*body:[\s\S]*?\n\s*code: `([\s\S]*?)`\s*,/g;
@@ -127,7 +129,7 @@ async function main() {
   const api = await import("@cortex-js/compute-engine/epsil");
   const samples = extractSamples(await fs.readFile(PAGE, "utf8"));
   const docs = path.join(ROOT, "docs/epsil");
-  for (const name of ["why-epsil.mdx", "pendulum-wave.mdx", "collatz-conjecture.mdx"]) {
+  for (const name of ["why-epsil.mdx", "pendulum-wave.mdx", "collatz-conjecture.mdx", "cookbook.mdx"]) {
     const source = await fs.readFile(path.join(docs, name), "utf8");
     samples.push(...extractArticleSamples(source, name));
   }
