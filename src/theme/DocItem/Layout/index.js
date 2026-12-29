@@ -1,8 +1,7 @@
-// Wraps the default doc layout to advertise the page's raw markdown twin.
+// Advertise the Markdown version of a documentation page.
 //
-// The llms-txt plugin emits /epsil/mcp.md alongside /epsil/mcp/. Because
-// GitHub Pages cannot negotiate content types, a client holding the HTML URL
-// has no way to ask for the markdown one — this link is how it finds out.
+// The llms-txt plugin emits /mcp.md alongside /mcp/. This link also works
+// on hosts that don't negotiate content types.
 
 import React from "react";
 import Layout from "@theme-original/DocItem/Layout";

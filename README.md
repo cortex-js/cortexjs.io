@@ -48,7 +48,7 @@ after changing headings or adding pages to test search results.
 | Mathfield guides and tutorials | [docs/mathfield](docs/mathfield/) | [sidebars.js](sidebars.js) |
 | Compute Engine guides and MathJSON | [docs/compute-engine](docs/compute-engine/) | [sidebars.compute-engine.js](sidebars.compute-engine.js) |
 | Epsil language guides | `../compute-engine/src/epsil/docs/` | [sidebars.epsil.js](sidebars.epsil.js) |
-| Discover Epsil articles | [docs/epsil](docs/epsil/) (`.mdx` only) | [sidebars.epsil.js](sidebars.epsil.js) |
+| Discover Epsil articles and the cookbook | [docs/epsil](docs/epsil/) (`.mdx` only) | [sidebars.epsil.js](sidebars.epsil.js) |
 | Long examples and explanations in library entries | [reference-details](reference-details/README.md) | [sidebars.epsil.js](sidebars.epsil.js) |
 | Landing pages | [src/pages](src/pages/) and [src/pages-epsil](src/pages-epsil/) | [Shared navigation](src/shared/config/) |
 
@@ -64,12 +64,17 @@ also assembles `api.md` and `changelog.md` for both libraries from the local
 `_api.md` and `_changelog.md` headers and each sibling's `src/api.md` and
 `CHANGELOG.md`. Review the diff after regenerating.
 
-### Add a Discover Epsil article
+### Add an article or recipe
 
 Start from [Why Epsil?](docs/epsil/why-epsil.mdx). Register the article in
 the Discover Epsil sidebar group and in [the snippet checks](scripts/verify-landing-snippets.mjs).
 Copy its notebook export from `../tycho/playground/notebook/` to
 `static-epsil/notebooks/` and link to it with the `download` attribute.
+
+For a short recipe, edit [the cookbook](docs/epsil/cookbook.mdx).
+Give the question a stable heading ID, link to it in the opening list,
+and explain the result and one input the reader can change. Update the
+recipe counts in the browser and output checks when adding a recipe.
 
 Keep each example independent. Put its single-line Epsil result after
 `➔` on the opening fence so the HTML includes the answer before the
@@ -111,7 +116,9 @@ dependencies and build them before preparing a release.
 
 | Command | What it does |
 | :--- | :--- |
-| `npm run verify:snippets` | Checks the landing page and Discover Epsil against the pinned Compute Engine. Runs the opening example and each article example twice. |
+| `npm run verify:snippets` | Checks the landing page, Discover Epsil and the cookbook against the pinned Compute Engine. Runs each preview twice. |
+| `node scripts/verify-epsil-site.mjs` | Checks the built site in `build-epsil/` for link previews, sitemap entries, Markdown exports and moved references. Pass another output directory as an argument. |
+| `node --test plugins/llms-txt/epsil-markdown.test.mjs` | Checks that Markdown conversion preserves code, MathJSON names, LaTeX commands and links. |
 | `npm run verify:details` | Checks the Epsil fences in `reference-details/` against the CLI in `../compute-engine/src/` using that checkout's `tsx`. |
 | `npm run sync:epsil` | Regenerates and lints Epsil pages using the sibling checkout. |
 | `npm run build` | Refreshes both libraries' docs, syncs Epsil, and builds both sites. |
@@ -120,6 +127,18 @@ The full [build script](scripts/build.sh) uses Bash, macOS-style `sed -i ''`,
 Perl, and Python 3. It also removes the deployment submodule's `CNAME`
 marker. Use the direct Docusaurus commands above for a local check.
 `npm run update` updates npm dependencies and reports outdated packages.
+
+### Sharing and offline reading
+
+The Epsil sharing card is a static PNG. Run `node scripts/render-epsil-card.mjs`
+to regenerate it from the cube logo and the plotted curves. The renderer
+uses the same Playwright installation in `../tycho` as the browser checks.
+
+The Epsil build exports Markdown for individual pages, bundles and agent
+skills. When adding a new interactive component, provide a text equivalent
+in [the Markdown converter](plugins/llms-txt/epsil-markdown.js). Keep code
+examples intact. Old reference URLs still serve a link to the new page,
+but only the current page belongs in the sitemap and agent index.
 
 ### Update the Compute Engine on epsil.dev
 

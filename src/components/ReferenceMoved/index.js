@@ -1,4 +1,5 @@
 import React, { useEffect } from "react";
+import Head from "@docusaurus/Head";
 import Link from "@docusaurus/Link";
 import useBrokenLinks from "@docusaurus/useBrokenLinks";
 import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
@@ -27,6 +28,7 @@ export default function ReferenceMoved({ to, names = [], anchors = {} }) {
   const { siteConfig } = useDocusaurusContext();
   const links = useBrokenLinks();
   const host = siteConfig.url === EPSIL_URL ? "" : EPSIL_URL;
+  const description = "These Compute Engine definitions have moved to the Epsil library reference. Follow the links to their Epsil and MathJSON entries.";
 
   // A name has two anchors on a hand-written page: its `FunctionDefinition`
   // (`Sum`) and the hidden heading before it (`sum`).
@@ -49,6 +51,11 @@ export default function ReferenceMoved({ to, names = [], anchors = {} }) {
 
   return (
     <div data-moved-to={to}>
+      <Head>
+        <meta name="robots" content="noindex, follow" />
+        <meta name="description" content={description} />
+        <meta property="og:description" content={description} />
+      </Head>
       <p>
         This page moved to the <Link to={host + to}>Epsil library reference</Link>.
         Each entry is under its Epsil name, with its MathJSON form.

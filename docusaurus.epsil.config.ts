@@ -266,6 +266,7 @@ const config: Config = {
     [
       llmsTxt,
       {
+        epsilMarkdown: true,
         summary:
           'Documentation for Epsil, a programming language for scientific computing built on the Compute Engine.',
         // A single-product site: one bundle with every page is more useful to
