@@ -104,6 +104,12 @@ So is `docs/compute-engine/for-agents.md`, the Compute Engine card for AI
 agents (upstream `src/compute-engine/docs/for-agents.md`); it is published on
 epsil.dev only, and mathlive.io excludes it.
 
+The interactive article `docs/epsil/why-epsil.mdx` is maintained here.
+The sync only manages `.md` files. Its download is a snapshot of
+`../tycho/playground/notebook/why-epsil.notebook.json`. When updating the
+article, copy the latest export to `static-epsil/notebooks/` and check the
+live examples against the playground engine.
+
 The library reference pages (`docs/epsil/reference/<library>.md`) are
 generated upstream from the library definitions, which stay short because they
 ship in the engine bundle. Their long text is written here, in

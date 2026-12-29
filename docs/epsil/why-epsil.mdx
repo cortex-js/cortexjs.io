@@ -1,0 +1,148 @@
+---
+title: Why Epsil?
+slug: /why-epsil/
+description: Build a pendulum clock and a pendulum wave in six editable Epsil examples. Work with units, measurement uncertainty, derivatives and equations in the same formula.
+hide_title: true
+---
+
+# Why Epsil?
+
+<Intro>
+A one-meter pendulum takes about two seconds to swing out and back.
+How much longer would you make it to double that time?
+</Intro>
+
+In Epsil, one formula works with physical units, measurements and symbols.
+We'll use it to time a pendulum, design a clock and make fifteen pendulums
+swing back into sync.
+
+## Time a round trip
+
+For small swings, the time for a round trip (the **period**) is
+$T = 2\pi\sqrt{L/g}$, where $L$ is the length and $g$ is the acceleration
+due to gravity. We'll ignore friction.
+
+Change `1 m` to `4 m` and press **Run**. Each example runs independently
+in your browser. The `let` lines give names to values, and the last line
+gives the result.
+
+```epsil-live
+let length = 1 m
+let gravity = 9.81 m/s^2
+let period = 2 * pi * sqrt(length / gravity)
+N(period, 4)
+```
+
+The period goes from **2.006 seconds to 4.012 seconds**. It takes four
+times the length to double the period because $\sqrt{4}=2$.
+
+Where did the seconds come from? Dividing meters by meters per second
+squared leaves seconds squared. Epsil takes the square root of the units
+along with the number. Try `400 cm` in place of `4 m` to check.
+`N(period, 4)` gives a numerical approximation to four significant digits.
+
+## How good is the measurement?
+
+Suppose you measured the length as one meter, give or take a centimeter.
+`measurement` pairs a reading with its uncertainty. `quantity` gives both
+a unit.
+
+```epsil-live
+let length = quantity(measurement(1, 0.01), "m")
+let gravity = 9.81 m/s^2
+let period = 2 * pi * sqrt(length / gravity)
+N(period, 4)
+```
+
+The period is about $2.006 \pm 0.010$ seconds. Double the uncertainty
+from `0.01` to `0.02`. A 2% uncertainty in length gives only about 1%
+uncertainty in time.
+
+## Why half?
+
+Leave `L` and `g` unassigned and Epsil treats them as symbols. The
+derivative `D(period, L)` tells us how fast the period changes with length.
+Multiplying that slope by $L/T$ lets us compare **percentage changes**.
+
+```epsil-live
+let period = 2 * pi * sqrt(L / g)
+let slope = D(period, L)
+simplify(L * slope / period)
+```
+
+The answer is exactly $1/2$. Both the length and gravity cancel out.
+For any pendulum in this model, a small percentage change in length
+produces about half that percentage change in the period.
+
+## Make a clock that ticks once a second
+
+Imagine a clock that ticks at each end of the swing. That's two ticks per
+round trip, so we need a period of two seconds. How long should we make
+the pendulum?
+
+Square the period formula and ask `solve` to find $L$.
+
+```epsil-live
+solve(T^2 == 4 * pi^2 * L / g, L)
+```
+
+The solution is $L = \frac{g T^2}{4\pi^2}$. If you already have the
+formula in LaTeX, you can paste it between dollar signs. Epsil reads
+`g` and `T` from the program, units included. The pipe `|> "cm"` converts
+the result to centimeters.
+
+```epsil-live
+let T = 2 s
+let g = 9.81 m/s^2
+let length = $\frac{g T^2}{4\pi^2}$
+N(length |> "cm", 4)
+```
+
+The clock needs a **99.4 cm** pendulum. Try `1 s` for the period.
+Halving the period cuts the length to a quarter, about 24.85 cm.
+
+## Build a pendulum wave
+
+Hang fifteen pendulums in a row and release them together. We want them
+to drift apart, trace a wave and come back together after exactly one
+minute. The trick is to give each pendulum one more round trip per minute
+than its neighbor, from 52 up to 66.
+
+For `n` round trips, each trip takes `60 s / n`. Put that period into the
+clock formula and we have a function that tells us how long to cut each
+string.
+
+```epsil-live
+function lengthFor(n: broadcastable<number>) {
+  let T = 60 s / n
+  N(9.81 m/s^2 * (T / (2 * pi))^2 |> "cm", 4)
+}
+lengthFor(52..54)
+```
+
+The first three lengths are 33.08, 31.85 and 30.68 cm. Change `52..54`
+to `52..66` for all fifteen. The `broadcastable<number>` parameter lets
+Epsil apply the same calculation to every number in the range.
+
+Here's the full set viewed from above. Each dot starts the same distance
+from the center. **What happens at 30 seconds?** Move the slider or press
+**30 s** to check your prediction.
+
+import PendulumWave from '@site/src/components/PendulumWave';
+
+<PendulumWave />
+
+At 30 seconds the first pendulum has made 26 trips. Its neighbor has made
+26½, so it's at the opposite end of its swing. This alternates down the
+row. At 60 seconds every pendulum has completed a whole number of trips
+and they're all back where they started.
+
+## Keep exploring
+
+<a href="/notebooks/why-epsil.notebook.json" download>Download the full
+Why Epsil? notebook</a> and open it in [Graph Paper](https://graph-paper.io/).
+It also explores exact arithmetic, infinite sequences, reproducible dice
+rolls and Conway's Game of Life.
+
+For more examples in your browser, [take the Epsil tour](/tour/) or
+[write your own program](/playground/).

@@ -146,7 +146,10 @@ export default function Home() {
               <a className={styles.primaryButton} href="/getting-started/">
                 Get Started
               </a>
-              <a className={styles.secondaryButton} href="/syntax/">
+              <a className={styles.secondaryButton} href="/why-epsil/">
+                Why Epsil?
+              </a>
+              <a className={styles.referenceLink} href="/syntax/">
                 Language Reference
               </a>
             </div>

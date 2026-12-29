@@ -94,7 +94,17 @@ function separateWebpackCache() {
     configureWebpack(webpackConfig) {
       const cache = webpackConfig.cache;
       if (!cache || typeof cache !== 'object' || !('name' in cache)) return {};
-      return { cache: { ...cache, name: `epsil-${cache.name}` } };
+      // Webpack can reuse the previous @generated alias when a build uses
+      // a different output directory for routes. That silently renders new
+      // docs as 404 pages even though the new route table lists them.
+      const generated = webpackConfig.resolve.alias['@generated'];
+      return {
+        cache: {
+          ...cache,
+          name: `epsil-${cache.name}`,
+          version: `${cache.version}:${generated}`,
+        },
+      };
     },
   };
 }

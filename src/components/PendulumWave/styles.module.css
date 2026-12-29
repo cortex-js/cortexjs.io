@@ -1,0 +1,55 @@
+.wave {
+  margin: 1.5rem 0;
+  text-align: center;
+}
+
+.wave svg {
+  display: block;
+  width: 100%;
+  fill: var(--ifm-color-primary);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 1rem 0 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.controls button {
+  padding: 0.4rem 0.65rem;
+  border: 1px solid var(--ifm-color-emphasis-400);
+  border-radius: 0.5rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.controls button:hover {
+  background: var(--ifm-color-emphasis-200);
+}
+
+.controls button:first-child {
+  min-width: 5rem;
+  background: var(--ifm-color-primary);
+  color: var(--ifm-button-color);
+}
+
+.controls input {
+  flex: 1 0 7rem;
+  min-width: 0;
+  accent-color: var(--ifm-color-primary);
+}
+
+.controls span {
+  min-width: 4rem;
+}
+
+.wave figcaption {
+  color: var(--ifm-color-emphasis-700);
+  font-size: 0.9rem;
+}
