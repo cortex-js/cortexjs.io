@@ -104,6 +104,13 @@ first reading. The fit minimizes the sum of squared vertical errors
 across the entire data set. Change the degree from `2` to `1` to see
 what a straight line misses.
 
+Compare the two fits for the **original five readings**. The dots show
+the measurements. The vertical gaps show the errors in the fitted heights.
+
+import CurveFit from '@site/src/components/CurveFit';
+
+<CurveFit />
+
 ### How do I calibrate a sensor? {#calibration}
 
 Place known loads on a sensor and record its readings. Assume the

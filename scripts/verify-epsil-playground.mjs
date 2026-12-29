@@ -83,6 +83,13 @@ try {
     const previews = article.getByText("Expected result", { exact: true });
     assert.equal(await previews.count(), count);
     assert.equal(await article.locator("textarea").count(), count);
+    if (slug === "cookbook") {
+      const figure = article.locator("figure");
+      await figure.getByRole("button", { name: "Straight line" }).click();
+      await figure.getByText(/flat at 5.8 m/).waitFor();
+      await figure.getByRole("button", { name: "Quadratic" }).click();
+      await figure.getByText(/peaks at 10.66 m/).waitFor();
+    }
     if (slug === "why-epsil") {
       const links = await article.locator(".markdown ul").first()
         .locator("li a").evaluateAll((items) => items.map((a) => a.hash.slice(1)));

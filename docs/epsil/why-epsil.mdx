@@ -37,6 +37,17 @@ You decide when to round.
 - **[Parallel and GPU work](#parallel-and-gpu-work).** You write a function once.
   The host can compile it, run it on the GPU or distribute work across threads.
 
+**What if I already use NumPy, SymPy or Mathematica?** Many of these
+ideas will feel familiar. Epsil brings them together in one language.
+For example, the [pendulum tutorial](/pendulum-wave/) uses the same
+formula to time a swing, propagate measurement uncertainty and solve
+for the length of a clock pendulum.
+
+**When should I stick with Python?** If your project depends on a Python
+package or needs a stable language for long-term maintenance, keep
+using it. Epsil is experimental. You can try a single calculation in
+the [playground](/playground/) without moving your project.
+
 In a [Graph Paper](https://graph-paper.io/) notebook, Epsil code cells
 use the same [Compute Engine](/compute-engine/) as the math cells, plots
 and tables.
@@ -496,14 +507,16 @@ print("sum of 1/k^2 for k = 1..1000:", N(s))
 
 ## Try next
 
-Try a larger `n` in the Fibonacci example, another formula in a LaTeX
-island or a different range in the broadcasting example.
+Pick a problem in the [cookbook](/cookbook/) or compare familiar
+expressions in the guides for [Python](/from-python/) and
+[Mathematica](/from-mathematica/) users.
 
 <a href="/notebooks/why-epsil.notebook.json" download>Download the full
 Why Epsil? notebook</a> and open it in [Graph Paper](https://graph-paper.io/).
-The [standard library](/library/) lists the available functions, and the
-*Epsil code blocks* notebook shows how to draw figures, plots and bitmaps
-and animate them with timers.
+The <a href="/notebooks/epsil-code-blocks.notebook.json" download>Epsil
+code blocks notebook</a> shows how to draw figures, plots and bitmaps
+and animate them with timers. See the [standard library](/library/) for
+the available functions.
 
 Next in **Discover Epsil**, [build a pendulum wave](/pendulum-wave/)
 or [explore the Collatz conjecture](/collatz-conjecture/).

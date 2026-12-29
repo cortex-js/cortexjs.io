@@ -1,0 +1,37 @@
+.figure {
+  margin: 1.5rem 0;
+  text-align: center;
+}
+
+.figure svg {
+  display: block;
+  width: 100%;
+  max-width: 36rem;
+  margin: 0.75rem auto;
+}
+
+.buttons {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.buttons button {
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--ifm-color-emphasis-400);
+  border-radius: 0.5rem;
+  padding: 0.4rem 0.8rem;
+  font: inherit;
+  cursor: pointer;
+}
+
+.buttons button:hover {
+  border-color: var(--ifm-color-primary);
+}
+
+.buttons button[aria-pressed="true"] {
+  background: var(--ifm-color-primary);
+  color: var(--ifm-button-color);
+}
