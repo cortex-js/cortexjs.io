@@ -312,7 +312,7 @@ mathfield, is read as a `quantity`.
 $12\,\mathrm{cm} + 1\,\mathrm{m}$
 // ➔ 1.12 m
 unitConvert($30\,\mathrm{km/h}$, $\mathrm{m/s}$)
-// ➔ 8.333333333333334 m/s
+// ➔ 8.33333333333333333333 m/s
 ```
 
 An angle written with the degree, minute and second signs, `9°30'15"`, is
@@ -378,7 +378,7 @@ involving `degC` or `degF` gives their sum in kelvin.
 68 degF - 10 degC
 // ➔ 18 deltaF
 20 degC + 5 deltaF
-// ➔ 205/9 degC
+// ➔ quantity(205/9, degC)
 ```
 
 A product or a quotient combines the units. A unit symbol that appears in
@@ -389,7 +389,7 @@ all cancel is a number:
 quantity(5, m) * quantity(3, s)
 // ➔ 15 m⋅s
 quantity(18, "in") / quantity(12, "in/ft")
-// ➔ 3/2 ft
+// ➔ quantity(3/2, ft)
 quantity(6, m) / quantity(2, m)
 // ➔ 3
 ```
@@ -494,7 +494,7 @@ symbolic. In a compound unit, each factor converts separately.
 
 ```epsil
 unitConvert(quantity(x, mi))
-// ➔ 1.609344 * x km
+// ➔ quantity(1.609344 * x, km)
 unitConvert(60 mph)
 // ➔ 96.56064 km/h
 ```
@@ -517,24 +517,23 @@ unitConvert(quantity(100, degC), degF)
 unitConvert(18 deltaF)
 // ➔ 10 deltaK
 unitConvert(1 deltaF, deltaK)
-// ➔ 5/9 deltaK
+// ➔ quantity(5/9, deltaK)
 isError(unitConvert(quantity(5, m), s))
 // ➔ true
 ```
 
-An exact magnitude stays exact when the conversion multiplies it by an
-integer. Temperature differences also preserve exact fractional scale
-factors. Other conversions give a floating-point magnitude. A unit with an
-exact scale converts by its exact factor, so 12 in is exactly 1 ft. A
-complex magnitude keeps its imaginary part:
+Conversions can preserve exact values. For example, converting half a turn
+from degrees to radians gives `pi`. The CLI prints `quantity(magnitude, unit)`
+when the magnitude is an expression, such as a fraction or a multiple of
+`pi`. A complex magnitude keeps its imaginary part.
 
 ```epsil
 unitConvert(quantity(pi, m), cm)
-// ➔ 100pi cm
+// ➔ quantity(100pi, cm)
 unitConvert(quantity(180, deg), rad)
-// ➔ 3.141592653589793 rad
+// ➔ quantity(pi, rad)
 [unitConvert(quantity(12, "in"), ft), unitConvert(quantity(3 + 4i, m), cm)]
-// ➔ [1 ft,(300 + 400i) cm]
+// ➔ [1 ft,quantity((300 + 400i), cm)]
 ```
 
 ### MathJSON

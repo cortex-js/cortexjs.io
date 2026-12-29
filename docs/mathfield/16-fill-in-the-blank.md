@@ -5,30 +5,20 @@ slug: /mathfield/guides/fill-in-the-blank/
 ---
 
 
-**To have one or more portions of a mathfield editable, while the rest is 
-read-only**, use a `readonly` mathfield, and the `\placeholder[]{}` command.
+<Intro>
+Turn part of a formula into an editable **prompt**. A student can fill in
+the missing term while the rest of the formula stays fixed.
+</Intro>
+
+Use a `readonly` mathfield and give each `\placeholder` a unique identifier
+in square brackets. The braces hold the starting value. Keep the braces
+even when the prompt starts empty.
 
 ```html
 <math-field readonly>
   x=\placeholder[answer]{}
 </math-field>
 ```
-
-This feature is called **"fill-in-the-blank"**.
-
-It's often used to prompt a student to provide an answer to a quiz by 
-filling in portions of a formula.
-
-The first argument of the `\placeholder` command, i.e. `[answer]` in the
-example above, is the identifier of the placeholder. It can be any string
-that does not contain spaces or special characters. The identifier 
-indicates that the placeholder is editable, and it is used
-to access the value of the placeholder.
-
-
-The main argument of the `\placeholder` command, i.e. the one in `{}` is the 
-value of the prompt. You can leave it blank, but the brackets must be present.
-
 
 ## Example
 
@@ -48,34 +38,38 @@ mf.addEventListener('input', (ev) => {
   const num = mf.getPromptValue('numerator');
   const den = mf.getPromptValue('denominator');
 //
-  mf.setPromptState('numerator', num === "5" ? 'correct' : 'incorrect');
-  mf.setPromptState('denominator', den === "4" ? 'correct' : 'incorrect');
-//
+  function mark(id, value, expected) {
+    const state = value === expected ? "correct" : "incorrect";
+    mf.setPromptState(id, value ? state : "undefined");
+  }
+  mark("numerator", num, "5");
+  mark("denominator", den, "4");
   console.clear();
-  if (num === "5" && den === "4") 
-    console.info('Correct!');
-   else 
-    console.info('Incorrect!');
+  if (num && den) {
+    console.info(num === "5" && den === "4" ? "Correct!" : "Try again.");
+  }
 });
 
 :::html
 <math-field readonly id=mf  style="font-size:2em">
   \frac{15}{12}= \frac
-    {\placeholder[numerator]{?}}
-    {\placeholder[denominator]{?}}
+    {\placeholder[numerator]{}}
+    {\placeholder[denominator]{}}
 </math-field>
 ```
 
-The value returned by `mf.getPromptValue()` is a LaTeX string. If you need to
-use the value in a computation, you will need to convert it to a number.
-For example, `parseInt(mf.getPromptValue('numerator'))`.
+`mf.getPromptValue()` returns a LaTeX string. Compare it directly when the
+answer must be a particular numeral. To accept a formula, parse the full
+string with the Compute Engine. For example, `parseInt("5+1")` would read
+only the first digit.
 
-You can also use the Compute Engine to evaluate the value of the prompt.
-This allows you to check the answer using more sophisticated symbolic 
-computation.
+In the next example, expand the product. The checker waits for a two-second
+pause so it doesn't interrupt each keystroke.
 
 ```live
 :::js
+import { ComputeEngine } from "@cortex-js/compute-engine";
+const ce = new ComputeEngine();
 const mf = document.getElementById("mf");
 //
 let typingTimer;  // Timer identifier
@@ -87,7 +81,6 @@ mf.addEventListener("input", () => {
 });
 //
 function checkAnswer () {
-  const ce = MathfieldElement.computeEngine;
   const answer = ce.parse(mf.getPromptValue("answer"));
   const correctAnswer = ce.parse("x^2 - 1");
 //
@@ -98,28 +91,18 @@ function checkAnswer () {
 
 :::html
 <math-field readonly id=mf  style="font-size:2em">
-  (x+1)(x-1) = \placeholder[answer]{?}
+  (x+1)(x-1) = \placeholder[answer]{}
 </math-field>
 ```
 
-In the example above, we use the Compute Engine to parse the answer provided
-by the student, and compare it to the correct answer. The Compute Engine
-can also be used to evaluate the answer, or to simplify it.
-
-We use a timer to wait for the student to finish typing before checking
-the answer. This avoids checking the answer after every keystroke, which
-would be distracting for the student.
-
-Because we are using `isSame()` to compare the answer, the student can
-provide the answer in a different form, for example `x^2 - 1` or `-1 + x^2`.
-
-If you want a more strict comparison, you can use the non-canonical form
-of the answer, i.e. 
+The checker uses `isSame()` on canonical expressions, so it accepts both
+`x^2-1` and `-1+x^2`. To preserve term order, parse **both** expressions
+in raw form.
 
 ```js example
 const answer = ce.parse(
-    mf.getPromptValue("answer"), { canonical: false });
-const correctAnswer = ce.parse("x^2 - 1", { canonical: false });
+    mf.getPromptValue("answer"), { form: "raw" });
+const correctAnswer = ce.parse("x^2 - 1", { form: "raw" });
 ```
 
 <ReadMore path="https://epsil.dev/compute-engine/guides/symbolic-computing/#comparing-expressions">
@@ -144,11 +127,18 @@ argument of `getPromptValue()` is the same as `mf.getValue()` and can be used to
 
 ## Accessing the State of a Prompt
 
-A prompt can be locked or unlocked. When locked, it is not editable.
+`getPromptState(id)` returns a pair containing the correctness mark and a
+boolean indicating whether the prompt is locked. Locking a prompt prevents
+further edits.
 
-A prompt can also be either in a correct or incorrect state.The prompt renders accordingly, which can be used to indicate that a provided answer was correct or incorrect.
+```js
+mf.setPromptState("answer", "correct", true);
+const [mark, locked] = mf.getPromptState("answer");
+// mark is "correct" and locked is true
 
-**To change the lock state of a prompt**, use `mf.setPromptState()` and `mf.getPromptState()` to read the 
-current state of the prompt.
+mf.setPromptState("answer", "incorrect", false); // Allow another attempt
+mf.setPromptState("answer", "undefined", false); // Clear the mark
+```
 
-
+Use the string `"undefined"` to clear the mark. Pass JavaScript `undefined`
+as the second argument to keep the existing mark while changing the lock.

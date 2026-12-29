@@ -13,65 +13,96 @@ sidebar_class_name: "compass-icon"
 </HeroImage>
 
 <Intro>
-A JavaScript library for symbolic computing and numeric evaluation of 
-mathematical expressions.
+Use the Compute Engine in JavaScript or TypeScript to parse LaTeX, work with
+symbolic expressions, and calculate exact or approximate results. It runs in
+the browser and in Node.js.
 </Intro>
 
 <GraphPaperBanner />
 
-
-<div style={{height:"1rem"}}></div>
-
-```live
-console.log(evaluate("e^{i\\pi}"));
-```
+**Try it.** Change the value of `x` in the last line. The first line parses a
+polynomial, the second shows its [MathJSON](/math-json/) representation, and
+the last substitutes a number and evaluates the result.
 
 ```live
-console.log(expand("(a+b)^2"));
+const expr = ce.parse("x^2 + 2x + 1");
+console.log(expr.json);
+console.log(expr.subs({ x: 3 }).evaluate().toString()); // 16
 ```
 
+## Getting Started
 
-```live
-console.log(simplify(
-  "(sin(alpha)**2 + cos(alpha)**2) * (x**2 + 2*x + 1) / (x + 1)"
-));
+### Node.js or a bundled app
+
+Install the package in your project directory.
+
+```bash
+npm install @cortex-js/compute-engine
 ```
 
+Save this example as `example.mjs` and run `node example.mjs`. The first
+result is an exact fraction. The second is a decimal approximation.
 
-The **Compute Engine** is for educators, students, scientists, and engineers 
-who need to run technical computing apps in browsers or server-side 
-JavaScript environments like Node.js.
+```js
+import { ComputeEngine } from "@cortex-js/compute-engine";
 
-
-
-
-The Compute Engine manipulates math expressions represented with 
-the <a href="math-json/">MathJSON format</a>.
-
-The expression \\(x^2 + 2x + 1\\) is represented in MathJSON as:
-
-```json
-["Add", ["Power", "x", 2], ["Multiply", 2, "x"], 1]
+const ce = new ComputeEngine();
+const expr = ce.parse("\\frac{1}{3} + \\frac{1}{3}");
+console.log(expr.evaluate().toString()); // 2/3
+console.log(expr.N().toString());        // 0.666…
 ```
 
+### Browser without a build step
 
-The Compute Engine can:
-- <a href="/compute-engine/guides/latex-syntax/">**parse** and **serialize**</a> expressions from and to LaTeX.
-- <a href="/compute-engine/guides/simplify/">**simplify**</a> symbolic expressions
-- evaluate expressions <a href="/compute-engine/guides/evaluate/">**symbolically**</a>
-  or <a href="/compute-engine/guides/numeric-evaluation/">**numerically**</a>
-- solve equations, calculate derivatives and integrals, and perform other
-  <a href="/compute-engine/reference/calculus/">**calculus**</a> operations
-- <a href="/compute-engine/guides/compiling/">**compile**</a> expressions to JavaScript
+Use a module script to import the same class from a CDN. Open the browser
+console to see the result.
+
+```html
+<script type="module">
+  import { ComputeEngine } from "https://esm.run/@cortex-js/compute-engine";
+
+  const ce = new ComputeEngine();
+  console.log(ce.parse("e^{i\\pi}").evaluate().toString()); // -1
+</script>
+```
+
+### Reading the examples
+
+The guides use `ce` for a `ComputeEngine` instance and `expr` for an
+expression. The interactive playgrounds provide `ce` for you. When copying
+an example into your app, include the import and constructor above.
+
+| If you have… | Use | You get |
+| :--- | :--- | :--- |
+| A LaTeX string | `ce.parse("x^2")` | An expression |
+| [MathJSON](/math-json/) data | `ce.expr(["Power", "x", 2])` | The same expression |
+| An expression to store or send | `expr.json` | MathJSON data |
+| An expression to display in a [mathfield](https://mathlive.io/mathfield/guides/interacting/) | `expr.latex` | A LaTeX string |
+| An expression to inspect in a log | `expr.toString()` | Readable text |
+
+For input that changes as a user types, check
+[`expr.isValid`](/compute-engine/guides/expressions/#errors) before calculating.
+Then choose whether to [evaluate](/compute-engine/guides/evaluate/),
+[simplify](/compute-engine/guides/simplify/), or
+[compile](/compute-engine/guides/compiling/) the expression.
+
+<ReadMore path="/compute-engine/demo/">
+Try the **interactive demo** <Icon name="chevron-right-bold" />
+</ReadMore>
 
 ## Free Functions
 
-For common operations, use the free functions — no setup required:
+For a single calculation you can import a function directly. These
+functions share a default engine. Use `getDefaultEngine()` to configure it,
+or create separate `ComputeEngine` instances when calculations should have
+independent symbol assignments.
 
-```live
-console.log(simplify("x+x+1"));
-console.log(evaluate("2^{11} - 1"));
-console.log(N("\\frac{1}{3}"));
+```js
+import { evaluate, simplify, N } from "@cortex-js/compute-engine";
+
+console.log(simplify("x+x+1").toString());  // 2x + 1
+console.log(evaluate("2^{11}-1").toString()); // 2047
+console.log(N("\\frac{1}{3}").toString());   // 0.333…
 ```
 
 | Function                               | Purpose                                                        |
@@ -87,45 +118,16 @@ console.log(N("\\frac{1}{3}"));
 | `compile(expr \| latex, options?)`       | Compile to a target language with `CompilationResult`.         |
 | `parse(latex)`                         | Parse a LaTeX string into an `Expression`.                     |
 
-You can use either regular LaTeX strings or a looser syntax similar
-to ASCIIMath or Typst:
+The free functions also accept a looser math syntax. For instance,
+`N("(1+sqrt(5))/2")` approximates the golden ratio. With `ce.parse()`,
+use the LaTeX spelling `ce.parse("(1+\\sqrt{5})/2")`.
 
 ```live
-console.log(N("(1+sqrt(5))/2"));
+console.log(N("(1+sqrt(5))/2").toString());
+console.log(expand("(a+b)^2").toString());
 ```
 
-:::info[Note]
-
-These functions use a shared `ComputeEngine` instance created on first call.
-Use `getDefaultEngine()` to configure it.
-:::
-
-
-<ReadMore path="/compute-engine/demo/" >
-Try the **interactive demo** now<Icon name="chevron-right-bold" />
-</ReadMore>
-
-
-## Getting Started
-
-**To load the Compute Engine module from the jsdelivr CDN**, use a `<script>` tag with the
-`type="module"` attribute and an `import` statement.
-
-```html
-<script type="module">
-  import { evaluate } from "https://esm.run/@cortex-js/compute-engine";
-
-  console.log(evaluate("e^{i\\pi}"));
-  // ➔ "-1"
-</script>
-```
-
-Alternatively, you can use the **unpkg** CDN:
-
-```js
-import { ComputeEngine } from 
-  "https://unpkg.com/@cortex-js/compute-engine?module";
-```
+## Finding an Engine Loaded by the Page
 
 **To find a Compute Engine that the page has already loaded**, without
 importing it yourself, read the global slot
@@ -163,62 +165,19 @@ load owns the slot. The main entry point and the Epsil entry point
 
 ## MathJSON Standard Library
 
-The **MathJSON Standard Library** is a collection of functions and symbols that are
-available by default.
+The [standard library](/compute-engine/standard-library/) defines the
+functions and symbols available to an engine. Browse the
+[reference by topic](/library/), then expand **MathJSON** under an entry
+to see how to represent it in JavaScript.
 
-<div className="symbols-table" style={{"--first-col-width":"21ch"}}>
+For example, look up [arithmetic](/reference/arithmetic/) for `Add` and
+`Multiply`, [calculus](/reference/calculus/) for `D` and `Integrate`, or
+[collections](/reference/collections/) for `List` and `Map`.
 
-| Topic|     |
-| :-------- | :---- |
-| [Arithmetic](/compute-engine/reference/arithmetic/)                 | `Add` `Multiply` `Power` `Exp` `Log` `ExponentialE` `ImaginaryUnit`... |
-| [Calculus](/compute-engine/reference/calculus/)                     | `D` `Derivative` `Integrate`...                                                |
-| [Collections](/compute-engine/reference/collections/)               | `List` `Reverse` `Filter`...                                           |
-| [Complex](/compute-engine/reference/complex/)                       | `Real` `Conjugate`, `ComplexRoots`...                                  |
-| [Control Structures](/compute-engine/reference/control-structures/) | `If` `Block` `Loop` ...                                          |
-| [Core](/compute-engine/reference/core/)                             | `Declare` `Assign` `Error` `LatexString`...                       |
-| [Functions](/compute-engine/reference/functions/)                   | `Function` `Apply` `Return` ...                                        |
-| [Logic](/compute-engine/reference/logic/)                           | `And` `Or` `Not` `True` `False` ...                            |
-| [Sets](/compute-engine/reference/sets/)                             | `Union` `Intersection` `EmptySet` `RealNumbers` `Integers`  ...                                  |
-| [Special Functions](/compute-engine/reference/special-functions/)   | `Gamma` `Factorial`...                                                 |
-| [Statistics](/compute-engine/reference/statistics/)                 | `StandardDeviation` `Mean` `Erf`...                                    |
-| [Strings and Text](/compute-engine/reference/strings/)              | `Text` `Annotated`...                                                 |
-| [Trigonometry](/compute-engine/reference/trigonometry/)             | `Pi` `Cos` `Sin` `Tan`...                                              |
-
-</div>
-
-
-<ReadMore path="/compute-engine/standard-library/" >
-Read more about the **MathJSON Standard Library**<Icon name="chevron-right-bold" />
+<ReadMore path="/compute-engine/guides/augmenting/">
+Add your own **functions and symbols** <Icon name="chevron-right-bold" />
 </ReadMore>
 
-You can add your own definitions to the built-in definitions from the MathJSON Standard Library.
-
-<ReadMore path="/compute-engine/guides/augmenting/" >
-Read more about **Extending the MathJSON Standard Library**<Icon name="chevron-right-bold" />
+<ReadMore path="/compute-engine/guides/latex-syntax/">
+Customize **LaTeX parsing and serialization** <Icon name="chevron-right-bold" />
 </ReadMore>
-
-If you use a custom LaTeX syntax, such as macros, you can add your own 
-definitions to the LaTeX dictionary, which defines how to parse and serialize 
-LaTeX to MathJSON.
-
-<ReadMore path="/compute-engine/guides/latex-syntax/" >
-Read more about **Parsing and Serializing LaTeX**<Icon name="chevron-right-bold" />
-</ReadMore>
-
-
-:::info[Note]
-In this guide, the `ce.` prefix in `ce.expr()` or `ce.parse()` indicates
-that the function is a method of the `ComputeEngine` class.
-
-Use `getDefaultEngine()` to access the shared `ComputeEngine` instance used by the free functions, or create your own instance with `new ComputeEngine()`.
-
-The `expr.` prefix in `expr.evaluate()` or `expr.simplify()` indicates that the
-function is a method of the `Expression` class.
-
-**To create a new expression** use `expr = ce.parse()` or `expr = ce.expr()`
-
-:::
-
-
-
-

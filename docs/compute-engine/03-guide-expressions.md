@@ -14,17 +14,22 @@ The Compute Engine produces and manipulates
 such as numbers, constants, variables and functions.
 </Intro>
 
-In the Compute Engine, expressions are represented internally using the
-[MathJSON format](/math-json/).
+A [MathJSON expression](/math-json/) is data you can store or exchange.
+The Compute Engine wraps that data in an `Expression` object so you can
+inspect its structure, substitute values, or evaluate it. This is often
+called **boxing**.
 
-They are wrapped in a JavaScript object, an instance of the `Expression` class.
+```live
+const fromLatex = ce.parse("x^2 + 1");
+const fromJson = ce.expr(["Add", ["Power", "x", 2], 1]);
 
-Unlike the plain data types used by JSON, `Expression` objects allow an IDE, such
-as **Visual Studio Code (VS Code)**, to provide hints in the editor regarding the
-methods and properties available.
+console.log(fromLatex.isSame(fromJson)); // true
+console.log(fromLatex.subs({ x: 3 }).evaluate().toString()); // 10
+console.log(fromLatex.json); // ["Add", ["Power", "x", 2], 1]
+```
 
-Expressions can be created from a LaTeX string or from a raw MathJSON
-expression.
+The last line still contains `x`. Substitution returns a new expression
+and leaves the original available for the next calculation.
 
 When using the Epsil language frontend, `%` is the infix `Mod` operator and a
 postfix `!` is `Factorial`:
@@ -40,11 +45,12 @@ collection indexing: `m[2][1]` is equivalent to `m[2, 1]`.
 
 ## Creating Expressions
 
-**To create a Expression from a LaTeX string** use the `parse()` or `ce.parse()`
-function. You would use `ce.parse()` if you want to use a custom instance of 
-the `ComputeEngine` class.
+**To create an expression from LaTeX**, use `ce.parse()` with your own
+engine, or import the free function `parse` to use the shared engine.
 
 ```js
+import { parse } from "@cortex-js/compute-engine";
+
 const expr = parse("3 + x + y");
 console.log(expr.operator);
 // ➔ "Add"
@@ -121,9 +127,9 @@ The canonical form of an addition or multiplication will have its arguments
 ordered in a canonical way.
 
 ```js
-const expr = ce.parse("2+x+\\pi+\\sqrt2+1");
+const expr = ce.parse("2+x+1");
 console.log(expr.json);
-// ➔ ["Add", "Pi", ["Sqrt", 2], "x", 1, 2]
+// ➔ ["Add", "x", 3]
 ```
 
 <ReadMore path="/compute-engine/guides/canonical-form/" > 
@@ -142,40 +148,23 @@ input MathJSON.
 ```js
 const latex = "\\frac{30}{-50}";
 
-ce.parse(latex);
+ce.parse(latex).json;
 // canonical form ➔ ["Rational", -3, 5]
 
-ce.parse(latex, { form: 'raw' });
-// non-canonical form ➔ ["Divide", 30, -50]
+ce.parse(latex, { form: 'raw' }).json;
+// raw form ➔ ["Divide", 30, ["Negate", 50]]
 
-ce.expr(["Divide", 30, -50], { form: 'raw' });
+ce.expr(["Divide", 30, -50], { form: 'raw' }).json;
 // non-canonical form ➔ ["Divide", 30, -50]
 ```
 
 **To obtain the canonical representation of a non-canonical expression** use
 `expr.canonical`.
 
-A non-canonical expression may include errors as a result of parsing from LaTeX,
-if the LaTeX input contained LaTeX syntax errors.
-
-A canonical expression may include additional errors compared to a non-canonical
-expression, for example `["Divide", 2, 5, 6]` (three arguments instead of two),
-`["Add", 2, "True"]` (mismatched argument type, expected a number but got a
-boolean).
-
-The canonical form of an expression which is not valid will include one or more
-`["Error"]` expressions indicating the nature of the problem.
-
-**To check if an expression contains errors** use `expr.isValid`. The `expr.errors`
-property returns a list of all the `["Error"]` subexpressions.
-
-
-When doing this check on a canonical expression it takes into consideration not
-only possible syntax errors, but also semantic errors (incorrect number or
-type of arguments, etc...).
-
-
-
+A raw expression can contain syntax errors. Canonicalization can also
+detect semantic errors, such as adding a boolean to a number. Check
+[`expr.isValid` and `expr.errors`](#errors) on the canonical expression
+before using input from an editor.
 
 ## String Representation
 
@@ -186,12 +175,11 @@ let expr = ce.parse("3x^2+\\sqrt{2}");
 console.log(expr.toString());
 ```
 
-When used in a context where a string is expected, the `expr.toString()` method
-is called automatically.
+A template literal calls `expr.toString()` for you.
 
 ```live
-let expr = ce.parse("3x^2+\\sqrt{2}");
-console.log(expr);
+const expr = ce.parse("3x^2+\\sqrt{2}");
+console.log(`Expression: ${expr}`);
 ```
 
 **To output an AsciiMath representation of the expression to the console** use
@@ -218,27 +206,20 @@ console.log(expr.latex);
 
 ## Unboxing
 
-**To access the MathJSON expression of a expression as plain JSON** use
-the `expr.json` property. This property is an "unboxed" version of the
-expression.
+**To get plain MathJSON data**, read `expr.json`. This is called
+**unboxing**. If the engine has already put the expression in canonical
+form, the terms may appear in a different order from the input.
 
 ```js
 const expr = ce.expr(["Add", 3, "x"]);
 console.log(expr.json);
-// ➔ ["Add", 3, "x"]
+// ➔ ["Add", "x", 3]
 ```
 
-**To customize the format of the MathJSON expression returned by `expr.json`**
-use the `ce.toMathJson()` method.
-
-Use this option to control:
-
-- which metadata, if any, should be included
-- whether to use shorthand notation
-- to exclude some functions
-
-See [JsonSerializationOptions](/compute-engine/api#jsonserializationoptions)
-for more info about the formatting options available.
+**To customize the output**, call `expr.toMathJson(options)`. You can
+include metadata, control shorthand notation, or exclude specific operators.
+See [JsonSerializationOptions](/compute-engine/api/#jsonserializationoptions)
+for the available settings.
 
 ```live
 const expr = ce.parse("2 + \\frac{q}{p}");
@@ -526,64 +507,55 @@ or `undefined` if the expression is not a number.
 
 ## Errors
 
-Sometimes, things go wrong.
+When parsing incomplete input, the Compute Engine keeps as much of the
+expression as possible. It inserts `Error` expressions where it encounters
+problems. **Check `expr.isValid` before evaluating the input.** To inspect
+all the problems, read `expr.errors`.
 
-If a expression is not valid, the `expr.isValid` property will be set to
-`false`, and the `expr.errors` property will contain a list of all the
-`["Error"]` subexpressions.
+```live
+const expr = ce.parse("\\frac{1}{}");
+if (expr.isValid) {
+  console.log(expr.evaluate().toString());
+} else {
+  console.log(expr.errors.map(error => error.json));
+  // ➔ [["Error", "'missing'"]]
+}
+```
 
-When something goes wrong the Compute Engine uses an
-`["Error", <cause>, <location>]` expression.
-
-
-The `<cause>` argument provides details about the nature of the problem. This
-can be either a string or an `["ErrorCode"]` expression if there are additional
-arguments to the error.
-
-For example if the problem is that an argument of a function expression is a
-boolean when a number was expected, an expression such as
-`["Error", ["ErrorCode", "'incompatible-type'", "'number'", "'boolean'"]]` could
-be returned.
-
-The `<location>` argument indicates the context of the error. This can be a
-`["Latex"]` expression when the problem occurred while parsing a LaTeX string,
-or another expression if the problem was detected later.
+Try putting `2` in the empty denominator. The same code now prints `1/2`.
 
 ### Parsing Errors
 
-When parsing a LaTeX expression, the Compute Engine uses the **maximum effort**
-doctrine. That is, even partially complete expressions are parsed, and as much
-of the input as possible is reflected in the MathJSON result.
+In `["Error", cause, location]` the cause is a string or an `ErrorCode`
+expression with additional details. The optional location identifies the
+affected input. For example, the parser can preserve an unknown command
+in a `LatexString`.
 
-If required operands are missing (the denominator of a fraction, for example), a
-`["Error", ""missing""]` error expression is inserted where the missing operand
-should have been.
+```js
+console.log(ce.parse("\\oops").json);
+// ➔ ["Error", "'unexpected-command'", ["LatexString", "'\\oops'"]]
 
-Problems that occur while parsing a LaTeX string will usually indicate a LaTeX
-syntax error or typo: missing `}`, mistyped command name, etc...
+console.log(ce.parse("1+\\frac{2}").json);
+// ➔ ["Add", 1, ["Divide", 2, ["Error", "'missing'"]]]
+```
 
 ### Semantic Errors
 
-Some errors are not caught until an expression is bound, that is until an
-attempt is made to associate its symbols to definitions.
-This could include errors such as missing or mismatched arguments.
+A syntactically complete expression can still have the wrong type of
+argument. For example, `\frac{1}{2=x}` puts an equation in the denominator.
+The raw parse preserves that structure. When the engine resolves the
+definition of `Divide`, it expects a number there.
 
-Some errors that could be considered LaTeX syntax errors may not surface until
-binding occurs.
+```live
+const raw = ce.parse("\\frac{1}{2=x}", { form: "raw" });
+console.log(raw.json);
+// ➔ ["Divide", 1, ["Equal", 2, "x"]]
+console.log(raw.canonical.isValid); // false
+console.log(raw.canonical.errors.map(error => error.json));
+```
 
-For example `\frac{1}{2=x}` (instead of `\frac{1}{2}=x`) will be parsed as
-`["Divide", 1, ["Equal", 2, x]]`. The fact that the second argument of the
-`"Divide"` function is a boolean and not a number will not be detected until the
-definition for `"Divide"` has been located.
-
-Name binding is done lazily, not upon boxing. To force the binding to occur,
-request the canonical version of the expression.
-
-**To check if an expression includes an `["Error"]` subexpression** check the
-`expr.isValid` property.
-
-**To get the list of all the `["Error"]` subexpression** use the `expr.errors`
-property.
+Move the closing brace before the equals sign to get `\frac{1}{2}=x`.
+The equation now compares the fraction with `x`.
 
 <div className="symbols-table first-column-header"  style={{"--first-col-width":"26ch"}}>
 
@@ -616,51 +588,12 @@ property.
 
 </div>
 
-```ts
-console.log(ce.parse("\\oops").json);
-// ➔ ["Error", ["ErrorCode","'unexpected-command'","'\\oops'"], ["Latex","'\\oops'"]
+**Try other inputs** to see which problems your application may need to
+handle. The example logs the errors separately from the surrounding expression.
 
-console.log(ce.parse("\\oops{bar}+2").json);
-// ➔  ["Add",
-//        ["Error",
-//          ["ErrorCode","'unexpected-command'","'\\oops'"],
-//          ["Latex","'\\oops{bar}'"]
-//        ],
-//        2
-//    ]
-
-console.log(ce.parse("\\begin{oops}\\end{oops}").json);
-// ➔ ["Error",["ErrorCode","'unknown-environment'",""oops""],["Latex","'\\\\begin{oops}\\\\end{oops}'"]
-
-console.log(ce.parse("1+\\sqrt").json);
-// ➔ ["Add", 1 ,["Sqrt", ["Error", ""missing""]]]
-
-console.log(ce.parse("1+\\frac{2}").json);
-// ➔ ["Add", 1, ["Divide", 2, ["Error",""missing""]]]
-
-console.log(ce.parse("1+(2=2)+2").json);
-// ➔ ["Add", 1, ["Delimiter", ["Equal", 2, 2]]]
-
-console.log(ce.parse("1+(2=2)+3").canonical.json);
-// ➔ ["Add",
-//      1,
-//      ["Error",
-//          ["ErrorCode", "'incompatible-domain'", "Numbers", "Booleans"],
-//          ["Delimiter", ["Equal", 2, 2]]
-//      ],
-//      3
-//    ]
-
-console.log(ce.parse("\\times 3").json);
-// ➔ ["Sequence", ["Error", ["ErrorCode", "'unexpected-operator'", "'\\times'"], ["Latex","'\\times'"]], 3]
-
-console.log(ce.parse("x__+1").json);
-// ➔ ["Add", ["Subscript", "x", ["Error","'syntax-error'", ["Latex","'_'"]]], 1]
-
-console.log(ce.parse("x_{a").json);
-// ➔ ["Subscript", "x", ["Error", "'expected-closing-delimiter'", ["Latex","'{a'"]]]
-
-
-console.log(ce.parse("x@2").json);
-// ➔ ["Sequence", "x", ["Error", ["ErrorCode", "'unexpected-token'", "'@'"], ["Latex", "'@2'"]]]
+```live
+for (const latex of ["x+", "\\begin{oops}\\end{oops}", "x_{a", "1+(2=2)+3"]) {
+  const expr = ce.parse(latex);
+  console.log(latex, expr.errors.map(error => error.json));
+}
 ```

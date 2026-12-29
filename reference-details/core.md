@@ -299,26 +299,27 @@ withRandomSeed(1, [random(), withRandomSeed(2, random()), random()])
 Seed a row or a cell, not a whole document: with one block around a whole
 document, a draw added near the top changes every value below it.
 
-**A block around a lazy collection does not make it replay.** Only evaluation
-draws, and a lazy collection is not evaluated until its elements are read.
-By then the block has ended, so the draws are not seeded. The expression
-looks seeded, and nothing reports the problem. Make the list inside the
-block, with `listFrom`, and it replays:
+A seeded comprehension can be reproduced by starting a second block with
+the same seed. Compare draws from **two separate collections**. Reading the
+same element twice only checks that the collection cached it.
 
 ```epsil
 let a = withRandomSeed(3, [random() for k in 1..3])
 let b = withRandomSeed(3, [random() for k in 1..3])
 a[1] == b[1]
-// ➔ false
-let a = withRandomSeed(3, listFrom([random() for k in 1..3]))
-let b = withRandomSeed(3, listFrom([random() for k in 1..3]))
-a[1] == b[1]
 // ➔ true
 ```
 
-Reading the elements of the same lazy collection twice gives the same values:
-the elements of one collection are cached. That is consistent reading, not
-replay: the values are unseeded draws, and a new collection draws new ones.
+To collect all three draws before the block ends, use `listFrom` inside
+the block. This also works with older engines that deferred the draws
+until after the seeded block ended.
+
+```epsil
+let a = withRandomSeed(3, listFrom([random() for k in 1..3]))
+let b = withRandomSeed(3, listFrom([random() for k in 1..3]))
+a == b
+// ➔ true
+```
 
 `repeat(random(), n)` draws a new value for each element: a value that is
 not pure is evaluated once per element (see
@@ -1113,7 +1114,7 @@ the library function. A name that the library does not define is an error.
 ```epsil
 let pi = 3
 std::pi + pi
-// ➔ 3 + pi
+// ➔ 3 + Pi
 Module(Floo)
 // ➔ error: The standard library has no `Floo`
 ```
@@ -1245,9 +1246,13 @@ D(parse("y^2"), y)
 
 ## Latex
 
+`Latex` returns the LaTeX source for an expression. The CLI escapes
+backslashes and braces when it prints the string. The LaTeX itself in this
+example is `\frac{\pi}{2}`.
+
 ```epsil
 Latex(pi / 2)
-// ➔ "\frac{\pi}{2}"
+// ➔ "\\frac\{\\pi\}\{2\}"
 ```
 
 ### MathJSON
@@ -1685,7 +1690,7 @@ it:
 parse(#"\textcolor{blue}{\pi}"#)
 // ➔ pi
 Latex(Hold(Annotated(pi, {"color": "blue"})))
-// ➔ "\operatorname{Hold}(\textcolor{blue}{\pi})"
+// ➔ "\\operatorname\{Hold\}(\\textcolor\{blue\}\{\\pi\})"
 ```
 
 When `\textcolor` (or `\color`) wraps an operator alone, such as `=` in
@@ -1708,7 +1713,7 @@ formatting.
 
 ```epsil
 Latex(Hold(Text("Hello ", Annotated("world", {"color": "blue"}))))
-// ➔ "\operatorname{Hold}(\text{Hello }\textcolor{blue}{\text{world}})"
+// ➔ "\\operatorname\{Hold\}(\\text\{Hello \}\\textcolor\{blue\}\{\\text\{world\}\})"
 ```
 
 A `String` converts each of its arguments to text and joins them, so the
@@ -2409,13 +2414,14 @@ integerString(5, 37)
 // ➔ [IntegerString(x),IntegerString(5, b)]
 ```
 
-With a length, the digits of the absolute value are padded with zeros on the
-left, or cut to their last digits, and the sign is dropped. The length is at
-most 1,000,000; a greater length leaves the call unevaluated.
+The length counts digits. For a negative number, the minus sign goes before
+the digits and takes an extra character. Shorter numbers get leading zeros.
+Longer numbers keep their last digits. A length above 1,000,000 leaves the
+call unevaluated.
 
 ```epsil
 [integerString(-5, 2, 8), integerString(1234, 10, 2)]
-// ➔ ["00000101","34"]
+// ➔ ["-00000101","34"]
 ```
 
 `integerString` broadcasts: applied to a list of integers, it returns a list

@@ -69,16 +69,21 @@ A lightweight data interchange format for mathematical notation.
 </div>
 
 
-MathJSON is built on the [JSON format](https://www.json.org/). Its focus is on
-interoperability between software programs to facilitate the exchange of
-mathematical data and the building of scientific software through the
-integration of software components communicating with a common format.
+MathJSON uses ordinary [JSON](https://www.json.org/) values to exchange
+mathematical expressions between programs. In an array such as
+`["Divide", "n", ["Add", 1, "n"]]`, the first item names the operation.
+The remaining items are its arguments. Here the denominator is itself an
+expression, `["Add", 1, "n"]`.
 
-It is human-readable, while being easy for machines to generate and parse. It is
-simple enough that it can be generated, consumed and manipulated using any
-programming languages.
+The Compute Engine **parses** LaTeX into an expression and **serializes**
+an expression back to LaTeX. Read `.json` to get the data you can send to
+another program.
 
-MathJSON can be transformed from (parsing) and to (serialization) other formats.
+```live
+const expr = ce.parse("x^2+1");
+console.log(expr.json);  // ["Add", ["Power", "x", 2], 1]
+console.log(ce.expr(expr.json).latex);
+```
 
 :::info[Demo]
 Type an expression in the mathfield below to see its MathJSON representation.
@@ -378,10 +383,8 @@ The default representation of **function expressions** is an object literal with
 a `"fn"` key. The value of the `fn` key is an array representing the function 
 operator (its name) and its arguments (its operands).
 
-```js
-{
-  "fn": [Operator, ...Operands[]]
-}
+```json
+{ "fn": ["Add", 2, 3] }
 ```
 
 For example:

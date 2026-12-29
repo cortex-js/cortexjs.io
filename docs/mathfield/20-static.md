@@ -4,80 +4,74 @@ title: Static Math Formulas
 slug: /mathfield/guides/static/
 ---
 
-# Static Math Formulas
+<Intro>
+Use `<math-span>` for an inline formula, `<math-div>` for a block, or
+`renderMathInDocument()` for a document that already contains LaTeX
+delimiters. You can also generate HTML on the server.
+</Intro>
 
 ## Converting LaTeX to Various Formats
 
-The mathfield library includes some utility functions to convert between various
-formats. These utility functions can be used without a mathfield. In fact, they
-do not require a browser environment at all, and can be used in a Node.js
-environment.
+To generate HTML, MathML, or AsciiMath in Node.js, install `mathlive` and
+import the conversion functions from `mathlive/ssr`. In browser code you
+can import the same functions from `mathlive`.
 
-They are available as a Service Side Render (SSR) package which can be imported
-as follows:
+```js
+import {
+  convertLatexToMarkup,
+  convertLatexToMathMl,
+  convertLatexToAsciiMath,
+} from "mathlive/ssr";
 
-```javascript
-import * from 'mathlive/ssr';
+const latex = String.raw`\frac{1}{2}`;
+console.log(convertLatexToMarkup(latex));
+console.log(convertLatexToMathMl(latex));
+console.log(convertLatexToAsciiMath(latex));
 ```
 
-**To convert LaTeX to HTML**, use the
-[`convertLatexToMarkup()`](/mathfield/api/#convertlatextomarkup) function.
+To display the HTML returned by
+[`convertLatexToMarkup()`](/mathfield/api/#convertlatextomarkup), import
+`mathlive/static.css` in your client bundle or link to the stylesheet in
+the page's `<head>`. The browser can display the generated markup without
+loading MathLive's JavaScript.
 
-```javascript
-import { convertLatexToMarkup } from 'mathlive';
-console.log(convertLatexToMarkup('x^2 + y^2 = z^2'));
+```html
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mathlive/mathlive-static.css">
 ```
 
-**To convert LaTeX to MathML**, use the
-[`convertLatexToMathMl()`](/mathfield/api/#convertlatextomathml) function.
+**To generate a spoken description**, call `convertLatexToSpeakableText()`
+in the browser, where MathLive can read the [speech settings](/mathfield/guides/speech/).
 
-```javascript
-import { convertLatexToMathMl } from 'mathlive';
-console.log(convertLatexToMathMl('x^2 + y^2 = z^2'));
-```
+```js
+import { convertLatexToSpeakableText } from "mathlive";
 
-**To convert LaTeX to spoken text**, use the
-[`convertLatexToSpeakableText()`](/mathfield/api/#convertlatextospeakabletext)
-function.
-
-```javascript
-import { convertLatexToSpeakableText } from 'mathlive';
-console.log(convertLatexToSpeakableText('x^2 + y^2 = z^2'));
-```
-
-**To convert LaTeX to AsciiMath**, use the
-[`convertLatexToAsciiMath()`](/mathfield/api/#convertlatextoasciimath)
-function.
-
-```javascript
-import { convertLatexToAsciiMath } from 'mathlive';
-console.log(convertLatexToAsciiMath('x^2 + y^2 = z^2'));
+console.log(convertLatexToSpeakableText(String.raw`\frac{1}{2}`));
 ```
 
 ## Converting From Various Formats to LaTeX
 
-**To convert MathJSON to LaTeX**, box the expression with the Compute Engine
-and read its `latex` property. The `convertMathJsonToLatex()` function has
-been removed.
+**To convert MathJSON to LaTeX**, install `@cortex-js/compute-engine` and
+read the expression's `latex` property.
 
-```javascript
-import { MathfieldElement } from 'mathlive';
-console.log(MathfieldElement.computeEngine.box(["Add", "x", "y"]).latex);
+```js
+import { ComputeEngine } from "@cortex-js/compute-engine";
+
+const ce = new ComputeEngine();
+console.log(ce.expr(["Add", "x", "y"]).latex);
 ```
 
-**To convert AsciiMath to LaTeX**, use the
-[`convertAsciiMathToLatex()`](/mathfield/api/#convertasciimathtolatex)
-function.
+**To convert AsciiMath to LaTeX**, use
+[`convertAsciiMathToLatex()`](/mathfield/api/#convertasciimathtolatex).
 
-```javascript
-import { asciiMathToLatex } from 'mathlive';
-console.log(convertAsciiMathToLatex('x^2 + y^2 = z^2'));
+```js
+import { convertAsciiMathToLatex } from "mathlive/ssr";
+console.log(convertAsciiMathToLatex("x^2 + y^2 = z^2"));
 ```
 
 ## Rendering Static Math Formulas
 
-MathLive provides two approaches for rendering static (non-editable) math
-formulas:
+First [load MathLive](/mathfield/guides/integration/) in your page. Choose
+one of two approaches for rendering formulas in the browser.
 
 1. **Web Components** (`<math-span>` and `<math-div>`) - A simple, declarative
    approach using custom HTML elements
@@ -118,7 +112,7 @@ capabilities.
 <!-- AsciiMath format -->
 <math-span format="ascii-math">x^2 + y^2</math-span>
 
-<!-- MathJSON format -->
+<!-- MathJSON format requires the Compute Engine -->
 <math-div format="math-json">["Add", "x", "y"]</math-div>
 
 <!-- Override display mode -->
@@ -130,6 +124,7 @@ capabilities.
 <!-- Programmatic rendering -->
 <math-div id="formula">x + y</math-div>
 <script type="module">
+  await customElements.whenDefined("math-div");
   const formula = document.getElementById('formula');
   formula.textContent = 'x^2 + y^2 = z^2';
   formula.render(); // Manually trigger re-render
@@ -194,12 +189,9 @@ call [`renderMathInDocument()`](/mathfield/api/#rendermathindocument) at the
 end of your document, or in a `DOMContentLoaded` event handler.
 
 ```html
-<script defer type="module">
-  window.addEventListener('DOMContentLoaded', () =>
-    import('https://esm.run/mathlive').then((mathlive) =>
-      mathlive.renderMathInDocument()
-    )
-  );
+<script type="module">
+  import { renderMathInDocument } from "https://esm.run/mathlive";
+  renderMathInDocument();
 </script>
 ```
 
@@ -212,7 +204,7 @@ with the following delimiters will be rendered as math:
 ```html
 <h1>Taxicab Number</h1>
 <p>The second taxicab number
-   is \\(1729 = 10^3 + 9^3 = 12^3 + 1^3\\)
+   is \(1729 = 10^3 + 9^3 = 12^3 + 1^3\)
 </p>
 ```
 
@@ -223,7 +215,8 @@ screen.
 
 **To render LaTeX code, use `<script type="math/tex">`**
 
-**To render MathJSON, use `<script type="math/json">`**
+**To render MathJSON**, [load the Compute Engine](/mathfield/guides/interacting/#using-a-mathfield-with-the-compute-engine)
+and use `<script type="math/json">`.
 
 **To render the formula inline, append** `; mode=text` **to the type**. If no
 mode is provided, or `mode=display`, the display (block) style is used.
@@ -231,7 +224,7 @@ mode is provided, or `mode=display`, the display (block) style is used.
 ```html
 <h1>Quadratic roots</h1>
 <script type="math/json"> ["Add",
-    ["Multiply", "a", ["Square", "x"]]],
+    ["Multiply", "a", ["Square", "x"]],
     ["Multiply", "b", "x"],
     "c"
   ]

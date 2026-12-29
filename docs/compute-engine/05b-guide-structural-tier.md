@@ -562,14 +562,14 @@ is the *scope's initializer*, so `scope` stays the single per-call option and
 no option-interaction rules exist.
 
 ```ts
-ce.createScope(
-  bindings?: Record<string, Type | TypeString | BoxedDefinition>,
-  parent?: Scope
-): InspectableScope;
-
+const row = "h(x)";
 const scope = ce.createScope({ h: 'function', p: 'tuple<3>' });
 const expr = ce.parse(row, { scope });
 ```
+
+The signature is `ce.createScope(bindings?, parent?)`. The first argument
+maps names to types, type strings, or definitions. The returned
+`InspectableScope` can be shared by several calls to `ce.parse()`.
 
 `parent` defaults to the engine's current lexical scope **at call time**;
 callers with ordering discipline should pass their document scope explicitly.

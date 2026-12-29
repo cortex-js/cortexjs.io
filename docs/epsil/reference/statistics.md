@@ -47,7 +47,7 @@ stays exact.
 cdf(normalDistribution(0, 1), x)
 // ➔ 1/2 * Erfc(-sqrt(2)/2 * x)
 [pdf(normalDistribution(0, 1), 0.5), cdf(poissonDistribution(2), 2.5)]
-// ➔ [0.352065326764299477774,5 / e^2]
+// ➔ [0.352065326764299477775,5 / e^2]
 [mean(normalDistribution(mu, sigma)), variance(binomialDistribution(n, p))]
 // ➔ [mu,n * p * (1 - p)]
 ```
@@ -1371,7 +1371,7 @@ $\frac{1}{n} \sum_{i=1}^n \left(\frac{x_i - \mu}{\sigma}\right)^3$.
 
 ```epsil
 skewness([1, 2, 3, 10])
-// ➔ 18/25 * sqrt(2)
+// ➔ 18sqrt(2)/25
 ```
 
 <MathJson name="Skewness">

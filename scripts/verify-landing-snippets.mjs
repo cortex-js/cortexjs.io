@@ -40,7 +40,7 @@ const ENGINE = path.join(ROOT, "../compute-engine/dist/esm/epsil.js");
 // Samples that are SUPPOSED to produce an error diagnostic, keyed by card
 // title. A title listed here that no longer appears on the page is itself an
 // error — otherwise renaming a card would silently disable its check.
-const EXPECTED_ERROR = new Set(["Types that describe your data"]);
+const EXPECTED_ERROR = new Map([["Types that describe your data", "static-type-error"]]);
 
 /** Undo the escaping a JS template literal would have applied. */
 function unescapeTemplate(raw) {
@@ -87,18 +87,31 @@ export function extractSamples(source) {
 }
 
 /** Run one sample, returning its value and any error diagnostics. */
-function runSample({ ComputeEngine, executeEpsil }, code, { rerun }) {
+function runSample({ ComputeEngine, executeEpsil }, { code, title, rerun }) {
   // One engine across passes, mirroring the REPL's shared session.
   const ce = new ComputeEngine();
   const parseLatex = (latex) => ce.parse(latex).json; // `$…$` islands
-  let last;
-  for (let pass = 0; pass < (rerun ? 2 : 1); pass++)
-    last = executeEpsil(ce, code, { parseLatex });
-
-  const errors = (last.diagnostics ?? [])
-    .filter((d) => d.severity === "error")
-    .map((d) => (Array.isArray(d.message) ? d.message[0] : String(d.message)));
-  return { value: last.value?.toString?.() ?? String(last.value), errors };
+  const lastLine = code.trimEnd().split("\n").at(-1);
+  const expected = lastLine.match(/^\/\/ ➔ (.+)$/)?.[1];
+  const expectedError = EXPECTED_ERROR.get(title);
+  // Allow spacing after commas in the examples even if the printer omits it.
+  const normalize = (text) => text.replace(/, +/g, ",");
+  let result;
+  for (let pass = 0; pass < (rerun ? 2 : 1); pass++) {
+    const last = executeEpsil(ce, code, { parseLatex });
+    const errors = (last.diagnostics ?? [])
+      .filter((d) => d.severity === "error")
+      .map((d) => (Array.isArray(d.message) ? d.message[0] : String(d.message)));
+    const value = String(last.value);
+    const ok = expectedError
+      ? errors.length === 1 && errors[0] === expectedError
+      : errors.length === 0 &&
+        !value.startsWith("Error(") &&
+        (expected === undefined || normalize(value) === normalize(expected));
+    result = { ok, value, errors, expected: expectedError ?? expected };
+    if (!ok) break;
+  }
+  return result;
 }
 
 async function main() {
@@ -124,18 +137,18 @@ async function main() {
   const failures = [];
   for (const sample of samples) {
     const expectError = EXPECTED_ERROR.has(sample.title);
-    const { value, errors } = runSample(api, sample.code, sample);
-    const ok = expectError ? errors.length > 0 : errors.length === 0;
+    const { ok, value, errors, expected } = runSample(api, sample);
 
     const label = ok ? (expectError ? "ok (expected error)" : "ok") : "FAIL";
     console.log(`  ${label}  ${sample.title}${sample.rerun ? " (run twice)" : ""}`);
     console.log(`      -> ${value}`);
+    if (!ok && expected) console.log(`      expected: ${expected}`);
     if (errors.length) console.log(`      diagnostics: ${errors.join(", ")}`);
     if (!ok) failures.push(sample.title);
   }
 
   const titles = new Set(samples.map((s) => s.title));
-  for (const title of EXPECTED_ERROR) {
+  for (const title of EXPECTED_ERROR.keys()) {
     if (!titles.has(title)) {
       console.log(`  FAIL  "${title}" is listed as expecting an error but is not on the page`);
       failures.push(title);

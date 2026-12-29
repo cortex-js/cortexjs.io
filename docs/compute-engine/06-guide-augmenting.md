@@ -2198,10 +2198,13 @@ reads the scope (canonicalizing a held operand with `x.canonical`,
 `ce.withEvaluationContext(options, fn)`:
 
 ```js
-evaluateAsync: async ([x], options) => {
-  await somethingSlow();
-  return ce.withEvaluationContext(options, () => x.canonical).evaluateAsync(options);
-},
+const handlers = {
+  evaluateAsync: async ([x], options) => {
+    await somethingSlow();
+    const operand = ce.withEvaluationContext(options, () => x.canonical);
+    return operand.evaluateAsync(options);
+  },
+};
 ```
 
 Outside it, an index of an enclosing `Sum` stays symbolic, and a global

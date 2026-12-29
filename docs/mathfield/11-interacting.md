@@ -4,54 +4,38 @@ title: Interacting with a Mathfield
 slug: /mathfield/guides/interacting/
 ---
 
-# Interacting with a Mathfield
+<Intro>
+Read `mf.value` for LaTeX, use `mf.getValue(format)` for other text formats,
+and parse the LaTeX with the Compute Engine for calculations or MathJSON.
+</Intro>
 
 ## Changing the Content of a Mathfield
 
-**To change the value of a `<math-field>` element programatically** set its `value` 
-property.
-
-In the playground below, the **LaTeX** input field is editable and is reflected 
-in the mathfield, and vice-versa.
-
-:::info[Note]
-
-Note that we use the `silenceNotifications` option when
-changing the content of the mathfield, to prevent an `"input"` event from being 
-triggered and creating an infinite loop.
-
-:::
+**To replace a formula**, assign a LaTeX string to `mf.value`.
+Use `setValue()` when you need options. In this example, editing either
+field updates the other. Passing `silenceNotifications: true` keeps the
+mathfield from sending the programmatic update back to the textarea.
 
 ```live
+:::html
+<label for="formula">Mathfield</label>
+<math-field id="formula">x=\frac{-b\pm\sqrt{b^2-4ac}}{2a}</math-field>
+<label for="latex">LaTeX</label>
+<textarea id="latex" autocapitalize="off" autocomplete="off"
+  autocorrect="off" spellcheck="false"></textarea>
+
 :::js
 const mf = document.getElementById("formula");
 const latex = document.getElementById("latex");
-//
-mf.addEventListener("input",(ev) => latex.value = mf.value);
-//
 latex.value = mf.value;
-//
-// Listen for changes in the "latex" text field, 
-// and reflect its value in the mathfield.
-//
-latex.addEventListener("input", (ev) => 
-    mf.setValue(
-      ev.target.value, 
-      {silenceNotifications: true}
-    )
-);
 
-:::html
-<label>Mathfield</label>
-<math-field id="formula">
-    x=\frac{-b\pm \sqrt{b^2-4ac}}{2a}
-</math-field>          
-<label>Latex</label>
-<textarea id="latex" autocapitalize="off" autocomplete="off"
-  autocorrect="off" spellcheck="false"></textarea>
+mf.addEventListener("input", () => {
+  latex.value = mf.value;
+});
+latex.addEventListener("input", () => {
+  mf.setValue(latex.value, { silenceNotifications: true });
+});
 ```
-
-
 
 ## Reading the Content of a Mathfield
 
@@ -85,8 +69,7 @@ no argument.
 
 **To control the format of the result**, pass options to [`getValue()`](/mathfield/api/#getvalue).
 For example to get the content as ASCIIMath, use `mf.getValue('ascii-math')`.
-To get the content as MathJSON, read the `expression` property, described
-below: the `math-json` output format has been removed.
+For MathJSON, use [the Compute Engine](#using-a-mathfield-with-the-compute-engine).
 
 
 **Try:** [Other formats](/mathfield/api/#outputformat) are available: change `"ascii-math"` to `"spoken-text"`.
@@ -98,7 +81,6 @@ below: the `math-json` output format has been removed.
 </math-field>
 
 :::js
-import 'compute-engine';
 const mf = document.getElementById('formula');
 
 // `ev.target` is an instance of `MathfieldElement`
@@ -110,89 +92,84 @@ mf.addEventListener('input',
 
 ## Using a Mathfield with the Compute Engine
 
-The [MathJSON](https://epsil.dev/math-json/) format is a lightweight mathematical notation interchange format. 
+A mathfield returns LaTeX. **To calculate with the formula**, pass that
+string to `ce.parse()`. The result is a boxed expression, an object with
+methods such as `evaluate()`. Its `json` property contains the plain
+[MathJSON data](https://epsil.dev/math-json/).
 
-The Compute Engine is a JavaScript library that can perform
-mathematical operations on MathJSON expressions.
+For an npm project, install both packages and import them in your browser code.
 
-**To use the Compute Engine**, import the Compute Engine library, e.g. `import "https://esm.run/@cortex-js/compute-engine"` 
-
-
-If the Compute Engine has been loaded in the page, mathfields will automatically
-create an instance of the compute engine when needed. 
-
-**To access that shared Compute Engine instance**, use `MathfieldElement.computeEngine`.
-
-:::info[Note]
-If the value returned is `undefined`, it means that the Compute Engine has not
-been loaded in the page.
-:::
-
-You can also create your own instance of the Compute Engine and pass it to the
-mathfield using the `computeEngine` property.
-
-```js example
-import { ComputeEngine } from 'compute-engine';
-MathfieldElement.computeEngine = new ComputeEngine();
+```bash
+npm install mathlive @cortex-js/compute-engine
 ```
 
-:::info[Note]
-This is usually not necessary and you can rely on the default shared instance 
-of the Compute Engine.
-:::
+```js
+import { MathfieldElement } from "mathlive";
+import { ComputeEngine } from "@cortex-js/compute-engine";
 
+const ce = new ComputeEngine();
+MathfieldElement.computeEngine = ce;
+const mf = document.querySelector("math-field");
+const expr = ce.parse(mf.value);
+console.log(expr.json);
+```
 
+Setting `MathfieldElement.computeEngine` shares your configured engine with
+all mathfields on the page. If you load the main Compute Engine module
+without setting an instance, MathLive creates one on first use. The property
+returns `null` if no engine is available.
 
-**To read the content of a `<math-field>` element as a boxed MathJSON expression** use the mathfield `expression` property.
+| To… | Use |
+| :--- | :--- |
+| Save the user's LaTeX | `mf.value` |
+| Get MathJSON | `ce.parse(mf.value).json` |
+| Evaluate exactly | `expr.evaluate()` |
+| Get a numerical approximation | `expr.N()` |
+| Simplify symbolically | `expr.simplify()` |
+| Put a result back in the editor | `mf.value = expr.evaluate().latex` |
 
-Using `mf.expression` is equivalent to calling `MathfieldElement.computeEngine.parse(mf.value)`.
-
-Once you have a boxed expression, you can perform operations on it using the
-Compute Engine.
-
-For example, you can:
-- [evaluate it](https://epsil.dev/compute-engine/guides/evaluate/) using `mf.expression.evaluate()`
-- simplify it using `mf.expression.simplify()`
-- [compare it to another expression](https://epsil.dev/compute-engine/guides/symbolic-computing/#comparing-expressions) using `mf.expression.isEqual()` and
-   `mf.expression.isSame()`
-- [compile it](https://epsil.dev/compute-engine/guides/compiling/) to JavaScript
-
-:::info[Note]
-
-Note that the expressions are returned by default in a canonical form, which means that
-they may be different from the original input. For example, `x + 1` and `1 + x`
-are considered equal, and will be returned as `1 + x`. If necessary you
-can request non-canonical forms.
-:::
-
-
-<ReadMore path="https://epsil.dev/compute-engine/guides/canonical-form/">
-Learn more about **canonical forms**.<Icon name="chevron-right-bold" />
-</ReadMore>
-
-
-You can also extend the definitions of the Compute Engine [by adding your own](https://epsil.dev/compute-engine/guides/augmenting/).
+**Try it.** Change the fraction below. The preview calculates its value
+only when the field contains a complete expression.
 
 ```live
 :::html
-<math-field id="formula">
-  \mathrm{Expand}((a+b)^6)
-</math-field>
+<math-field id="formula" aria-label="Fraction">\frac{1}{3}+\frac{1}{6}</math-field>
+<p>Result: <output id="result"></output></p>
 
 :::js
-import 'compute-engine';
-const mf = document.getElementById('formula');
-mf.addEventListener('input', () => 
-  console.log(mf.expression.evaluate())
-);
-console.log(mf.expression.evaluate());
+import { ComputeEngine } from "@cortex-js/compute-engine";
+const ce = new ComputeEngine();
+const mf = document.getElementById("formula");
+const result = document.getElementById("result");
+
+function update() {
+  const expr = ce.parse(mf.value);
+  result.textContent = mf.value && expr.isValid
+    ? expr.evaluate().toString()
+    : "Enter a complete expression.";
+}
+
+mf.addEventListener("input", update);
+update();
 ```
 
+By default, parsing puts the expression in
+[canonical form](https://epsil.dev/compute-engine/guides/canonical-form/).
+For example, `1+x` and `x+1` produce the same MathJSON. Keep the LaTeX too
+if you need the student's original term order.
 
-<ReadMore path="https://epsil.dev/compute-engine/guides/symbolic-computing/" >
-Learn more about **symbolic computing** with the Compute Engine<Icon name="chevron-right-bold" />
+:::info[Updating older code]
+Replace `mf.expression` with `ce.parse(mf.value)` and
+`mf.getValue("math-json")` with `ce.parse(mf.value).json`.
+:::
+
+<ReadMore path="/tutorials/simple-quiz/">
+Compare a student's answer with an expected polynomial in the **quiz tutorial** <Icon name="chevron-right-bold" />
 </ReadMore>
 
+<ReadMore path="https://epsil.dev/compute-engine/guides/symbolic-computing/">
+Learn more about **symbolic computing** with the Compute Engine <Icon name="chevron-right-bold" />
+</ReadMore>
 
 ## Listening for Changes to a Mathfield
 
@@ -206,8 +183,7 @@ These events are sent before (`beforeinput` event) and after (`input` event) a
 user attempts to edit the mathfield. This includes insertion and deletion of 
 content, and formatting changes.
 
-The events include an `inputType` property that describe what caused the event 
-to be dispatched.
+The `inputType` property describes what triggered the event.
 
 <div className="symbols-table first-column-header" style={{"--first-col-width":"21ch"}}>
 
@@ -234,7 +210,8 @@ to be dispatched.
 
 :::warning
 
-On iOS, the `inputType` property is removed. However, its content can also be access as `ev.data`. Until this issue is addressed in iOS, for better compatibility, use `ev.data`.
+Some versions of WebKit strip `inputType`. For the Enter key, check
+`ev.inputType || ev.data` so you can also recognize the fallback MathLive supplies.
 
 :::
 
@@ -271,17 +248,18 @@ listen for the `change` event.
 Note that this event is not fired when in LaTeX editing mode, where **Return** 
 or **Enter** is used to exit the mode. 
 
-This event is also fired if the mathfield loses focus, even if the user did not 
-use the keyboard. This behavior matches the `<textarea>` element.
+The mathfield also dispatches `change` when it loses focus after an edit.
 
 **To listen specifically for a press of the <kbd>RETURN</kbd> or <kbd>ENTER</kbd> key on the 
 keyboard** listen for an `input` event with an `inputType` 
 (or `ev.data` on iOS) property of `"insertLineBreak"`.
 
+To override the default behavior, handle the cancelable `beforeinput` event
+instead. This example moves to the next placeholder.
 
 ```js
 mf.addEventListener('beforeinput', (ev) => {
-  if (ev.inputType === 'insertLineBreak') {
+  if ((ev.inputType || ev.data) === 'insertLineBreak') {
     mf.executeCommand("moveToNextPlaceholder");
     ev.preventDefault();
   };

@@ -1,144 +1,140 @@
 ---
-date: Last Modified
-title: Using A Mathfield with React
+title: Using a Mathfield with React
 slug: /mathfield/guides/react/
-description: "Add an editable mathfield to a React application: render the <math-field> tag in JSX, get a reference with useRef, and customize it on mount."
+description: "Use MathLive in React, read LaTeX on input, reset a mathfield with a ref, and type the element in TypeScript."
 ---
 
-## Theory of Operations
+<Intro>
+Render a `<math-field>` in JSX and listen for `input` to display the edited
+LaTeX. A ref gives you access to the editor when you need to change the
+formula or move focus.
+</Intro>
 
-A mathfield behaves as a regular DOM element:
-- define mathfields using the `<math-field>` tag in JSX
-- get a reference to the corresponding DOM element with the `useRef()` hook
-- customize the mathfield on mount with `useEffect(..., [])` hook
+## Installation {#theory-of-operations}
 
-
-
-# Using A Mathfield with React
-
-**To use a mathfield with React**, import the MathLive library and use a `<math-field>` tag.
-
-```jsx
-import "https://esm.run/mathlive";
-import { useState } from "react";
-
-export default function App() {
-  const [value, setValue] = useState("");
-
-  return (
-    <div>
-      <math-field 
-        onInput={evt => setValue(evt.target.value)}
-      >
-        {value}
-      </math-field>
-      <p>Value: {value}</p>
-    </div>
-  );
-}
-
-export default App;
+```bash
+npm install mathlive
 ```
 
-## Using A Mathfield with React and TypeScript
+Import `mathlive` in a client component so the browser registers the custom
+element. If your bundler processes CSS imports, `mathlive/fonts.css` also
+brings the math fonts into the build.
 
-**To use a mathfield with React and TypeScript**, you need to add TypeScript 
-definitions for mathfield elements.
+## Using a Mathfield with React
 
-```jsx
-declare global {
+In this example the mathfield manages its own edits. React keeps a copy of the
+current LaTeX for the preview. Keeping the initial child constant avoids
+rewriting the editor's content on each keystroke.
+
+```jsx title="App.jsx"
+import "mathlive";
+import "mathlive/fonts.css";
+import { useRef, useState } from "react";
+
+const initial = String.raw`\frac{1}{2}`;
+
+export default function App() {
+  const field = useRef(null);
+  const [latex, setLatex] = useState(initial);
+
+  function reset() {
+    const mf = field.current;
+    if (!mf) return;
+    mf.value = initial;
+    setLatex(mf.value);
+    mf.focus();
+  }
+
+  return (
+    <>
+      <math-field
+        ref={field}
+        aria-label="Fraction"
+        onInput={event => setLatex(event.currentTarget.value)}
+      >
+        {initial}
+      </math-field>
+      <p>LaTeX: <code>{latex}</code></p>
+      <button type="button" onClick={reset}>Reset</button>
+    </>
+  );
+}
+```
+
+Edit the fraction, then choose **Reset**. Assigning `mf.value` is silent by
+default, so `reset()` updates the preview too.
+
+## Using a Mathfield with React and TypeScript
+
+With React 19 types, add the custom tag to React's `JSX.IntrinsicElements`.
+Save this declaration in a file included by your TypeScript project.
+
+```ts title="src/mathlive.d.ts"
+import type { DetailedHTMLProps, HTMLAttributes } from "react";
+import type { MathfieldElement, MathfieldElementAttributes } from "mathlive";
+
+declare module "react" {
   namespace JSX {
     interface IntrinsicElements {
-      'math-field': React.DetailedHTMLProps<React.HTMLAttributes<MathfieldElement>, MathfieldElement>;
+      "math-field": DetailedHTMLProps<
+        HTMLAttributes<MathfieldElement>,
+        MathfieldElement
+      > & Partial<MathfieldElementAttributes>;
     }
   }
 }
+```
 
+Rename `App.jsx` to `App.tsx`, add the type import, and give the ref the
+element type. The inline `onInput` handler can now read
+`event.currentTarget.value` without a cast.
 
-import "https://esm.run/mathlive";
-import { useState } from "react";
+```tsx
+import type { MathfieldElement } from "mathlive";
 
-export default function App({children}) {
-  const [value, setValue] = useState<string>("");
-
-  return (
-    <div>
-      <math-field 
-        onInput={
-          (evt: React.ChangeEvent<HTMLElement>) => 
-            setValue(evt.target.value)
-        }
-      >
-        {children}
-      </math-field>
-      <p>Value: {value}</p>
-    </div>
-  );
-}
+// Inside App, replace useRef(null) with this declaration.
+const field = useRef<MathfieldElement>(null);
 ```
 
 ## Using LaTeX strings with JSX
 
-**To specify the initial value of the mathfield** provide a LaTeX 
-string as a child of the `<math-field>` tag.
-
-However, since both JSX and LaTeX use curly braces, you need to escape the
-LaTeX braces. The easiest way to do this is to use a backtick string.
-The content of the backtick string will be interpreted as a JavaScript string,
-which means that the backslashes will need to be escaped as well.
-
+Put the formula in a JavaScript string so JSX treats the LaTeX braces as
+text. Both of these expressions supply the same initial fraction.
 
 ```jsx
-<math-field>{`
-  \\frac{1}{2}
-`}</math-field>
+<>
+  <math-field>{String.raw`\frac{1}{2}`}</math-field>
+  <math-field>{"\\frac{1}{2}"}</math-field>
+</>
 ```
 
 ## Customization
 
-**To customize a mathfield**, use a `useRef` callback.
-
-With the  `current` property of the ref, you can access and manipulate all the 
-properties and methods that are specific to the mathfield (`value`, `selection`, `insert()`,
-etc...). See [MathfieldElement](/mathfield/api/#mathfieldelement).
+**To show the virtual keyboard whenever the field has focus**, set its policy
+to `manual` and handle focus in JSX. Replace the mathfield in `App` with the
+following element. React manages these handlers when the element unmounts.
 
 ```jsx
-import "./App.css";
-import "https://esm.run/mathlive";
-import { useState, useEffect, useRef } from "react";
-
-export default function App({children}) {
-  const [value, setValue] = useState("");
-
-  return (
-    <div className="App">
-      <math-field 
-        ref={(el) => {
-          if (el === null) {
-            // When el is null, the mathfield is being destroyed
-            // You may want to unsubscribe from events here
-            return;
-          }
-          // Customize the mathfield when it is created
-          mf.current.mathVirtualKeyboardPolicy = "manual";
-          mf.current.addEventListener("focusin", (evt) => 
-            window.mathVirtualKeyboard.show()
-          );
-          mf.current.addEventListener("focusout", (evt) => 
-            window.mathVirtualKeyboard.hide()
-        }} 
-        onInput={evt => setValue(evt.target.value)}
-      >
-        {children}
-      </math-field>
-      <p>Value: {value}</p>
-    </div>
-  );
-}
+<math-field
+  ref={field}
+  aria-label="Fraction"
+  math-virtual-keyboard-policy="manual"
+  onFocus={() => window.mathVirtualKeyboard.show()}
+  onBlur={() => window.mathVirtualKeyboard.hide()}
+  onInput={event => setLatex(event.currentTarget.value)}
+>
+  {initial}
+</math-field>
 ```
 
+For settings that only have a JavaScript property, use `field.current`
+inside `useEffect` after mount. If you attach native listeners there, return
+a cleanup function that removes them.
 
-<ReadMore path="https://github.com/arnog/react-mathlive" >
-A ready-to-run example project is available on **GitHub**<Icon name="chevron-right-bold" />
+<ReadMore path="/mathfield/api/#mathfieldelement">
+Explore the **MathfieldElement API** <Icon name="chevron-right-bold" />
 </ReadMore>
 
+<ReadMore path="https://github.com/arnog/react-mathlive">
+Open the example React project on **GitHub** <Icon name="chevron-right-bold" />
+</ReadMore>

@@ -1,27 +1,26 @@
+# MathLive and Epsil documentation
 
+This repository builds two Docusaurus sites from Markdown, MDX, and shared
+React components.
 
+| Site | Content | Development server | Build output |
+| :--- | :--- | :--- | :--- |
+| [mathlive.io](https://mathlive.io/) | MathLive guides, demos, and tutorials | `npm start` on port 3000 | `build/` |
+| [epsil.dev](https://epsil.dev/) | Epsil, Compute Engine, and MathJSON | `npm run start:epsil` on port 3001 | `build-epsil/` |
 
-[![](https://dcbadge.vercel.app/api/server/yhmvVeJ4Hd?style=flat)](https://discord.gg/yhmvVeJ4Hd)
+## Preview a change
 
-![Maintenance](https://img.shields.io/maintenance/yes/2025)
-
-This repo contains the source files for the "cortexjs.io" website.
-
-# TL;DR
-
-## First time after cloning the project or after making some source changes
+Use Node.js 21 or newer and npm. From the repository root, install the
+locked dependencies and start the site you're editing.
 
 ```bash
-git submodule init
-
-git submodule update
-
-# Setup, make a dev build and start a server
+npm ci
 npm start
 ```
 
-## Epsil playground
-
+Open [localhost:3000](http://localhost:3000/). To preview Epsil or the
+Compute Engine, run `npm run start:epsil` in another terminal and open
+[localhost:3001](http://localhost:3001/). Both servers can run together.
 The Epsil site needs a sibling `../tycho` checkout with its npm dependencies
 installed. The [playground plugin](plugins/epsil-workbench/) bundles the editor
 and debugger directly from Tycho source. You can skip building Tycho itself.
@@ -32,124 +31,100 @@ the sample, choose **Debug**, then **Step into** to inspect the argument of
 `square`. Run `node scripts/verify-epsil-playground.mjs` with the dev server
 running to test the integration with Tycho's Playwright and Chromium.
 
-Inline examples load a published engine from a CDN.
+Epsil search uses the index from the last `build-epsil/` build. Rebuild
+after changing headings or adding pages to test search results.
+
+## Find the source
+
+| Change | Edit | Navigation |
+| :--- | :--- | :--- |
+| Mathfield guides and tutorials | [docs/mathfield](docs/mathfield/) | [sidebars.js](sidebars.js) |
+| Compute Engine guides and MathJSON | [docs/compute-engine](docs/compute-engine/) | [sidebars.compute-engine.js](sidebars.compute-engine.js) |
+| Epsil language guides | `../compute-engine/src/epsil/docs/` | [sidebars.epsil.js](sidebars.epsil.js) |
+| Long examples and explanations in library entries | [reference-details](reference-details/README.md) | [sidebars.epsil.js](sidebars.epsil.js) |
+| Landing pages | [src/pages](src/pages/) and [src/pages-epsil](src/pages-epsil/) | [Shared navigation](src/shared/config/) |
+
+Follow the [documentation style guide](STYLE_GUIDE.md). Use root-relative
+links within a site and absolute links between sites. For example, a
+MathLive guide links to `https://epsil.dev/math-json/`, while a Compute
+Engine guide links to `/math-json/`.
+
+**Edit generated pages at their source.** `npm run sync:epsil` replaces
+`docs/epsil/`, merges the reference details, and refreshes the Compute
+Engine agent card and generated search and redirect data. The full build
+also assembles `api.md` and `changelog.md` for both libraries from the local
+`_api.md` and `_changelog.md` headers and each sibling's `src/api.md` and
+`CHANGELOG.md`. Review the diff after regenerating.
+
+## Check the sites
+
+Stop the development server for the site you're building so it doesn't
+rewrite the same generated files during the build. These commands check
+the pages in your working tree, including internal links and anchors,
+without syncing upstream content. Run either or both.
+
+```bash
+npx docusaurus build
+DOCUSAURUS_GENERATED_FILES_DIR_NAME=.docusaurus-epsil \
+  npx docusaurus build --config docusaurus.epsil.config.ts --out-dir build-epsil
+```
+
+Run `npm run serve` to preview the MathLive build. For Epsil, run
+`npx wrangler pages dev build-epsil` to include the Pages middleware.
+Try the changed examples in the browser and follow cross-site links.
+Docusaurus checks links within each site separately.
+
+### Refresh content and verify examples
+
+For the full workflow, keep the `mathlive`, `compute-engine`, and
+`cortexjs.io` checkouts side by side. Install the sibling packages'
+dependencies and build them before preparing a release.
+
+| Command | What it does |
+| :--- | :--- |
+| `npm run verify:snippets` | Runs the Epsil landing page examples against `../compute-engine/dist/esm/epsil.js`, including two runs of the opening example. |
+| `npm run verify:details` | Checks the Epsil fences in `reference-details/` against the CLI in `../compute-engine/src/` using that checkout's `tsx`. |
+| `npm run sync:epsil` | Regenerates and lints Epsil pages using the sibling checkout. |
+| `npm run build` | Refreshes both libraries' docs, syncs Epsil, and builds both sites. |
+
+If the two checks disagree, check whether the sibling's compiled engine
+matches its source. Inline examples load a published engine from a CDN.
 The full playground uses the engine installed in Tycho. These versions can
 differ from each other and from the local Compute Engine checkout.
 
-## To update the documentation after a new release
+The full [build script](scripts/build.sh) uses Bash, macOS-style `sed -i ''`,
+Perl, and Python 3. It also removes the deployment submodule's `CNAME`
+marker. Use the direct Docusaurus commands above for a local check.
+`npm run update` updates npm dependencies and reports outdated packages.
+
+## Stage and publish
+
+The [staging script](scripts/stage.sh) clears both output directories,
+builds both sites, assembles the declaration bundles from the siblings'
+`dist/types/` directories, and copies MathLive to the GitHub Pages
+submodule. Initialize it before staging.
 
 ```bash
-# Pick-up changes in the dependent modules
-npm run update
-
-# Generate .md files for API and launch local server
-npm start
-
-# Verify that the code in the documentation is valid
-npm run verify:details
-```
-
-## To stage and deploy an update
-
-```bash
-npm run stage
-# Make a clean production build of both sites.
-# mathlive.io goes inside submodules/cortex-js.github.io, epsil.dev in build-epsil/
-
-npm run restart
-# Validate that everything works well in the browser then...
-
-npm run deploy
-# Publishes both sites:
-#  - build-epsil/ is uploaded to Cloudflare Pages, which serves epsil.dev
-#  - submodules/cortex-js.github.io (a git submodule) gets pushed to
-#    cortex-js.github.io, which GitHub Pages serves as mathlive.io
-```
-
-Use `npm run deploy:epsil` or `npm run deploy:mathlive` to publish just one of
-the two. Deploying epsil.dev needs a Cloudflare login — run `npx wrangler login`
-once per machine, and `npx wrangler whoami` to check it is still valid.
-
-# Architecture
-
-The site is published using GitHub Pages. The main benefit of using GH Pages is
-the workflow integration (pubshing to GH triggers an automatic update of the
-site being served)
-
-The content of the sites are authored primarily as Markdown files, processed
-with Docusaurus to turn them into HTML/CSS.
-
-The output is in the `submodules/cortex-js.github.io` directory. That directory
-is a Git **submodule** which is linked to the `cortex-js.github.io` repo. That
-repo is the one published by GH Pages (for organization, only an entire repo can
-be published, for projects, the contents can be contained in a `/docs`
-directory).
-
-See also [submodules](submodules/README.md).
-
-The `cortex-js.github.io` repo must also include two additional files:
-
-- `.nojekyll` which indicates to GitHub that it should not process the content
-  of this repo with Jekyll (since this is already the output from Jekyll)
-- `CNAME` with a content of `cortexjs.io`
-
-These files are created when running `npm run stage`.
-
-Use the Settings tab in the `cortex-js.github.io` repo to indicate the use of a
-custom domain.
-
-In addition, the DNS entries for `cortexjs.io` must include the following:
-
-- a CNAME record that points to `www.cortex-js.io` to `cortex-js.io`
-- Four A records that point to
-  - 185.199.108.153
-  - 185.199.109.153
-  - 185.199.110.153
-  - 185.199.111.153
-
-# Content
-
-The `npm run build` command generates the documentation for the APIs from the
-TypeScript `.d.ts` file into the `build/` directory.
-
-The build process uses the `typedoc` tool to parse the API header files and
-output a `json` files in the `build/` directory.
-
-**Note:** To debug the converter, use the VSCode debugger. Select Debug > Start
-Debugging to start a debugging session right in VSCode.
-
-The `build-guides` script then converts the `json` file into markdown in the
-`./src/build` directory, which can then be processed by eleventy with
-`npm run build` or `npm start`.
-
-The CSS styling information is defined in `src/_sass/`.
-
-The API documentation should follow the Google Documentation Style Guide
-(https://developers.google.com/style/api-reference-comments) and
-https://developers.google.com/style
-
-In addition, the TypeScript code should follow the Google Style Guide:
-https://google.github.io/styleguide/jsguide.html#naming
-
-## Setup and scripts
-
-The project follows the
-[GitHub standard](https://github.com/github/scripts-to-rule-them-all) for naming
-project scripts.
-
-To do a local build:
-
-```bash
-npm start
-```
-
-To do a build ready to be staged:
-
-```bash
+git submodule update --init
 npm run stage
 ```
 
-## Test
+Inspect both builds and the changes in `submodules/cortex-js.github.io/`.
+Staging writes `.nojekyll` and a `CNAME` for `mathlive.io` there. For an
+Epsil-only release, `npm run stage:epsil` syncs the language docs and builds
+just `build-epsil/`. Use the full staging process when refreshing API pages
+or changelogs.
 
-The "testing" of the generated site consist of checking links, and that the
-generated HTML is valid.
+**The deploy commands publish to production.** Check Cloudflare access
+with `npx wrangler whoami` and sign in with `npx wrangler login` if needed.
+
+| Command | Publishes |
+| :--- | :--- |
+| `npm run deploy:epsil` | Uploads `build-epsil/` and the Pages functions to Cloudflare Pages. |
+| `npm run deploy:mathlive` | Commits and pushes the staged GitHub Pages submodule to `master`. |
+| `npm run deploy` | Publishes Epsil first, then MathLive. |
+
+If the second step fails after Epsil has been published, fix the MathLive
+issue and retry just `npm run deploy:mathlive`.
+
+[Join the community on Discord](https://discord.gg/yhmvVeJ4Hd).

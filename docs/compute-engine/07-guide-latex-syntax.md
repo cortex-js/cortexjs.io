@@ -43,32 +43,29 @@ work without it.
 
 <hr/>
 
-**To input math using an interactive mathfield**, use the [Mathfield](https://mathlive.io/mathfield/) library.
-
-A `<math-field>` DOM element works like a `<textarea>` in HTML, but for
-math. It provides its content as a LaTeX string, ready to be used with the 
-Compute Engine.
-
-<ReadMore path="https://mathlive.io/mathfield/" >
-  Read more about the **mathfield element**<Icon name="chevron-right-bold" />
-</ReadMore>
-
-All the mathfields on the page share a Compute Engine instance, which is
-available as `MathfieldElement.computeEngine`.
-
-```javascript
-const ce = MathfieldElement.computeEngine;
-```
-
-You can associate a customized compute engine with the mathfields in the
-document:
+**To parse input from a [MathLive mathfield](https://mathlive.io/mathfield/)**,
+pass its `value` property to `ce.parse()`. Read `.json` on the result for
+MathJSON, or `.latex` to return a formula to the editor.
 
 ```js
+import { MathfieldElement } from "mathlive";
+import { ComputeEngine } from "@cortex-js/compute-engine";
+
 const ce = new ComputeEngine();
 MathfieldElement.computeEngine = ce;
 const mf = document.querySelector("math-field");
-console.log(mf.expression.json);
+mf.addEventListener("input", () => {
+  const expr = ce.parse(mf.value);
+  if (expr.isValid) console.log(expr.json);
+});
 ```
+
+The assignment to `MathfieldElement.computeEngine` makes your engine
+available to all mathfields on this page.
+
+<ReadMore path="https://mathlive.io/mathfield/guides/interacting/#using-a-mathfield-with-the-compute-engine">
+Read and evaluate **mathfield input** <Icon name="chevron-right-bold" />
+</ReadMore>
 
 <hr/>
 
@@ -1706,36 +1703,21 @@ For more complex parsing — for example when a command takes multiple
 LaTeX group arguments — use a custom `parse` handler:
 
 ```live
-const syntax = new LatexSyntax({
-  dictionary: [
-    // Include all the entries from the default dictionary...
-    ...LATEX_DICTIONARY,
-    // ...and add the `\smoll{}{}` command
-    {
-      // The parse handler below will be invoked when this LaTeX command
-      // is encountered
-      latexTrigger: '\\smoll',
-      parse: (parser) => {
-        // We're expecting two arguments, so we're calling
-        // `parseGroup()` twice. If `parseGroup()` returns `null`,
-        // we assume that the argument is missing.
-        return [
-          "Divide",
-          parser.parseGroup() ?? ["Error", "'missing'"],
-          parser.parseGroup() ?? ["Error", "'missing'"],
-        ];
-      },
-    },
+ce.latexSyntax.addEntries([{
+  latexTrigger: "\\smallfrac",
+  parse: (parser) => [
+    "Divide",
+    parser.parseGroup() ?? ["Error", "'missing'"],
+    parser.parseGroup() ?? ["Error", "'missing'"],
   ],
-});
-const ce = new ComputeEngine({ latexSyntax: syntax });
+}]);
 
-console.log(ce.parse('\\smoll{1}{5}').json);
-// The "Divide" get represented as a "Rational" by default when
-// both arguments are integers.
+console.log(ce.parse("\\smallfrac{1}{5}").json);
 // ➔ ["Rational", 1, 5]
 ```
 
+Each call to `parseGroup()` reads one braced argument. For integer
+arguments the engine puts the quotient in canonical rational form.
 
 **To override an existing entry**, create a new dictionary array that includes
 the default entries and add your own entry at the end.
@@ -1886,6 +1868,10 @@ Each entry in the LaTeX dictionary is an object with the following properties:
 
   **Default**: `false`
 
+The examples below define individual entries. To try one, register it
+with `ce.latexSyntax.addEntries([entry])` on a fresh engine. Use a separate
+engine for each example that overrides a built-in command.
+
 #### Expressions
 
 The most general type of entry is one of kind `expression`. If no `kind`
@@ -1920,11 +1906,11 @@ such as `Concatenate`. As a shortcut, the `parse` handler can be provided as an
 Expression. For example:
 
 ```javascript
-{
+const entry = {
   kind: "function",
   symbolTrigger: "concat",
   parse: "Concatenate"
-}
+};
 ```
 
 #### Operators: prefix, infix, postfix
@@ -1963,75 +1949,66 @@ Here are some rough ranges for the precedence:
   - 241: `\leq`
 - 0: `,`, `;`, etc...
 
-The `infix` kind is used for binary operators (operators with a left-hand-side
-and right-hand-side). 
-
-The `parse` handler will be passed a `parser` object and
-the left-hand side of the operator, for `postfix` and `infix` operators. 
-
-The `parser` object can be used to parse the right-hand side of the expression.
+An **infix** handler receives the expression to its left. It must read
+the right operand. Here the parser stops before another operator of the
+same or lower precedence, so the operation associates to the left.
 
 ```javascript
-{
+const entry = {
   kind: "infix",
-  latexTrigger: '\\oplus',
-  precedence: ADDITION_PRECEDENCE,
-  parse: (parser, lhs) => {
-    return ["Concatenate", lhs, parser.parseExpression()];
+  latexTrigger: "\\oplus",
+  precedence: 275,
+  parse: (parser, lhs, until) => {
+    const rhs = parser.parseExpression({ ...until, minPrec: 276 });
+    return rhs === null ? null : ["Concatenate", lhs, rhs];
   },
-}
+};
 ```
 
-The `prefix` kind is used for unary operators. 
-
-The `parse` handler will be passed a `parser` object. 
-
+A **prefix** handler reads its operand from the tokens that follow the
+operator. This example interprets `\neg x` as arithmetic negation.
 
 ```javascript
-{
+const entry = {
   kind: "prefix",
-  latexTrigger: '\\neg',
-  precedence: ADDITION_PRECEDENCE,
-  parse: (parser, lhs) => {
-    return ["Negate", lhs];
+  latexTrigger: "\\neg",
+  precedence: 400,
+  parse: (parser, until) => {
+    const rhs = parser.parseExpression({ ...until, minPrec: 400 });
+    return rhs === null ? null : ["Negate", rhs];
   },
-}
+};
 ```
 
-The `postfix` kind is used for postfix operators. The `parse` handler will be
-passed a `parser` object and the left-hand side of the operator.
+A **postfix** handler receives the operand that precedes the operator.
+For example, a factorial uses the literal `!` token. The LaTeX command
+`\!` adjusts spacing.
 
 ```javascript
-{
+const entry = {
   kind: "postfix",
-  latexTrigger: '\\!',
-  parse: (parser, lhs) => {
-    return ["Factorial", lhs];
-  },
-}
+  latexTrigger: "!",
+  precedence: 810,
+  parse: (parser, lhs) => ["Factorial", lhs],
+};
 ```
 
 #### Environment
 
-The `environment` kind is used for LaTeX environments. 
-
-The `symbolTrigger property in that case is the name of the environment. 
-
-The `parse` handler wil be passed a `parser` object. The `parseTabular()` 
-method can be used to parse the rows and columns of the environment. It 
-returns a two dimensional array of expressions. 
-
-The `parse` handler should return a MathJSON expression.
+For a LaTeX environment, `symbolTrigger` gives the name between the braces
+of `\begin{…}`. The `parseTabular()` method reads the cells into rows.
+Wrap each row and the array of rows in MathJSON `List` expressions.
 
 ```javascript
-{
+const entry = {
   kind: "environment",
   symbolTrigger: "matrix",
   parse: (parser) => {
-    const content = parser.parseTabular();
-    return ["Matrix", ["List", content.map(row => ["List", row.map(cell => cell)])]];
+    const rows = parser.parseTabular();
+    if (!rows) return null;
+    return ["Matrix", ["List", ...rows.map(row => ["List", ...row])]];
   },
-}
+};
 ```
 
 #### Matchfix
@@ -2045,14 +2022,14 @@ the "body" (the expression between the open and close delimiters). The `parse`
 handler should return a MathJSON expression.
 
 ```javascript
-{
+const entry = {
   kind: "matchfix",
   openTrigger: '\\lvert',
   closeTrigger: '\\rvert',
   parse: (parser, body) => {
     return ["Abs", body];
   },
-}
+};
 ```
 
 ### Parsing
@@ -2067,45 +2044,20 @@ letters are each separate tokens.
 The `parse` handler is invoked when the trigger is encountered in the LaTeX
 token strings.
 
-A common case is to return from the parse handler a MathJSON symbol.
-
-For example, let's say you wanted to map the LaTeX command `\div` to the
-MathJSON `Divide` symbol. You would write:
-
-```javascript
-{
-  latexTrigger: '\\div',
-  parse: (parser) => {
-    return "Divide";
-  },
-}
-```
-
-As a shortcut, you can also write:
+A function entry can name its operator directly. For instance, to read
+`\quot(1,2)` as a division, use `kind: "function"`. The parser handles
+the parentheses and the comma.
 
 ```javascript
-{
-  latexTrigger: '\\div',
-  parse: () => "Divide"
-}
+const entry = {
+  kind: "function",
+  latexTrigger: "\\quot",
+  parse: "Divide",
+};
 ```
 
-Or even more succintly:
-
-```javascript
-{
-  latexTrigger: '\\div',
-  parse: "Divide"
-}
-```
-
-The LaTeX `\div(1, 2)` would then produce the MathJSON expression
-`["Divide", 1, 2]`. Note that the arguments are provided as comma-separated,
-parenthesized expressions, not as LaTeX arguments in curly brackets.
-
-If you need to parse some more complex LaTeX syntax, you can use the `parser`
-argument of the `parse` handler. The `parser` object has numerous methods to
-help you parse the LaTeX string:
+To handle other argument forms, supply a function for `parse`. The
+`parser` argument lets you inspect and consume tokens.
 
 - `parser.peek` is the current token.
 - `parser.index` is the index of the current token. If backtracking is
@@ -2116,15 +2068,13 @@ help you parse the LaTeX string:
   depends on the `skipSpace` option.
 - `parser.skipVisualSpace()` skip over "visual space" which includes space
   tokens, empty groups `{}`, and commands such as `\,` and `\!`.
-- `parser.match(token: LatexToken)` return true if the next token matches the
-  argument, or `null` otherwise.
-- `parser.matchAll(tokens)` return true if the next tokens match the argument,
-  an array of tokens, or `null` otherwise.
-- `parser.matchAny(tokens: LatexToken[])` return the next token if it matches
-  any of the token in the argument or `null` otherwise.
-- `parser.matchChar()` return the next token if it is a plain character (e.g.
-  "a", '+'...), or the character corresponding to a hex literal (^^ and ^^^^) or
-  the `\char` and `\unicode` commands
+- `parser.match(token)` consumes one matching token and returns a boolean.
+- `parser.matchAll(tokens)` consumes the entire sequence on a match and
+  returns `false` if it doesn't match.
+- `parser.matchAny(tokens)` consumes and returns the first token if it's
+  one of the alternatives. Otherwise it returns an empty string.
+- `parser.parseChar()` reads a character, including one encoded with
+  `\char` or `\unicode`.
 - `parser.parseGroup()` return an expression if the next token is a group begin
   token `{` followed by a sequence of LaTeX tokens until a group end token `}`
   is encountered, or `null` otherwise.
@@ -2146,44 +2096,35 @@ help you parse the LaTeX string:
 If the `parse()` handler returns `null`, the parser will continue to look for
 another handler that matches the current token.
 
-Note there is a pattern in the names of the methods of the parser. The `match`
-prefix means that the method will return the next token if it matches the
-argument, or `null` otherwise. These methods are more primitive. The `parse`
-prefix indicates that the method will return a MathJSON expression or `null`.
-
-The most common usage is to call `parser.parseGroup()` to parse a group of
-tokens as an argument to a LaTeX command.
-
-For example:
+To read `\quot{1}{2}`, use `parseGroup()` twice. Try this entry in place
+of the function entry above.
 
 ```javascript
-{
-  latexTrigger: '\\div',
+const entry = {
+  latexTrigger: "\\quot",
   parse: (parser) => {
-    return ["Divide", parser.parseGroup(), parser.parseGroup()];
+    const numerator = parser.parseGroup();
+    const denominator = parser.parseGroup();
+    if (numerator === null || denominator === null) return null;
+    return ["Divide", numerator, denominator];
   },
-}
+};
 ```
 
-In this case, the LaTeX input `\div{1}{2}` would produce the MathJSON expression
-`["Divide", 1, 2]` (note the use of the curly brackets, rather than the
-parentheses in the LaTeX input).
-
-If we wanted instead to treat the `\div` command as a binary operator, we could
-write:
+For a binary operator such as `1\div 2`, use an infix entry. The parser
+supplies the numerator as `lhs`.
 
 ```javascript
-{
-  latexTrigger: '\\div',
+const entry = {
+  latexTrigger: "\\div",
   kind: "infix",
-  parse: (parser, lhs) => {
-    return ["Divide", lhs, parser.parseExpression()];
+  precedence: 390,
+  parse: (parser, lhs, until) => {
+    const rhs = parser.parseExpression({ ...until, minPrec: 391 });
+    return rhs === null ? null : ["Divide", lhs, rhs];
   },
-}
+};
 ```
-
-By using the `kind: "infix"` option, the parser will automatically insert the
-left-hand side of the operator as the first argument to the `parse` handler.
 
 ### Binding a Name in a Custom Entry
 
@@ -2211,7 +2152,7 @@ list.
 ```javascript
 // `expr \operatorname{with} a = v_1, b = v_2` parses to
 // `Block(Declare(a, "unknown", v_1), Declare(b, "unknown", v_2), expr)`
-{
+const entry = {
   symbolTrigger: "with",
   kind: "infix",
   associativity: "none",
@@ -2250,7 +2191,7 @@ list.
     block.push(parser.rebindSubscripts(lhs, names));
     return ["Block", ...block];
   },
-}
+};
 ```
 
 With this entry and `n` declared `list<number>`,
@@ -2266,34 +2207,21 @@ handler is invoked. You must specify a `name` property to associate the
 serialization handler with a MathJSON symbol.
 
 ```javascript
-{
+const entry = {
   name: "Concatenate",
-  latexTrigger: "\\oplus",
+  kind: "function",
+  latexTrigger: "\\concat",
   serialize: (serializer, expr) =>
-    "\\oplus" + serializer.wrapArguments(expr),
-  evaluate: (ce, args) => {
-    const { isNumber } = ce;
-    let result = '';
-    for (const arg of args) {
-      if (!isNumber(arg)) return null;
-      const val = arg.numericValue;
-      if (ce.isComplex(val) || Array.isArray(val)) return null;
-      if (ce.isBignum(val)) {
-        if (!val.isInteger() || val.isNegative()) return null;
-        result += val.toString();
-      } else if (typeof val === "number") {
-        if (!Number.isInteger(val) || val < 0) return null;
-        result += val.toString();
-      }
-    }
-    return ce.parse(result);
-  },
-}
+    "\\concat" + serializer.wrapArguments(expr),
+};
+ce.latexSyntax.addEntries([entry]);
+console.log(ce.expr(["Concatenate", 1, 2]).latex);
+// ➔ \concat(1, 2)
 ```
 
-In the example above, the LaTeX command `\oplus` is associated with the
-`Concatenate` function. The `serialize()` handler will be invoked when the
-`expr.latex` property is read.
+Reading `.latex` invokes the serializer. The dictionary entry controls the
+notation. To define what the function computes, see
+[Extending the Compute Engine](/compute-engine/guides/augmenting/).
 
 Note that we did not provide a `parse()` handler: if a `name` property is
 provided, a default `parse` handler will be used that is equivalent to:
@@ -2402,8 +2330,9 @@ mfe.macros = {
 };
 ```
 
-The content of the `def` property is a LaTeX fragment that will be used to
-render the `\\smallfrac` command.
+The `def` property tells MathLive how to display `\smallfrac`. Register
+the [two-argument parser](#customizing-the-latex-dictionary) for the same
+command with the Compute Engine so it can interpret the fraction.
 
 The `#1` token in `def` is a reference to the first argument and `#2` to the
 second one.
@@ -2435,10 +2364,11 @@ You can now parse the input from a mathfield using:
 console.log(ce.parse(mfe.value).json);
 ```
 
-Alternatively, the customized compute engine can be associated with the
-mathfields in the document:
+To share this configuration with other mathfields on the page, set
+`MathfieldElement.computeEngine = ce`. Use the same engine when you turn a
+computed result back into LaTeX.
 
 ```js
-MathfieldElement.computeEngine = ce;
-console.log(mfe.getValue("math-json"));
+const result = ce.parse(mfe.value).evaluate();
+mfe.value = result.latex;
 ```

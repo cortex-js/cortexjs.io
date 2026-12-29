@@ -202,7 +202,7 @@ body.glyphs .if-glyphs, body:not(.glyphs) .if-not-glyphs {
 `}</style>
 
 
-import { useEffect } from 'react';
+import { createElement, useEffect, useRef } from 'react';
 import ErrorBoundary from '@site/src/components/ErrorBoundary';
 
 export function MathfieldDemo({children}) {
@@ -460,14 +460,14 @@ export function MathfieldDemo({children}) {
             };
           }
           return {
-            text: `<span class="property">${key}</span><span class='sep'>: </span>${result.text}`,
+            text: `<span class="property">${escapeHTML(key)}</span><span class='sep'>: </span>${result.text}`,
             itemCount: result.itemCount,
             lineCount: result.lineCount,
           };
         }
         if (typeof value[key] === 'function') {
           return {
-            text: `<span class="property">${key}</span><span class='sep'>: </span><span class='function'>ƒ (...)</span>`,
+            text: `<span class="property">${escapeHTML(key)}</span><span class='sep'>: </span><span class='function'>ƒ (...)</span>`,
             itemCount: 1,
             lineCount: 1,
           };
@@ -476,7 +476,7 @@ export function MathfieldDemo({children}) {
           ancestors: [...options.ancestors, value],
         });
         return {
-          text: `<span class="property">${key}</span><span class='sep'>: </span>${result.text}`,
+          text: `<span class="property">${escapeHTML(key)}</span><span class='sep'>: </span>${result.text}`,
           itemCount: result.itemCount,
           lineCount: result.lineCount,
         };
@@ -523,67 +523,64 @@ export function MathfieldDemo({children}) {
       .replace(/'/g, '&#039;');
   }
 
-  const onMathfieldUpdate = (mf) => {
-    // The ref callback is called with null when the element unmounts
-    if (mf === null) return;
-    const latexField = document.getElementById('latex');
-    if (!latexField) return;
-    latexField.value = mf.value;
-    const expr = mf?.expression;
-    // Output MathJSON representation of the expression
-    document.getElementById('math-json').innerHTML = expr ? asString(0, expr.json).text : '😕 The Compute Engine is not available';
-    if (!expr) return;
-
-    let result = '';
-
-    if (typeof MathfieldElement !== 'undefined' && MathfieldElement.computeEngine) {
-      MathfieldElement.computeEngine.precision = 7;
-    }
-
-    if (expr.head !== 'Equal') {
-      const exprN = expr.N();
-
-      if (!exprN.isSame(expr)) result = exprN.latex;
-    }
-
-    if (!result) {
-      const exprSimplify = expr.simplify();
-      if (!exprSimplify.isSame(expr)) result = exprSimplify.latex;
-    }
-
-    if (expr.head !== 'Equal') {
-      if (!result) {
-        const exprEval = expr.evaluate();
-        if (!exprEval.isSame(expr)) result = exprEval.latex;
-      }
-    }
-
-    if (result) {
-      const markup = window.MathLive?.convertLatexToMarkup?.('= ' + result);
-      if (markup) {
-        document.getElementById('result').innerHTML = markup;
-        document.getElementById('result-section').classList.add('is-visible');
-      } else {
-        document.getElementById('result-section').classList.remove('is-visible');
-      }
-    } else {
-      document.getElementById('result-section').classList.remove('is-visible');
-    }
-  };
-
-  const onInput = (evt) => onMathfieldUpdate(evt.target);
-
+  const field = useRef(null);
   useEffect(() => {
-    const latexField = document.getElementById('latex');
-    latexField.value = children;
-  }, [])
+    const mf = field.current;
+    const latex = document.getElementById('latex');
+    const json = document.getElementById('math-json');
+    const section = document.getElementById('result-section');
+    const output = document.getElementById('result');
+    let ce;
+    function update() {
+      section.classList.remove('is-visible');
+      if (!window.ComputeEngine?.ComputeEngine) {
+        json.textContent = 'The Compute Engine is not available.';
+        return;
+      }
+      // Keep the demo's display precision local to this page.
+      ce ??= new window.ComputeEngine.ComputeEngine({ precision: 7 });
+      const expr = ce.parse(mf.value);
+      json.innerHTML = asString(0, expr.json).text;
+      if (!mf.value || !expr.isValid) return;
 
-  // There's a bug somewhere (React?) where `return <math-field/>` doesn't work
-  // (the JSX code produced is invalid). Calling the _jsx function directly
-  // works around the issue.
-  return _jsx('math-field', {
-    onInput,
-    ref: (node) => onMathfieldUpdate(node),
+      // Compare what the reader would see. Two expressions can be the
+      // same value but have different exact and decimal representations.
+      const original = expr.latex;
+      let result = expr.operator === 'Equal' ? original : expr.N().latex;
+      if (result === original) result = expr.simplify().latex;
+      if (result === original && expr.operator !== 'Equal') result = expr.evaluate().latex;
+      // Canonicalization alone can calculate a sum such as 1+2.
+      if (result === original && ce.parse(mf.value, { form: 'raw' }).latex === original) return;
+      output.innerHTML = window.MathLive.convertLatexToMarkup('= ' + result);
+      section.classList.add('is-visible');
+    }
+    function fromMathfield() {
+      latex.value = mf.value;
+      update();
+    }
+    function fromLatex() {
+      mf.setValue(latex.value, { silenceNotifications: true });
+      update();
+    }
+    // The scripts may still be loading when React mounts the demo.
+    function initialize() {
+      if (!customElements.get('math-field')) return;
+      fromMathfield();
+      mf.addEventListener('input', fromMathfield);
+      latex.addEventListener('input', fromLatex);
+    }
+    if (document.readyState === 'complete') initialize();
+    else window.addEventListener('load', initialize, { once: true });
+    return () => {
+      window.removeEventListener('load', initialize);
+      mf.removeEventListener('input', fromMathfield);
+      latex.removeEventListener('input', fromLatex);
+    };
+  }, []);
+
+  return createElement('math-field', {
+    ref: field,
+    'aria-label': 'Formula',
     value: children
   });
 }
@@ -594,7 +591,7 @@ export function MathfieldDemo({children}) {
 </ErrorBoundary>
 
 <div style={{marginLeft: "auto", paddingTop: ".5em", textAlign: "right"}}>
-  <a href="#shortcuts">Keyboard Shortcuts</a>
+  <a href="#keyboard-shortcuts">Keyboard Shortcuts</a>
 </div>
 
 <section id='result-section'>
@@ -602,17 +599,14 @@ export function MathfieldDemo({children}) {
 
 
 <ReadMore path="https://epsil.dev/compute-engine/" >
-Read more about using the **Compute Engine** to evaluate and simplify expression.<Icon name="chevron-right-bold" />
+Read more about using the **Compute Engine** to evaluate and simplify expressions.<Icon name="chevron-right-bold" />
 </ReadMore>
 
 
 </section>
 
 <h4>LaTeX</h4>
-<textarea id="latex" onInput={() => {
-  const mf = document.querySelector('math-field');
-  mf.value = document.getElementById('latex').value;
-}}></textarea>
+<textarea id="latex" aria-label="LaTeX" spellCheck={false}></textarea>
 
 
 <ReadMore path="/mathfield/reference/commands/" >
@@ -700,7 +694,7 @@ Learn more about MathJSON and try a demo of the **Compute Engine**.<Icon name="c
 
   <div className="cell">
   <div className="result">{`$$ \\mathbb{R}$$`}</div>
-  <div className="label">Blakckboard R</div>
+  <div className="label">Blackboard bold R</div>
   <div className="shortcut if-glyphs"><kbd>⇧</kbd>+<kbd>R</kbd><kbd>⇧</kbd>+<kbd>R</kbd></div>
   <div className="shortcut if-not-glyphs"><kbd>SHIFT</kbd>+<kbd>R</kbd><kbd>SHIFT</kbd>+<kbd>R</kbd></div>
   </div>

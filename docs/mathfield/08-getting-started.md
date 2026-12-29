@@ -1,166 +1,136 @@
 ---
 title: Getting Started
 slug: /mathfield/guides/getting-started/
+description: "Add an editable mathfield to a web page and read the LaTeX as the user types."
 ---
 
-# Getting Started
-
-Let's add an editable mathfield to a web page.
-
-**1. Load the Mathfield library from a CDN with a `<script>` tag.**
-
-```html
-<script defer src="https://cdn.jsdelivr.net/npm/mathlive"></script>
-```
-
-
-Alternatively, you can use the **unpkg** CDN to load the module:
-
-```html
-<script defer src="https://unpkg.com/mathlive"></script>
-```
-
-
-
-**2. Add a `<math-field>` tag.** The content of this tag is the initial value 
-of the mathfield, as a LaTeX expression.
-
-```html
-<math-field>f(x) = \sin(x+\pi)</math-field>
-```
-
-:::info[Note]
-<a href="https://en.wikipedia.org/wiki/LaTeX">LaTeX</a> is a plain text markup 
-language for structured documents. Most LaTeX commands start with a `\`, for 
-example `\sqrt`, `\frac` and `\sin`. 
-
-Read more about the 
-<a href="/mathfield/reference/commands/">LaTeX commands available in a mathfield</a>
-:::
-
+<Intro>
+Add a `<math-field>` element to your page, give it a formula, and read the
+edited formula as a LaTeX string. You only need MathLive for this example.
+</Intro>
 
 ## Try it Out
 
-**In the code playground below, change the content inside the `<math-field>` tag.**
+Change the denominator in the mathfield below. The line underneath shows
+the LaTeX you can save or send to your application.
 
-For example change it to `f(x) = \frac{x}{2}`.
-
-:::info[Note]
-
-The code playground here and in the rest of the documentation are live: when you modify the HTML or JavaScript code the output will update to reflect your changes.
-
-Press **Reset** to bring back the playground to its original state.
-
-:::
-
-
-```live show-line-numbers mark-html-line=2
+```live show-line-numbers
 :::html
-<math-field>
-    x=\frac{-b\pm \sqrt{b^2-4ac}}{2a}
-</math-field>
+<math-field id="formula" aria-label="Formula">f(x)=\frac{x}{2}</math-field>
+<p>LaTeX: <code id="latex"></code></p>
+:::js
+const mf = document.getElementById("formula");
+const latex = document.getElementById("latex");
+
+function showLatex() {
+  latex.textContent = mf.value;
+}
+
+mf.addEventListener("input", showLatex);
+showLatex();
 ```
+
+You can also edit the playground code. Replace `\frac{x}{2}` in the HTML
+with `\sqrt{x}` to start with a square root. Choose **Reset** to restore
+the original example.
 
 ## Vanilla HTML Example
 
-Here's a complete web page using a `<math-field>` in vanilla HTML:
+Save this page as `index.html`. The script loads MathLive from a CDN and
+registers the `<math-field>` element. Its content sets the initial formula.
 
 ```html
 <!doctype html>
-<html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>My first mathfield</title>
+    <script defer src="https://cdn.jsdelivr.net/npm/mathlive"></script>
+  </head>
+  <body>
+    <math-field id="formula" aria-label="Formula">f(x)=\frac{x}{2}</math-field>
+    <p>LaTeX: <code id="latex"></code></p>
+    <script>
+      const mf = document.getElementById("formula");
+      const latex = document.getElementById("latex");
 
-<head>
-  <meta charset="utf-8" />
-  <title>untitled</title>
-  <script defer src="https://cdn.jsdelivr.net/npm/mathlive"></script>
-</head>
+      function showLatex() {
+        latex.textContent = mf.value;
+      }
 
-<body>
-  <math-field id="mf">x=\frac{-b\pm \sqrt{b^2-4ac}}{2a}</math-field>
-  <script>
-    mf.addEventListener('input', evt =>
-      console.log('Value:', evt.target.value)
-    );
-  </script>
-</body>
-
+      mf.addEventListener("input", showLatex);
+      customElements.whenDefined("math-field").then(showLatex);
+    </script>
+  </body>
 </html>
 ```
 
+Open the page through a local web server. For example, if you have Python 3,
+run this command in the directory containing `index.html` and visit
+[localhost on port 8000](http://localhost:8000/).
 
+```bash
+python3 -m http.server 8000 --bind 127.0.0.1
+```
+
+The deferred script can finish loading after the inline script runs.
+`whenDefined()` waits for MathLive to register the element before the first
+read. After that, `input` fires as you edit. To wait until the user commits
+an edit, listen for `change`.
+
+**To replace the formula from JavaScript**, set `mf.value` and refresh the
+preview. Write one backslash in HTML and two in an ordinary JavaScript
+string. A raw template string preserves the backslashes.
+
+```js
+mf.value = "\\frac{1}{2}";
+showLatex();
+
+mf.value = String.raw`\sqrt{x}`;
+showLatex();
+```
+
+<ReadMore path="/mathfield/guides/interacting/">
+Read and write formulas, handle events, and **evaluate input** with the Compute Engine <Icon name="chevron-right-bold" />
+</ReadMore>
 
 ## React Example
 
-**To use mathfields in a React project**, use a `<math-field>` tag with JSX:
+In a React app, install `mathlive` with npm and import it in your client code.
 
-```js
-import "https://esm.run/mathlive";
+```jsx
+import "mathlive";
+import "mathlive/fonts.css";
 import { useState } from "react";
 
-export View = () => {
-  const [value, setValue] = useState("f(x) = \\frac{x}{2}");
+const initial = String.raw`f(x)=\frac{x}{2}`;
 
+export default function App() {
+  const [latex, setLatex] = useState(initial);
   return (
-    <math-field 
-      onInput={evt => setValue(evt.target.value)}
-    > {value} </math-field>
-    <p>Value: {value}</p>
+    <>
+      <math-field onInput={event => setLatex(event.currentTarget.value)}>
+        {initial}
+      </math-field>
+      <p>LaTeX: <code>{latex}</code></p>
+    </>
   );
 }
 ```
 
-<ReadMore path="/mathfield/guides/react/" >
-Read more about using mathfields with **React**<Icon name="chevron-right-bold" />
+For TypeScript and customization, see [Using React](/mathfield/guides/react/).
+For two-way binding, see [Using Svelte](/mathfield/guides/svelte/).
+
+## Troubleshooting {#caution}
+
+| Symptom | What to check |
+| :--- | :--- |
+| The page shows the raw LaTeX. | Check that the MathLive script loaded. After registration, `customElements.get("math-field")` returns the constructor. |
+| A command like `\frac` disappears or looks wrong. | Check the backslashes in your JavaScript string and the [supported LaTeX commands](/mathfield/reference/commands/). |
+| The formula is misaligned or missing symbols. | Include `<!doctype html>` for standards mode. Check the [font paths](/mathfield/guides/integration/#integrating-with-a-bundler-or-an-asset-pipeline) in your build. |
+| The console reports blocked resources. | Serve the page over HTTP instead of opening a `file://` URL. For policy errors, see [Content Security Policy](/mathfield/guides/security/#content-security-policy). |
+
+<ReadMore path="/mathfield/guides/integration/">
+Load MathLive with **npm, modules, or a script tag** <Icon name="chevron-right-bold" />
 </ReadMore>
-
-<ReadMore path="/mathfield/guides/svelte/" >
-Read more about using mathfields with **Svelte**<Icon name="chevron-right-bold" />
-</ReadMore>
-
-
-## Caution
-
-
-:::warning[Caution: HTML quirks mode]
-
-The **HTML quirks mode** is not supported. 
-
-The host page must use the **strict mode** by including a `<!DOCTYPE html>` 
-directive at the top of the page. 
-
-Without it, the layout of the expression inside the mathfield may be incorrect.
-
-:::
-
-:::warning[Caution: `file://` protocol]
-For security reasons there are some restrictions when using the `file://` 
-protocol. This happens if you open a file in the browser from your local file
-storage. You will notice the adress in the browser address bar starts with `file://`.
-
-In this situation, some functionality may not be available and some errors may 
-be displayed in the console.
-
-To prevent this, use a **local file server**. 
-
-With VSCode, the **Live Server** extension can be used to launch a local 
-development server with one click.
-
-:::
-
-
-:::warning[Caution: CSP (Content Security Policy)]
-
-In order to interactively display mathfields, some CSS styles are generated dynamically. If you are using a **Content Security Policy (CSP)**, you may need to adjust it to allow the use of inline styles.
-
-Specifically, you may need to add `'unsafe-inline'` to the `style-src` directive in your CSP.
-
-```html
-<meta http-equiv="Content-Security-Policy" content="style-src 'self' 'unsafe-inline';">
-```
-
-:::
-
-<ReadMore path="/mathfield/guides/integration/" >
-Learn more about other options to <strong>add mathfields to your project</strong><Icon name="chevron-right-bold" />
-</ReadMore>
-
