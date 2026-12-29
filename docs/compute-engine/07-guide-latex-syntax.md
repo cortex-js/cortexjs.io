@@ -491,6 +491,9 @@ ce.parse('\\lim_{x \\to 3} q(x)').evaluate().print();
 // ➔ 9
 ```
 
+Parentheses around the name, as in `\frac{\mathrm{d}\left(p\right)}{\mathrm{d}x}`,
+do not change the result.
+
 The MathJSON forms with a variable, such as `["D", "p", "x"]`, give the same
 results. In a function that you write, `["Function", "p", "x"]`, the parameter is
 not the `x` of `p`, so the derivative of that function is `0`.
@@ -752,8 +755,10 @@ console.log(ce.parse("\\keyword{if} x > 0 \\keyword{then} x \\keyword{else} -x")
 // ➔ ["If", ["Less", 0, "x"], "x", ["Negate", "x"]]
 ```
 
-The canonical form writes `x > 0` as `["Less", 0, "x"]`; the `["Greater", "x", 0]`
-spelling appears only with `{canonical: false}`.
+The canonical form writes `x > 0` as `["Less", 0, "x"]`. With
+`{canonical: false}` the parser keeps `["Greater", "x", 0]`. A comparison
+that could have effects, such as a call of an unknown function compared
+with zero, keeps its direction even in canonical form.
 
 The `else` branch is optional: `\keyword{if} x > 0 \keyword{then} x` parses to
 `["If", ["Less", 0, "x"], "x"]`. When it is omitted and the condition is false,

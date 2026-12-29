@@ -208,6 +208,12 @@ the operand `c` is not evaluated once `a < b` is `False`.
 Equality chains follow the same rule. `Equal(1, 1, 2)` compares adjacent
 values and returns `False`. Epsil writes this as `1 == 1 == 2`.
 
+Comparisons evaluate operands left to right. This includes `Greater` and
+`GreaterEqual`. The engine can reverse a pure comparison into `Less` or
+`LessEqual`. When the order can affect a result, it keeps the operands
+in their written order. A bounded collection with effects finishes before
+the comparison reads the next operand.
+
 ### Absent and undefined values
 
 Logic in the Compute Engine has two values. A comparison is `True` or

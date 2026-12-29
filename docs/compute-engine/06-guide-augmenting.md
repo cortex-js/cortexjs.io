@@ -386,6 +386,8 @@ The signature of the `evaluate` handler is `(args[], options)`, where:
 - `options`: an object literal which includes an `engine` property that is the
   Compute Engine instance that is evaluating the expression, a `numericApproximation` property that is true if the result should be a numeric approximation, an `expression` property that is the expression being evaluated, and a `precision` property with the number of significant digits requested: inside `N(x, p)` it is `p`, also when `p` is lower than `ce.precision`; under `.N()` it is `ce.precision`; in an exact evaluation it is `undefined`.
 
+Evaluating a bounded collection with observable effects computes its elements once in order, even if the consumer needs only its length. A seeded sample draws while its seed frame is active. An automatic capture that exceeds `ce.maxCollectionSize` reports `collection-size-limit`. Explicit conversion and direct iteration of an unevaluated expression have their own limits.
+
 **An argument that is a finite lazy collection arrives as a list.** When the
 function is not `lazy`, an argument that evaluates to a finite `Range`,
 `Linspace`, `Reverse`, `Map`, `Filter`, `Take`, `Tabulate` or comprehension is replaced by
@@ -421,12 +423,13 @@ ce.declare("double", { evaluate: (args) => args[0].mul(2) }, { extend: true });
 ce.declare("double", { evaluate: ([x]) => x.mul(2) }, { extend: true });
 ```
 
-**`Solve`, `NSolve`, `Integrate`, `Limit`, `Series`, `Expand`, `Factor`,
-`Together` and the polynomial operators read the value of a call of your
-function.** These operators work on an expression as it is written. Before
-they start, they evaluate a call of a function declared with a JavaScript
-`evaluate` handler, when the call has no symbol in its arguments, so they see
-the expression that the call stands for:
+**The operators that work on a formula read the value of a call of your
+function.** `D`, `Solve`, `NSolve`, `Integrate`, `Limit` and `Series` evaluate their
+formula, with no value for the variable that they name. `Expand`, `Factor`,
+`Together` and the polynomial operators work on an expression as it is written.
+Before they start, they evaluate a call of a function declared with a JavaScript
+`evaluate` handler, when the call has no symbol without a value in its arguments. All
+of them see the expression that the call stands for:
 
 ```js
 const cell = ce.parse("3x^2 - 2x - 4");
@@ -434,8 +437,8 @@ ce.declare("Out", { signature: "(integer) -> any", evaluate: () => cell });
 
 ce.box(["Solve", ["Out", 2], "x"]).evaluate().toString();
 // ➔ [1/3 + sqrt(13)/3,1/3 - sqrt(13)/3]
-// With no unknown written, the unknown is read from the value of the call
-ce.box(["Solve", ["Out", 2]]).evaluate().toString();
+// With no unknown written, put the value of the call in the expression
+ce.box(["Solve", ["Evaluate", ["Out", 2]]]).evaluate().toString();
 // ➔ [1/3 + sqrt(13)/3,1/3 - sqrt(13)/3]
 ce.box(["Integrate", ["Out", 2], "x"]).evaluate().toString();
 // ➔ x^3 - x^2 - 4x
@@ -445,22 +448,18 @@ ce.box(["PolynomialDegree", ["Out", 2], "x"]).evaluate().toString();
 // ➔ 2
 ```
 
-A call with a symbol in its arguments stays as it is: `Out(n)`, also when `n`
-has a value. So does a call of a function that is not pure (`pure: false`, or declared with an
-effect), and a call whose handler returns `undefined`, `NaN` or an error.
-`Integrate` and `Limit` evaluate their formula as the argument of any call, so
-these two exceptions do not apply to them: `Out(n)` with a value for `n`, and a
-call of a function that is not pure, are evaluated once.
+In `Expand`, `Factor` and the polynomial operators, a call with a symbol that has no
+value stays as it is: `Out(n)`. So does a call of a function that is not pure
+(`pure: false`, or declared with an effect). In all the operators, a call whose handler
+returns `undefined` stays as it is.
 
-`D` and `Solve` do not run the handler of a function that
-is not pure: when their operand calls one, directly or in the body of a user
-function, they stay unevaluated. `NIntegrate` and `NLimit` still evaluate the
-function at sample points.
+`D`, `Integrate`, `Solve`, `Limit` and `Series` run the handler of a function that is
+not pure, once:
 
 ```js
 ce.declare("Out", { signature: "(integer) -> any", pure: false, evaluate: () => ce.parse("x^2") });
 ce.box(["D", ["Multiply", "x", ["Out", 2]], "x"]).evaluate().toString();
-// ➔ D(x * Out(2), x)
+// ➔ 3x^2
 ```
 
 **A handler must not evaluate the expression that contains its call**, for
