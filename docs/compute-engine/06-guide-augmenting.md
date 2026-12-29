@@ -422,12 +422,13 @@ ce.declare("double", { evaluate: (args) => args[0].mul(2) }, { extend: true });
 ce.declare("double", { evaluate: ([x]) => x.mul(2) }, { extend: true });
 ```
 
-**`Solve`, `NSolve`, `Integrate`, `Limit`, `Series`, `Expand`, `Factor`,
-`Together` and the polynomial operators read the value of a call of your
-function.** These operators work on an expression as it is written. Before
-they start, they evaluate a call of a function declared with a JavaScript
-`evaluate` handler, when the call has no symbol in its arguments, so they see
-the expression that the call stands for:
+**The operators that work on a formula read the value of a call of your
+function.** `D`, `Solve`, `NSolve`, `Integrate`, `Limit` and `Series` evaluate their
+formula, with no value for the variable that they name. `Expand`, `Factor`,
+`Together` and the polynomial operators work on an expression as it is written.
+Before they start, they evaluate a call of a function declared with a JavaScript
+`evaluate` handler, when the call has no symbol without a value in its arguments. All
+of them see the expression that the call stands for:
 
 ```js
 const cell = ce.parse("3x^2 - 2x - 4");
@@ -435,8 +436,8 @@ ce.declare("Out", { signature: "(integer) -> any", evaluate: () => cell });
 
 ce.box(["Solve", ["Out", 2], "x"]).evaluate().toString();
 // ➔ [1/3 + sqrt(13)/3,1/3 - sqrt(13)/3]
-// With no unknown written, the unknown is read from the value of the call
-ce.box(["Solve", ["Out", 2]]).evaluate().toString();
+// With no unknown written, put the value of the call in the expression
+ce.box(["Solve", ["Evaluate", ["Out", 2]]]).evaluate().toString();
 // ➔ [1/3 + sqrt(13)/3,1/3 - sqrt(13)/3]
 ce.box(["Integrate", ["Out", 2], "x"]).evaluate().toString();
 // ➔ x^3 - x^2 - 4x
@@ -446,19 +447,18 @@ ce.box(["PolynomialDegree", ["Out", 2], "x"]).evaluate().toString();
 // ➔ 2
 ```
 
-A call with a symbol in its arguments stays as it is: `Out(n)`, also when `n`
-has a value. So does a call of a function that is not pure (`pure: false`, or declared with an
-effect), and a call whose handler returns `undefined`, `NaN` or an error.
+In `Expand`, `Factor` and the polynomial operators, a call with a symbol that has no
+value stays as it is: `Out(n)`. So does a call of a function that is not pure
+(`pure: false`, or declared with an effect). In all the operators, a call whose handler
+returns `undefined` stays as it is.
 
-`D`, `Integrate`, `Solve` and `Limit` do not run the handler of a function that
-is not pure: when their operand calls one, directly or in the body of a user
-function, they stay unevaluated. `NIntegrate` and `NLimit` still evaluate the
-function at sample points.
+`D`, `Integrate`, `Solve`, `Limit` and `Series` run the handler of a function that is
+not pure, once:
 
 ```js
 ce.declare("Out", { signature: "(integer) -> any", pure: false, evaluate: () => ce.parse("x^2") });
 ce.box(["D", ["Multiply", "x", ["Out", 2]], "x"]).evaluate().toString();
-// ➔ D(x * Out(2), x)
+// ➔ 3x^2
 ```
 
 **A handler must not evaluate the expression that contains its call**, for

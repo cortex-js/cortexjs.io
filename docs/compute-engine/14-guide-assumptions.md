@@ -373,16 +373,12 @@ ce.parse("\\sum_{k=1}^{3} |x| k").simplify().print();
 ```
 
 The result of a derivative or of an indefinite integral is an expression of
-the symbol, so `simplify()` of the result uses the assumptions:
+the symbol, and it uses the assumptions:
 
 ```js
 ce.assume(ce.parse("x > 0"));
 
-const d = ce.parse("\\frac{d}{dx} |x|").evaluate();
-d.print();
-// ➔ Sign(x)
-
-d.simplify().print();
+ce.parse("\\frac{d}{dx} |x|").evaluate().print();
 // ➔ 1
 ```
 
