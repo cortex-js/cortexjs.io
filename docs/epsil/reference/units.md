@@ -377,10 +377,10 @@ After a pipe, a name of a function is the function: `2 h |> min` gives
 
 ## Supported units
 
-A unit is a unit symbol, or a product, quotient or power of unit symbols.
-In Epsil, write a unit as a name or as a string: `quantity(3, m)`,
-`quantity(9.8, m/s^2)` and `quantity(9.8, "m/s^2")` are quantities. A unit
-name is not a variable: it is not declared, and it does not need a value.
+Write a number and its unit with a space between them, as in `3 m` or
+`9.8 m/s^2`. A unit can be a single symbol, a product, a quotient or a
+power. For a computed magnitude, use `quantity` with the unit as a name
+or string, as in `quantity(distance / time, "m/s")`.
 
 The unit arguments of `unitConvert`, `isCompatibleUnit` and
 `unitDimension` are names or strings too. In a unit argument, a name is the
@@ -389,9 +389,9 @@ unit, also when it is the name of a library function, such as `min`, `lb` or
 reserved word. Write it as a string, `"in"`:
 
 ```epsil
-unitConvert(quantity(2, h), min)
+unitConvert(2 h, min)
 // ➔ 120 min
-[isCompatibleUnit(min, s), unitConvert(quantity(1, lb), oz)]
+[isCompatibleUnit(min, s), unitConvert(1 lb, oz)]
 // ➔ [true,16 oz]
 quantity(1, lb)
 // ➔ 1 lb
@@ -590,7 +590,7 @@ Angular units are dimensionless. The trigonometric functions (`sin`,
 `cos`, `tan`, …) convert a quantity with an angular unit to radians:
 
 ```epsil
-[sin(quantity(30, deg)), cos(quantity(100, grad)), cos(quantity(1, turn))]
+[sin(30 deg), cos(100 grad), cos(1 turn)]
 // ➔ [1/2,0,1]
 ```
 
@@ -619,7 +619,7 @@ such as `percent`:
 ```epsil
 [10 dB |> Np, 20 dB |> Np]
 // ➔ [1.151292546497023 Np,2.302585092994046 Np]
-unitConvert(quantity(10, dB), percent)
+unitConvert(10 dB, percent)
 // ➔ error: Expected `percent`, got `dB`
 ```
 
@@ -810,11 +810,11 @@ the largest scale factor. A sum or a difference of quantities
 of different dimensions is an `incompatible-type` error.
 
 ```epsil
-quantity(12, cm) + quantity(1, m)
+12 cm + 1 m
 // ➔ 1.12 m
-quantity(1, km) - quantity(1, m)
+1 km - 1 m
 // ➔ 0.999 km
-quantity(5, m) + quantity(3, s)
+5 m + 3 s
 // ➔ error: Expected `m`, got `s`
 ```
 
@@ -837,26 +837,26 @@ both cancels exactly, with no conversion factor, and a quotient whose units
 all cancel is a number:
 
 ```epsil
-quantity(5, m) * quantity(3, s)
+5 m * 3 s
 // ➔ 15 m⋅s
-quantity(18, "in") / quantity(12, "in/ft")
+18 inches / (12 inch/ft)
 // ➔ quantity(3/2, ft)
-quantity(6, m) / quantity(2, m)
+6 m / (2 m)
 // ➔ 3
 ```
 
-A power raises the unit to the exponent, and a number scales the
-magnitude:
+Use parentheses to square the whole quantity. `(3 m)^2` is nine
+square metres, while `3 m^2` is three square metres.
 
 ```epsil
-[quantity(3, m)^2, 2 * quantity(3, m), sqrt(quantity(9, m^2))]
+[(3 m)^2, 2(3 m), sqrt(9 m^2)]
 // ➔ [9 m^2,6 m,3 m]
 ```
 
 Quantities with compatible units compare by their values in a common unit.
 
 ```epsil
-[quantity(100, cm) == quantity(1, m), quantity(10, m) > quantity(5, ft)]
+[100 cm == 1 m, 10 m > 5 ft]
 // ➔ [true,true]
 ```
 
@@ -915,7 +915,7 @@ quantityMagnitude(quantity(3, m))
 ```
 
 ```epsil
-[quantityMagnitude(quantity(3.5, m)), quantityMagnitude(speedOfLight)]
+[quantityMagnitude(3.5 m), quantityMagnitude(speedOfLight)]
 // ➔ [3.5,299792458]
 ```
 
@@ -946,9 +946,9 @@ quantityUnit(quantity(3, m))
 The unit is a unit symbol or a compound unit expression.
 
 ```epsil
-quantityUnit(quantity(3.5, m))
+quantityUnit(3.5 m)
 // ➔ m
-quantityUnit(quantity(9.8, m/s^2))
+quantityUnit(9.8 m/s^2)
 // ➔ m / s^2
 ```
 
@@ -1009,17 +1009,17 @@ Kelvin (`K`) can represent either a reading or a difference. Use
 `deltaF`.
 
 ```epsil
-unitConvert(quantity(1500, m), km)
+unitConvert(1500 m, km)
 // ➔ 1.5 km
-unitConvert(quantity(36, km/h), m/s)
+unitConvert(36 km/h, m/s)
 // ➔ 10 m/s
-unitConvert(quantity(100, degC), degF)
+unitConvert(100 degC, degF)
 // ➔ 212 degF
 unitConvert(18 deltaF)
 // ➔ 10 deltaK
 unitConvert(1 deltaF, deltaK)
 // ➔ quantity(5/9, deltaK)
-isError(unitConvert(quantity(5, m), s))
+isError(unitConvert(5 m, s))
 // ➔ true
 ```
 
@@ -1031,7 +1031,7 @@ when the magnitude is an expression, such as a fraction or a multiple of
 ```epsil
 unitConvert(quantity(pi, m), cm)
 // ➔ quantity(100pi, cm)
-unitConvert(quantity(180, deg), rad)
+unitConvert(180 deg, rad)
 // ➔ quantity(pi, rad)
 [unitConvert(quantity(12, "in"), ft), unitConvert(quantity(3 + 4i, m), cm)]
 // ➔ [1 ft,quantity((300 + 400i), cm)]
@@ -1119,11 +1119,11 @@ unit and the scale factor 1. When there is none, the quantity is returned
 unchanged.
 
 ```epsil
-unitSimplify(quantity(100, kg*m/s^2))
+unitSimplify(100 kg*m/s^2)
 // ➔ 100 N
-unitSimplify(quantity(5, kg*m^2/s^2))
+unitSimplify(5 kg*m^2/s^2)
 // ➔ 5 J
-unitSimplify(quantity(3, m))
+unitSimplify(3 m)
 // ➔ 3 m
 ```
 

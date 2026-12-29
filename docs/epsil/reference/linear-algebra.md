@@ -1180,7 +1180,7 @@ wave of 3 periods over 16 samples has its peaks at the positions 4 and 14
 (the frequencies 3 and −3):
 
 ```epsil
-let x = [sin(2 * pi * 3 * k / 16) for k in 0..15]
+let x = [sin(2pi * 3k / 16) for k in 0..15]
 x |> fourier(_, {parameters: (1, -1)}) |> N |> abs |> round
 // ➔ [0,0,0,8,0,0,0,0,0,0,0,0,0,8,0,0]
 ```

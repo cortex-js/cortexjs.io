@@ -31,6 +31,7 @@
     "update:ce": "node scripts/update-ce.mjs",
     "sync:epsil": "node scripts/sync-epsil-docs.mjs",
     "verify:snippets": "node scripts/verify-landing-snippets.mjs",
+    "lint:examples": "node scripts/lint-epsil-examples.mjs",
     "verify:details": "../compute-engine/node_modules/.bin/tsx scripts/verify-reference-details.mjs",
     "stage": "bash scripts/stage.sh",
     "stage:epsil": "rm -rf build-epsil && node scripts/sync-epsil-docs.mjs && DOCUSAURUS_GENERATED_FILES_DIR_NAME=.docusaurus-epsil docusaurus build --config docusaurus.epsil.config.ts --out-dir build-epsil && rm -f build-epsil/CNAME",
@@ -60,6 +61,7 @@
     "@docusaurus/types": "^3.10.2",
     "cheerio": "1.0.0-rc.12",
     "mathlive": "^0.111.1",
+    "mdast-util-from-markdown": "^2.1.0",
     "pagefind": "1.6.0",
     "serve-handler": "6.1.8",
     "typescript": "^7.0.2"

@@ -613,16 +613,16 @@ components of a tuple, and `sin((a, b))` is a type error. A parameter
 declared `broadcastable<T>`, where `T` cannot hold a tuple (a number type or
 `boolean`), binds a tuple whole and refuses it, also as an element of a
 list. A parameter declared `tuple<…>`, or with no type, takes the tuple
-whole, and point arithmetic such as `2 * u` applies to it:
+whole, and point arithmetic such as `2u` applies to it:
 
 ```epsil
-g(u: broadcastable<real>) = 2 * u
+g(u: broadcastable<real>) = 2u
 g((a, b))
 // ➔ error: Expected `broadcastable<real>`, got `tuple<unknown, unknown>`
-g(u: tuple<real, real>) = 2 * u
+g(u: tuple<real, real>) = 2u
 g((1, 2))
 // ➔ (2, 4)
-g(u) = 2 * u
+g(u) = 2u
 [g((a, b)), g([(1, 2), (3, 4)])]
 // ➔ [(2a, 2b),[(2, 4),(6, 8)]]
 ((u) => 7)((a, b))
@@ -1387,13 +1387,13 @@ x = 2.5
 // ➔ error: `x` has the type `integer`, and the value has the type `2.5`
 ```
 
-A function is assigned like any other value, `let double = x => 2 * x`, or
-defined with `double(x) = 2 * x` (see
+A function is assigned like any other value, `let double = x => 2x`, or
+defined with `double(x) = 2x` (see
 [Functions](/control-flow/#functions)). An assignment is not pure: it
 changes the state of the engine.
 
 ```epsil
-let double = x => 2 * x
+let double = x => 2x
 double(4)
 // ➔ 8
 ```

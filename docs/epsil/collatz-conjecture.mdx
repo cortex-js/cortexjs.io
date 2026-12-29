@@ -27,7 +27,7 @@ when `n` is even. The `else` branch handles odd numbers.
 
 ```epsil-live ➔ [3, 10, 5, 16]
 function step(n: integer) -> integer {
-  n / 2 if n % 2 == 0 else 3 * n + 1
+  n / 2 if n % 2 == 0 else 3n + 1
 }
 [6, 3, 10, 5] |> step
 ```
@@ -48,7 +48,7 @@ function hailstone(start: integer, limit: integer) {
   let n = start
   let path = [n]
   while n != 1 and length(path) <= limit {
-    n = n / 2 if n % 2 == 0 else 3 * n + 1
+    n = n / 2 if n % 2 == 0 else 3n + 1
     path = [...path, n]
   }
   path
@@ -72,7 +72,7 @@ function trace(start: integer) {
   let steps = 0
   let peak = n
   while n != 1 and steps < 200 {
-    n = n / 2 if n % 2 == 0 else 3 * n + 1
+    n = n / 2 if n % 2 == 0 else 3n + 1
     peak = max(peak, n)
     steps = steps + 1
   }
@@ -108,8 +108,8 @@ $2k+1$, then $v = 3(2k+1)+1 = 6k+4$. We can test this with one remainder.
 
 ```epsil-live ➔ [[16], [20, 3], [32, 5]]
 function parents(v: integer) {
-  if v % 6 == 4 { [2 * v, (v - 1) / 3] }
-  else { [2 * v] }
+  if v % 6 == 4 { [2v, (v - 1) / 3] }
+  else { [2v] }
 }
 [parents(v) for v in [8, 10, 16]]
 ```

@@ -11,6 +11,8 @@
 // Set EPSIL_SNIPPETS=warn to report without failing (a release should not be
 // held up by a cosmetic drift in a printed result).
 
+import { previewFormat } from "../src/shared/epsilPreview.mjs";
+import { suggestions } from "./lint-epsil-examples.mjs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -110,7 +112,7 @@ function runSample(
       .map((d) => (Array.isArray(d.message) ? d.message[0] : String(d.message)));
     // The inline editor shows serialized Epsil. The landing cards use String().
     const value = preview && last.value
-      ? serializeEpsil(last.value.json)
+      ? serializeEpsil(last.value.json, previewFormat)
       : String(last.value);
     const ok = expectedError
       ? errors.length === 1 && errors[0] === expectedError
@@ -139,6 +141,8 @@ async function main() {
 
   const failures = [];
   for (const sample of samples) {
+    for (const { line, message } of suggestions(sample.code))
+      console.warn(`  style  ${sample.title} (line ${line} of sample)  ${message}`);
     const expectError = EXPECTED_ERROR.has(sample.title);
     const { ok, value, errors, expected } = runSample(api, sample);
 

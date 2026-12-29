@@ -72,7 +72,7 @@ try {
   assert.equal(await page.locator("main pre").first().textContent(), "2 * pi * r");
   assert.equal(engines.size, 0);
   for (const [slug, count] of [
-    ["cookbook", 12],
+    ["cookbook", 13],
     ["why-epsil", 8],
     ["pendulum-wave", 6],
     ["collatz-conjecture", 4],
@@ -84,6 +84,9 @@ try {
     assert.equal(await previews.count(), count);
     assert.equal(await article.locator("textarea").count(), count);
     if (slug === "cookbook") {
+      await article.locator('a[href="#twin-primes"]').first().click();
+      await page.waitForURL("**/cookbook/#twin-primes");
+      await article.locator("#twin-primes").waitFor();
       const figure = article.locator("figure");
       await figure.getByRole("button", { name: "Straight line" }).click();
       await figure.getByText(/flat at 5.8 m/).waitFor();

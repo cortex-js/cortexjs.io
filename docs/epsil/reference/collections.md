@@ -2157,7 +2157,7 @@ not a collection is kept as one element; it is not an error.
 ```epsil
 flatMap([1, 2, 3], x => 1..x)
 // ➔ [1,1,2,1,2,3]
-flatMap([1, 2, 3], x => 2 * x)
+flatMap([1, 2, 3], x => 2x)
 // ➔ [2,4,6]
 ```
 

@@ -3,6 +3,7 @@ import useIsBrowser from "@docusaurus/useIsBrowser";
 import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
 import ConsoleMarkup from "@site/src/components/ConsoleMarkup";
 import EpsilCode from "@site/src/components/EpsilCode";
+import { previewFormat } from "@site/src/shared/epsilPreview.mjs";
 import { loadEpsil } from "@site/src/shared/loadEpsil";
 import type { ComputeEngine } from "@cortex-js/compute-engine/epsil";
 import { playgroundLink } from "./links";
@@ -75,7 +76,8 @@ export default function EpsilPlayground({
       let epsil: string | undefined;
       try {
         // Serialize the result back to Epsil source for a readable rendering.
-        if (json !== undefined) epsil = serializeEpsil(json);
+        if (json !== undefined)
+          epsil = serializeEpsil(json, preview ? previewFormat : undefined);
       } catch {
         epsil = undefined;
       }
@@ -89,7 +91,7 @@ export default function EpsilPlayground({
         error: err instanceof Error ? err.message : String(err),
       });
     }
-  }, [code]);
+  }, [code, preview]);
 
   // Verified examples render their initial answer in the HTML. Load the
   // shared module on focus so it can download while the reader edits.

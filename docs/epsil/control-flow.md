@@ -196,11 +196,11 @@ can call each other, since a call in a body runs when the function is called:
 
 ```epsil
 function area(r) {
-  function sq(x) { x * x }
-  3 * sq(r)
+  function sq(x) { x^2 }
+  pi * sq(r)
 }
 area(2)
-// ➔ 12
+// ➔ 4pi
 ```
 
 ```epsil
@@ -1292,7 +1292,7 @@ not match `x + y`. The engine writes `x - (y - 1) / z` and `x + (1 - y) / z` in
 the same way, so `a - b` matches both, with `(y - 1) / z` for `b`.
 
 ```epsil
-match x + y - 2 * z {
+match x + y - 2z {
   a - b => [a, b]
   a + b - c => [a, b, c]
   _ => []

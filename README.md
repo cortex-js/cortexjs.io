@@ -90,6 +90,14 @@ Run `npm run verify:snippets` after changing any examples. The check uses
 the same serializer as the inline editor. Fences without a preview elsewhere
 in the guides still run automatically.
 
+Run `npm run lint:examples` to review Epsil fences in the guides, articles
+and hand-written reference details. To check one file, run
+`npm run lint:examples -- docs/epsil/cookbook.mdx`. The check suggests
+pipelines for nested collection calls and comprehensions or reductions
+for simple accumulator loops. It parses the code without executing it.
+Suggestions are advisory. Keep examples that teach loop semantics, show
+an error or compare different spellings.
+
 ## Check the sites
 
 Stop the development server for the site you're building so it doesn't
@@ -116,7 +124,9 @@ dependencies and build them before preparing a release.
 
 | Command | What it does |
 | :--- | :--- |
-| `npm run verify:snippets` | Checks the landing page, Discover Epsil and the cookbook against the pinned Compute Engine. Runs each preview twice. |
+| `npm run verify:snippets` | Checks the landing page, Discover Epsil and the cookbook against the pinned Compute Engine. Runs each preview twice and reports style suggestions. |
+| `npm run lint:examples` | Reports style suggestions for Epsil examples in Markdown and MDX. |
+| `node --test scripts/lint-epsil-examples.test.mjs` | Tests the example style checks. |
 | `node scripts/verify-epsil-site.mjs` | Checks the built site in `build-epsil/` for link previews, sitemap entries, Markdown exports and moved references. Pass another output directory as an argument. |
 | `node --test plugins/llms-txt/epsil-markdown.test.mjs` | Checks that Markdown conversion preserves code, MathJSON names, LaTeX commands and links. |
 | `npm run verify:details` | Checks the Epsil fences in `reference-details/` against the CLI in `../compute-engine/src/` using that checkout's `tsx`. |

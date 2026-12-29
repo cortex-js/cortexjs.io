@@ -124,13 +124,13 @@ A computation with measurements gives a measurement. Epsil carries the
 uncertainty through each operation, so you don't have to work out the
 propagation of errors by hand.
 
-```epsil-live ➔ measurement(2.197_5, 0.009_426_4)
+```epsil-live ➔ quantity(measurement(2.197_5, 0.009_426_4), s)
 // A pendulum: the length and g are measured, each with an uncertainty.
-let L = measurement(1.20, 0.01)
-let g = measurement(9.81, 0.02)
+let L = measurement(1.20 m, 0.01)
+let g = measurement(9.81 m/s^2, 0.02)
 
 // The period carries the uncertainty of L and g.
-N(2 * pi * sqrt(L / g), 5)
+2pi * sqrt(L / g) |> N(_, 5)
 ```
 
 With length in metres and gravity in metres per second squared, the
@@ -237,6 +237,8 @@ as soon as `take` has eight matches.
   |> take(_, 8)
   |> listFrom
 ```
+
+To see both numbers in each pair, try the [twin primes recipe](/cookbook/#twin-primes).
 
 ## 6. Types that catch mistakes {#types-that-catch-mistakes}
 
