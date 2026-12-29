@@ -17,50 +17,49 @@ gives a definite integral from an antiderivative:
 
 $$\int_a^b f(x) \,\mathrm{d}x = F(b) - F(a)$$
 
-### The variable stays symbolic
+### The variable
 
-The variable of `D`, `integrate` and `limit` is a **bound variable**: its
-declared type and the assumptions about it apply, but a value assigned to a
-symbol of the same name does not, and the variable stays symbolic in the
-result. Inside a compound formula, every other symbol stays symbolic too:
-insert its value with `evaluate`.
+`D(e, x)`, `integrate(e, (x, a, b))`, `limit(e, x, a)` and `series(e, x)` are about the
+name `x`: every `x` in the formula `e`, and in the formulas that `e` reads, is the
+variable. The other names have their values.
+
+```epsil
+let G = sin(x)
+let a = 3
+[D(a * x^2, x), D(2 * G, x), integrate(G, x), limit(G / x, x, 0)]
+// ➔ [6x,2cos(x),-cos(x),1]
+```
+
+The result of a derivative, of an antiderivative and of a series is a formula in `x`. When
+`x` has a value, it is the value at that point.
 
 ```epsil
 let x = 5
 [D(x^2, x), integrate(x^2, x), limit(x^2, x, 0)]
-// ➔ [2x,1/3 * x^3,0]
-let x = 5
-let a = 3
-[D(a * x^2, x), D(evaluate(a) * x^2, x)]
-// ➔ [2a * x,6x]
+// ➔ [10,125/3,0]
 ```
 
-A single name whose value is a formula in the variable supplies that
-formula, so `D`, `integrate`, `limit` and `series` apply to a formula
-stored in a variable. Inside a larger formula, such as `G / x`, write
-`evaluate(G)`:
+With no variable, the operator expects a function, and an expression is read as a
+function of the name written in it. An expression with several names is an error. `D` and
+`integrate` then give a function.
 
 ```epsil
-let G = sin(x)
-[D(G, x), integrate(G, x), limit(evaluate(G) / x, x, 0), series(G, x, 0, 3)]
-// ➔ [cos(x),-cos(x),1,x - 1/6 * x^3 + BigO(x^5)]
+let x = 5
+[D(x^2)(2), integrate(x => x^2, 0, 1), limit(x^2, 3)]
+// ➔ [4,1/3,9]
 ```
-
-To evaluate a result at the value of the variable, evaluate it again, or
-substitute the value.
 
 ## D
 
-`D(f, x)` is the derivative of the expression `f` with respect to `x`. With
-no variable, it is the single free variable of `f`, or `x` when there are
-several and one of them is `x`. With several variables, it is the partial
+`D(f, x)` is the derivative of the expression `f` with respect to `x`, and `D(f)` is the
+derivative of the function `f`, a function. With several variables, it is the partial
 derivative with respect to each in turn, so a repeated variable gives a
 higher derivative. `D(f, [x, n])` is the `n`-th derivative in `x`. A negative
 order is an error; a fractional or symbolic order, or an order above 1,000,
 leaves the derivative unevaluated.
 
 ```epsil
-[D(x^3), D(x^3, x, x), D(x^2 * y^3, x, y)]
+[D(x^3, x), D(x^3, x, x), D(x^2 * y^3, x, y)]
 // ➔ [3x^2,6x,6x * y^2]
 [D(x^5, [x, 3]), D(sin(x^2), x)]
 // ➔ [60x^2,2x * cos(x^2)]
@@ -326,7 +325,8 @@ in both the Euler form $\partial_x f$ and the Leibniz form $\partial f / \partia
 
 `nd(f, x0)` is a numerical approximation of the derivative of the expression
 `f` at `x0`. The expression is written with its variable, `nd(sin(x), 1)`, or
-as the name of a function of one argument, `nd(sin, 1)`.
+as the name of a function of one argument, `nd(sin, 1)`. `nd(f, x, x0)` names the
+variable.
 
 ```epsil
 [nd(sin(x), 1), nd(sin, 1)]
@@ -335,7 +335,7 @@ as the name of a function of one argument, `nd(sin, 1)`.
 
 ### MathJSON
 
-`["ND", f, x0]`.
+`["ND", f, x0]`, `["ND", f, x, x0]`.
 
 ## Derivative
 
@@ -538,9 +538,8 @@ harder algebraic integrands.
 `["Limits", var, lower, upper]` or a `Tuple`. The integrand is a function
 literal: a symbol whose value is a function, the name of a library function
 (`["Integrate", "Sin"]`), a `Function` expression, a shorthand literal
-(`["Power", "_", 2]`) or an expression with unknowns. The variable can be
-omitted from a bound when it is the argument of the function:
-`["Tuple", 0, 2]`. A bound with only an upper value is
+(`["Power", "_", 2]`) or an expression with one name. For a function, the bounds
+follow it: `["Integrate", f, 0, 2]`. A bound with only an upper value is
 `["Limits", "y", "Nothing", 2]`.
 
 ```json example
@@ -568,7 +567,7 @@ the sum of the residues, and the value.
 
 `nIntegrate(f, a, b)` is a numerical approximation of the integral of `f`
 from `a` to `b`. The integrand is an expression with one unknown, or the name
-of a function. The bounds are two numbers; for a multiple integral, use `N` of
+of a function. `nIntegrate(f, (x, a, b))` names the variable of an expression. For a multiple integral, use `N` of
 an `integrate` with one bound per variable. The methods are those of `N` of an
 `integrate`: adaptive Gauss–Kronrod quadrature, with an oscillatory rule on a
 semi-infinite interval, and Monte Carlo sampling only when the quadrature
@@ -593,13 +592,12 @@ nIntegrate(1/(t * (-ln(t))^1.001), 0, 0.5)
 
 ### MathJSON
 
-`["NIntegrate", f, lower, upper]`.
+`["NIntegrate", f, lower, upper]`, `["NIntegrate", f, ["Tuple", "x", lower, upper]]`.
 
 ## Limit
 
 `limit(f, x, a)` is the limit of `f` as `x` approaches `a`. `limit(f, a)`
-does not name the variable: it is the first, in sorted order, of the symbols
-of `f`. A fourth argument, `1` or `-1`, gives the direction. `N` of a limit
+is the limit of the function `f`, or of an expression with one name. A fourth argument, `1` or `-1`, gives the direction. `N` of a limit
 gives a numeric approximation; `nLimit` computes one directly.
 
 ```epsil
@@ -642,14 +640,13 @@ nLimit(sin(x)/x, 0)
 
 ### MathJSON
 
-`["NLimit", f, value]`.
+`["NLimit", f, value]`, `["NLimit", f, "x", value]`.
 
 ## Series
 
 `series(f, x, x0, n)` is the expansion of `f` in `x` about `x0`, up to and
 including the power `n`, plus a `bigO` remainder term. The defaults are
-`x0 = 0` and `n = 5`, and with no variable, it is the single free variable of
-`f`. The coefficients are exact. Because `bigO` is inert, a series carries
+`x0 = 0` and `n = 5`, and with no variable, `f` is a function and so is the result. The coefficients are exact. Because `bigO` is inert, a series carries
 the order of the discarded terms; `normal` drops them and gives the
 polynomial, which can be approximated, compiled and plotted.
 
