@@ -683,6 +683,21 @@ ce.parse('\\sum_{x=1}^{3} \\operatorname{g}(2)').evaluate().print();
 // ➔ 6x^2
 ```
 
+A formula that a function receives as an argument is read in the same way: a symbol in
+it with the name of the variable is the variable. To keep the variable of your function
+separate from the symbols of the caller, use a function literal, which has a parameter
+of its own:
+
+```js
+ce.assign('F', ce.box(['Function', ['Integrate', ['Multiply', 't', 'x'], ['Limits', 't', 0, 1]], 'x']));
+ce.box(['F', 't']).evaluate().print();
+// ➔ 1/3
+
+ce.assign('H', ce.box(['Function', ['Integrate', ['Function', ['Multiply', 't', 'x'], 't'], 0, 1], 'x']));
+ce.box(['H', 't']).evaluate().print();
+// ➔ 1/2 * t
+```
+
 `DSolve` keeps its independent variable symbolic even when the variable has
 an assigned value. That assignment still applies after the solver returns.
 If a host function returns an error while `Solve` reduces a coefficient,
