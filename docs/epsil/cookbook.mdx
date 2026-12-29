@@ -38,17 +38,18 @@ when it vanishes. The ball peaks after **2 seconds**. Change `20` to
 
 ### How fast is that in metres per second? {#speed}
 
-A train covers 180 km in two hours. Divide the quantities first,
-then ask for the unit you need.
+A train covers 180 km in two hours. Write each unit after its number.
+The [pipe operator](/pipelines/#look-up-keys-and-convert-measurements)
+`|>` converts the average speed to metres per second.
 
 ```epsil-live ➔ quantity(25.0, m / s)
-let distance = quantity(180, km)
-let duration = quantity(2, h)
-unitConvert(distance / duration, "m/s")
+let distance = 180 km
+let duration = 2 h
+distance / duration |> m/s
 ```
 
-That's **25 m/s**. Change the target to `"km/h"` to check the same
-speed in the original units.
+That's **25 m/s**. Replace `m/s` with `km/h` and run it again
+to get **90 km/h**.
 
 ## Measurements
 
