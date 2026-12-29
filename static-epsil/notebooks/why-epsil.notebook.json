@@ -5,7 +5,7 @@
     {
       "title": "Why Epsil?",
       "type": "notebook",
-      "contentHash": "7b139cd54de04f7d74783e88c32a866fa86026e56261be22ba93b2804c96aae8",
+      "contentHash": "531977cff0789cd8f7377ef50212b0dfe34436bc94300ccb7d77f549c3271fc3",
       "createdAt": "2026-12-04T12:00:00.000Z",
       "content": {
         "version": 1,
@@ -18,7 +18,7 @@
         },
         "sections": [
           {
-            "id": "sec-why-epsil-010",
+            "id": "sec-why-epsil-014",
             "name": "Why Epsil?",
             "layout": {
               "columns": 1,
@@ -37,43 +37,93 @@
                   {
                     "id": "blk-why-epsil-003",
                     "role": "body",
-                    "source": "A one-meter pendulum takes about two seconds to swing out and back. Make it four times as long and the trip takes only twice as long. In Epsil, the language of Graph Paper code cells, you can put the meters right in the formula and get the answer in seconds."
+                    "source": "Epsil is the language of the code cells of a Graph Paper notebook. It is a language for mathematics and science, made for the Compute Engine, the engine that also evaluates the math cells, the plots and the tables of the notebook. Nine properties set it apart from the languages that you may know, such as Python and JavaScript:"
                   },
                   {
                     "id": "blk-why-epsil-004",
-                    "role": "body",
-                    "source": "Press Run or F6. The cell prints the time for one round trip, called the **period**, then gives the time for 30 trips in minutes. Change `1 m` to `4 m` and run it again."
-                  }
-                ]
-              },
-              {
-                "id": "item-why-epsil-005",
-                "kind": "compute",
-                "inputType": "cortex",
-                "input": "let length = 1 m\nlet gravity = 9.81 m/s^2\nlet period = 2 * pi * sqrt(length / gravity)\nprint(period)\n30 * period |> \"min\"",
-                "output": {
-                  "as": "auto",
-                  "placement": "below"
-                }
-              },
-              {
-                "id": "item-why-epsil-006",
-                "kind": "text",
-                "paragraphs": [
+                    "role": "list-item",
+                    "source": "**Exact by default.** A fraction stays a fraction, and a root stays a root.",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
+                  },
+                  {
+                    "id": "blk-why-epsil-005",
+                    "role": "list-item",
+                    "source": "**Units and uncertainties.** A quantity has a unit, and a measurement carries its uncertainty through a computation.",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
+                  },
+                  {
+                    "id": "blk-why-epsil-006",
+                    "role": "list-item",
+                    "source": "**Symbolic.** A formula is a value: you can differentiate it, integrate it and solve it.",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
+                  },
                   {
                     "id": "blk-why-epsil-007",
-                    "role": "body",
-                    "source": "For small swings, the period grows with the square root of the length. Doubling the period takes four times the length because $\\sqrt{4}=2$. This model ignores friction and uses an acceleration due to gravity of $9.81\\,\\mathrm{m/s^2}$."
+                    "role": "list-item",
+                    "source": "**LaTeX islands.** A formula written in LaTeX can go in a program, as it is.",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
                   },
                   {
                     "id": "blk-why-epsil-008",
-                    "role": "body",
-                    "source": "Each code cell runs on its own. The same formula works with a measurement, a symbol or a whole list of lengths."
+                    "role": "list-item",
+                    "source": "**Broadcasting and pipes.** An operation on a list applies to each element, with no loop.",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
                   },
                   {
                     "id": "blk-why-epsil-009",
+                    "role": "list-item",
+                    "source": "**Types that catch mistakes.** A parameter can take a range of integers, and a record its fields. Values do not change unless their type says so, and an error is a value.",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
+                  },
+                  {
+                    "id": "blk-why-epsil-010",
+                    "role": "list-item",
+                    "source": "**Protocols.** Types share functions through a protocol, and the values stay exact.",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
+                  },
+                  {
+                    "id": "blk-why-epsil-011",
+                    "role": "list-item",
+                    "source": "**Effects in the types.** Epsil knows which functions are pure, so it can keep their results.",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
+                  },
+                  {
+                    "id": "blk-why-epsil-012",
+                    "role": "list-item",
+                    "source": "**Parallel and GPU work.** You write a function once; the host runs it as compiled code, on the GPU or on several threads when it can.",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
+                  },
+                  {
+                    "id": "blk-why-epsil-013",
                     "role": "body",
-                    "source": "`let` gives a value a name. `print` writes to the console, and the last expression gives the cell its result. The pipe `|>` passes the value on its left to the next step. Here `\"min\"` asks for minutes. Without quotes, `min` is the function that finds a minimum."
+                    "source": "Each section below shows one property in a code cell. Press Run (or F6) in a cell to run it again, change a number, and run it once more."
                   }
                 ]
               }
@@ -81,85 +131,64 @@
           },
           {
             "id": "sec-why-epsil-022",
-            "name": "Units",
+            "name": "Exact",
             "layout": {
               "columns": 1,
               "columnGutter": 24
             },
             "items": [
               {
-                "id": "item-why-epsil-011",
-                "kind": "text",
-                "paragraphs": [
-                  {
-                    "id": "blk-why-epsil-012",
-                    "role": "heading-2",
-                    "source": "Units travel with the numbers"
-                  },
-                  {
-                    "id": "blk-why-epsil-013",
-                    "role": "body",
-                    "source": "Leave a space between a number and its unit. Keep a compound unit together, as in `36 km/h`. Epsil can add times in different units and recognize the unit of a product. Here `unitSimplify` expresses the force on a 3 kg mass accelerating at 2 m/s² in newtons."
-                  },
-                  {
-                    "id": "blk-why-epsil-014",
-                    "role": "body",
-                    "source": "The last line converts a quarter turn to radians. Change `90 deg` to `180 deg` and notice that the answer keeps $\\pi$ exactly."
-                  }
-                ]
-              },
-              {
                 "id": "item-why-epsil-015",
-                "kind": "compute",
-                "inputType": "cortex",
-                "input": "let duration = 2 h + 5 min\nprint(duration |> \"min\")\nprint(36 km/h |> \"m/s\")\nprint(unitSimplify(3 kg * 2 m/s^2))\n90 deg |> \"rad\"",
-                "output": {
-                  "as": "auto",
-                  "placement": "below"
-                }
-              },
-              {
-                "id": "item-why-epsil-016",
                 "kind": "text",
                 "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-016",
+                    "role": "heading-2",
+                    "source": "1. Exact arithmetic"
+                  },
                   {
                     "id": "blk-why-epsil-017",
                     "role": "body",
-                    "source": "Try `5 m` in place of `5 min` on the first line. Epsil flags the sum because meters measure length and hours measure time. Change it back to clear the error."
-                  },
-                  {
-                    "id": "blk-why-epsil-018",
-                    "role": "body",
-                    "source": "A thermometer reading and a change in temperature use different conversions. At noon the thermometer reads 20 °C, or 68 °F. Since morning it has risen by 10 Celsius degrees, or 18 Fahrenheit degrees. Only the size of a degree matters for the rise."
+                    "source": "Most languages compute with floating-point numbers: $0.1 + 0.2$ is $0.30000000000000004$, and a long computation can lose digits without a warning. Epsil computes exactly. A rational number is a fraction, $\\sqrt 8$ is $2\\sqrt 2$, and an integer has all its digits. The result of a cell is typeset as mathematics."
                   }
                 ]
               },
               {
-                "id": "item-why-epsil-019",
+                "id": "item-why-epsil-018",
                 "kind": "compute",
                 "inputType": "cortex",
-                "input": "let morning = 10 degC\nlet noon = 20 degC\nprint(noon |> \"degF\")\nnoon - morning |> \"deltaF\"",
+                "input": "// In JavaScript and in Python, 0.1 + 0.2 == 0.3 is false.\nprint(0.1 + 0.2 == 0.3)\n\n// A fraction stays a fraction, and a root stays a root.\nprint(1 / 3 + 1 / 6)\nprint(sqrt(8))\n\n// An integer has as many digits as it needs.\nprint(2^200)\n\n// The sum of 1/k for k from 1 to 10, exactly\nsum(1 / (1..10))",
                 "output": {
                   "as": "auto",
                   "placement": "below"
                 }
               },
               {
-                "id": "item-why-epsil-020",
+                "id": "item-why-epsil-019",
                 "kind": "text",
                 "paragraphs": [
                   {
-                    "id": "blk-why-epsil-021",
+                    "id": "blk-why-epsil-020",
                     "role": "body",
-                    "source": "`degF` gives a reading and `deltaF` gives a difference. Change the morning reading to `15 degC`. The rise halves and the noon reading stays the same."
+                    "source": "A decimal is one step away: `N(x)` gives the value of `x` as a decimal, and `N(x, n)` gives it to `n` digits. Because the exact value is kept until that step, the digits are correct."
                   }
                 ]
+              },
+              {
+                "id": "item-why-epsil-021",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "// Ask for a decimal when you want one, with as many digits as you want.\nprint(N(sum(1 / (1..10))))\nN(pi, 60)",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
               }
             ]
           },
           {
-            "id": "sec-why-epsil-032",
-            "name": "Exact arithmetic",
+            "id": "sec-why-epsil-030",
+            "name": "Units",
             "layout": {
               "columns": 1,
               "columnGutter": 24
@@ -172,12 +201,12 @@
                   {
                     "id": "blk-why-epsil-024",
                     "role": "heading-2",
-                    "source": "Exact values and decimal approximations"
+                    "source": "2. Units and uncertainties"
                   },
                   {
                     "id": "blk-why-epsil-025",
                     "role": "body",
-                    "source": "The Compute Engine behind both math and code cells keeps fractions, roots and large integers exact. `decimalString` rounds a number for display to a fixed number of decimal places. `N(pi, 60)` computes a numerical approximation with 60 significant digits."
+                    "source": "A quantity is a number with a unit. Units multiply and divide with their numbers, convert to other units of the same dimension, and simplify to a named unit when one exists. A sum of metres and seconds is an error, not a number."
                   }
                 ]
               },
@@ -185,7 +214,7 @@
                 "id": "item-why-epsil-026",
                 "kind": "compute",
                 "inputType": "cortex",
-                "input": "print(1 / 3 + 1 / 6)\nprint(sqrt(8))\nprint(2^200)\nprint(decimalString(1 / 7, 4))\nN(pi, 60)",
+                "input": "// A quantity is a number with a unit. Arithmetic keeps track of the units.\nlet speed = 42.195 km / 2 h\nprint(speed)\nprint(speed |> m/s)\nprint(3 m + 50 cm)\nprint(unitSimplify(1 kg*m/s^2))",
                 "output": {
                   "as": "auto",
                   "placement": "below"
@@ -198,7 +227,7 @@
                   {
                     "id": "blk-why-epsil-028",
                     "role": "body",
-                    "source": "At the notebook’s default precision, decimal arithmetic can round. The fractions in the first line below add up exactly. The decimals miss by a tiny amount. `==` tests equality and `~=` allows a small difference."
+                    "source": "A measurement is a value with an uncertainty, written $1.20 \\pm 0.01$. A computation with measurements gives a measurement: Epsil carries the uncertainty through each operation, so you do not compute the propagation of errors by hand."
                   }
                 ]
               },
@@ -206,80 +235,43 @@
                 "id": "item-why-epsil-029",
                 "kind": "compute",
                 "inputType": "cortex",
-                "input": "print(1 / 10 + 2 / 10 == 3 / 10)\nlet total = 0.1 + 0.2\nprint(total)\nprint(total == 0.3)\ntotal ~= 0.3",
+                "input": "// A pendulum: the length and g are measured, each with an uncertainty.\nlet L = measurement(1.20, 0.01)\nlet g = measurement(9.81, 0.02)\n\n// The period carries the uncertainty of L and g.\n2 * pi * sqrt(L / g)",
                 "output": {
                   "as": "auto",
                   "placement": "below"
                 }
-              },
-              {
-                "id": "item-why-epsil-030",
-                "kind": "text",
-                "paragraphs": [
-                  {
-                    "id": "blk-why-epsil-031",
-                    "role": "body",
-                    "source": "Change the last comparison to `total ~= 0.301`. A difference of one thousandth is much larger than the default tolerance of $10^{-10}$."
-                  }
-                ]
               }
             ]
           },
           {
-            "id": "sec-why-epsil-041",
-            "name": "Uncertainty and formulas",
+            "id": "sec-why-epsil-035",
+            "name": "Symbolic",
             "layout": {
               "columns": 1,
               "columnGutter": 24
             },
             "items": [
               {
-                "id": "item-why-epsil-033",
+                "id": "item-why-epsil-031",
                 "kind": "text",
                 "paragraphs": [
                   {
-                    "id": "blk-why-epsil-034",
+                    "id": "blk-why-epsil-032",
                     "role": "heading-2",
-                    "source": "From uncertainty in length to uncertainty in time"
+                    "source": "3. Symbolic computing"
                   },
                   {
-                    "id": "blk-why-epsil-035",
+                    "id": "blk-why-epsil-033",
                     "role": "body",
-                    "source": "Suppose the pendulum measures one meter with an uncertainty of one centimeter. `measurement` takes the reading and its uncertainty. `quantity` gives both the same unit. Epsil carries that uncertainty through the square root."
+                    "source": "In Epsil, a formula is a value. A name with no value, such as `x`, is a symbol, so `x^2 * sin(x)` is an expression, not an error. The library differentiates, integrates, solves and expands such expressions, as a computer algebra system does, in the same language as the loops and the functions of your program."
                   }
                 ]
               },
               {
-                "id": "item-why-epsil-036",
+                "id": "item-why-epsil-034",
                 "kind": "compute",
                 "inputType": "cortex",
-                "input": "let length = quantity(measurement(1, 0.01), \"m\")\n2 * pi * sqrt(length / 9.81 m/s^2)",
-                "output": {
-                  "as": "auto",
-                  "placement": "below"
-                }
-              },
-              {
-                "id": "item-why-epsil-037",
-                "kind": "text",
-                "paragraphs": [
-                  {
-                    "id": "blk-why-epsil-038",
-                    "role": "body",
-                    "source": "The result is about $2.006 \\pm 0.010$ seconds. Change `0.01` to `0.02`. A 2% uncertainty in length gives about 1% uncertainty in the period."
-                  },
-                  {
-                    "id": "blk-why-epsil-039",
-                    "role": "body",
-                    "source": "The factor of one half comes from the formula. Leave the length $L$ and gravity $g$ unassigned and Epsil treats them as symbols. `D` takes the derivative of the period with respect to length. Multiplying that slope by length and dividing by period compares the two percentage changes for a small change in length."
-                  }
-                ]
-              },
-              {
-                "id": "item-why-epsil-040",
-                "kind": "compute",
-                "inputType": "cortex",
-                "input": "let period = 2 * pi * sqrt(L / g)\nlet slope = D(period, L)\nprint(slope)\nsimplify(L * slope / period)",
+                "input": "let f = x^2 * sin(x)\nprint(\"f'(x) =\", D(f, x))\nprint(\"an antiderivative of x e^x:\", integrate(x * exp(x), x))\nprint(\"the roots of x^2 - 2x - 1:\", solve(x^2 - 2x - 1 == 0, x))\nprint(\"exp(x) near 0:\", series(exp(x), x, 0, 5))\n\n// The Gaussian integral\nintegrate(exp(-x^2), (x, -oo, oo))",
                 "output": {
                   "as": "auto",
                   "placement": "below"
@@ -288,7 +280,7 @@
             ]
           },
           {
-            "id": "sec-why-epsil-051",
+            "id": "sec-why-epsil-040",
             "name": "LaTeX islands",
             "layout": {
               "columns": 1,
@@ -296,133 +288,178 @@
             },
             "items": [
               {
-                "id": "item-why-epsil-042",
+                "id": "item-why-epsil-036",
                 "kind": "text",
                 "paragraphs": [
                   {
-                    "id": "blk-why-epsil-043",
+                    "id": "blk-why-epsil-037",
                     "role": "heading-2",
-                    "source": "From an equation to a working clock"
+                    "source": "4. LaTeX islands"
                   },
                   {
-                    "id": "blk-why-epsil-044",
+                    "id": "blk-why-epsil-038",
                     "role": "body",
-                    "source": "Suppose a clock ticks at each end of the swing. For one tick per second, the full period $T$ must be two seconds. Squaring the period formula gives $T^2 = 4\\pi^2 L/g$. The last argument of `solve` tells Epsil to find the length."
+                    "source": "Between two dollar signs, a program can hold a formula written in LaTeX, as it is in a paper or in a math cell of this notebook. Epsil parses the formula and uses it as an expression of the program: you do not translate it by hand, and the formula in the program looks like the formula in the text. An island reads the names of the program, here `mu` and `sigma`."
                   }
                 ]
               },
               {
-                "id": "item-why-epsil-045",
+                "id": "item-why-epsil-039",
                 "kind": "compute",
                 "inputType": "cortex",
-                "input": "solve(T^2 == 4 * pi^2 * L / g, L)",
+                "input": "// A formula copied from a paper, as LaTeX, inside a program\nlet mu = 0\nlet sigma = 1\npdf(x) = $\\frac{1}{\\sigma\\sqrt{2\\pi}}e^{-\\frac{(x-\\mu)^2}{2\\sigma^2}}$\n\nprint(\"pdf(0) =\", pdf(0))\nprint(\"sum of k^2 for k = 1..100:\", $\\sum_{k=1}^{100} k^2$)\nprint(\"det =\", det($\\begin{pmatrix}1 & 2\\\\ 3 & 4\\end{pmatrix}$))\n\n// The probability of a value within one standard deviation of the mean\nlet p = integrate(pdf(x), (x, -1, 1))\nN(p)",
                 "output": {
                   "as": "auto",
                   "placement": "below"
                 }
-              },
-              {
-                "id": "item-why-epsil-046",
-                "kind": "text",
-                "paragraphs": [
-                  {
-                    "id": "blk-why-epsil-047",
-                    "role": "body",
-                    "source": "The solution is $L = \\frac{g T^2}{4\\pi^2}$. You can paste the LaTeX for the fraction between two dollar signs in a program. This **LaTeX island** reads `g` and `T` from the cell, units included."
-                  }
-                ]
-              },
-              {
-                "id": "item-why-epsil-048",
-                "kind": "compute",
-                "inputType": "cortex",
-                "input": "let T = 2 s\nlet g = 9.81 m/s^2\nlet length = $\\frac{g T^2}{4\\pi^2}$\nN(length |> \"cm\")",
-                "output": {
-                  "as": "auto",
-                  "placement": "below"
-                }
-              },
-              {
-                "id": "item-why-epsil-049",
-                "kind": "text",
-                "paragraphs": [
-                  {
-                    "id": "blk-why-epsil-050",
-                    "role": "body",
-                    "source": "The pendulum needs to be about 99.4 cm long. Change `2 s` to `1 s`. Halving the period cuts the length to a quarter, about 24.8 cm."
-                  }
-                ]
               }
             ]
           },
           {
-            "id": "sec-why-epsil-063",
-            "name": "Broadcasting and pipes",
+            "id": "sec-why-epsil-047",
+            "name": "Broadcasting",
             "layout": {
               "columns": 1,
               "columnGutter": 24
             },
             "items": [
               {
+                "id": "item-why-epsil-041",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-042",
+                    "role": "heading-2",
+                    "source": "5. Broadcasting and pipes"
+                  },
+                  {
+                    "id": "blk-why-epsil-043",
+                    "role": "body",
+                    "source": "Arithmetic, comparisons and the numeric functions of the library apply to each element of a list or a range, and give a list. Two lists of the same length combine element by element. So a computation on a thousand values is written as a computation on one value, with no loop and no index."
+                  },
+                  {
+                    "id": "blk-why-epsil-044",
+                    "role": "body",
+                    "source": "A function that you write broadcasts when its parameter has the type `broadcastable<number>`. With the type `number`, a list is an error, as it should be for a function that expects one number."
+                  },
+                  {
+                    "id": "blk-why-epsil-045",
+                    "role": "body",
+                    "source": "The pipe `|>` chains the steps of a computation from left to right, in the order in which you think of them. A range such as `1..oo` has no end: Epsil computes its elements only when they are read."
+                  }
+                ]
+              },
+              {
+                "id": "item-why-epsil-046",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "let xs = [1, 2, 3, 4]\nprint(xs^2 + 1)\nprint(sqrt(1..5))\nprint(isPrime(1..12))\nprint([1, 2, 3] * [10, 20, 30])\n\n// A function of yours broadcasts too, at a parameter that says so.\nbump(x: broadcastable<number>) = x^2 + 1\nprint(bump(1..5))\n\n// The sum of the first 100 primes, with no loop\nprint(nthPrime(1..100) |> sum)\n\n// A pipe gives a value to the next stage, where `_` stands for it.\n// A stage written with operators, such as `_^2`, broadcasts.\nprint(1..10 |> filter(_, isPrime) |> _^2 |> sum)\n\n// A range can have no end: its elements are computed when they are read.\nlet twins = filter(1..oo, p => isPrime(p) and isPrime(p + 2))\ntake(twins, 8) |> listFrom",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              }
+            ]
+          },
+          {
+            "id": "sec-why-epsil-058",
+            "name": "Types",
+            "layout": {
+              "columns": 1,
+              "columnGutter": 24
+            },
+            "items": [
+              {
+                "id": "item-why-epsil-048",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-049",
+                    "role": "heading-2",
+                    "source": "6. Types that catch mistakes"
+                  },
+                  {
+                    "id": "blk-why-epsil-050",
+                    "role": "body",
+                    "source": "Types are optional in Epsil. When you write one, it is checked: before the program runs when the value is known, and at the call when it is computed. A type can be a range of integers, such as `integer<0..255>` for a color channel. Python and JavaScript have no such type."
+                  }
+                ]
+              },
+              {
+                "id": "item-why-epsil-051",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "// The parameter takes the integers from 0 to 255, and no other value.\nfunction shade(v: integer<0..255>) { v / 255 }\n\n// Epsil infers the range of the result too.\nprint(type(shade))\n\nfunction brighten(n) { shade(n * 100) }\nprint(brighten(2))\nprint(brighten(3))\nprint(\"The program goes on after the error.\")",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              },
+              {
                 "id": "item-why-epsil-052",
                 "kind": "text",
                 "paragraphs": [
                   {
                     "id": "blk-why-epsil-053",
-                    "role": "heading-2",
-                    "source": "One formula for many pendulums"
-                  },
-                  {
-                    "id": "blk-why-epsil-054",
                     "role": "body",
-                    "source": "`1..4` includes the integers from 1 through 4. Squaring that range squares each number. This is **broadcasting**. A function of your own can do the same when you mark its parameter `broadcastable<number>`."
+                    "source": "A record type lists the fields of a dictionary. A field that the type does not list cannot be read, and a field marked `?` can be absent. Values do not change in place: a change makes a new value, and the old one stays as it was. In Python and JavaScript, any object can change; in Epsil, a value that can change has a type that says so, `object{…}`."
                   }
                 ]
+              },
+              {
+                "id": "item-why-epsil-054",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "// A record type lists its fields. A field marked ? can be absent,\n// and ?? gives a default for it.\nfunction area(r: record{w: real, h: real}) { r.w * r.h }\nfunction label(r: record{id: integer, name: string?}) { r.name ?? \"no name\" }\nprint(area({w: 2, h: 3}))\nprint(label({id: 1, name: \"Ada\"}), label({id: 2}))\n\n// A value is never changed in place: the spread makes a copy.\nlet p = {x: 1, y: 2}\nprint({...p, z: 3}, p)\n\n// An object type is the exception: its fields change in place, and\n// every name that holds the object sees the change.\ntype Counter = object{n: integer}\nlet a = Counter(n: 0)\nlet b = a\na.n = a.n + 1\nb.n = b.n + 1\nprint(a.n, b.n)\n\n// Two objects are equal only when they are the same object.\nprint(a == b, a == Counter(n: 2))",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
               },
               {
                 "id": "item-why-epsil-055",
-                "kind": "compute",
-                "inputType": "cortex",
-                "input": "let lengths = (1..4)^2\nprint(lengths)\nperiod(x: broadcastable<number>) = 2 * pi * sqrt(x * 1 m / 9.81 m/s^2)\nperiod(lengths)",
-                "output": {
-                  "as": "auto",
-                  "placement": "below"
-                }
-              },
-              {
-                "id": "item-why-epsil-056",
                 "kind": "text",
                 "paragraphs": [
                   {
-                    "id": "blk-why-epsil-057",
+                    "id": "blk-why-epsil-056",
                     "role": "body",
-                    "source": "Change `1..4` to `1..6`. The lengths grow as squares, so the periods grow in equal steps of about two seconds."
-                  },
-                  {
-                    "id": "blk-why-epsil-058",
-                    "role": "body",
-                    "source": "Each record below pairs a trial number with a time in seconds. `trials[\"time\"]` takes one field from every record. Positions start at 1, so `1..3 by 2` selects the first and third times. The pipe sends all three times to each of `min`, `max` and `mean`."
+                    "source": "An error is a value, not an exception that stops the program. A failed element of a list is an error, and the other elements keep their values. A function that needs all the elements, such as a sum, gives the error. The notebook lists each error under its cell, in red."
                   }
                 ]
               },
               {
-                "id": "item-why-epsil-059",
+                "id": "item-why-epsil-057",
                 "kind": "compute",
                 "inputType": "cortex",
-                "input": "let trials = [{id: 1, time: 2.01}, {id: 2, time: 1.99}, {id: 3, time: 2.00}]\nlet times = trials[\"time\"]\nprint(times[1..3 by 2])\ntimes |> (min, max, mean)",
+                "input": "function safeDiv(a, b) {\n  if b == 0 { RuntimeError(\"division-by-zero\") } else { a / b }\n}\n\n// One element is an error; the others keep their values.\nlet results = [safeDiv(6, 3), safeDiv(1, 0), safeDiv(5, 2)]\nprint(results)\n\n// The program goes on.\nprint(\"errors:\", count(results, isError))",
                 "output": {
                   "as": "auto",
                   "placement": "below"
                 }
-              },
+              }
+            ]
+          },
+          {
+            "id": "sec-why-epsil-063",
+            "name": "Protocols",
+            "layout": {
+              "columns": 1,
+              "columnGutter": 24
+            },
+            "items": [
               {
-                "id": "item-why-epsil-060",
+                "id": "item-why-epsil-059",
                 "kind": "text",
                 "paragraphs": [
                   {
+                    "id": "blk-why-epsil-060",
+                    "role": "heading-2",
+                    "source": "7. Protocols"
+                  },
+                  {
                     "id": "blk-why-epsil-061",
                     "role": "body",
-                    "source": "A range can even have no end. Twin primes are primes two apart, like 11 and 13. The test after `=>` keeps a number `p` when both `p` and `p + 2` are prime. `take` stops the search after eight pairs and `listFrom` collects their smaller members."
+                    "source": "A protocol names the functions that a type must have. A type declares the protocols that it conforms to, and Epsil checks the declaration. A call such as `d.area()` uses the function of the type of `d`; it is the same call as `area(d)`, so the function also works with `map` and in a pipe. The areas below are exact: $\\pi$ and $4\\pi$, not decimals."
                   }
                 ]
               },
@@ -430,7 +467,7 @@
                 "id": "item-why-epsil-062",
                 "kind": "compute",
                 "inputType": "cortex",
-                "input": "let twins = filter(1..oo, p => isPrime(p) and isPrime(p + 2))\ntake(twins, 8) |> listFrom",
+                "input": "protocol HasArea {\n  function area(self: Self) -> number\n  function scale(self: Self, k: number) -> Self\n}\n\ntype Disc = tuple<r: number> is HasArea {\n  function area(self: Disc) -> number { pi * self.r^2 }\n  function scale(self: Disc, k: number) -> Disc { Disc(self.r * k) }\n}\n\ntype Sheet = tuple<w: number, h: number> is HasArea {\n  function area(self: Sheet) -> number { self.w * self.h }\n  function scale(self: Sheet, k: number) -> Sheet {\n    Sheet(self.w * k, self.h * k)\n  }\n}\n\nlet d = Disc(1)\nprint(d.area(), d.scale(2).area())\n\n// `area` is also a function, so it works with `map` and pipes.\nlet shapes = [Disc(1), Sheet(2, 3), Disc(1 / 2)]\nprint(map(area, shapes))\nshapes |> map(area, _) |> sum",
                 "output": {
                   "as": "auto",
                   "placement": "below"
@@ -439,8 +476,8 @@
             ]
           },
           {
-            "id": "sec-why-epsil-073",
-            "name": "Types and errors",
+            "id": "sec-why-epsil-076",
+            "name": "Effects",
             "layout": {
               "columns": 1,
               "columnGutter": 24
@@ -453,235 +490,111 @@
                   {
                     "id": "blk-why-epsil-065",
                     "role": "heading-2",
-                    "source": "Catching a mistake in one entry"
+                    "source": "8. Effects in the types"
                   },
                   {
                     "id": "blk-why-epsil-066",
                     "role": "body",
-                    "source": "An eight-bit color channel stores an integer from 0 through 255. The type `integer<0..255>` checks that range. `map` calls `shade` on each entry to express it as a fraction of full brightness."
-                  },
-                  {
-                    "id": "blk-why-epsil-067",
-                    "role": "body",
-                    "source": "The last value, `300`, is a deliberate mistake. Epsil keeps an error in that position, counts it and still returns the second fraction. Change `300` to `255` and the error count drops to zero."
+                    "source": "A function can do more than compute its result: it can draw a random number, print, or change a variable outside itself. These are its **effects**. Epsil infers the effects of each function from its body and writes them in the function's type, between the parameters and the arrow: `() random -> integer` is the type of a function that draws a random number. A function with no effect is **pure**: its result depends only on its arguments."
                   }
                 ]
+              },
+              {
+                "id": "item-why-epsil-067",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "square(x) = x^2\nroll() = random(1..6)\ngreet(name: string) = print(\"Hello, {name}!\")\n\n// The type of each function lists its effects. Epsil inferred them\n// from the bodies: no annotation says them.\nprint(type(square))\nprint(type(roll))\nprint(type(greet))\n\n// A function that writes a variable outside itself must say so with\n// `scope`; without it, the call is an error.\nlet total = 0\nfunction add(k: number) scope { total = total + k }\nadd(5)\nadd(7)\nprint(\"total =\", total, \"and\", type(add))",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
               },
               {
                 "id": "item-why-epsil-068",
-                "kind": "compute",
-                "inputType": "cortex",
-                "input": "function shade(v: integer<0..255>) { v / 255 }\nlet levels = map(shade, [100, 200, 300])\nprint(levels)\nprint(count(levels, isError))\nlevels[2]",
-                "output": {
-                  "as": "auto",
-                  "placement": "below"
-                }
-              },
-              {
-                "id": "item-why-epsil-069",
                 "kind": "text",
                 "paragraphs": [
                   {
-                    "id": "blk-why-epsil-070",
+                    "id": "blk-why-epsil-069",
                     "role": "body",
-                    "source": "A record groups named fields. A field can be optional. The `?` marks it and `??` supplies a default when it is missing. The spread `...original` copies the fields into a new record, so the original still has no name."
-                  },
-                  {
-                    "id": "blk-why-epsil-071",
-                    "role": "body",
-                    "source": "An `object` can change in place. Both `a` and `b` refer to the same counter, so both see the increment. Another counter with the same reading has its own identity."
+                    "source": "Because a pure function always gives the same result for the same arguments, Epsil can keep the result of a call with numbers and reuse it. A function with an effect is called each time. In the cell below, the textbook recursion for the Fibonacci numbers computes $F_{100}$ at once, and the random rolls are all drawn."
                   }
                 ]
               },
               {
-                "id": "item-why-epsil-072",
+                "id": "item-why-epsil-070",
                 "kind": "compute",
                 "inputType": "cortex",
-                "input": "function label(r: record{id: integer, name: string?}) { r.name ?? \"no name\" }\nlet original = {id: 1}\nlet named = {...original, name: \"Ada\"}\nprint(label(original), label(named))\n\ntype Counter = object{n: integer}\nlet a = Counter(n: 0)\nlet b = a\nb.n = b.n + 1\nprint(a.n, b.n)\nprint(a == b, a == Counter(n: 1))",
+                "input": "// The textbook recursion: fib(n) calls fib twice. Without a cache,\n// fib(100) makes about 10^21 calls and would never finish.\nfib(n) = n if n < 2 else fib(n - 1) + fib(n - 2)\nprint(fib(100))\n\n// fib is pure, so Epsil keeps each result and computes it once.\n// die draws a random number: its calls are never reused.\ndie() = random(1..6)\n[die(), die(), die(), die(), die(), die()]",
                 "output": {
                   "as": "auto",
                   "placement": "below"
                 }
-              }
-            ]
-          },
-          {
-            "id": "sec-why-epsil-081",
-            "name": "Protocols",
-            "layout": {
-              "columns": 1,
-              "columnGutter": 24
-            },
-            "items": [
+              },
+              {
+                "id": "item-why-epsil-071",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-072",
+                    "role": "body",
+                    "source": "A draw of a random number is an effect, so Epsil knows which values depend on the draws. `withRandomSeed` gives the draws a seed: the cell below gives the same rolls at every run."
+                  }
+                ]
+              },
+              {
+                "id": "item-why-epsil-073",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "// With a seed, the draws are the same at every run.\nwithRandomSeed(7, listFrom(map(k => random(1..6), 1..6)))",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              },
               {
                 "id": "item-why-epsil-074",
                 "kind": "text",
                 "paragraphs": [
                   {
                     "id": "blk-why-epsil-075",
-                    "role": "heading-2",
-                    "source": "One operation for different shapes"
-                  },
-                  {
-                    "id": "blk-why-epsil-076",
                     "role": "body",
-                    "source": "Discs and rectangles have different area formulas. A **protocol** lists the operations they share. Epsil checks that both types define `area` and `scale`. `Self` stands for the type that implements the protocol."
-                  },
-                  {
-                    "id": "blk-why-epsil-077",
-                    "role": "body",
-                    "source": "`d.area()` and `area(d)` call the same function. That makes it possible to pass `area` to `map` and add up the areas of a mixed list of shapes. In `map(area, _)`, the underscore marks where the list goes."
+                    "source": "The notebook uses the same information. A function that formats the cells of a table must be pure, so that a table looks the same each time it is drawn."
                   }
                 ]
-              },
+              }
+            ]
+          },
+          {
+            "id": "sec-why-epsil-085",
+            "name": "Parallel",
+            "layout": {
+              "columns": 1,
+              "columnGutter": 24
+            },
+            "items": [
               {
-                "id": "item-why-epsil-078",
-                "kind": "compute",
-                "inputType": "cortex",
-                "input": "protocol HasArea {\n  function area(self: Self) -> number\n  function scale(self: Self, k: number) -> Self\n}\n\ntype Disc = tuple<r: number> is HasArea {\n  function area(self: Disc) -> number { pi * self.r^2 }\n  function scale(self: Disc, k: number) -> Disc { Disc(self.r * k) }\n}\n\ntype Sheet = tuple<w: number, h: number> is HasArea {\n  function area(self: Sheet) -> number { self.w * self.h }\n  function scale(self: Sheet, k: number) -> Sheet {\n    Sheet(self.w * k, self.h * k)\n  }\n}\n\nlet d = Disc(1)\nprint(d.area(), d.scale(2).area())\n\n// `area` is also a function, so it works with `map` and pipes.\nlet shapes = [Disc(1), Sheet(2, 3), Disc(1 / 2)]\nprint(map(area, shapes))\nshapes |> map(area, _) |> sum",
-                "output": {
-                  "as": "auto",
-                  "placement": "below"
-                }
-              },
-              {
-                "id": "item-why-epsil-079",
+                "id": "item-why-epsil-077",
                 "kind": "text",
                 "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-078",
+                    "role": "heading-2",
+                    "source": "9. Parallel and GPU work"
+                  },
+                  {
+                    "id": "blk-why-epsil-079",
+                    "role": "body",
+                    "source": "Epsil code is not only interpreted: the Compute Engine compiles it to JavaScript, and a function of numbers to GLSL, the language of the GPU. The program stays the same, and the host chooses where it runs: when the code cannot be compiled, it is interpreted, with the same result."
+                  },
                   {
                     "id": "blk-why-epsil-080",
                     "role": "body",
-                    "source": "Change `d.scale(2)` to `d.scale(3)`. Tripling the radius multiplies the area by nine. The list still uses the original radii, so its total stays the same."
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "sec-why-epsil-094",
-            "name": "Effects",
-            "layout": {
-              "columns": 1,
-              "columnGutter": 24
-            },
-            "items": [
-              {
-                "id": "item-why-epsil-082",
-                "kind": "text",
-                "paragraphs": [
-                  {
-                    "id": "blk-why-epsil-083",
-                    "role": "heading-2",
-                    "source": "Reusing a calculation and repeating an experiment"
-                  },
-                  {
-                    "id": "blk-why-epsil-084",
-                    "role": "body",
-                    "source": "Rolling a die, printing a message and changing an outside variable are **effects**. Epsil reads the function bodies and shows effects in the types. A function that changes an outside variable also needs permission in its definition, written `scope`."
+                    "source": "A bitmap of the notebook shows this. `board.fill(next)` computes each pixel of the bitmap with the function `next`. When `next` compiles to GLSL, all the pixels are computed on the GPU at once; when it cannot, the same function runs as JavaScript. The cell below is Conway's Game of Life on a board of 1024 × 1024 cells, a million cells, which on the GPU shows about 60 generations a second. Press Stop to end it."
                   }
                 ]
               },
               {
-                "id": "item-why-epsil-085",
-                "kind": "compute",
-                "inputType": "cortex",
-                "input": "square(x) = x^2\nroll() = random(1..6)\ngreet(name: string) = print(\"Hello, {name}\")\nprint(type(square))\nprint(type(roll))\nprint(type(greet))\n\nlet total = 0\nfunction add(k: number) scope { total = total + k }\nadd(5)\nadd(7)\nprint(total, type(add))",
-                "output": {
-                  "as": "auto",
-                  "placement": "below"
-                }
-              },
-              {
-                "id": "item-why-epsil-086",
-                "kind": "text",
-                "paragraphs": [
-                  {
-                    "id": "blk-why-epsil-087",
-                    "role": "body",
-                    "source": "A **pure** function like `square` gives the same result for the same input. Epsil can save those results. This matters for Fibonacci numbers, where each number after the first two is the sum of the previous two. Both branches of `fib(100)` need `fib(98)`, but Epsil only has to compute it once."
-                  }
-                ]
-              },
-              {
-                "id": "item-why-epsil-088",
-                "kind": "compute",
-                "inputType": "cortex",
-                "input": "fib(n) = n if n < 2 else fib(n - 1) + fib(n - 2)\nfib(100)",
-                "output": {
-                  "as": "auto",
-                  "placement": "below"
-                }
-              },
-              {
-                "id": "item-why-epsil-089",
-                "kind": "text",
-                "paragraphs": [
-                  {
-                    "id": "blk-why-epsil-090",
-                    "role": "body",
-                    "source": "Each call to `random` makes a fresh draw. The expression in brackets rolls a die once for each of the twelve integers in `1..12`. `listFrom` collects the rolls while the seed is in effect. `counts` tallies each face that came up, and `mean` uses those same rolls."
-                  }
-                ]
-              },
-              {
-                "id": "item-why-epsil-091",
-                "kind": "compute",
-                "inputType": "cortex",
-                "input": "let rolls = withRandomSeed(7, listFrom([random(1..6) for k in 1..12]))\nprint(rolls)\nprint(counts(rolls))\nmean(rolls)",
-                "output": {
-                  "as": "auto",
-                  "placement": "below"
-                }
-              },
-              {
-                "id": "item-why-epsil-092",
-                "kind": "text",
-                "paragraphs": [
-                  {
-                    "id": "blk-why-epsil-093",
-                    "role": "body",
-                    "source": "Run the cell twice with seed `7` to repeat the experiment. Change the seed to `8` for a different sequence."
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "sec-why-epsil-105",
-            "name": "Parallel work",
-            "layout": {
-              "columns": 1,
-              "columnGutter": 24
-            },
-            "items": [
-              {
-                "id": "item-why-epsil-095",
-                "kind": "text",
-                "paragraphs": [
-                  {
-                    "id": "blk-why-epsil-096",
-                    "role": "heading-2",
-                    "source": "A million cells moving together"
-                  },
-                  {
-                    "id": "blk-why-epsil-097",
-                    "role": "body",
-                    "source": "In John Conway’s Game of Life, a cell with three live neighbors comes to life or stays alive. With two, it keeps its state. Otherwise it dies. Five live cells in the right pattern make a **glider** that moves diagonally."
-                  },
-                  {
-                    "id": "blk-why-epsil-098",
-                    "role": "body",
-                    "source": "`board.fill(next)` computes every pixel from the previous generation. The order makes no difference, so Graph Paper can run the rule in parallel on a GPU when available, or use JavaScript."
-                  },
-                  {
-                    "id": "blk-why-epsil-099",
-                    "role": "body",
-                    "source": "Press Run to start the gliders and Stop to end the animation. Change `16` in `timer` to `200` to slow down the steps. Notice how the five cells repeat their shape one position to the right and one down every four steps."
-                  }
-                ]
-              },
-              {
-                "id": "item-why-epsil-100",
+                "id": "item-why-epsil-081",
                 "kind": "compute",
                 "inputType": "cortex",
                 "input": "const side = 1024\nlet board = bitmap(side, side)\n\n// Start one glider in each 32 × 32 tile.\nboard.fill((x: integer, y: integer) => {\n  let u = x % 32\n  let v = y % 32\n  if (v == 1 and u == 2)\n      or (v == 2 and u == 3)\n      or (v == 3 and u >= 1 and u <= 3) {\n    rgb255(131, 241, 216)\n  } else {\n    rgb255(12, 20, 36)\n  }\n})\n\nlet live = rgb255(131, 241, 216)\nlet dead = rgb255(12, 20, 36)\n\n// 1 when the cell at (x, y) is live. The board wraps at its sides.\nfunction at(x: integer, y: integer) -> integer {\n  if board.get((x + side) % side, (y + side) % side) == live { 1 } else { 0 }\n}\n\nfunction next(x: integer, y: integer) -> color {\n  let k = at(x - 1, y - 1)\n    + at(x, y - 1)\n    + at(x + 1, y - 1)\n    + at(x - 1, y)\n    + at(x + 1, y)\n    + at(x - 1, y + 1)\n    + at(x, y + 1)\n    + at(x + 1, y + 1)\n  if k == 3 or (k == 2 and at(x, y) == 1) { live } else { dead }\n}\n\ndraw(image(board))\ntimer(16, t => {\n  board.fill(next)\n  draw(image(board))\n})",
@@ -691,26 +604,21 @@
                 }
               },
               {
-                "id": "item-why-epsil-101",
+                "id": "item-why-epsil-082",
                 "kind": "text",
                 "paragraphs": [
                   {
-                    "id": "blk-why-epsil-102",
+                    "id": "blk-why-epsil-083",
                     "role": "body",
-                    "source": "`parallel for` also marks work that can run independently. Here each pass contributes one fraction to a sum. A host with worker threads can divide the work among them. The notebook runs these passes in sequence."
-                  },
-                  {
-                    "id": "blk-why-epsil-103",
-                    "role": "body",
-                    "source": "The loop adds the first 1,000 terms of $1 + 1/4 + 1/9 + \\cdots$. With `oo` for infinity, `sum` finds the exact total, $\\pi^2/6$. The cell prints the gap, about 0.001. Change `1000` to `10` to see the gap widen."
+                    "source": "A loop can say that its passes are independent, with `parallel for`. The passes then do not depend on each other's order, and a host that gives Epsil a pool of worker threads, such as the Prelude of a graph, divides them among the cores of the computer. The result is the same as with one thread. A notebook code cell has no such pool today: there, the passes run one after the other."
                   }
                 ]
               },
               {
-                "id": "item-why-epsil-104",
+                "id": "item-why-epsil-084",
                 "kind": "compute",
                 "inputType": "cortex",
-                "input": "let total = 0\nparallel for k in 1..1000 { total += 1 / k^2 }\nlet whole = sum(1 / k^2, (k, 1, oo))\nprint(N(whole - total))\nwhole",
+                "input": "// Each pass of a `parallel for` is independent of the others: the\n// passes can run in any order, and on several threads.\nlet s = 0\nparallel for k in 1..1000 { s += 1 / k^2 }\nprint(\"sum of 1/k^2 for k = 1..1000:\", N(s))\n\n// A comprehension can say the same\n[k^2 parallel for k in 1..10]",
                 "output": {
                   "as": "auto",
                   "placement": "below"
@@ -719,57 +627,26 @@
             ]
           },
           {
-            "id": "sec-why-epsil-114",
-            "name": "Pendulum Wave",
+            "id": "sec-why-epsil-089",
+            "name": "Next",
             "layout": {
               "columns": 1,
               "columnGutter": 24
             },
             "items": [
               {
-                "id": "item-why-epsil-106",
+                "id": "item-why-epsil-086",
                 "kind": "text",
                 "paragraphs": [
                   {
-                    "id": "blk-why-epsil-107",
+                    "id": "blk-why-epsil-087",
                     "role": "heading-2",
-                    "source": "Build a pendulum wave"
+                    "source": "Try next"
                   },
                   {
-                    "id": "blk-why-epsil-108",
+                    "id": "blk-why-epsil-088",
                     "role": "body",
-                    "source": "Fifteen pendulums of different lengths start together, drift apart and line up again after one minute. The first makes 52 round trips per minute. Each successive pendulum makes one more trip in that time."
-                  },
-                  {
-                    "id": "blk-why-epsil-109",
-                    "role": "body",
-                    "source": "For `n` trips in a minute, each trip takes `60 s / n`. This cell uses the clock formula to find the first three lengths. Change `52..54` to `52..66` for all fifteen."
-                  }
-                ]
-              },
-              {
-                "id": "item-why-epsil-110",
-                "kind": "compute",
-                "inputType": "cortex",
-                "input": "function lengthFor(n: broadcastable<number>) {\n  let T = 60 s / n\n  N(9.81 m/s^2 * (T / (2 * pi))^2 |> \"cm\")\n}\nlengthFor(52..54)",
-                "output": {
-                  "as": "auto",
-                  "placement": "below"
-                }
-              },
-              {
-                "id": "item-why-epsil-111",
-                "kind": "text",
-                "paragraphs": [
-                  {
-                    "id": "blk-why-epsil-112",
-                    "role": "body",
-                    "source": "Open *Pendulum Wave* in the Showcase and set the time to 30 seconds. Pendulums with an even number of trips per minute have returned to the start. The odd ones are halfway through a trip. At 60 seconds all fifteen are back together."
-                  },
-                  {
-                    "id": "blk-why-epsil-113",
-                    "role": "body",
-                    "source": "For more ways to draw and animate a model, open the notebook *Epsil code blocks*."
+                    "source": "Change a number in a cell and run it again: a larger `n` in the Fibonacci cell, another formula in an island, another range in the broadcasting cell. The Programming Guide lists every function of the library, and the notebook *Epsil code blocks* shows the drawing library: figures, plots, timers and bitmaps."
                   }
                 ]
               }

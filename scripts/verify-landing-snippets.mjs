@@ -127,7 +127,7 @@ async function main() {
   const api = await import("@cortex-js/compute-engine/epsil");
   const samples = extractSamples(await fs.readFile(PAGE, "utf8"));
   const docs = path.join(ROOT, "docs/epsil");
-  for (const name of ["why-epsil.mdx", "collatz-conjecture.mdx"]) {
+  for (const name of ["why-epsil.mdx", "pendulum-wave.mdx", "collatz-conjecture.mdx"]) {
     const source = await fs.readFile(path.join(docs, name), "utf8");
     samples.push(...extractArticleSamples(source, name));
   }

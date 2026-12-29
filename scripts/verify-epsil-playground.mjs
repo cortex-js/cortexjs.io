@@ -65,10 +65,11 @@ try {
   await page.getByText(version, { exact: true }).first().waitFor();
   assert.equal(engines.size, 0);
 
-  // Both articles have server-rendered answers. Reading or using their
-  // figures should not fetch the engine. Editing must clear the old answer.
+  // Reading Discover Epsil or using its figures should not fetch the engine.
+  // Editing an example must clear its server-rendered answer.
   for (const [slug, count] of [
-    ["why-epsil", 6],
+    ["why-epsil", 8],
+    ["pendulum-wave", 6],
     ["collatz-conjecture", 4],
   ]) {
     await page.goto(`/${slug}/`);

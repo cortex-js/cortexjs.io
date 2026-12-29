@@ -47,6 +47,7 @@ const sidebars = {
           collapsed: false,
           items: [
             { type: "doc", id: "epsil/why-epsil", className: "guide-icon" },
+            { type: "doc", id: "epsil/pendulum-wave", className: "guide-icon" },
             { type: "doc", id: "epsil/collatz-conjecture", className: "guide-icon" },
           ],
         },
