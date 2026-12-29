@@ -872,7 +872,7 @@ for (const step of expr.explain("Integrate").steps)
   console.log(step.value.latex, "—", step.description);
 // ➔ \int\!x^2\, \differentialD x — Find the antiderivative of the integrand
 // ➔ \frac{x^3}{3} — Apply integration rule 1.1.1.1#15 (Rubi)
-// ➔ \left.\left(\frac{x^3}{3}\right)\right|_{0}^{1} — Apply the Fundamental Theorem of Calculus: ∫ᵃᵇ f dx = F(b) − F(a)
+// ➔ \left.\left(\frac{x^3}{3}\right)\right|_{x=0}^{1} — Apply the Fundamental Theorem of Calculus: ∫ᵃᵇ f dx = F(b) − F(a)
 // ➔ \frac{1^3}{3}-\frac{0^3}{3} — Evaluate the antiderivative at the bounds
 // ➔ \frac{1}{3} — Simplify the result
 ```

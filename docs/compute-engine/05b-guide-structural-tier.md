@@ -328,7 +328,8 @@ ce.parse('x \\mapsto x^2 + 1').json;
 // ➔ ["Function", ["Block", ["Add", ["Power", "x", 2], 1]], "x"]
 ```
 
-`D` **retains** its `Delimiter`; canonicalization erases it:
+The formula of a derivative **retains** its `Delimiter`; canonicalization
+erases it:
 
 ```ts
 ce.parse('\\frac{d}{dx}(x^2+1)', { form: 'structural' }).json;
@@ -337,8 +338,7 @@ ce.parse('\\frac{d}{dx}(x^2+1)').json;
 // ➔ ["D", ["Add", ["Power", "x", 2], 1], "x"]
 ```
 
-`Integrate` combines both rewrites — the `Tuple` becomes `Limits` *and* the
-integrand is lifted into a `Function`/`Block`:
+The integrand of `Integrate` becomes a function whose body is a `Block`:
 
 ```ts
 ce.parse('\\int_0^1 x^2 dx', { form: 'structural' }).json;

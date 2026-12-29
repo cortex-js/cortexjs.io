@@ -105,7 +105,7 @@ semantic representation as an expression ready to be processed.
 | LaTeX | MathJSON      |
 | :--- | :--- |
 | <big>$$ \sin 3t + \cos 2t $$ </big><br/>`\sin 3t + \cos 2t`     | `["Add", ["Sin", ["Multiply", 3, "t"]], ["Cos", ["Multiply", 2, "t"]]]` |
-| <big>$$ \int \frac{dx}{x} $$</big><br/>`\int \frac{dx}{x}`     | `["Integrate", ["Divide", 1, "x"], "x"]`                                |
+| <big>$$ \int \frac{dx}{x} $$</big><br/>`\int \frac{dx}{x}`     | `["Integrate", ["Divide", 1, "x"], "x"]` |
 | <big>$$ 123.4(567) $$ </big><br/>`123.4(567)` | `["Rational", 45679, 370]`   |
 | <big>$$ 123.4\overline{567} $$ </big><br/>`123.4\overline{567}` | `["Rational", 45679, 370]`  |
 | <big>$$ \vert a+\vert b\vert+c\vert $$ </big><br/>`\|a+\|b\|+c\| `   | `["Abs", ["Add", "a", ["Abs", "b"], "c"]]` |
@@ -460,25 +460,40 @@ the integers 0 and 1 would give a wrong value. The name alone decides:
 bound, such as `\min_{i \le n} a_i`, is an error too: write `\min_{i=1}^{n}
 a_i`.
 
-### A stored formula in a derivative
+### A stored formula in a derivative, an integral or a limit
 
-With `y = x²`, `\frac{\mathrm{d}y}{\mathrm{d}x}` gives `2x`. The bare
-name supplies its stored formula. Parentheses in
-`\frac{\mathrm{d}\left(y\right)}{\mathrm{d}x}` make `y` the literal
-body of the function `x ↦ y`, so its derivative is zero.
-
-### A stored formula in a limit
-
-A single name in the body of a limit supplies its stored formula. With
-`G = sin(x)`, the limit `\lim_{x\to 0} G` is zero. The parser keeps
-the name and the variable separate so the engine can read the current
-value of `G` when it evaluates the limit.
+In LaTeX, a derivative, an integral or a limit names its variable.
+`\frac{d}{dx} x^3` is the derivative of the formula `x^3` in the variable `x`:
 
 ```js
-ce.assign('G', ce.box(['Sin', 'x']));
-ce.parse('\\lim_{x\\to 0} G').evaluate().print();
-// ➔ 0
+ce.parse('\\frac{d}{dx} x^3', { form: 'raw' }).json;
+// ➔ ["D", ["Power", "x", 3], "x"]
 ```
+
+An `x` in a formula that a name holds is the variable too. A function of `x` gives
+the same results:
+
+```js
+ce.parse('p := x^2').evaluate();
+ce.parse('\\frac{d}{dx} p').evaluate().print();
+// ➔ 2x
+ce.parse('\\int_0^1 p \\,dx').evaluate().print();
+// ➔ 1/3
+ce.parse('\\lim_{x \\to 3} p').evaluate().print();
+// ➔ 9
+
+ce.parse('q(x) := x^2').evaluate();
+ce.parse('\\frac{d}{dx} q(x)').evaluate().print();
+// ➔ 2x
+ce.parse('\\int_0^1 q(x) \\,dx').evaluate().print();
+// ➔ 1/3
+ce.parse('\\lim_{x \\to 3} q(x)').evaluate().print();
+// ➔ 9
+```
+
+The MathJSON forms with a variable, such as `["D", "p", "x"]`, give the same
+results. In a function that you write, `["Function", "p", "x"]`, the parameter is
+not the `x` of `p`, so the derivative of that function is `0`.
 
 ### Notation Recoveries
 

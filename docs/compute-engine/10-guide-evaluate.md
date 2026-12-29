@@ -422,36 +422,45 @@ Some operators **bind** a variable of their own: `D`, `Integrate`, `Limit`,
 `Sum`, `Product`, `Solve`, and `Function` (its parameters), among others. The
 variable such an operator binds is a **pure symbol** — only its declared type
 and any in-scope assumptions apply. A **value** assigned to a same-named symbol
-does **not** apply to it, and the variable stays symbolic in the result.
+does **not** apply to it while the operator computes its result.
 
 ```js
 ce.assign('x', 5);
+ce.box(['D', ['Power', 'x', 2], 'x']).evaluate().print();
+// ➔ 10        (the derivative is 2x, and x is 5)
+```
+
+The result of `D`, `Series` or an indefinite integral is a formula in the variable,
+and the variable is an ordinary name in it: the current value of `x` is used. In LaTeX:
+
+```js
 ce.parse('\\frac{d}{dx} x^2').evaluate().print();
-// ➔ 2x        (not 10 — the bound "x" ignores its assigned value)
+// ➔ 10
 
 ce.parse('\\int x^2 \\,dx').evaluate().print();
-// ➔ x^3/3     (not 125/3)
+// ➔ 125/3
 ```
+
+If `x` has no value, the results are `2x` and `x^3/3`. A coefficient that has a
+value is replaced by it: with `a := 3`, `\frac{d}{dx}(a x^2)` is `6x`. See
+[A stored formula in a derivative, an integral or a limit](/compute-engine/guides/latex-syntax/#a-stored-formula-in-a-derivative-an-integral-or-a-limit).
 
 The bounds of an integral are not in the scope of its variable. With `x` set to
 `5`, `\int_0^x x \,dx` is `25/2`. In a double integral, a bound can contain the
-outer variable, but a name whose value contains it reads the global variable
-instead. Use a function:
+outer variable, also in the value of a name.
+
+An integral or a limit of a function names no variable. The parameter is a local, and
+its name does not matter:
 
 ```js
-ce.assign('top', ce.parse('x \\mapsto 1 - x'));
-ce.box(['Integrate', ['Function', 1, 'x', 'y'],
-  ['Limits', 'x', 0, 1], ['Limits', 'y', 0, ['top', 'x']]
-]).evaluate().print();
-// ➔ 1/2
+ce.box(['Integrate', ['Function', ['Power', 'x', 2], 'x'], 0, 1]).evaluate().print();
+// ➔ 1/3
 ```
 
-Inside compound formulas, `D` and `Integrate` keep ordinary coefficients symbolic. With `a := 3`,
-the derivative of `a·x²` with respect to `x` is `2a·x`. Write `Evaluate(a)`
-in the formula to use the value of `a` and get `6x`.
+A name in the formula, other than the variable, has its value. With `a := 3`,
+the derivative of `a·x²` with respect to `x` is `6x`.
 
-The variable position in `D`, `Integrate`, `Series` and the explicit
-variable form of `Limit` accepts a computed symbol. In a fresh engine,
+The variable position in `D` and `Series` accepts a computed symbol. In a fresh engine,
 after `ce.assign('v', 'x')`, the derivative
 `['D', ['Power', 'x', 3], 'v']` is zero. Write
 `['D', ['Power', 'x', 3], ['Evaluate', 'v']]` to differentiate with
@@ -505,18 +514,16 @@ To keep the result unevaluated, put `Hold` around the target. For example,
 `['ReplaceAll', ['Hold', ['Power', 'x', 2]], ['Rule', 'x', 3]]` gives
 `['Hold', ['Power', 3, 2]]`. Use `ReleaseHold` when ready to evaluate it.
 
-An integral with no limits and no written variable is the exception. Its
-variables are the symbols of the integrand that have **no** value, so a symbol
-with an assigned value is not one of them. Write the variable to integrate in
-such a symbol:
+An integral with no limits and no written variable is the integral of a function. Its
+parameter is the name in the integrand, whether or not it has a value:
 
 ```js
 ce.assign('x', 5);
 ce.box(['Integrate', ['Power', 'x', 2]]).evaluate().print();
-// ➔ int(x^2)  (no variable: x has a value)
+// ➔ (x) => 1/3 * x^3
 
-ce.box(['Integrate', ['Power', 'x', 2], 'x']).evaluate().print();
-// ➔ 1/3 * x^3
+ce.box(['Integrate', ['Power', 't', 2]]).evaluate().print();
+// ➔ (t) => 1/3 * t^3
 ```
 
 **Version note.** The following examples use a feature in the development
@@ -626,16 +633,14 @@ ce.box(['Series', ['Evaluate', 'G'], 'x', 0, 3]).evaluate().print();
 // ➔ x - 1/6 * x^3 + BigO(x^5)
 ```
 
-A limit keeps a coefficient that has a value as a symbol when it has a
-closed form in that symbol. When it has none, and each coefficient that has
-a value has a number as its value, the limit is computed with these values.
+A coefficient that has a value is replaced by it.
 
 ```js
 ce.assign('a', 2);
 ce.box(['Limit', ['Divide', ['Sin', ['Multiply', 'a', 't']], 't'], 't', 1])
   .evaluate()
   .print();
-// ➔ sin(a)
+// ➔ sin(2)
 ce.box(['Limit', ['Power', ['Add', 1, ['Divide', 'a', 't']], 't'], 't', 'PositiveInfinity'])
   .evaluate()
   .print();
@@ -653,14 +658,12 @@ ce.box(['Limit', ['Divide', ['Add', ['Multiply', 'b', 't'], 1], 't'], 't', 'Posi
 // ➔ b
 ```
 
-The numerical operators `ND`, `NIntegrate` and `NLimit` still look up
-stored formulas. With `G` defined as above, `ND(G, 1)` computes
-the slope of the sine function at 1. A formula passed to a function parameter
-is read in the variable of the operator: with
-`g := p ↦ NIntegrate(t ↦ p, 0, 1)`, `g(t^3)` is `0.25`.
+The numerical operators `ND`, `NIntegrate` and `NLimit` name a variable in the same
+way. With `G` defined as above, `["ND", "G", "x", 1]` computes the slope of the sine
+function at 1. `["ND", "G", 1]` is an error, because `G` is a formula and not a function.
 
-`D`, `Integrate`, `Limit`, `Solve` and `NSolve` read the body of a function
-that the formula calls in the same way: a symbol of the body with the name of
+With a formula and a variable, `D`, `Integrate`, `Limit`, `Solve` and `NSolve` read
+the body of a function that the formula calls in the same way: a symbol of the body with the name of
 the variable, or of the unknown, is that variable. The `solve()` method of an
 expression does the same. The engine also follows free symbols in the body
 through stored formulas that refer to the variable. `Sum`, `Product` and the other operators that
@@ -669,13 +672,13 @@ iterate over an index do not: their index is not a symbol of the body.
 ```js
 ce.parse('\\operatorname{g}(a) \\coloneq a x^2').evaluate();
 
-ce.parse('\\frac{d}{dx} \\operatorname{g}(2)').evaluate().print();
+ce.box(['D', ['g', 2], 'x']).evaluate().print();
 // ➔ 4x
 
-ce.parse('\\int_0^1 \\operatorname{g}(2) \\,dx').evaluate().print();
+ce.box(['Integrate', ['g', 2], ['Limits', 'x', 0, 1]]).evaluate().print();
 // ➔ 2/3
 
-ce.parse('\\lim_{x \\to 3} \\operatorname{g}(2)').evaluate().print();
+ce.box(['Limit', ['g', 2], 'x', 3]).evaluate().print();
 // ➔ 18
 
 ce.box(['Solve', ['Equal', ['g', 2], 8], 'x']).evaluate().print();
@@ -699,8 +702,8 @@ checking whether the expression depends on the limit variable.
 These operators read the body by replacing the call with it. When a call
 cannot be replaced (a function whose body has several statements, a recursive
 function, a function passed as an argument) and its body reads the variable,
-`Integrate`, `Limit` and `Solve` stay unevaluated: they do not treat the call
-as a constant. Put the call in `Simplify` to use its value:
+`Solve` stays unevaluated: it does not treat the call as a constant. `Integrate` and
+`Limit` with a variable evaluate the call first:
 
 ```js
 import { executeEpsil } from '@cortex-js/compute-engine/epsil';
@@ -711,10 +714,10 @@ const program = `function h(a) {
 }
 `;
 executeEpsil(ce, program + 'integrate(h(1), x, 0, 1)').value.print();
-// ➔ int_(0)^(1)(h(1) dx)
-
-executeEpsil(ce, program + 'integrate(simplify(h(1)), x, 0, 1)').value.print();
 // ➔ -1
+
+executeEpsil(ce, program + 'solve(h(1), x)').value.print();
+// ➔ Solve(h(1), x)
 ```
 
 To use an assumption instead of a value (which *does* inform simplification and

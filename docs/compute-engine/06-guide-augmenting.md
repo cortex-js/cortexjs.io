@@ -448,8 +448,11 @@ ce.box(["PolynomialDegree", ["Out", 2], "x"]).evaluate().toString();
 A call with a symbol in its arguments stays as it is: `Out(n)`, also when `n`
 has a value. So does a call of a function that is not pure (`pure: false`, or declared with an
 effect), and a call whose handler returns `undefined`, `NaN` or an error.
+`Integrate` and `Limit` evaluate their formula as the argument of any call, so
+these two exceptions do not apply to them: `Out(n)` with a value for `n`, and a
+call of a function that is not pure, are evaluated once.
 
-`D`, `Integrate`, `Solve` and `Limit` do not run the handler of a function that
+`D` and `Solve` do not run the handler of a function that
 is not pure: when their operand calls one, directly or in the body of a user
 function, they stay unevaluated. `NIntegrate` and `NLimit` still evaluate the
 function at sample points.

@@ -379,7 +379,7 @@ the symbol, so `simplify()` of the result uses the assumptions:
 ```js
 ce.assume(ce.parse("x > 0"));
 
-const d = ce.parse("\\frac{d}{dx} |x|").evaluate();
+const d = ce.box(["D", ["Abs", "x"], "x"]).evaluate();
 d.print();
 // ➔ Sign(x)
 

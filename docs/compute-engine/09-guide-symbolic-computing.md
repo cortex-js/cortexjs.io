@@ -465,7 +465,7 @@ integral, a local of a `Block`. So `j + \sum_{j=1}^{3} j` with `j` replaced by
 The variable of a derivative, of a series or of an indefinite integral is free
 in the result (the derivative of `x^2` is a function of `x`), so it is
 replaced, and the result is the value at that point rather than a derivative
-of a number: `\frac{d}{dx}x^2` with `x` replaced by `3` is
+of a number: `["D", ["Power", "x", 2], "x"]` with `x` replaced by `3` is
 `\left.\left(\frac{d}{dx}x^2\right)\right|_{x=3}` (an `EvaluateAt`
 expression), which evaluates to `6`. The replacement of any other symbol is
 put inside the derivative before it is computed.
