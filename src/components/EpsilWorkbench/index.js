@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import worker from "@generated/epsil-workbench/default/worker.bundle";
 import ConsoleMarkup from "@site/src/components/ConsoleMarkup";
 import EpsilCode from "@site/src/components/EpsilCode";
+import { readPlaygroundLink } from "../EpsilPlayground/links";
 import { createSession } from "./session";
 import styles from "./styles.module.css";
 
@@ -13,6 +14,70 @@ for n in 1..5 {
   total += square(n)
 }
 total`;
+
+// Tycho's icon factories return a fresh SVG node for each use.
+function Action({ icon, children, ...props }) {
+  return (
+    <button type="button" {...props}>
+      {icon && (
+        <span
+          aria-hidden="true"
+          ref={(node) => {
+            if (node) node.replaceChildren(icon());
+          }}
+        />
+      )}
+      {children}
+    </button>
+  );
+}
+
+function Share({ session }) {
+  const [copied, setCopied] = useState(false);
+  const [manual, setManual] = useState("");
+  const timer = useRef();
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  async function copy() {
+    const url = session.shareUrl();
+    clearTimeout(timer.current);
+    try {
+      await navigator.clipboard.writeText(url);
+      setManual("");
+      setCopied(true);
+      timer.current = setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+      setManual(url);
+    }
+  }
+
+  return (
+    <>
+      <Action
+        className={styles.share}
+        onClick={copy}
+        disabled={!session}
+        title="Copy a link with the current code and breakpoints"
+        icon={copied ? session.icons.iconCheck : session?.icons.iconLink}
+      >
+        <span aria-live="polite">{copied ? "Copied" : "Copy link"}</span>
+      </Action>
+      {manual && (
+        <label className={styles.manual}>
+          Copy this link
+          <input
+            autoFocus
+            readOnly
+            value={manual}
+            onFocus={(e) => e.target.select()}
+            onBlur={() => setManual("")}
+          />
+        </label>
+      )}
+    </>
+  );
+}
 
 function Inspector({ state, session }) {
   const frame = state.frames[state.selected];
@@ -81,8 +146,7 @@ export default function EpsilWorkbench() {
   useEffect(() => {
     let disposed = false;
     // A linked example is editable data. Only Run or Debug executes it.
-    const source =
-      new URLSearchParams(location.hash.slice(1)).get("code") ?? sample;
+    const draft = readPlaygroundLink(location.hash, sample);
     import("@generated/epsil-workbench/default/editor.js")
       .then((mod) => {
         if (disposed) return;
@@ -90,7 +154,7 @@ export default function EpsilWorkbench() {
           mod,
           worker,
           parent.current,
-          source,
+          draft,
           setState,
         );
         setState({ type: "idle" });
@@ -109,6 +173,7 @@ export default function EpsilWorkbench() {
     };
   }, []);
 
+  const icons = session.current?.icons;
   const paused = state.type === "paused";
   const running = state.type === "running";
   const status = {
@@ -124,50 +189,80 @@ export default function EpsilWorkbench() {
   };
   return (
     <main className={styles.main}>
-      <h1>Playground</h1>
+      <div className={styles.heading}>
+        <h1>Playground</h1>
+        <Share session={session.current} />
+      </div>
       <div className={styles.workbench}>
-        <div className={styles.toolbar} id="playground-controls" tabIndex={-1}>
+        <div
+          className={styles.toolbar}
+          data-paused={paused}
+          id="playground-controls"
+          tabIndex={-1}
+        >
           {!running && !paused && (
             <>
-              <button
+              <Action
+                icon={icons?.iconPlay}
                 className={styles.primary}
                 disabled={!session.current}
                 onClick={() => session.current.run(false)}
               >
                 Run
-              </button>
-              <button
+              </Action>
+              <Action
+                icon={icons?.iconBug}
                 disabled={!session.current}
                 onClick={() => session.current.run(true)}
               >
                 Debug
-              </button>
+              </Action>
             </>
           )}
           {paused && (
             <>
-              <button
+              <Action
+                icon={icons.iconDebugContinue}
                 className={styles.primary}
                 onClick={() => session.current.resume("continue")}
               >
                 Continue
-              </button>
-              <button onClick={() => session.current.resume("over")}>
+              </Action>
+              <Action
+                icon={icons.iconStepOver}
+                onClick={() => session.current.resume("over")}
+              >
                 Step over
-              </button>
-              <button onClick={() => session.current.resume("into")}>
+              </Action>
+              <Action
+                icon={icons.iconStepInto}
+                onClick={() => session.current.resume("into")}
+              >
                 Step into
-              </button>
-              <button onClick={() => session.current.resume("out")}>
+              </Action>
+              <Action
+                icon={icons.iconStepOut}
+                onClick={() => session.current.resume("out")}
+              >
                 Step out
-              </button>
+              </Action>
             </>
           )}
           {running && state.debug && (
-            <button onClick={() => session.current.pause()}>Pause</button>
+            <Action
+              icon={icons.iconPause}
+              onClick={() => session.current.pause()}
+            >
+              Pause
+            </Action>
           )}
           {(running || paused) && (
-            <button onClick={() => session.current.stop()}>Stop</button>
+            <Action
+              icon={icons.iconStop}
+              onClick={() => session.current.stop()}
+            >
+              Stop
+            </Action>
           )}
           <span role="status">{status[state.type]}</span>
         </div>

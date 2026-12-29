@@ -3,6 +3,7 @@ import useIsBrowser from "@docusaurus/useIsBrowser";
 import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
 import ConsoleMarkup from "@site/src/components/ConsoleMarkup";
 import EpsilCode from "@site/src/components/EpsilCode";
+import { playgroundLink } from "./links";
 import styles from "./styles.module.css";
 
 // The Epsil language lives in the `@cortex-js/compute-engine/epsil` entry
@@ -147,7 +148,7 @@ export default function EpsilPlayground({
           {siteConfig.url === "https://epsil.dev" && (
             <a
               className={styles.open}
-              href={`/playground/#code=${encodeURIComponent(code)}`}
+              href={playgroundLink(code)}
               target="_blank"
               rel="noopener noreferrer"
             >

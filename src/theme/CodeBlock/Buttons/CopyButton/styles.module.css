@@ -1,0 +1,27 @@
+.open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  background: var(--prism-background-color);
+  color: var(--prism-color);
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: var(--ifm-global-radius);
+  opacity: 0;
+  transition: opacity var(--ifm-transition-fast) ease-in-out;
+}
+.open svg {
+  margin: 0;
+}
+:global(.theme-code-block:hover) .open {
+  opacity: 0.65;
+}
+:global(.theme-code-block) .open:is(:hover, :focus-visible) {
+  color: var(--prism-color);
+  opacity: 1;
+}
+@media (hover: none) {
+  .open {
+    opacity: 0.75;
+  }
+}

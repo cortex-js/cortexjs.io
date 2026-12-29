@@ -20,6 +20,16 @@ try {
   const errors = [];
   context.on("weberror", (event) => errors.push(event.error().message));
   const page = await context.newPage();
+  // Capture the link without changing the developer's clipboard.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (url) => {
+          window.copiedLink = url;
+        },
+      },
+    });
+  });
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click();
   const line = (n) =>
@@ -39,6 +49,18 @@ try {
   await line(6);
   await click("Debug");
   await visible("Paused on line 6");
+  await page
+    .getByRole("button", { name: "Step into" })
+    .locator("svg")
+    .waitFor();
+  await click("Copy link");
+  await visible("Copied");
+  const shared = await page.evaluate(() => window.copiedLink);
+  assert.equal(new URL(shared).search, "");
+  assert.equal(
+    new URLSearchParams(new URL(shared).hash.slice(1)).get("breakpoints"),
+    "6",
+  );
   await click("Step into");
   await visible("Paused on line 2");
   await page.locator("dt").getByText("x", { exact: true }).waitFor();
@@ -63,6 +85,45 @@ try {
     ),
   );
 
+  await page.goto(shared);
+  await visible("Ready");
+  await page.locator(".gp-epsil-breakpoint:visible").waitFor();
+  await click("Debug");
+  await visible("Paused on line 6");
+  await click("Stop");
+
+  await page.goto("/examples/");
+  const example = page.locator(".theme-code-block.language-epsil").first();
+  await example.hover();
+  await example.getByRole("button", { name: "Copy code to clipboard" }).click();
+  const copiedCode = await page.evaluate(() => window.copiedLink);
+  const [staticTab] = await Promise.all([
+    context.waitForEvent("page"),
+    example.getByRole("link", { name: /Open in playground/ }).click(),
+  ]);
+  await staticTab.getByText("Ready", { exact: true }).waitFor();
+  assert.equal(await staticTab.locator(".cm-content").innerText(), copiedCode);
+  await staticTab.getByRole("button", { name: "Run", exact: true }).click();
+  await staticTab.locator("aside summary").click();
+  await staticTab
+    .locator("aside details")
+    .getByText("2318", { exact: true })
+    .waitFor();
+  await staticTab.close();
+
+  await page.goto("/control-flow/");
+  const diagnostic = page
+    .locator(".theme-code-block")
+    .filter({ hasText: "and the error incompatible-type" });
+  await diagnostic
+    .first()
+    .getByRole("button", { name: "Copy code to clipboard" })
+    .waitFor();
+  assert.equal(
+    await diagnostic.getByRole("link", { name: /Open in playground/ }).count(),
+    0,
+  );
+
   // Use the draft, including characters that would otherwise break the URL.
   await page.goto("/getting-started/");
   const source = "// a + b & c # Ω\nlet a = 21\nprint(a)\na * 2";
@@ -70,7 +131,7 @@ try {
   const [tab] = await Promise.all([
     context.waitForEvent("page"),
     page
-      .getByRole("link", { name: /Open in playground/ })
+      .getByRole("link", { name: "Open in playground ↗", exact: true })
       .first()
       .click(),
   ]);

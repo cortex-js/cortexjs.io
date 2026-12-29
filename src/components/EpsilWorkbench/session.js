@@ -1,6 +1,14 @@
+import { playgroundLink } from "../EpsilPlayground/links";
+
 // A single editor and worker live for the lifetime of the playground page.
 // Service replies are independent of the stream of pauses and run results.
-export function createSession(mod, workerUrl, parent, source, update) {
+export function createSession(
+  mod,
+  workerUrl,
+  parent,
+  { source, breakpoints },
+  update,
+) {
   const editor = mod.createEpsilEditor({
     parent,
     text: source,
@@ -21,6 +29,7 @@ export function createSession(mod, workerUrl, parent, source, update) {
       },
     },
   });
+  editor.setBreakpoints(breakpoints);
   let worker;
   let running = false;
   let paused = null;
@@ -169,6 +178,11 @@ export function createSession(mod, workerUrl, parent, source, update) {
   });
 
   return {
+    icons: mod,
+    shareUrl() {
+      const path = playgroundLink(editor.getValue(), editor.getBreakpoints());
+      return new URL(path, window.location.origin).href;
+    },
     run,
     showFrame,
     pause() {
