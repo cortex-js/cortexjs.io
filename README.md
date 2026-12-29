@@ -42,6 +42,7 @@ after changing headings or adding pages to test search results.
 | Mathfield guides and tutorials | [docs/mathfield](docs/mathfield/) | [sidebars.js](sidebars.js) |
 | Compute Engine guides and MathJSON | [docs/compute-engine](docs/compute-engine/) | [sidebars.compute-engine.js](sidebars.compute-engine.js) |
 | Epsil language guides | `../compute-engine/src/epsil/docs/` | [sidebars.epsil.js](sidebars.epsil.js) |
+| Discover Epsil articles | [docs/epsil](docs/epsil/) (`.mdx` only) | [sidebars.epsil.js](sidebars.epsil.js) |
 | Long examples and explanations in library entries | [reference-details](reference-details/README.md) | [sidebars.epsil.js](sidebars.epsil.js) |
 | Landing pages | [src/pages](src/pages/) and [src/pages-epsil](src/pages-epsil/) | [Shared navigation](src/shared/config/) |
 
@@ -51,11 +52,32 @@ MathLive guide links to `https://epsil.dev/math-json/`, while a Compute
 Engine guide links to `/math-json/`.
 
 **Edit generated pages at their source.** `npm run sync:epsil` replaces
-`docs/epsil/`, merges the reference details, and refreshes the Compute
+the `.md` files under `docs/epsil/`, merges the reference details, and refreshes the Compute
 Engine agent card and generated search and redirect data. The full build
 also assembles `api.md` and `changelog.md` for both libraries from the local
 `_api.md` and `_changelog.md` headers and each sibling's `src/api.md` and
 `CHANGELOG.md`. Review the diff after regenerating.
+
+### Add a Discover Epsil article
+
+Start from [Why Epsil?](docs/epsil/why-epsil.mdx). Register the article in
+the Discover Epsil sidebar group and in [the snippet checks](scripts/verify-landing-snippets.mjs).
+Copy its notebook export from `../tycho/playground/notebook/` to
+`static-epsil/notebooks/` and link to it with the `download` attribute.
+
+Keep each example independent. Put its single-line Epsil result after
+`➔` on the opening fence so the HTML includes the answer before the
+reader loads the engine.
+
+````md
+```epsil-live ➔ 42
+6 * 7
+```
+````
+
+Run `npm run verify:snippets` after changing any examples. The check uses
+the same serializer as the inline editor. Fences without a preview elsewhere
+in the guides still run automatically.
 
 ## Check the sites
 
@@ -83,7 +105,7 @@ dependencies and build them before preparing a release.
 
 | Command | What it does |
 | :--- | :--- |
-| `npm run verify:snippets` | Runs the Epsil landing page examples against the site's pinned Compute Engine, including two runs of the opening example. |
+| `npm run verify:snippets` | Checks the landing page and Discover Epsil against the pinned Compute Engine. Runs the opening example and each article example twice. |
 | `npm run verify:details` | Checks the Epsil fences in `reference-details/` against the CLI in `../compute-engine/src/` using that checkout's `tsx`. |
 | `npm run sync:epsil` | Regenerates and lints Epsil pages using the sibling checkout. |
 | `npm run build` | Refreshes both libraries' docs, syncs Epsil, and builds both sites. |

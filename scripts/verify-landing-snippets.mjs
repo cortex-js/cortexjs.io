@@ -1,6 +1,5 @@
-// Execute every Epsil code sample on the epsil.dev landing page against a real
-// engine, so the samples — and the `// ➔` results printed beside them — are
-// verified rather than assumed.
+// Check the landing page samples and the results shown before a reader
+// runs a Discover Epsil example.
 //
 // Static examples can silently drift from the site's pinned engine. The hero
 // runs in a persistent session, so check it twice to catch redefinitions.
@@ -68,27 +67,53 @@ export function extractSamples(source) {
   return samples;
 }
 
+// Each site-authored article declares its initial outputs on the fences.
+// Reject missing or malformed previews instead of silently losing coverage.
+export function extractArticleSamples(source, name) {
+  source = source.replaceAll("\r\n", "\n");
+  const samples = [];
+  const fences = /^```epsil-live[ \t]+➔[ \t]+([^\n]+)\n([\s\S]*?)^```[ \t]*$/gm;
+  for (const match of source.matchAll(fences)) {
+    samples.push({
+      title: `${name}:${source.slice(0, match.index).split("\n").length}`,
+      preview: match[1].trim(),
+      code: match[2].trimEnd(),
+      rerun: true,
+    });
+  }
+  const count = source.match(/^```epsil-live\b/gm)?.length ?? 0;
+  if (!count || count !== samples.length || samples.some((s) => !s.preview))
+    throw new Error(`${name}: each live example needs an ➔ result on its opening fence`);
+  return samples;
+}
+
 /** Run one sample, returning its value and any error diagnostics. */
-function runSample({ ComputeEngine, executeEpsil }, { code, title, rerun }) {
+function runSample(
+  { ComputeEngine, executeEpsil, serializeEpsil },
+  { code, title, rerun, preview }
+) {
   // One engine across passes, mirroring the REPL's shared session.
   const ce = new ComputeEngine();
   const parseLatex = (latex) => ce.parse(latex).json; // `$…$` islands
   const lastLine = code.trimEnd().split("\n").at(-1);
-  const expected = lastLine.match(/^\/\/ ➔ (.+)$/)?.[1];
+  const expected = preview ?? lastLine.match(/^\/\/ ➔ (.+)$/)?.[1];
   const expectedError = EXPECTED_ERROR.get(title);
   // Allow spacing after commas in the examples even if the printer omits it.
-  const normalize = (text) => text.replace(/, +/g, ",");
+  const normalize = (text) => preview ? text : text.replace(/, +/g, ",");
   let result;
   for (let pass = 0; pass < (rerun ? 2 : 1); pass++) {
     const last = executeEpsil(ce, code, { parseLatex });
     const errors = (last.diagnostics ?? [])
       .filter((d) => d.severity === "error")
       .map((d) => (Array.isArray(d.message) ? d.message[0] : String(d.message)));
-    const value = String(last.value);
+    // The inline editor shows serialized Epsil. The landing cards use String().
+    const value = preview && last.value
+      ? serializeEpsil(last.value.json)
+      : String(last.value);
     const ok = expectedError
       ? errors.length === 1 && errors[0] === expectedError
       : errors.length === 0 &&
-        !value.startsWith("Error(") &&
+        !/^error\(/i.test(value) &&
         (expected === undefined || normalize(value) === normalize(expected));
     result = { ok, value, errors, expected: expectedError ?? expected };
     if (!ok) break;
@@ -101,6 +126,11 @@ async function main() {
 
   const api = await import("@cortex-js/compute-engine/epsil");
   const samples = extractSamples(await fs.readFile(PAGE, "utf8"));
+  const docs = path.join(ROOT, "docs/epsil");
+  for (const name of ["why-epsil.mdx", "collatz-conjecture.mdx"]) {
+    const source = await fs.readFile(path.join(docs, name), "utf8");
+    samples.push(...extractArticleSamples(source, name));
+  }
   console.log(
     `[verify-landing-snippets] engine ${api.version} — ${samples.length} sample(s)`
   );

@@ -1,0 +1,513 @@
+{
+  "formatVersion": 1,
+  "exportedAt": "2026-11-29T12:00:00.000Z",
+  "documents": [
+    {
+      "title": "The Collatz conjecture",
+      "type": "notebook",
+      "contentHash": "c5daa1ae3bdd418102a064a03dd1d2f311ebbdfbecc5358cd9e4a7265d7c9dc5",
+      "createdAt": "2026-11-29T12:00:00.000Z",
+      "content": {
+        "version": 1,
+        "page": {
+          "format": "infinite",
+          "orientation": "portrait"
+        },
+        "preset": {
+          "base": "academic"
+        },
+        "sections": [
+          {
+            "id": "sec-collatz-008",
+            "name": "The conjecture",
+            "layout": {
+              "columns": 1,
+              "columnGutter": 24
+            },
+            "items": [
+              {
+                "id": "item-collatz-001",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-collatz-002",
+                    "role": "heading-1",
+                    "source": "The Collatz conjecture"
+                  },
+                  {
+                    "id": "blk-collatz-003",
+                    "role": "blockquote",
+                    "source": "“Mathematics may not be ready for such problems.” — Paul Erdős"
+                  },
+                  {
+                    "id": "blk-collatz-004",
+                    "role": "body",
+                    "source": "Take a positive integer. If it is even, divide it by 2. If it is odd, multiply it by 3 and add 1. Then do the same with the result, again and again."
+                  },
+                  {
+                    "id": "blk-collatz-005",
+                    "role": "body",
+                    "source": "Start with 3: it is odd, so the next number is 10. 10 is even, so the next one is 5, then 16, which halves to 8, 4, 2 and 1: $3 \\to 10 \\to 5 \\to 16 \\to 8 \\to 4 \\to 2 \\to 1$. From 1 the numbers go round the cycle $1 \\to 4 \\to 2 \\to 1$."
+                  },
+                  {
+                    "id": "blk-collatz-006",
+                    "role": "body",
+                    "source": "The [Collatz conjecture](https://en.wikipedia.org/wiki/Collatz_conjecture), named after Lothar Collatz, says that every starting number reaches 1. Computers have checked it for all the numbers up to about $2.95 \\times 10^{20}$, but nobody has proved it."
+                  },
+                  {
+                    "id": "blk-collatz-007",
+                    "role": "body",
+                    "source": "This notebook explores the conjecture with Epsil code cells, after the [Pluto.jl notebook by Chris Damour](https://featured.plutojl.org/math/collatzconjecture). Press Run on a cell to compute it; move a slider, then Run again."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "sec-collatz-017",
+            "name": "The hailstone sequence",
+            "layout": {
+              "columns": 1,
+              "columnGutter": 24
+            },
+            "items": [
+              {
+                "id": "item-collatz-009",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-collatz-010",
+                    "role": "heading-2",
+                    "source": "The hailstone sequence"
+                  },
+                  {
+                    "id": "blk-collatz-011",
+                    "role": "body",
+                    "source": "The numbers that a start goes through are its hailstone sequence: like a hailstone in a cloud, they go up and down before they fall to 1. Some small numbers go very high: 27 takes 111 steps and climbs to 9232."
+                  }
+                ]
+              },
+              {
+                "id": "item-collatz-012",
+                "kind": "panel",
+                "layout": {
+                  "columns": 1
+                },
+                "items": [
+                  {
+                    "id": "ctl-collatz-013",
+                    "kind": "control",
+                    "name": "start",
+                    "domain": {
+                      "type": "range",
+                      "min": 1,
+                      "max": 1000,
+                      "step": 1
+                    },
+                    "value": 27
+                  }
+                ]
+              },
+              {
+                "id": "item-collatz-014",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-collatz-015",
+                    "role": "body",
+                    "source": "`hailstone` collects the values in a list with a `while` loop. The plot draws the sequence one step at a time: `timer` calls its function every 50 milliseconds, and each call draws one more step."
+                  }
+                ]
+              },
+              {
+                "id": "item-collatz-016",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "function collatz(n: integer) -> integer { n / 2 if n % 2 == 0 else 3 * n + 1 }\n\n// The values from n to 1.\nfunction hailstone(n: integer) -> list {\n  let m = n\n  let path = [m]\n  while m != 1 {\n    m = collatz(m)\n    path = [...path, m]\n  }\n  path\n}\n\nlet h = hailstone(start)\nprint(\n  \"{start} reaches 1 after {length(h) - 1} steps. Its highest value is {max(h)}.\"\n)\n\n// The plot of the first k values, in the frame of the whole sequence.\nlet points = map(i => (i - 1, h[i]), 1..length(h))\nfunction view(k: integer) {\n  canvas(\n    [polyline(listFrom(take(points, k)), {color: \"steelblue\", width: 2})],\n    {\n      aspect: 0.5,\n      axes: true,\n      grid: true,\n      bounds: ((0, 0), (length(h) - 1, max(h))),\n    },\n  )\n}\n\n// Draw the sequence one step at a time.\nlet k = 2\ndraw(view(k))\ntimer(50, t => {\n  if k < length(h) {\n    k = k + 1\n    draw(view(k))\n  }\n})",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              }
+            ],
+            "scope": "inherit"
+          },
+          {
+            "id": "sec-collatz-026",
+            "name": "The Collatz tree",
+            "layout": {
+              "columns": 1,
+              "columnGutter": 24
+            },
+            "items": [
+              {
+                "id": "item-collatz-018",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-collatz-019",
+                    "role": "heading-2",
+                    "source": "The Collatz tree"
+                  },
+                  {
+                    "id": "blk-collatz-020",
+                    "role": "body",
+                    "source": "Run the rule backwards from 1. The numbers that go to $v$ in one step are $2v$, always, and $(v - 1)/3$ when that is an odd integer. So the numbers form a tree with 1 at its root: each branch reads from right to left as a hailstone sequence. The conjecture says that every positive integer is somewhere in this tree."
+                  }
+                ]
+              },
+              {
+                "id": "item-collatz-021",
+                "kind": "panel",
+                "layout": {
+                  "columns": 1
+                },
+                "items": [
+                  {
+                    "id": "ctl-collatz-022",
+                    "kind": "control",
+                    "name": "depth",
+                    "domain": {
+                      "type": "range",
+                      "min": 1,
+                      "max": 14,
+                      "step": 1
+                    },
+                    "value": 10
+                  }
+                ]
+              },
+              {
+                "id": "item-collatz-023",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-collatz-024",
+                    "role": "body",
+                    "source": "The slider sets the number of steps from 1. A deep tree takes a few seconds: each label and each line is a figure that Epsil builds."
+                  }
+                ]
+              },
+              {
+                "id": "item-collatz-025",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "// The numbers whose next value is v: 2v, and (v - 1) / 3 when it is an odd\n// integer other than 1.\nfunction children(v: integer) -> list {\n  if v % 6 == 4 and v > 4 { [2 * v, (v - 1) / 3] } else { [2 * v] }\n}\n\n// levels[d] holds the pairs (value, index of its parent in levels[d - 1]).\nlet levels = [[(1, 0)]]\nfor d in 1..depth {\n  let prev = levels[d]\n  let next = listFrom(\n    flatMap(1..length(prev), j => map(c => (c, j), children(prev[j][1])))\n  )\n  levels = [...levels, next]\n}\n\n// Each leaf gets a row of its own, and a parent sits in the middle of its\n// children. ys[d][i] is the row of the value levels[d][i].\nlet ys = [listFrom(map(i => -i, 1..length(levels[-1])))]\nfor d in Range(length(levels) - 1, 1, -1) {\n  let below = levels[d + 1]\n  let rows = ys[1]\n  let row = listFrom(\n    map(\n      j => mean(\n        listFrom(\n          map(i => rows[i], filter(1..length(below), i => below[i][2] == j))\n        )\n      ),\n      1..length(levels[d]),\n    )\n  )\n  ys = [row, ...ys]\n}\n\n// The place of levels[d][i]. A line goes from node to node; the labels come\n// after the lines, so they draw on top, and their background hides the ends\n// of the lines.\nfunction at(d: integer, i: integer) -> tuple<real, real> {\n  (12 * (d - 1), 4 * ys[d][i])\n}\nlet shapes: list = []\nfor d in 2..length(levels) {\n  for i in 1..length(levels[d]) {\n    shapes = [\n      ...shapes,\n      segment(at(d - 1, levels[d][i][2]), at(d, i), {color: \"gray\"}),\n    ]\n  }\n}\nfor d in 1..length(levels) {\n  for i in 1..length(levels[d]) {\n    shapes =\n      [...shapes, label(at(d, i), \"{levels[d][i][1]}\", {background: \"white\"})]\n  }\n}\ncanvas(shapes)",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              }
+            ],
+            "scope": "inherit"
+          },
+          {
+            "id": "sec-collatz-035",
+            "name": "The stopping time",
+            "layout": {
+              "columns": 1,
+              "columnGutter": 24
+            },
+            "items": [
+              {
+                "id": "item-collatz-027",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-collatz-028",
+                    "role": "heading-2",
+                    "source": "The stopping time"
+                  },
+                  {
+                    "id": "blk-collatz-029",
+                    "role": "body",
+                    "source": "An odd number $x$ goes to $3x + 1$, which is even, and then to $(3x + 1)/2$, which is more than $x$. So a sequence often climbs, and it is not obvious that it comes back down. The total stopping time of $n$ is the number of steps from $n$ to 1. The plot shows it for each number up to the slider value."
+                  }
+                ]
+              },
+              {
+                "id": "item-collatz-030",
+                "kind": "panel",
+                "layout": {
+                  "columns": 1
+                },
+                "items": [
+                  {
+                    "id": "ctl-collatz-031",
+                    "kind": "control",
+                    "name": "upto",
+                    "domain": {
+                      "type": "range",
+                      "min": 100,
+                      "max": 5000,
+                      "step": 100
+                    },
+                    "value": 1000
+                  }
+                ]
+              },
+              {
+                "id": "item-collatz-032",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-collatz-033",
+                    "role": "body",
+                    "source": "The cell keeps the counts in an array, `t`, which it writes in place. The walk from $n$ stops at the first value below $n$: its count is known already, so most walks are a few steps long."
+                  }
+                ]
+              },
+              {
+                "id": "item-collatz-034",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "// t[n] is the number of steps from n to 1. The walk from n stops at the first\n// value below n, whose count is known already.\nlet t = arrayFrom(repeat(0, upto), \"integer\")\nfor n in 2..upto {\n  let m = n\n  let k = 0\n  while m >= n {\n    m = m / 2 if m % 2 == 0 else 3 * m + 1\n    k = k + 1\n  }\n  t[n] = k + t[m]\n}\n\nlet longest = 1\nfor n in 2..upto { if t[n] > t[longest] { longest = n } }\nprint(\"Up to {upto}, {longest} takes the longest: {t[longest]} steps.\")\n\n// One short vertical stroke per number, all in one path.\nlet top = max(listFrom(t))\nlet dots = stringJoin(\n  listFrom(map(n => \"M {n} {t[n]} v {N(top / 100, 3)}\", 1..upto)),\n  \" \",\n)\ncanvas(\n  [path(dots, {color: \"steelblue\", width: 2})],\n  {aspect: 0.5, axes: true, grid: true, bounds: ((0, 0), (upto, top))},\n)",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              }
+            ],
+            "scope": "inherit"
+          },
+          {
+            "id": "sec-collatz-049",
+            "name": "A visualization",
+            "layout": {
+              "columns": 1,
+              "columnGutter": 24
+            },
+            "items": [
+              {
+                "id": "item-collatz-036",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-collatz-037",
+                    "role": "heading-2",
+                    "source": "A visualization"
+                  },
+                  {
+                    "id": "blk-collatz-038",
+                    "role": "body",
+                    "source": "The mathematical artist [Edmund Harris](https://maxwelldemon.com/) draws the sequences as paths. Each sequence is drawn backwards, from 1 to its start: a step forward for each number, after a turn to the left for an even number and to the right for an odd one. Harris uses a shortcut: $3x + 1$ is even when $x$ is odd, so an odd $x$ goes to $(3x + 1)/2$ in one step. Without it, two thirds of the steps turn left, and the paths curl up. The paths share their ends, as the branches of the tree do, and together they look like coral or seaweed."
+                  },
+                  {
+                    "id": "blk-collatz-039",
+                    "role": "body",
+                    "source": "The rule can change too. With the map $g(n) = n/P$ when $P$ divides $n$, and $g(n) = an + b$ otherwise, $P = 2$, $a = 3$ and $b = 1$ are the Collatz rule. The shortcut divides $an + b$ by $P$ when it can, and a step turns left for a multiple of $P$. Other values give other patterns. Some make numbers grow without end; a walk stops after 100 steps."
+                  }
+                ]
+              },
+              {
+                "id": "item-collatz-040",
+                "kind": "panel",
+                "layout": {
+                  "columns": 3
+                },
+                "items": [
+                  {
+                    "id": "ctl-collatz-041",
+                    "kind": "control",
+                    "name": "count",
+                    "domain": {
+                      "type": "range",
+                      "min": 100,
+                      "max": 2000,
+                      "step": 100
+                    },
+                    "value": 1000
+                  },
+                  {
+                    "id": "ctl-collatz-042",
+                    "kind": "control",
+                    "name": "angle",
+                    "domain": {
+                      "type": "range",
+                      "min": 0,
+                      "max": 90,
+                      "step": 0.1
+                    },
+                    "value": 10
+                  },
+                  {
+                    "id": "ctl-collatz-043",
+                    "kind": "control",
+                    "name": "P",
+                    "domain": {
+                      "type": "range",
+                      "min": 2,
+                      "max": 10,
+                      "step": 1
+                    },
+                    "value": 2
+                  },
+                  {
+                    "id": "ctl-collatz-044",
+                    "kind": "control",
+                    "name": "a",
+                    "domain": {
+                      "type": "range",
+                      "min": 1,
+                      "max": 10,
+                      "step": 1
+                    },
+                    "value": 3
+                  },
+                  {
+                    "id": "ctl-collatz-045",
+                    "kind": "control",
+                    "name": "b",
+                    "domain": {
+                      "type": "range",
+                      "min": 1,
+                      "max": 10,
+                      "step": 1
+                    },
+                    "value": 1
+                  }
+                ]
+              },
+              {
+                "id": "item-collatz-046",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-collatz-047",
+                    "role": "body",
+                    "source": "`count` is the number of starts, and `angle` the turn in degrees. The cell builds one SVG path for all the steps, which is much faster than a figure per step. 1000 starts take a few seconds."
+                  }
+                ]
+              },
+              {
+                "id": "item-collatz-048",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "// The path of the numbers 1 to count under the map m -> m / P when P divides m,\n// m -> a * m + b otherwise. With `shortcut`, when a * m + b is a multiple of P,\n// the division is part of the same step. Each number is drawn from 1\n// outward: a step of 20 units, after a turn of `angle` degrees, to the left for a\n// multiple of P and to the right otherwise. The numbers share the parts of\n// their paths that they have in common, so each part is computed once. A walk\n// stops after `cap` steps.\nfunction coral(\n  count: integer,\n  P: integer,\n  a: integer,\n  b: integer,\n  angle: real,\n  shortcut: boolean,\n  cap: integer,\n) -> string {\n  let turn = angle * pi / 180\n  // For each value v up to L: known[v] is 1 when v has a position (px[v],\n  // py[v]) and a heading ph[v], and -n while the walk from n passes it.\n  let L = 20 * count\n  let known = arrayFrom(repeat(0, L), \"integer\")\n  let px = arrayFrom(repeat(0, L), \"real\")\n  let py = arrayFrom(repeat(0, L), \"real\")\n  let ph = arrayFrom(repeat(0, L), \"real\")\n  let parts = arrayFrom(repeat(\"\", count), \"string\")\n  for n in 1..count {\n    // Walk from n until a value that has a position, a cycle or the cap.\n    let chain = []\n    let m = n\n    while (m > L or known[m] == 0) and length(chain) < cap {\n      chain = [m, ...chain]\n      if m <= L { known[m] = -n }\n      if m % P == 0 {\n        m = m / P\n      } else {\n        m = a * m + b\n        if shortcut and m % P == 0 { m = m / P }\n      }\n      if m <= L and known[m] == -n { break }\n    }\n    // Draw the walk back from where it stopped, as SVG path data.\n    let x = 0\n    let y = 0\n    let h = pi / 2\n    if m <= L and known[m] == 1 {\n      x = px[m]\n      y = py[m]\n      h = ph[m]\n    }\n    let s = \"M {round(x)} {round(y)}\"\n    for v in chain {\n      h = h + (turn if v % P == 0 else -turn)\n      x = x + 20 * cos(h)\n      y = y + 20 * sin(h)\n      s = \"{s} L {round(x)} {round(y)}\"\n      if v <= L {\n        known[v] = 1\n        px[v] = x\n        py[v] = y\n        ph[v] = h\n      }\n    }\n    parts[n] = s\n  }\n  stringJoin(listFrom(parts), \" \")\n}\n\nlet d = coral(count, P, a, b, angle, true, 100)\ncanvas(\n  [path(d, {color: \"seagreen\", width: 1, opacity: 0.7})],\n  {background: \"honeydew\"},\n)",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              }
+            ],
+            "scope": "inherit"
+          },
+          {
+            "id": "sec-collatz-063",
+            "name": "Gallery",
+            "layout": {
+              "columns": 1,
+              "columnGutter": 24
+            },
+            "items": [
+              {
+                "id": "item-collatz-050",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-collatz-051",
+                    "role": "heading-2",
+                    "source": "Gallery"
+                  },
+                  {
+                    "id": "blk-collatz-052",
+                    "role": "body",
+                    "source": "Chris Damour found these patterns with the sliders of the original notebook. The slider picks one of five. They use the rule without the shortcut. The drawings differ from the originals, which use other turn and size conventions."
+                  }
+                ]
+              },
+              {
+                "id": "item-collatz-053",
+                "kind": "panel",
+                "layout": {
+                  "columns": 1
+                },
+                "items": [
+                  {
+                    "id": "ctl-collatz-054",
+                    "kind": "control",
+                    "name": "pattern",
+                    "domain": {
+                      "type": "range",
+                      "min": 1,
+                      "max": 5,
+                      "step": 1
+                    },
+                    "value": 1
+                  }
+                ]
+              },
+              {
+                "id": "item-collatz-055",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "// The path of the numbers 1 to count under the map m -> m / P when P divides m,\n// m -> a * m + b otherwise. With `shortcut`, when a * m + b is a multiple of P,\n// the division is part of the same step. Each number is drawn from 1\n// outward: a step of 20 units, after a turn of `angle` degrees, to the left for a\n// multiple of P and to the right otherwise. The numbers share the parts of\n// their paths that they have in common, so each part is computed once. A walk\n// stops after `cap` steps.\nfunction coral(\n  count: integer,\n  P: integer,\n  a: integer,\n  b: integer,\n  angle: real,\n  shortcut: boolean,\n  cap: integer,\n) -> string {\n  let turn = angle * pi / 180\n  // For each value v up to L: known[v] is 1 when v has a position (px[v],\n  // py[v]) and a heading ph[v], and -n while the walk from n passes it.\n  let L = 20 * count\n  let known = arrayFrom(repeat(0, L), \"integer\")\n  let px = arrayFrom(repeat(0, L), \"real\")\n  let py = arrayFrom(repeat(0, L), \"real\")\n  let ph = arrayFrom(repeat(0, L), \"real\")\n  let parts = arrayFrom(repeat(\"\", count), \"string\")\n  for n in 1..count {\n    // Walk from n until a value that has a position, a cycle or the cap.\n    let chain = []\n    let m = n\n    while (m > L or known[m] == 0) and length(chain) < cap {\n      chain = [m, ...chain]\n      if m <= L { known[m] = -n }\n      if m % P == 0 {\n        m = m / P\n      } else {\n        m = a * m + b\n        if shortcut and m % P == 0 { m = m / P }\n      }\n      if m <= L and known[m] == -n { break }\n    }\n    // Draw the walk back from where it stopped, as SVG path data.\n    let x = 0\n    let y = 0\n    let h = pi / 2\n    if m <= L and known[m] == 1 {\n      x = px[m]\n      y = py[m]\n      h = ph[m]\n    }\n    let s = \"M {round(x)} {round(y)}\"\n    for v in chain {\n      h = h + (turn if v % P == 0 else -turn)\n      x = x + 20 * cos(h)\n      y = y + 20 * sin(h)\n      s = \"{s} L {round(x)} {round(y)}\"\n      if v <= L {\n        known[v] = 1\n        px[v] = x\n        py[v] = y\n        ph[v] = h\n      }\n    }\n    parts[n] = s\n  }\n  stringJoin(listFrom(parts), \" \")\n}\n\n// count, P, a, b, angle, ink, background\nlet presets = [\n  (1000, 5, 5, 5, 21.3, \"#006600\", \"#80eac1\"),\n  (1000, 2, 3, 7, 10.3, \"#4341d2\", \"#000424\"),\n  (1000, 3, 1, 1, 15, \"#bfedfd\", \"#019896\"),\n  (1000, 7, 1, 3, 11, \"#c49a10\", \"#fff3a3\"),\n  (1000, 2, 3, 1, 60, \"#c484e7\", \"#1c0057\"),\n]\nlet p = presets[pattern]\nprint(\"count {p[1]}, P = {p[2]}, a = {p[3]}, b = {p[4]}, angle {p[5]}°\")\nlet d = coral(p[1], p[2], p[3], p[4], p[5], false, 100)\ncanvas([path(d, {color: p[6], width: 1, opacity: 0.8})], {background: p[7]})",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              },
+              {
+                "id": "item-collatz-056",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-collatz-057",
+                    "role": "heading-2",
+                    "source": "To learn more"
+                  },
+                  {
+                    "id": "blk-collatz-058",
+                    "role": "list-item",
+                    "source": "[The Collatz conjecture on Wikipedia](https://en.wikipedia.org/wiki/Collatz_conjecture)",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
+                  },
+                  {
+                    "id": "blk-collatz-059",
+                    "role": "list-item",
+                    "source": "[Numberphile: the simplest math problem no one can solve](https://www.youtube.com/watch?v=5mFpVDpKX70)",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
+                  },
+                  {
+                    "id": "blk-collatz-060",
+                    "role": "list-item",
+                    "source": "[The Coding Train: the Collatz conjecture](https://www.youtube.com/watch?v=EYLWxwo1Ed8)",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
+                  },
+                  {
+                    "id": "blk-collatz-061",
+                    "role": "list-item",
+                    "source": "[Luc Blassel: visualizing the Collatz conjecture](https://lucblassel.com/posts/visualizing-the-collatz-conjecture/)",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
+                  },
+                  {
+                    "id": "blk-collatz-062",
+                    "role": "list-item",
+                    "source": "[Edmund Harris's website](https://maxwelldemon.com/)",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
+                  }
+                ]
+              }
+            ],
+            "scope": "inherit"
+          }
+        ]
+      }
+    }
+  ]
+}

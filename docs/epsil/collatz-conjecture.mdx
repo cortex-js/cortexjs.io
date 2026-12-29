@@ -1,0 +1,129 @@
+---
+title: The Collatz conjecture
+slug: /collatz-conjecture/
+description: Follow a sequence of integers, plot its peaks and work backwards with four editable Epsil programs. Why do 26 and 27 take such different paths to 1?
+hide_title: true
+---
+
+# The Collatz conjecture
+
+<Intro>
+It takes 10 steps to get from 26 to 1. Start just one number higher and
+it takes 111. What happens along the way?
+</Intro>
+
+Pick a positive integer. If it's even, divide it by two. If it's odd,
+multiply it by three and add one. Now apply the same rule to the result.
+
+The **Collatz conjecture** says that every positive starting integer
+eventually reaches 1. Let's see how much we can learn from a handful of
+starting points.
+
+## Take one step
+
+The expression before `if` gives the result for an even number.
+`n % 2` is the remainder after division by two, so it's zero precisely
+when `n` is even. The `else` branch handles odd numbers.
+
+```epsil-live ➔ [3, 10, 5, 16]
+function step(n: integer) -> integer {
+  n / 2 if n % 2 == 0 else 3 * n + 1
+}
+map(step, [6, 3, 10, 5])
+```
+
+`map` takes one step from each number in the list. Compare the input
+and output. The result for 6 is 3, the next input. The result for 3 is
+10, and so on. Replace the list with `[16, 8, 4, 2]` and press **Run**
+to finish the chain.
+
+## Follow the path
+
+Instead of supplying every number ourselves, we can keep the current
+number in `n` and update it inside a loop. The expression `[...path, n]`
+builds a list from the previous entries followed by the new number.
+
+```epsil-live ➔ [6, 3, 10, 5, 16, 8, 4, 2, 1]
+function hailstone(start: integer, limit: integer) {
+  let n = start
+  let path = [n]
+  while n != 1 and length(path) <= limit {
+    n = n / 2 if n % 2 == 0 else 3 * n + 1
+    path = [...path, n]
+  }
+  path
+}
+hailstone(6, 20)
+```
+
+Nine entries mean **eight steps** because we recorded the starting
+number too. The loop stops at 1 or after the requested number of steps.
+Try `hailstone(27, 20)`. Have we reached 1 yet?
+
+## Compare neighboring numbers
+
+A path can get long. Let's keep just three numbers for each run.
+Each tuple gives the step count, the highest value and the final value.
+This time we'll allow up to 200 steps.
+
+```epsil-live ➔ [(10, 40, 1), (111, 9_232, 1), (18, 52, 1)]
+function trace(start: integer) {
+  let n = start
+  let steps = 0
+  let peak = n
+  while n != 1 and steps < 200 {
+    n = n / 2 if n % 2 == 0 else 3 * n + 1
+    peak = max(peak, n)
+    steps = steps + 1
+  }
+  (steps, peak, n)
+}
+map(trace, 26..28)
+```
+
+The range `26..28` includes both endpoints. All three paths end at 1,
+but the middle one climbs to **9,232**. Change the limit from `200` to
+`100`. The last value for 27 becomes 53. Hitting a limit tells us where
+we stopped looking.
+
+Compare the three paths below. The horizontal axis counts steps and
+the vertical axis shows the value at each step. Both axes rescale to
+fit the path.
+
+import CollatzPath from '@site/src/components/CollatzPath';
+
+<CollatzPath />
+
+The first step from 54 takes it to 27. From there the path must be
+identical. Predict its peak and step count, then select **54** to check.
+
+## Work backwards
+
+Which numbers lead to 10 in one step? Doubling 10 gives the even
+predecessor, 20. Undoing the odd rule gives $(10 - 1)/3 = 3$. Both work.
+
+Every positive integer has an even predecessor. An odd predecessor
+exists only when $(v - 1)/3$ is an odd integer. If that integer is
+$2k+1$, then $v = 3(2k+1)+1 = 6k+4$. We can test this with one remainder.
+
+```epsil-live ➔ [[16], [20, 3], [32, 5]]
+function parents(v: integer) {
+  if v % 6 == 4 { [2 * v, (v - 1) / 3] }
+  else { [2 * v] }
+}
+map(parents, [8, 10, 16])
+```
+
+Both 32 and 5 go to 16, so their paths
+merge there. Every time two paths merge, one calculation tells us how
+both will end. To prove the conjecture we'd still have to show that
+**every** positive integer joins a path to 1.
+
+## Keep exploring
+
+<a href="/notebooks/collatz-conjecture.notebook.json" download>Download
+the Collatz notebook</a> and open it in [Graph Paper](https://graph-paper.io/)
+to grow a tree of predecessors and draw patterns from thousands of paths.
+The notebook draws on [Chris Damour's Pluto notebook](https://featured.plutojl.org/math/collatzconjecture).
+
+Also in **Discover Epsil**, [build a pendulum wave](/why-epsil/).

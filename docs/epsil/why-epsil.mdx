@@ -22,11 +22,12 @@ For small swings, the time for a round trip (the **period**) is
 $T = 2\pi\sqrt{L/g}$, where $L$ is the length and $g$ is the acceleration
 due to gravity. We'll ignore friction.
 
-Change `1 m` to `4 m` and press **Run**. Each example runs independently
-in your browser. The `let` lines give names to values, and the last line
-gives the result.
+Change `1 m` to `4 m` and press **Run**. Each example shows its expected
+result until you edit it. The first run loads the Compute Engine in your
+browser. The `let` lines give names to values, and the last line gives
+the result.
 
-```epsil-live
+```epsil-live ➔ quantity(2.006, s)
 let length = 1 m
 let gravity = 9.81 m/s^2
 let period = 2 * pi * sqrt(length / gravity)
@@ -47,7 +48,7 @@ Suppose you measured the length as one meter, give or take a centimeter.
 `measurement` pairs a reading with its uncertainty. `quantity` gives both
 a unit.
 
-```epsil-live
+```epsil-live ➔ quantity(measurement(2.006, 0.010_03), s)
 let length = quantity(measurement(1, 0.01), "m")
 let gravity = 9.81 m/s^2
 let period = 2 * pi * sqrt(length / gravity)
@@ -64,7 +65,7 @@ Leave `L` and `g` unassigned and Epsil treats them as symbols. The
 derivative `D(period, L)` tells us how fast the period changes with length.
 Multiplying that slope by $L/T$ lets us compare **percentage changes**.
 
-```epsil-live
+```epsil-live ➔ 1 / 2
 let period = 2 * pi * sqrt(L / g)
 let slope = D(period, L)
 simplify(L * slope / period)
@@ -82,7 +83,7 @@ the pendulum?
 
 Square the period formula and ask `solve` to find $L$.
 
-```epsil-live
+```epsil-live ➔ [g * T ^ 2 / (4 * pi ^ 2)]
 solve(T^2 == 4 * pi^2 * L / g, L)
 ```
 
@@ -91,7 +92,7 @@ formula in LaTeX, you can paste it between dollar signs. Epsil reads
 `g` and `T` from the program, units included. The pipe `|> "cm"` converts
 the result to centimeters.
 
-```epsil-live
+```epsil-live ➔ quantity(99.4, cm)
 let T = 2 s
 let g = 9.81 m/s^2
 let length = $\frac{g T^2}{4\pi^2}$
@@ -112,7 +113,7 @@ For `n` round trips, each trip takes `60 s / n`. Put that period into the
 clock formula and we have a function that tells us how long to cut each
 string.
 
-```epsil-live
+```epsil-live ➔ [quantity(33.08, cm), quantity(31.85, cm), quantity(30.68, cm)]
 function lengthFor(n: broadcastable<number>) {
   let T = 60 s / n
   N(9.81 m/s^2 * (T / (2 * pi))^2 |> "cm", 4)
@@ -144,5 +145,5 @@ Why Epsil? notebook</a> and open it in [Graph Paper](https://graph-paper.io/).
 It also explores exact arithmetic, infinite sequences, reproducible dice
 rolls and Conway's Game of Life.
 
-For more examples in your browser, [take the Epsil tour](/tour/) or
-[write your own program](/playground/).
+Next in **Discover Epsil**, [explore the Collatz conjecture](/collatz-conjecture/)
+and see why 27 takes a much longer path to 1 than 26 does.

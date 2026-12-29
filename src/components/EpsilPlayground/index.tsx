@@ -36,22 +36,32 @@ interface Result {
 
 export default function EpsilPlayground({
   source = "",
+  preview,
   autorun = true,
 }: {
   source?: string;
+  preview?: string;
   autorun?: boolean;
 }): React.ReactNode {
   const isBrowser = useIsBrowser();
   const { siteConfig } = useDocusaurusContext();
   const [code, setCode] = useState(source.replace(/\n$/, ""));
-  const [result, setResult] = useState<Result | null>(null);
+  const [output, setOutput] = useState<Result | null>(null);
+  const showingPreview = !output && preview && code === source;
+  const result: Result | null = showingPreview
+    ? { epsil: preview, diagnostics: [] }
+    : output;
   const [status, setStatus] = useState<"idle" | "loading" | "ready">("idle");
   const engineRef = useRef<ComputeEngine | null>(null);
+  const revision = useRef(0);
 
   const run = useCallback(async () => {
+    const requested = revision.current;
     setStatus((s) => (s === "ready" ? s : "loading"));
     try {
       const { ComputeEngine, executeEpsil, serializeEpsil } = await loadEpsil();
+      // The reader may have edited the example during a slow download.
+      if (requested !== revision.current) return;
       if (!engineRef.current) engineRef.current = new ComputeEngine();
       const ce = engineRef.current;
       setStatus("ready");
@@ -70,19 +80,21 @@ export default function EpsilPlayground({
         epsil = undefined;
       }
 
-      setResult({ json, epsil, diagnostics: diagnostics ?? [] });
+      setOutput({ json, epsil, diagnostics: diagnostics ?? [] });
     } catch (err) {
+      if (requested !== revision.current) return;
       setStatus("ready");
-      setResult({
+      setOutput({
         diagnostics: [],
         error: err instanceof Error ? err.message : String(err),
       });
     }
   }, [code]);
 
-  // Auto-run once the component is live in the browser.
+  // Verified examples render their initial answer in the HTML. Load the
+  // shared module on focus so it can download while the reader edits.
   useEffect(() => {
-    if (isBrowser && autorun) run();
+    if (isBrowser && autorun && !preview) run();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isBrowser]);
 
@@ -103,7 +115,15 @@ export default function EpsilPlayground({
           autoCorrect="off"
           value={code}
           rows={Math.max(2, code.split("\n").length)}
-          onChange={(e) => setCode(e.target.value)}
+          onFocus={preview ? () => void loadEpsil().catch(() => {}) : undefined}
+          onChange={(e) => {
+            setCode(e.target.value);
+            if (preview) {
+              revision.current++;
+              setStatus("idle");
+              setOutput(null);
+            }
+          }}
           onKeyDown={onKeyDown}
           aria-label="Epsil source code"
         />
@@ -147,7 +167,9 @@ export default function EpsilPlayground({
 
           {!result.error && result.epsil !== undefined && (
             <div className={styles.result}>
-              <span className={styles.label}>Epsil</span>
+              <span className={styles.label}>
+                {showingPreview ? "Expected result" : "Epsil"}
+              </span>
               <EpsilCode className={styles.epsil} code={result.epsil} />
             </div>
           )}

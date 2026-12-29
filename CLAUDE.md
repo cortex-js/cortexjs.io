@@ -35,7 +35,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### Utility Commands
 - `npm run clear` - Clear Docusaurus cache
 - `npm run swizzle` - Eject Docusaurus components for customization
-- `npm run verify:snippets` - Execute the epsil.dev landing page code samples
+- `npm run verify:snippets` - Execute the landing page and Discover Epsil examples
   against the site's pinned Compute Engine and check their printed results.
   Run after an engine bump and before a release. `EPSIL_SNIPPETS=warn`
   reports without failing. See README.md for the upgrade and browser checks.
@@ -104,11 +104,9 @@ So is `docs/compute-engine/for-agents.md`, the Compute Engine card for AI
 agents (upstream `src/compute-engine/docs/for-agents.md`); it is published on
 epsil.dev only, and mathlive.io excludes it.
 
-The interactive article `docs/epsil/why-epsil.mdx` is maintained here.
-The sync only manages `.md` files. Its download is a snapshot of
-`../tycho/playground/notebook/why-epsil.notebook.json`. When updating the
-article, copy the latest export to `static-epsil/notebooks/` and check the
-live examples against the playground engine.
+Discover Epsil articles (`docs/epsil/*.mdx`) are maintained here. The sync
+only manages `.md` files. See README.md for the preview syntax, snippet
+checks and notebook snapshots.
 
 The library reference pages (`docs/epsil/reference/<library>.md`) are
 generated upstream from the library definitions, which stay short because they
@@ -306,7 +304,7 @@ CSS follows CSS Modules pattern (`index.module.css` files).
 ## Testing
 
 There is no test suite. Two checks run Epsil code against the engine:
-`npm run verify:snippets` runs the code samples of the epsil.dev landing page,
+`npm run verify:snippets` runs the landing page and Discover Epsil examples,
 and `npm run verify:details` the examples of `reference-details/`. Each fails
 when a sample stops producing the result the page prints.
 `node scripts/verify-epsil-playground.mjs` checks the worker, inline examples,

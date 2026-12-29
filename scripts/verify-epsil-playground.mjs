@@ -64,6 +64,33 @@ try {
   await page.goto("/examples/");
   await page.getByText(version, { exact: true }).first().waitFor();
   assert.equal(engines.size, 0);
+
+  // Both articles have server-rendered answers. Reading or using their
+  // figures should not fetch the engine. Editing must clear the old answer.
+  for (const [slug, count] of [
+    ["why-epsil", 6],
+    ["collatz-conjecture", 4],
+  ]) {
+    await page.goto(`/${slug}/`);
+    await page.locator('html[data-has-hydrated="true"]').waitFor();
+    const article = page.locator("article");
+    const previews = article.getByText("Expected result", { exact: true });
+    assert.equal(await previews.count(), count);
+    assert.equal(await article.locator("textarea").count(), count);
+    if (slug === "collatz-conjecture") {
+      await article.getByRole("button", { name: "54", exact: true }).click();
+      await article.getByText(/From 54 to 1 in 112 steps/).waitFor();
+    }
+    assert.equal(engines.size, 0);
+  }
+  const draft = page.getByLabel("Epsil source code").first();
+  const draftBox = draft.locator("../..");
+  await draft.fill("6 * 7");
+  assert.equal(await draftBox.locator("pre").count(), 0);
+  await draft.press("Control+Enter");
+  await draftBox.locator("pre").first().getByText("42", { exact: true }).waitFor();
+  assert.equal(engines.size, 1);
+
   await page.goto("/playground/");
   await click("Run");
   await visible("55");

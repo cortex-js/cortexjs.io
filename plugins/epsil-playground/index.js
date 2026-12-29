@@ -39,6 +39,9 @@ export default function epsilPlaygroundRemarkPlugin() {
       if (node.lang !== "epsil-live") return;
 
       const source = node.value ?? "";
+      // A verified result on the opening fence makes the example readable
+      // before the browser has downloaded the Compute Engine.
+      const preview = node.meta?.match(/^➔\s+(.+)$/)?.[1].trim();
 
       const jsxNode = {
         type: "mdxJsxFlowElement",
@@ -52,6 +55,13 @@ export default function epsilPlaygroundRemarkPlugin() {
         ],
         children: [],
       };
+      if (preview) {
+        jsxNode.attributes.push({
+          type: "mdxJsxAttribute",
+          name: "preview",
+          value: preview,
+        });
+      }
 
       Object.keys(node).forEach((key) => delete node[key]);
       Object.keys(jsxNode).forEach((key) => (node[key] = jsxNode[key]));

@@ -41,7 +41,15 @@ const sidebars = {
       collapsed: false,
       items: [
         { type: "doc", id: "epsil/epsil", label: "Introduction", className: "compass-icon" },
-        { type: "doc", id: "epsil/why-epsil", className: "guide-icon" },
+        {
+          type: "category",
+          label: "Discover Epsil",
+          collapsed: false,
+          items: [
+            { type: "doc", id: "epsil/why-epsil", className: "guide-icon" },
+            { type: "doc", id: "epsil/collatz-conjecture", className: "guide-icon" },
+          ],
+        },
         { type: "doc", id: "epsil/getting-started", className: "checklist-icon" },
         { type: "doc", id: "epsil/tour", className: "tutorial-icon" },
         { type: "doc", id: "epsil/examples", className: "flask-icon" },
