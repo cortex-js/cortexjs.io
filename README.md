@@ -10,8 +10,9 @@ React components.
 
 ## Preview a change
 
-Use Node.js 21 or newer and npm. From the repository root, install the
-locked dependencies and start the site you're editing.
+Use Node.js 26.13.0 or newer and npm 10.5.0 or newer to meet the Compute
+Engine package requirements. From the repository root, install the locked
+dependencies and start the site you're editing.
 
 ```bash
 npm ci
@@ -82,20 +83,34 @@ dependencies and build them before preparing a release.
 
 | Command | What it does |
 | :--- | :--- |
-| `npm run verify:snippets` | Runs the Epsil landing page examples against `../compute-engine/dist/esm/epsil.js`, including two runs of the opening example. |
+| `npm run verify:snippets` | Runs the Epsil landing page examples against the site's pinned Compute Engine, including two runs of the opening example. |
 | `npm run verify:details` | Checks the Epsil fences in `reference-details/` against the CLI in `../compute-engine/src/` using that checkout's `tsx`. |
 | `npm run sync:epsil` | Regenerates and lints Epsil pages using the sibling checkout. |
 | `npm run build` | Refreshes both libraries' docs, syncs Epsil, and builds both sites. |
-
-If the two checks disagree, check whether the sibling's compiled engine
-matches its source. Inline examples load a published engine from a CDN.
-The full playground uses the engine installed in Tycho. These versions can
-differ from each other and from the local Compute Engine checkout.
 
 The full [build script](scripts/build.sh) uses Bash, macOS-style `sed -i ''`,
 Perl, and Python 3. It also removes the deployment submodule's `CNAME`
 marker. Use the direct Docusaurus commands above for a local check.
 `npm run update` updates npm dependencies and reports outdated packages.
+
+### Update the Compute Engine on epsil.dev
+
+The site pins `@cortex-js/compute-engine` in [package.json](package.json).
+The playground worker, inline examples, JavaScript guides, and WebMCP load
+the same self-hosted module. The editor bundles just the syntax highlighter
+from that release. Updating Tycho or publishing a new package leaves the
+deployed version unchanged.
+
+1. Run `npm install --save-exact @cortex-js/compute-engine@<version>` with
+   the desired release. Keep both `package.json` and `package-lock.json`.
+2. Run `npm run verify:snippets`. Restart `npm run start:epsil` and run
+   `node scripts/verify-epsil-playground.mjs` in another terminal.
+3. Stop the dev server and run `npm run stage:epsil`. Review the synced
+   docs and preview the result before publishing with `npm run deploy:epsil`.
+
+The docs sync and `verify:details` still use the sibling `../compute-engine`
+checkout. Check its revision if the docs describe features missing from the
+pinned release.
 
 ## Stage and publish
 

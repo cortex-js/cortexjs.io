@@ -2,6 +2,9 @@
 // Block external requests to ensure that the editor and engine are self-hosted.
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import pkg from "../package.json" with { type: "json" };
+
+const version = pkg.dependencies["@cortex-js/compute-engine"];
 
 const fromTycho = createRequire(
   new URL("../../tycho/package.json", import.meta.url),
@@ -18,10 +21,27 @@ try {
       : route.abort(),
   );
   const errors = [];
+  const engines = new Set();
+  context.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith("/assets/epsil/engine-")) engines.add(url.href);
+    if (url.origin !== base.origin && url.pathname.includes("compute-engine"))
+      errors.push("Unexpected external engine " + url.href);
+  });
   context.on("weberror", (event) => errors.push(event.error().message));
   const page = await context.newPage();
   // Capture the link without changing the developer's clipboard.
   await page.addInitScript(() => {
+    // Stand in for the blocked CodeMirror script and the browser WebMCP API.
+    window.CodeMirror = {};
+    window.tools = {};
+    Object.defineProperty(navigator, "modelContext", {
+      value: {
+        registerTool(tool) {
+          window.tools[tool.name] = tool;
+        },
+      },
+    });
     Object.defineProperty(navigator, "clipboard", {
       value: {
         writeText: async (url) => {
@@ -40,9 +60,15 @@ try {
   const visible = (text) =>
     page.getByText(text, { exact: true }).first().waitFor();
 
+  // Registering WebMCP and displaying the footer should not fetch CE.
+  await page.goto("/examples/");
+  await page.getByText(version, { exact: true }).first().waitFor();
+  assert.equal(engines.size, 0);
   await page.goto("/playground/");
   await click("Run");
   await visible("55");
+  assert.equal(engines.size, 1);
+  const [engineUrl] = engines;
   await line(1);
   await page.locator(".gp-epsil-breakpoint--inactive").waitFor();
   await line(1);
@@ -124,10 +150,49 @@ try {
     0,
   );
 
-  // Use the draft, including characters that would otherwise break the URL.
+  // The JavaScript guides still need the CE module and its free functions.
+  await page.goto("/compute-engine/");
+  await page.waitForFunction(() => window.ce && window.evaluate);
+  assert.equal(
+    await page.evaluate(() => window.ce.parse("6 \\times 7").evaluate().json),
+    42,
+  );
+  assert.equal(
+    await page.evaluate(() => window.ComputeEngine.version),
+    version,
+  );
+  assert.equal(
+    await page.evaluate(() => window.moduleMap["compute-engine"]),
+    new URL(engineUrl).pathname,
+  );
+
   await page.goto("/getting-started/");
+  const field = page.getByLabel("Epsil source code").first();
+  await page.getByText(version, { exact: true }).first().waitFor();
+  // Wait for the automatic first run before editing.
+  const output = field.locator("../..").locator("pre").first();
+  await output.waitFor();
+  await field.fill("6 * 7");
+  await field.press("Control+Enter");
+  await output.getByText("42", { exact: true }).first().waitFor();
+  const results = await page.evaluate(async () => {
+    const tools = window.tools;
+    return {
+      run: await tools.evaluate_epsil.execute({ code: "6 * 7" }),
+      check: await tools.check_epsil.execute({ code: "let x = )" }),
+      format: await tools.format_epsil.execute({ code: "6*7" }),
+      fix: await tools.fix_epsil.execute({ code: "6*7" }),
+    };
+  });
+  assert.deepEqual(results.run, { value: "42", mathJson: 42, diagnostics: [] });
+  assert.equal(results.check.ok, false);
+  assert.equal(results.format.ok, true);
+  assert.equal(results.fix.ok, true);
+  assert.deepEqual([...engines], [engineUrl]);
+
+  // Use the draft, including characters that would otherwise break the URL.
   const source = "// a + b & c # Ω\nlet a = 21\nprint(a)\na * 2";
-  await page.getByLabel("Epsil source code").first().fill(source);
+  await field.fill(source);
   const [tab] = await Promise.all([
     context.waitForEvent("page"),
     page

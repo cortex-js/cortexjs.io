@@ -2,25 +2,8 @@
 // engine, so the samples — and the `// ➔` results printed beside them — are
 // verified rather than assumed.
 //
-// This exists because of two decisions that pull against each other:
-//
-//  1. `src/components/EpsilPlayground` loads the engine UNVERSIONED
-//     (`https://esm.run/@cortex-js/compute-engine/epsil`), so the REPL tracks
-//     whatever is `latest`. A breaking release reaches the page immediately.
-//  2. The landing page samples are static — they are never executed in the
-//     browser, so a sample that stopped working would look completely fine and
-//     go on quietly printing a result the engine no longer produces.
-//
-// The hero snippet has the opposite risk: it DOES run on mount, in a REPL that
-// keeps one ComputeEngine across runs, so a redefinition that collides with an
-// earlier binding only fails on the second click. It is run twice here, in one
-// engine, for exactly that reason.
-//
-// The engine comes from the sibling `../compute-engine` checkout rather than
-// the CDN, matching how the rest of the build already sources that repo. It is
-// the version the docs were written against; the CDN serves whatever is
-// published, so the two can differ across a release. That gap is the point —
-// a mismatch shows up here as a failing sample instead of on the live site.
+// Static examples can silently drift from the site's pinned engine. The hero
+// runs in a persistent session, so check it twice to catch redefinitions.
 //
 // Run it after an engine bump, after editing the page, and before a release:
 //
@@ -35,7 +18,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PAGE = path.join(ROOT, "src/pages-epsil/index.js");
-const ENGINE = path.join(ROOT, "../compute-engine/dist/esm/epsil.js");
 
 // Samples that are SUPPOSED to produce an error diagnostic, keyed by card
 // title. A title listed here that no longer appears on the page is itself an
@@ -117,18 +99,7 @@ function runSample({ ComputeEngine, executeEpsil }, { code, title, rerun }) {
 async function main() {
   const strict = process.env.EPSIL_SNIPPETS !== "warn";
 
-  try {
-    await fs.access(ENGINE);
-  } catch {
-    console.error(
-      `[verify-landing-snippets] no engine at ${path.relative(ROOT, ENGINE)}\n` +
-        `  The sibling compute-engine checkout has to be built first ` +
-        `(see CLAUDE.md, "External Dependencies").`
-    );
-    process.exit(strict ? 1 : 0);
-  }
-
-  const api = await import(pathToFileURL(ENGINE).href);
+  const api = await import("@cortex-js/compute-engine/epsil");
   const samples = extractSamples(await fs.readFile(PAGE, "utf8"));
   console.log(
     `[verify-landing-snippets] engine ${api.version} — ${samples.length} sample(s)`

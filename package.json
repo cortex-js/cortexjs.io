@@ -38,6 +38,7 @@
     "deploy:epsil": "bash scripts/deploy-epsil.sh"
   },
   "dependencies": {
+    "@cortex-js/compute-engine": "0.238.0",
     "@docusaurus/core": "^3.10.2",
     "@docusaurus/plugin-client-redirects": "^3.10.2",
     "@docusaurus/preset-classic": "^3.10.2",

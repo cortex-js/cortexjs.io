@@ -15,6 +15,7 @@
 // the `/epsil` prefix the upstream authors write into slugs and internal links.
 // Run it (or `npm run build`) before starting the dev server on a fresh clone.
 
+import pkg from './package.json';
 import styles from './src/prism/theme-light';
 import loadScripts from './plugins/load-scripts';
 import llmsTxt from './plugins/llms-txt';
@@ -106,6 +107,7 @@ const config: Config = {
   favicon: '/img/logo.webp',
 
   url: 'https://epsil.dev',
+  customFields: { computeEngineVersion: pkg.dependencies['@cortex-js/compute-engine'] },
   baseUrl: '/',
   trailingSlash: true,
 

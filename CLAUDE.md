@@ -36,10 +36,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `npm run clear` - Clear Docusaurus cache
 - `npm run swizzle` - Eject Docusaurus components for customization
 - `npm run verify:snippets` - Execute the epsil.dev landing page code samples
-  against the engine in `../compute-engine` and check them against the results
-  the page prints. The playground loads the engine unversioned, so a release
-  can change what those samples do; run this after an engine bump and before a
-  release. `EPSIL_SNIPPETS=warn` reports without failing.
+  against the site's pinned Compute Engine and check their printed results.
+  Run after an engine bump and before a release. `EPSIL_SNIPPETS=warn`
+  reports without failing. See README.md for the upgrade and browser checks.
 
 ## High-Level Architecture
 
@@ -197,9 +196,9 @@ reads before it decides to load the card.
 registers WebMCP tools for an agent in the visitor's browser: `search_docs`
 and `lookup_symbol` (the search files above), `get_page_markdown` and
 `open_page`, and `check_epsil`, `format_epsil`, `fix_epsil` and
-`evaluate_epsil`, which load the engine from the playground's URL at their
-first call. The Epsil tools return what the MCP tools of the `epsil` command
-line return (`src/cli/mcp.ts` in compute-engine), diagnostics with their
+`evaluate_epsil`, which load the same self-hosted Compute Engine module as
+the playground on their first call. The Epsil tools return what the MCP
+tools of the `epsil` command line return (`src/cli/mcp.ts` in compute-engine), diagnostics with their
 fixits and notes included. A browser without
 `document.modelContext` or `navigator.modelContext` skips it. The dev server
 does not serve the `.md` copies, so test the tools against a build served by
@@ -303,8 +302,10 @@ CSS follows CSS Modules pattern (`index.module.css` files).
 There is no test suite. Two checks run Epsil code against the engine:
 `npm run verify:snippets` runs the code samples of the epsil.dev landing page,
 and `npm run verify:details` the examples of `reference-details/`. Each fails
-when a sample stops producing the result the page prints. Everything else is
-manual:
+when a sample stops producing the result the page prints.
+`node scripts/verify-epsil-playground.mjs` checks the worker, inline examples,
+JavaScript guides and WebMCP in Chromium against a running Epsil dev server.
+Also check the following manually.
 - Manual verification of build output
 - Link checking in generated site
 - Visual validation in browser before deployment

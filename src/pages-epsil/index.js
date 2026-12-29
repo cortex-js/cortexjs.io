@@ -24,16 +24,9 @@ fib(n: integer) = fib(n - 1) + fib(n - 2)
 map(fib, 5..10) |> sum
 // ➔ 136`;
 
-// Each `code` is lifted or adapted from a fence in `docs/epsil/`, noted per
-// entry — and every one has been executed against the engine in
-// ../compute-engine, with its `// ➔` comments checked against real output.
-// Re-run them after an engine bump rather than trusting them by eye: import
-// `executeEpsil` from the sibling repo's `dist/esm/epsil.js`, pass a
-// `parseLatex` option (the `$…$` islands below need it), and treat any
-// `severity === "error"` diagnostic as a failure — except in the types sample,
-// where the rejected binding is the point.
-// Unlike HERO_SOURCE these are static — never executed on the page — so they
-// carry their result comments rather than relying on the REPL to produce one.
+// These static examples come from docs/epsil/. Run npm run verify:snippets
+// to check their printed results and the expected type error against the
+// site's pinned Compute Engine.
 const FEATURES = [
   {
     // docs/epsil/tour.md — pipelines

@@ -4,19 +4,15 @@
 // Docusaurus is a SPA, so the documents is not reloaded when navigating
 // between pages.
 
-const loadScripts = `
+// epsil.dev registers its local module in plugins/epsil-workbench/client.js.
+// MathLive keeps its existing CDN imports.
+const cdnEngine = "https://esm.run/@cortex-js/compute-engine";
+const loadScripts = (modules) => `
 (function() {
-if (!window.moduleMap) window.moduleMap = {};
 window.moduleMap = {
   ...window.moduleMap,
   mathlive: "https://esm.run/mathlive",
-  // "mathlive": "/js/mathlive.mjs",
-  // "html-to-image": "///assets/js/html-to-image.js",
-  "compute-engine": "https://esm.run/@cortex-js/compute-engine",
-  "@cortex-js/compute-engine": "https://esm.run/@cortex-js/compute-engine",
-  // "compute-engine": "https://cdn.jsdelivr.net/npm/@cortex-js/compute-engine/+esm",
-  // "@cortex-js/compute-engine": "https://cdn.jsdelivr.net/npm/@cortex-js/compute-engine/+esm",
-
+  ...${JSON.stringify(modules)},
 };
 function hash(str, seed = 0) {
   let h1 = 0xdeadbeef ^ seed;
@@ -71,11 +67,15 @@ loadScripts([
 // moduleMap uses, so the page holds one copy, and expose it as a global for
 // the components that read `window.ComputeEngine` (DocMetadata).
 const loadComputeEngine = `
-import * as ComputeEngine from "https://esm.run/@cortex-js/compute-engine";
+import * as ComputeEngine from "${cdnEngine}";
 window.ComputeEngine = ComputeEngine;
 `;
 
 export default function (context, options) {
+  const local = context.siteConfig.customFields?.computeEngineVersion;
+  const modules = local
+    ? {}
+    : { "compute-engine": cdnEngine, "@cortex-js/compute-engine": cdnEngine };
   return {
     name: "load-scripts",
     injectHtmlTags(page) {
@@ -93,13 +93,18 @@ export default function (context, options) {
           },
           {
             tagName: "script",
-            innerHTML: loadScripts,
+            innerHTML: loadScripts(modules),
           },
-          {
-            tagName: "script",
-            attributes: { type: "module" },
-            innerHTML: loadComputeEngine,
-          },
+          // epsil.dev can show its pinned version without fetching CE.
+          ...(local
+            ? []
+            : [
+                {
+                  tagName: "script",
+                  attributes: { type: "module" },
+                  innerHTML: loadComputeEngine,
+                },
+              ]),
         ],
       };
     },

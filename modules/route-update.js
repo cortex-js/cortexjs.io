@@ -1,3 +1,5 @@
+import { loadEpsil } from "../src/shared/loadEpsil";
+
 const EXPORTED_COMPUTE_ENGINE_FREE_FUNCTIONS = [
   "parse",
   "evaluate",
@@ -113,6 +115,16 @@ export function onRouteDidUpdate({ location, previousLocation }) {
   // because the hash changes (e.g. when navigating between headings)
   if (location.pathname !== previousLocation?.pathname) {
     renderMath(20);
-    setupComputeEngine(10);
+    // On epsil.dev only the live JavaScript guides need the CE globals.
+    if (!window.moduleMap?.["@cortex-js/compute-engine/epsil"]) {
+      setupComputeEngine(10);
+    } else if (document.querySelector("code-playground")) {
+      loadEpsil()
+        .then((engine) => {
+          window.ComputeEngine = engine;
+          setupComputeEngine(10);
+        })
+        .catch((error) => console.error("Could not load Compute Engine", error));
+    }
   }
 }
