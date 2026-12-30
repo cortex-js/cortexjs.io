@@ -4,7 +4,7 @@ description: Load the optional identities library and apply guarded transformati
 slug: /compute-engine/guides/identities/
 ---
 
-The **Identities Library** is an optional add-on with 1,500 core rules.
+The **Identities Library** is an optional add-on with 1,499 core rules.
 It provides special values and identities for the
 gamma function, the Riemann zeta function, inverse trigonometric functions,
 the Lambert W function, Jacobi theta functions, modular functions, and many
