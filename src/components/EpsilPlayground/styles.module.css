@@ -1,4 +1,5 @@
 .playground {
+  container-type: inline-size;
   margin: 1.5rem 0;
   border: 1px solid var(--callout-border-color, var(--ifm-color-emphasis-300));
   border-radius: 12px;
@@ -48,14 +49,41 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 1rem;
+  gap: 0.25rem;
+  padding: 0.4rem 0.75rem;
   border-top: 1px solid var(--ifm-color-emphasis-200);
 }
 
 .open {
   margin-left: auto;
   font-size: 0.85em;
+  white-space: nowrap;
+}
+
+.action {
+  background: transparent;
+  color: var(--ifm-color-primary);
+  font: inherit;
+  font-size: 0.85em;
+  padding: 0.4rem 0.45rem;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.action:hover {
+  background: var(--ifm-color-emphasis-100);
+}
+
+.manual {
+  order: 1;
+  font-size: 0.9em;
+  width: 100%;
+}
+
+.manual textarea {
+  display: block;
+  width: 100%;
 }
 
 .run {
@@ -66,12 +94,13 @@
   font-weight: 600;
   font-size: 0.85em;
   cursor: pointer;
-  color: #fff;
+  color: var(--neutral-1000);
   background-color: var(--ifm-color-primary);
 }
 
 .run:hover {
-  background-color: var(--ifm-color-primary-dark);
+  background-color: var(--primary-color-dark);
+  color: white;
 }
 
 .run:disabled {
@@ -80,9 +109,43 @@
 }
 
 .hint {
+  margin: 0 0.6rem 0 0.3rem;
   font-size: 0.8em;
   color: var(--ifm-color-emphasis-600);
 }
+
+@container (max-width: 38rem) {
+  .hint { display: none; }
+}
+
+@container (max-width: 29rem) {
+  .toolbar { justify-content: space-between; }
+  .open { flex-basis: 100%; text-align: right; padding: 0.25rem; }
+  .action { padding-inline: 0.25rem; }
+}
+
+.feedback:not(:empty) {
+  border-top: 1px solid var(--ifm-color-emphasis-200);
+  padding: 0.75rem 1rem;
+}
+
+.success { color: var(--ifm-color-success-darkest); }
+:global([data-theme="dark"]) .success { color: var(--ifm-color-success-lighter); }
+
+.help details {
+  border-top: 1px solid var(--ifm-color-emphasis-200);
+  padding: 0 1rem;
+}
+
+.help summary {
+  cursor: pointer;
+  font-size: 0.9em;
+  font-weight: 600;
+  padding: 0.6rem 0;
+}
+
+.help p { margin-bottom: 0.8rem; }
+.help .action { margin: 0.25rem 0; }
 
 .output {
   border-top: 1px solid var(--ifm-color-emphasis-200);

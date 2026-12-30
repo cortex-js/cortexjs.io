@@ -1,0 +1,164 @@
+---
+title: Epsil by Example
+sidebar_label: Exercises
+slug: /exercises/
+description: Solve nine interactive Epsil exercises on fractions, units, comprehensions, pipelines, probability and symbolic math. Get hints and check each answer in the browser.
+hide_title: true
+---
+
+# Epsil by Example
+
+Each program needs a change. Edit it and press **Check** or
+<kbd>⌘/Ctrl</kbd>+<kbd>Enter</kbd>. Each check starts fresh. Any program
+that returns the same final value in the requested form passes. Keep
+fractions exact and include units where requested.
+
+Try a **Hint** before opening **One solution**. **Load solution** replaces
+your draft. **Reset** brings back the starting code. Keep the
+[pocket reference](/pocket-reference/) handy as you go.
+
+## 1. Share a pizza {#fractions}
+
+You eat a third of a pizza and a friend eats a sixth. The program below
+adds the numerators and the denominators separately. Fix it to give the
+exact fraction of the pizza you ate together.
+
+```epsil-exercise ➔ 1 / 2
+(1 + 1) / (3 + 6)
+// Hint: Write each person's share as a fraction before adding them.
+// Solution
+1/3 + 1/6
+```
+
+## 2. Roll three sixes {#dice}
+
+You roll a fair six-sided die three times. Find the exact probability
+that **all three** rolls are sixes. Each roll is independent.
+
+```epsil-exercise ➔ 1 / 216
+let rolls = 3
+let chance = 1/6
+chance * rolls
+// Hint: Multiply the chance of one six by itself once for every additional roll.
+// Solution
+let rolls = 3
+let chance = 1/6
+chance^rolls
+```
+
+## 3. Convert the speed of light {#light}
+
+Light travels at 299,792,458 metres per second in a vacuum.
+Convert the speed to **miles per second** and keep the unit in your answer.
+Round to six significant digits after the conversion.
+
+```epsil-exercise ➔ quantity(186_282, mi / s)
+let speed = 299_792_458 m/s
+speed |> N(_, 6)
+// Hint: Insert the target unit mi/s as a pipeline stage before N.
+// Solution
+let speed = 299_792_458 m/s
+speed |> mi/s |> N(_, 6)
+```
+
+## 4. Find ten perfect squares {#squares}
+
+Return the first ten perfect squares **strictly greater than 100**,
+in ascending order. Use a [comprehension](/syntax/#comprehensions).
+
+```epsil-exercise ➔ [121, 144, 169, 196, 225, 256, 289, 324, 361, 400]
+[n^2 for n in 1..10]
+// Hint: The square of 10 is exactly 100. Both ends of an Epsil range are included.
+// Solution
+[n^2 for n in 11..20]
+```
+
+## 5. Discard faulty readings {#sensors}
+
+A sensor reports valid values from 0 through 100, including both ends.
+Return the mean of just the valid readings. Which operation should come
+first in the [pipeline](/visual-pipelines/)?
+
+```epsil-exercise ➔ 40
+let readings = [0, 20, 250, 40, -4, 100]
+readings |> mean
+// Hint: Inside brackets the underscore stands for the current reading. Use a chained comparison.
+// Solution
+let readings = [0, 20, 250, 40, -4, 100]
+readings[0 <= _ <= 100] |> mean
+```
+
+## 6. Add the squares of primes {#prime-squares}
+
+Take the integers from 1 to 12. Keep only the primes, square each of
+them and return their sum. The starter squares every number.
+
+```epsil-exercise ➔ 208
+1..12 |> _^2 |> sum
+// Hint: Put isPrime before the squaring stage. After squaring, none of the numbers is prime.
+// Solution
+1..12 |> isPrime |> _^2 |> sum
+```
+
+## 7. Catch the peak {#peak}
+
+A ball's height in metres after `t` seconds is $24t - 4t^2$.
+The starter finds the times when the ball is on the ground.
+Change the equation to find when the ball is highest. Return the
+**list** of times from `solve`.
+
+```epsil-exercise ➔ [3]
+let height = 24t - 4t^2
+solve(height == 0, t)
+// Hint: At the peak the vertical velocity is zero. D(height, t) gives the velocity.
+// Solution
+let height = 24t - 4t^2
+solve(D(height, t) == 0, t)
+```
+
+## 8. Search without an upper bound {#prime-search}
+
+Find the smallest prime whose square exceeds one million. Return
+the prime itself as a single number. Start the search just above
+$\sqrt{1{,}000{,}000}$ and let the first match stop it.
+
+```epsil-exercise ➔ 1_009
+let start = 1001
+start..oo |> first
+// Hint: A prime filter can work on an infinite range. Put first immediately after the filter.
+// Solution
+let start = 1001
+start..oo |> isPrime |> first
+```
+
+## 9. Test the dice prediction {#simulation}
+
+Return to [three sixes](#dice). In each of 1,000 trials we roll a die
+three times and record the **sum**. The starter counts trials where the
+sum is six. Change the filter to count trials where every roll is a six.
+Return the pair of the hit count and the estimated probability.
+
+Keep the seed at `7` for the check so everyone gets the same rolls.
+
+```epsil-exercise ➔ (2, 0.002)
+let trials = 1000
+roll() = random(1..6) + random(1..6) + random(1..6)
+let totals = withRandomSeed(7, [roll() for k in 1..trials] |> listFrom)
+let hits = totals[_ == 6] |> length
+(hits, N(hits / trials))
+// Hint: There is only one way to roll the largest possible sum. What is that sum?
+// Solution
+let trials = 1000
+roll() = random(1..6) + random(1..6) + random(1..6)
+let totals = withRandomSeed(7, [roll() for k in 1..trials] |> listFrom)
+let hits = totals[_ == 18] |> length
+(hits, N(hits / trials))
+```
+
+After checking, open your solution in the playground and change the seed to
+`8`. How much does the estimate move? With such a rare event, even a
+thousand trials can give a noticeably different answer from the exact
+probability.
+
+For another experiment, try [estimating π](/cookbook/#monte-carlo-pi)
+or explore a [longer program](/examples/).

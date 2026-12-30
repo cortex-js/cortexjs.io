@@ -1,3 +1,5 @@
+import { parseExercise } from "../epsil-playground/exercise.mjs";
+
 // Keep the authors' Markdown (including LaTeX, tables and code) rather than
 // reconstructing it from highlighted HTML. Render the small vocabulary of
 // components used by the Epsil and Compute Engine docs as static equivalents.
@@ -16,9 +18,15 @@ function codeBlock(block) {
   // Preserve the program verbatim, with the verified result outside the
   // fence so copying the program doesn't copy an output line into the input.
   return block.replace(
-    /^([ \t]*)(`{3,}|~{3,})(epsil-live|live)\b([^\n]*)\n([\s\S]*)$/,
+    /^([ \t]*)(`{3,}|~{3,})(epsil-live|epsil-exercise|live)\b([^\n]*)\n([\s\S]*)$/,
     (_, indent, marker, language, meta, rest) => {
       const expected = meta.match(/^\s*➔\s+(.+)/)?.[1];
+      if (language === "epsil-exercise") {
+        const { source, hint, solution } = parseExercise(rest.slice(0, rest.lastIndexOf(marker)));
+        const program = (code) => marker + "epsil\n" + code + "\n" + marker;
+        return [program(source), "**Hint** " + hint, "**One solution**", program(solution),
+          "Expected result " + inlineCode(expected)].join("\n\n");
+      }
       // A live JS example may supply the DOM on which it operates.
       if (language === "live" && rest.startsWith(":::html\n"))
         return (
@@ -81,6 +89,7 @@ export function epsilMarkdown(markdown, url) {
       "[See the pendulums in motion](" + url + "#build-a-pendulum-wave)",
     )
     .replace(/<CollatzPath\s*\/>/g, "[Explore the interactive Collatz plot](" + url + ")")
+    .replace(/<PipelineDiagram\s*\/>/g, "[Explore the interactive pipeline diagram](" + url + ")")
     .replace(
       /<CurveFit\s*\/>/g,
       "The least-squares line is flat at 5.8 m. The quadratic peaks at 10.66 m after 2 seconds. [Compare the fits](" +

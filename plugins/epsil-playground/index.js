@@ -1,4 +1,5 @@
 import { visit } from "unist-util-visit";
+import { parseExercise } from "./exercise.mjs";
 
 // The upstream documentation tests run these pages' examples individually
 // (compute-engine/test/epsil/documentation.test.ts). Other pages mix complete
@@ -36,23 +37,22 @@ export default function epsilPlaygroundRemarkPlugin() {
         }
         return;
       }
-      if (node.lang !== "epsil-live") return;
+      const exercise = node.lang === "epsil-exercise";
+      if (!exercise && node.lang !== "epsil-live") return;
 
       const source = node.value ?? "";
       // A verified result on the opening fence makes the example readable
       // before the browser has downloaded the Compute Engine.
       const preview = node.meta?.match(/^➔\s+(.+)$/)?.[1].trim();
 
+      if (exercise && !preview) throw new Error("Missing ➔ result for epsil-exercise");
+      const props = exercise ? parseExercise(source) : { source };
       const jsxNode = {
         type: "mdxJsxFlowElement",
         name: "EpsilPlayground",
-        attributes: [
-          {
-            type: "mdxJsxAttribute",
-            name: "source",
-            value: source,
-          },
-        ],
+        attributes: Object.entries(props).map(([name, value]) => ({
+          type: "mdxJsxAttribute", name, value,
+        })),
         children: [],
       };
       if (preview) {

@@ -55,10 +55,10 @@ for (const path of readdirSync(root, { recursive: true })) {
   assert.doesNotMatch(prose, /@site\/|^:::|className=|style=\{\{/m, alt);
   assert.doesNotMatch(
     prose,
-    /<\/?(?:ReferenceMoved|MemberCard|ReadMore|HeroImage|MathJson|Intro|Icon|ErrorBoundary|GraphPaperBanner|PendulumWave|CollatzPath|CurveFit|ComputeEngineDemo)\b/,
+    /<\/?(?:ReferenceMoved|MemberCard|ReadMore|HeroImage|MathJson|Intro|Icon|ErrorBoundary|GraphPaperBanner|PendulumWave|CollatzPath|CurveFit|PipelineDiagram|ComputeEngineDemo)\b/,
     alt,
   );
-  assert.doesNotMatch(body, /^```(?:epsil-live|live)\b/m, alt);
+  assert.doesNotMatch(body, /^```(?:epsil-live|epsil-exercise|live)\b/m, alt);
 }
 assert.ok(moved > 0 && docs > 0);
 assert.equal(sitemap.size, docs + 2);
@@ -74,10 +74,15 @@ for (const [file, count] of [
   ["cookbook.md", 19],
   ["pocket-reference.md", 3],
   ["common-mistakes.md", 7],
+  ["visual-pipelines.md", 4],
+  ["exercises.md", 9],
 ]) {
   assert.equal(read(file).match(/^Expected result /gm)?.length, count, file);
 }
 assert.match(read("cookbook.md"), /\(107, 109\)\]/);
+assert.equal(read("exercises.md").match(/^\*\*Hint\*\*/gm)?.length, 9);
+assert.equal(read("exercises.md").match(/^\*\*One solution\*\*/gm)?.length, 9);
+assert.ok(read("visual-pipelines.md").includes("[Explore the interactive pipeline diagram]"));
 assert.ok(
   read("cookbook.md").includes("[Compare the fits](https://epsil.dev/cookbook/#curve-fit)"),
 );

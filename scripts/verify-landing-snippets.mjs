@@ -12,6 +12,7 @@
 // held up by a cosmetic drift in a printed result).
 
 import { previewFormat } from "../src/shared/epsilPreview.mjs";
+import { parseExercise } from "../plugins/epsil-playground/exercise.mjs";
 import { suggestions } from "./lint-epsil-examples.mjs";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -76,16 +77,17 @@ export function extractSamples(source) {
 export function extractArticleSamples(source, name) {
   source = source.replaceAll("\r\n", "\n");
   const samples = [];
-  const fences = /^```epsil-live[ \t]+➔[ \t]+([^\n]+)\n([\s\S]*?)^```[ \t]*$/gm;
+  const fences = /^```epsil-(live|exercise)[ \t]+➔[ \t]+([^\n]+)\n([\s\S]*?)^```[ \t]*$/gm;
   for (const match of source.matchAll(fences)) {
+    const exercise = match[1] === "exercise";
     samples.push({
       title: `${name}:${source.slice(0, match.index).split("\n").length}`,
-      preview: match[1].trim(),
-      code: match[2].trimEnd(),
-      rerun: true,
+      preview: match[2].trim(),
+      code: exercise ? parseExercise(match[3]).solution : match[3].trimEnd(),
+      rerun: !exercise,
     });
   }
-  const count = source.match(/^```epsil-live\b/gm)?.length ?? 0;
+  const count = source.match(/^```epsil-(live|exercise)\b/gm)?.length ?? 0;
   if (!count || count !== samples.length || samples.some((s) => !s.preview))
     throw new Error(`${name}: each live example needs an ➔ result on its opening fence`);
   return samples;

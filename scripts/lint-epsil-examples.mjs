@@ -83,7 +83,7 @@ export function suggestions(code) {
 export function lintMarkdown(text) {
   const results = [];
   visit(fromMarkdown(text), "code", (block) => {
-    if (block.lang !== "epsil" && block.lang !== "epsil-live") return;
+    if (!["epsil", "epsil-live", "epsil-exercise"].includes(block.lang)) return;
     const before = text.slice(0, block.position.start.offset).trimEnd();
     if (before.endsWith("<!-- epsil-test: expect-diagnostics -->")) return;
     for (const { line, message } of suggestions(block.value))

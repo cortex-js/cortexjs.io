@@ -48,7 +48,7 @@ after changing headings or adding pages to test search results.
 | Mathfield guides and tutorials | [docs/mathfield](docs/mathfield/) | [sidebars.js](sidebars.js) |
 | Compute Engine guides and MathJSON | [docs/compute-engine](docs/compute-engine/) | [sidebars.compute-engine.js](sidebars.compute-engine.js) |
 | Epsil language guides | `../compute-engine/src/epsil/docs/` | [sidebars.epsil.js](sidebars.epsil.js) |
-| Epsil articles, pocket reference, common mistakes and cookbook | [docs/epsil](docs/epsil/) (`.mdx` only) | [sidebars.epsil.js](sidebars.epsil.js) |
+| Site-authored Epsil guides, exercises and cookbook | [docs/epsil](docs/epsil/) (`.mdx` only) | [sidebars.epsil.js](sidebars.epsil.js) |
 | Long examples and explanations in library entries | [reference-details](reference-details/README.md) | [sidebars.epsil.js](sidebars.epsil.js) |
 | Landing pages | [src/pages](src/pages/) and [src/pages-epsil](src/pages-epsil/) | [Shared navigation](src/shared/config/) |
 
@@ -92,6 +92,25 @@ Run `npm run verify:snippets` after changing any examples. The check uses
 the same serializer as the inline editor. Fences without a preview elsewhere
 in the guides still run automatically.
 
+For [exercises](docs/epsil/exercises.mdx), put a working starter that
+returns a different answer, a one-line hint and the solution in one fence.
+Each check runs in a fresh engine and compares the serialized final value
+with the result on the opening line. The same solution goes into the
+offline Markdown and the snippet checks.
+
+````md
+```epsil-exercise ➔ 42
+6 + 7
+// Hint: Which operation gives the area of a six-by-seven rectangle?
+// Solution
+6 * 7
+```
+````
+
+When adding an exercise, update the counts in `scripts/verify-epsil-site.mjs`
+and `scripts/verify-epsil-playground.mjs`. The browser check tries every
+starter and loads each solution.
+
 Run `npm run lint:examples` to review Epsil fences in the guides, articles
 and hand-written reference details. To check one file, run
 `npm run lint:examples -- docs/epsil/cookbook.mdx`. The check suggests
@@ -130,6 +149,7 @@ dependencies and build them before preparing a release.
 | `npm run verify:compat` | Compares examples on the installed release and the local Compute Engine source. Requires the sibling checkout's `tsx`. |
 | `npm run lint:examples` | Reports style suggestions for Epsil examples in Markdown and MDX. |
 | `node --test scripts/lint-epsil-examples.test.mjs` | Tests the example style checks. |
+| `node --test scripts/epsil-learning.test.mjs` | Checks the exercise format and compares each pipeline diagram stage with the pinned engine. |
 | `node scripts/verify-epsil-site.mjs` | Checks the built site in `build-epsil/` for link previews, sitemap entries, Markdown exports and moved references. Pass another output directory as an argument. |
 | `node --test plugins/llms-txt/epsil-markdown.test.mjs` | Checks that Markdown conversion preserves code, MathJSON names, LaTeX commands and links. |
 | `npm run verify:details` | Checks the Epsil fences in `reference-details/` against the CLI in `../compute-engine/src/` using that checkout's `tsx`. |

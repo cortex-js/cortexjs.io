@@ -74,6 +74,7 @@ try {
   for (const [slug, count] of [
     ["pocket-reference", 3],
     ["common-mistakes", 7],
+    ["visual-pipelines", 4],
     ["cookbook", 19],
     ["why-epsil", 8],
     ["pendulum-wave", 6],
@@ -85,6 +86,22 @@ try {
     const previews = article.getByText("Expected result", { exact: true });
     assert.equal(await previews.count(), count);
     assert.equal(await article.locator("textarea").count(), count);
+    if (slug === "visual-pipelines") {
+      const figure = article.getByRole("figure", { name: "Pipeline explorer" });
+      const mode = (name) => figure.getByRole("button", { name, exact: true }).click();
+      await mode("Next →");
+      await figure.getByText(/Each remaining number/).waitFor();
+      await mode("Map");
+      await figure.getByText(/eight positions/).waitFor();
+      await mode("Broadcast");
+      await figure.getByText(/same 10/).waitFor();
+      await mode("Lazy");
+      await figure.getByRole("slider").press("ArrowLeft");
+      await figure.getByText(/last requested prime is 5/).waitFor();
+      const path = await figure.getByRole("link").getAttribute("href");
+      assert.equal(new URLSearchParams(path.split("#")[1]).get("code"),
+        "1..oo |> isPrime |> take(_, 3) |> sum");
+    }
     if (slug === "cookbook") {
       const recipeIds = await article.locator("h3[id]").evaluateAll(
         (headings) => headings.map((heading) => heading.id),
@@ -123,6 +140,51 @@ try {
   await draft.press("Control+Enter");
   await draftBox.locator("pre").first().getByText("42", { exact: true }).waitFor();
   assert.equal(engines.size, 1);
+  await draftBox.getByRole("button", { name: "Reset" }).click();
+  await draftBox.getByText("Expected result").waitFor();
+  // The session persists through edits, but Reset must discard its bindings.
+  await draft.fill("let temporary = 41\ntemporary");
+  await draft.press("Control+Enter");
+  await draftBox.locator("pre").first().getByText("41", { exact: true }).waitFor();
+  await draft.fill("temporary + 1");
+  await draft.press("Control+Enter");
+  await draftBox.locator("pre").first().getByText("42", { exact: true }).waitFor();
+  await draftBox.getByRole("button", { name: "Reset" }).click();
+  await draft.fill("temporary");
+  await draft.press("Control+Enter");
+  await draftBox.locator("pre").first().getByText("temporary", { exact: true }).waitFor();
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async () => { throw new Error("Clipboard blocked"); };
+  });
+  await draftBox.getByRole("button", { name: "Share", exact: true }).click();
+  const manual = draftBox.getByLabel("Copy this playground link");
+  assert.equal(await manual.inputValue(), new URL("/playground/#code=temporary", base).href);
+  await draft.fill("7");
+  assert.equal(await manual.count(), 0);
+
+  await page.goto("/exercises/");
+  await page.locator('html[data-has-hydrated="true"]').waitFor();
+  const exercises = page.getByLabel("Epsil source code");
+  assert.equal(await exercises.count(), 9);
+  for (const input of await exercises.all()) {
+    const box = input.locator("../..");
+    const starter = await input.inputValue();
+    const check = () => box.getByRole("button", { name: "Check", exact: true }).click();
+    await check();
+    await box.getByText(/Try again\./).waitFor();
+    await box.getByText("Hint", { exact: true }).click();
+    await box.getByText("One solution", { exact: true }).click();
+    await box.getByRole("button", { name: "Load solution" }).click();
+    await check();
+    await box.getByText(/Correct!/).waitFor();
+    await box.getByRole("button", { name: "Reset" }).click();
+    assert.equal(await box.locator("details[open]").count(), 0);
+    assert.equal(await input.inputValue(), starter);
+    assert.equal(await box.getByRole("status").textContent(), "");
+  }
+  await exercises.first().fill("2/4");
+  await exercises.first().press("Control+Enter");
+  await page.getByText(/Correct!/).waitFor();
 
   await page.goto("/playground/");
   await visible(`Compute Engine ${version}`);
@@ -277,6 +339,7 @@ try {
   const output = field.locator("../..").locator("pre").first();
   await output.getByText("[1, 4, 9, 16, 25]", { exact: true }).waitFor();
   await field.fill("6 * 7");
+  assert.equal(await output.count(), 0);
   await field.press("Control+Enter");
   await output.getByText("42", { exact: true }).first().waitFor();
   const results = await page.evaluate(async () => {
@@ -297,6 +360,13 @@ try {
   // Use the draft, including characters that would otherwise break the URL.
   const source = "// a + b & c # Ω\nlet a = 21\nprint(a)\na * 2";
   await field.fill(source);
+  const controls = field.locator("../..");
+  await controls.getByRole("button", { name: "Copy", exact: true }).click();
+  assert.equal(await page.evaluate(() => window.copiedLink), source);
+  await controls.getByRole("button", { name: "Share", exact: true }).click();
+  const inlineLink = await page.evaluate(() => window.copiedLink);
+  assert.equal(inlineLink, new URL(await controls.getByRole("link").getAttribute("href"), base).href);
+  assert.equal(new URLSearchParams(new URL(inlineLink).hash.slice(1)).get("code"), source);
   const [tab] = await Promise.all([
     context.waitForEvent("page"),
     page
