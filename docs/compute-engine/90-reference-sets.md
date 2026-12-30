@@ -117,6 +117,19 @@ A MathJSON `List` is always a collection here, including when it has two
 elements. Interval notation is interpreted as an `Interval` while parsing
 LaTeX, before the set operation is constructed.
 
+Two symbols that have no value may turn out to be equal, so an operation whose
+result depends on it stays unevaluated until they have a value. This applies to
+`Intersection`, `SetMinus`, `SymmetricDifference` and the `Length` of a set. For
+elements that are always different, use strings:
+
+```json example
+["Intersection", ["Set", "a", "b"], ["Set", "b", "d"]]
+// ➔ ["Intersection", ["Set", "a", "b"], ["Set", "b", "d"]]
+
+["Intersection", ["Set", "'a'", "'b'"], ["Set", "'b'", "'d'"]]
+// ➔ ["Set", "'b'"]
+```
+
 ## Functions
 
 New sets can be defined using one of the following operators.

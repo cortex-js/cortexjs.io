@@ -3692,6 +3692,11 @@ ce.assign("s", ce.box(["Function",
 compile(ce.box(["s", "T"])).run({ T: [1, 2, 3] });  // ➔ 6
 ```
 
+A recursive function that builds a list one part at a time, such as
+`F(n) = n = D ? [n] : [n, ...F(n + 1)]`, runs as a loop on JavaScript. Its list can
+have many thousands of elements, where another recursive function is limited by the
+depth of the JavaScript stack.
+
 In Epsil, a recursive lookup can return a named tuple or `missing`.
 Declare both possibilities so JavaScript knows the fields at the
 recursive call. Check for a miss before reading a field.

@@ -545,9 +545,6 @@ ce.box(['Integrate', ['Power', 'x', 2], 0, 1]).evaluate().print();
 // ➔ 1/3
 ```
 
-**Version note.** The following examples use a feature in the development
-version of the Compute Engine. It is unavailable in 0.238.0.
-
 `D`, `Integrate`, `Limit`, `Solve` and `NSolve` also accept a function of one
 variable alone, as a literal or as the name of a function. The function
 supplies the variable. The derivative and the antiderivative are functions:

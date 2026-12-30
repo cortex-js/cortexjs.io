@@ -758,7 +758,7 @@ unknown, the first step shows the equation with that value:
 ce.assign("G", ce.parse("2x^2"));
 for (const step of ce.parse("G + x = 3").explain("solve", { variable: "x" }).steps)
   console.log(step.value.latex, "—", step.description);
-// ➔ 2x^2+x=3     — Write the values of the symbols and functions that depend on the unknown
+// ➔ 2x^2+x=3     — Write the values of the symbols and functions that depend on the unknown, and of the constants in its exponents
 // ➔ 2x^2+x-3=0   — Move all terms to one side
 // ➔ [x=1, x=-3/2] — Apply the quadratic formula
 ```
