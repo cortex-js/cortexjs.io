@@ -12,7 +12,7 @@ date: Last Modified
 ---
 # Number theory
 
-The 81 definitions of the number theory library, each with its Epsil spelling, its MathJSON name, its signature and its full description.
+The 84 definitions of the number theory library, each with its Epsil spelling, its MathJSON name, its signature and its full description.
 
 ## Finite arguments
 
@@ -142,6 +142,52 @@ Each definition is listed under its Epsil spelling (the MathJSON name when
 it has none), with its signature in the engine's type syntax. The
 [Standard Library](/library/) page is the one-page index of every
 category.
+
+### ackermann
+
+`(broadcastable<integer>, broadcastable<integer>) -> integer`
+
+- argument 1 — The nonnegative row index m. Sample: `3`.
+- argument 2 — The nonnegative column index n. Sample: `3`.
+
+Return the Ackermann–Péter function of two nonnegative integers. `A(0,n) = n+1`, `A(m+1,0) = A(m,1)`, and `A(m+1,n+1) = A(m,A(m+1,n))`. Beyond a million digits, row 3 gives a symbolic power and the rows above it give Knuth up-arrows.
+
+```epsil
+ackermann(3, 3)
+// ➔ 61
+```
+
+```epsil
+ackermann(4, 1)
+// ➔ 65533
+```
+
+The function grows faster than any tower of powers of a fixed height. A result
+of more than a million digits stays symbolic: a power in row 3, and Knuth
+up-arrows in the rows above it, from A(m, n) = (2 ↑^(m−2) (n+3)) − 3. A
+negative argument stays unevaluated.
+
+```epsil
+[ackermann(2, 3), ackermann(3, 3), ackermann(5, 0)]
+// ➔ [9,61,65533]
+ackermann(4, 3)
+// ➔ -3 + KnuthUpArrow(2, 2, 6)
+ackermann(3, 10000000)
+// ➔ -3 + 2^(10000003)
+```
+
+See also: [Ackermann function](https://en.wikipedia.org/wiki/Ackermann_function).
+
+<MathJson name="Ackermann">
+
+`["Ackermann", m, n]`.
+
+```json example
+["Ackermann", 3, 3]
+// ➔ 61
+```
+
+</MathJson>
 
 ### algebraicNumberNorm
 
@@ -638,6 +684,44 @@ See also: [Continued fraction](https://en.wikipedia.org/wiki/Continued_fraction)
 
 ["ContinuedFraction", ["Sqrt", 2]]
 // ➔ [1, [2]]
+```
+
+</MathJson>
+
+### conwayChain
+
+`(broadcastable<integer>+) -> integer`
+
+- arguments 1, … — The positive entries in chain order. Sample: `2`.
+
+A Conway chain of positive integers. Two entries give a power and three give `ConwayChain(a, b, k) = knuthUpArrow(a, k, b)`. Longer chains stay symbolic unless a 1 ends the chain or the first two entries are both 2.
+
+```epsil
+conwayChain(2, 4, 2)
+// ➔ 65536
+```
+
+The arrow count comes last: `conwayChain(a, b, k)` is `knuthUpArrow(a, k, b)`.
+A 1 ends the chain, and a chain that starts with 2 → 2 is 4. Another chain of
+more than three entries stays symbolic.
+
+```epsil
+[conwayChain(3, 4), conwayChain(2, 4, 2), conwayChain(3, 2, 1, 5)]
+// ➔ [81,65536,9]
+conwayChain(3, 3, 3, 3)
+// ➔ ConwayChain(3, 3, 3, 3)
+```
+
+See also: [Conway chained arrow notation](https://en.wikipedia.org/wiki/Conway_chained_arrow_notation).
+
+<MathJson name="ConwayChain">
+
+`["ConwayChain", a, b, k, …]`. In LaTeX, write
+`\operatorname{ConwayChain}(a, b, k)`: `\to` describes a mapping.
+
+```json example
+["ConwayChain", 2, 4, 2]
+// ➔ 65536
 ```
 
 </MathJson>
@@ -1762,6 +1846,47 @@ See also: [Jacobi symbol](https://en.wikipedia.org/wiki/Jacobi_symbol).
 ```json example
 ["JacobiSymbol", 5, 21]
 // ➔ 1
+```
+
+</MathJson>
+
+### knuthUpArrow
+
+`(broadcastable<integer>, broadcastable<integer>, broadcastable<integer>) -> integer`
+
+- argument 1 — The integer base, positive when there are two arrows or more. Sample: `2`.
+- argument 2 — The positive number of arrows. Sample: `2`.
+- argument 3 — The nonnegative right operand. Sample: `6`.
+
+Knuth up-arrow notation. `knuthUpArrow(a, k, b)` puts `k` arrows between `a` and `b`. One arrow denotes exponentiation, two denote tetration. Towers beyond the exact size limit stay symbolic.
+
+```epsil
+knuthUpArrow(2, 2, 4)
+// ➔ 65536
+```
+
+One arrow is a power. Two arrows are a right-associated tower of `b` copies of
+`a`, and each further arrow iterates the operation before it. The right operand
+0 gives 1. With two arrows or more, the base is positive. A tower that is too
+large stays symbolic.
+
+```epsil
+[knuthUpArrow(3, 1, 4), knuthUpArrow(2, 2, 4), knuthUpArrow(3, 3, 2)]
+// ➔ [81,65536,7625597484987]
+knuthUpArrow(3, 2, 4)
+// ➔ KnuthUpArrow(3, 2, 4)
+```
+
+See also: [Knuth's up-arrow notation](https://en.wikipedia.org/wiki/Knuth%27s_up-arrow_notation).
+
+<MathJson name="KnuthUpArrow" latex={["\\uparrow"]}>
+
+`["KnuthUpArrow", a, k, b]`. In LaTeX, repeat the arrow or give a count:
+`2\uparrow\uparrow 4` and `2\uparrow^{2}4` are the same expression.
+
+```json example
+["KnuthUpArrow", 2, 2, 4]
+// ➔ 65536
 ```
 
 </MathJson>

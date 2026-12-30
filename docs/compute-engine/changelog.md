@@ -13,6 +13,69 @@ import ChangeLog from '@site/src/components/ChangeLog';
 <ChangeLog>
 ## Coming Soon
 
+### New Features
+
+- **`Ackermann(m, n)`** computes the two-argument Ackermann–Péter function on
+  nonnegative integers. `Ackermann(3, 3)` is 61 and `Ackermann(4, 2)` is the
+  exact 19,729-digit integer `2^65536 - 3`. A larger result is an exact
+  symbolic expression: `Ackermann(4, 3)` is `2 ↑↑ 6 − 3`. It compiles to
+  JavaScript, exactly in the `bigint` mode. Compiled code gives `NaN` where the
+  result is symbolic.
+- **`KnuthUpArrow(a, k, b)`** is Knuth's notation with `k` arrows between `a`
+  and `b`. One arrow is a power, two are a tower of powers. In LaTeX, write
+  `2\uparrow\uparrow 4` or `2\uparrow^{2}4`. `\uparrow` was an unexpected
+  command before. NAND is still `\barwedge`.
+- **`ConwayChain(a, b, k)`** evaluates the chain `a → b → k`, which is
+  `KnuthUpArrow(a, k, b)`: `ConwayChain(2, 4, 2)` is 65,536. `\to` still
+  describes a mapping.
+
+### Behavior Changes
+
+- A calculus operator applies a function to its named variables. For a
+  function `f`, `D(f, x)` means `D(f(x), x)`. A literal works the same way,
+  even when its parameter has another name.
+- A formula can name a constant as its variable in `limit`, `nLimit`,
+  `nIntegrate` and `nd`. For example, `limit(D(i^3, i), i, 2)` now gives
+  12. To approach a constant from one side, pass a function, as in
+  `limit(cos, pi, 1)`.
+- `evaluateAt` takes a function. Replace `evaluateAt(n^2 + 1, 3)` with
+  `evaluateAt(n => n^2 + 1, 3)`. On a LaTeX evaluation bar, name the
+  variable of a formula, as in `\left.x^2\right|_{x=3}`.
+
+- **Supply a function wherever an operator needs a callback.** Write
+  `map(x => x^2, xs)` and `D(x => x^2)`. A call that returns a function also
+  works. For a formula, name its variable explicitly, as in `D(x^2, x)`.
+  The engine no longer chooses parameters from the names in a formula.
+- **User functions receive supplied `Missing` values.** As with declarations,
+  parameter types and clauses check the present parts. The body can run
+  effects even if it ignores the argument. Use `x?!` to require a value.
+  Only an omitted argument gets a default.
+- **A finite list keeps the values it read.** Passing a list directly or
+  saving it before a call gives the same elements when the call changes a
+  variable used by the list. Endless streams still compute on demand.
+- **A filter or a comprehension waits while its condition is not decided.** With no
+  value for `n`, `[filter([1, 2, 3], x => x <= n), 1]` was `[[], 1]`, also after
+  `n = 2`, and `sum([x for x in [n, 1] if x > 1])` was 0. Both now stay unevaluated and
+  give the correct value later, as a `filter` by itself did.
+  `limit(t => sum([x for x in [t, 1] if x > 1]), 5)` is 5, not 0. To leave out an
+  element whose condition is not known to be true, write `isTrue(x <= n)` (CE-5331).
+
+### Resolved Issues
+
+- `evaluateAt(make(), 1, 3)` now calls `make` once and uses its function
+  at both bounds. The one-point form also evaluates the function first.
+- A deferred branch keeps the bindings of the call that created it.
+  A rule matches names before reading the remaining variables.
+- A pattern capture keeps the caller's meaning of an unresolved function
+  name, even inside a function that defines the same name (CE-4160).
+- Negating a product with coefficient `-1.0` leaves the remaining factor
+  on its own. `-(1.5x - 2.5x) === x` now gives `True` (CE-4126).
+
+- **The derivative of a quotient with a constant denominator is shorter.** The
+  derivative of `(sin(x) + x^2) / (pi + pi^3)` is `(2x + cos(x)) / (pi + pi^3)`. The
+  denominator was squared and multiplied into each term, and a longer second derivative
+  could then be too large to compile (CE-5522).
+
 ## 0.239.1 _2026-12-29_
 
 ### Behavior Changes
