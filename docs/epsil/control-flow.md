@@ -297,6 +297,21 @@ the definition is replaced. A written specifier is a contract: the body's
 inferred effects must be a subset of it. A pure body may satisfy a broader
 contract, but a body that performs an undeclared effect is rejected.
 
+When the body calls a function that is not defined yet, the specifier is trusted
+for that function, and is not checked when the function is defined later. The
+rest of the body is still checked:
+
+```epsil
+let total = 0
+function next(n: integer) pure -> integer { step(n) }
+step(n) = n + 1
+next(3)
+// ➔ 4
+```
+
+`function next(n: integer) pure -> integer { total = n; step(n) }` is rejected,
+because the assignment to `total` is an effect whatever `step` does.
+
 The block form may omit the return annotation (`function f() random { … }`),
 in which case its declared result is `unknown`. In the math form, a written
 effect specifier must be followed by a return arrow:
@@ -339,14 +354,23 @@ fib(10)
 // ➔ 55
 ```
 
-Redefining a clause with the *same* parameter list replaces just that
-clause — so re-running an edited definition behaves as expected. The new
-clause brings its own result type and effects: after
-`function g(x: integer) -> integer { x }`, a later program can define
-`function g(x: integer) -> string { "a" }`, and a function that uses the
-result of `g` as an integer gives an error when it runs. A plain
-assignment (`f = x => …`) still replaces the whole binding, clauses and
-all.
+Write all the clauses and any accompanying signature together in one
+program. A function definition in another cell starts a new family, even
+when its parameter list differs. Earlier functions still call the family
+they captured. A plain assignment (`f = x => …`) replaces the value of
+the existing binding, clauses and all.
+
+When a declaration of the name states effects, they are a contract for every
+clause. A clause can have fewer effects, and a clause with an effect that the
+declaration does not state is an `incompatible-type` error:
+
+```epsil
+let w: (number) random -> number
+function w(0) { 1 }
+function w(n) { n * random() }
+w(0)
+// ➔ 1
+```
 
 A literal parameter behaves as an anonymous parameter constrained to that exact
 value — the clause is selected only when the argument *is* that value.
@@ -393,6 +417,17 @@ let a = 3
 hold f(e) = head(e)
 f(a + 1)
 // ➔ Add          (an ordinary function would answer Integer: it receives 4)
+```
+
+`Latex(e)` gives the LaTeX of the argument as written when `e` is a parameter
+of the hold function. Any other operand of `Latex` is evaluated first, so
+`Latex(evaluate(e))` gives the LaTeX of the value:
+
+```epsil
+let a = 3
+hold show(e) = [Latex(e), Latex(evaluate(e))]
+show(a + 1)
+// ➔ ["a+1", "4"]
 ```
 
 Because the argument is never evaluated by the call, a hold function can
@@ -577,6 +612,47 @@ the other parameters are evaluated
 (`function mySum(hold body, bind i, n) { … }` evaluates `n` before the body
 runs).
 
+A value that still holds the symbol is an expression in the caller's symbol, as
+the value of `D` is:
+
+```epsil
+hold plusOne(e, bind v) = e + 1
+plusOne(x^2, x) - x^2
+// ➔ 1
+```
+
+In a function, that symbol can be a parameter, and the value then has the
+argument in its place:
+
+```epsil
+hold slope(e, bind v) = D(e, v)
+function g(x) { slope(x^3, x) }
+g(3)
+// ➔ 27
+```
+
+A value that the body stores in a variable outside the function, in an array or
+in a field has the argument in the same way:
+
+```epsil
+let last = 0
+hold function keep(e, bind v) scope { last = D(e, v); 0 }
+function h(x) scope { keep(x^2, x) }
+h(3)
+last
+// ➔ 6
+```
+
+An assignment to a `bind` parameter does not change a value that is already
+computed, as for any other parameter:
+
+```epsil
+hold function both(e, bind v) { [D(e, v), do { v = 5; D(e, v) }] }
+function k(x) { both(x^2, x) }
+k(3)
+// ➔ [6, 10]
+```
+
 The substitution is by **name**, and deliberately reaches inside the body's
 own binders (that is what ties `sum`'s index to the caller's variable), so it
 also reaches any *other* use of that name in the body: do not reuse a `bind`
@@ -733,6 +809,10 @@ The `else` branch is optional:
 ```epsil
 if x > 0 { 1 }
 ```
+
+When the condition is false and there is no `else`, the result is
+`missing`. A typed declaration accepts this result. If the branch would
+fail, the run reports that failure only when it takes the branch.
 
 `else if` chains nest, so an `if` in `else` position is just another
 conditional:
@@ -1000,6 +1080,10 @@ not need to. A pin of a *literal* (`= 5`) simply matches structurally, the
 same as writing the literal directly; `Infinity`/`NaN` are numeric literals in
 Epsil, so `= Infinity` is a literal pin too, with no binding trap to avoid.
 
+A pin of a dictionary compares the whole value: `= {x: 1}` does not match
+`{x: 1, y: 2}`, but the dictionary pattern `{x: 1}` does, because a dictionary
+pattern ignores the other keys.
+
 ### Or-alternatives
 
 `p₁ | p₂ | …` at the **top level** of a case pattern matches if any
@@ -1166,6 +1250,48 @@ If the guard is undecidable for a symbolic subject, the case falls through to
 the next one — consistent with `match`'s totality, a guard never leaves the
 whole expression inert.
 
+When a sum or a product matches the pattern in several ways, the guard is asked
+for each one until it is true:
+
+```epsil
+match 3b * c {
+  k * ...m if k == b => m
+  _ => "no factor b"
+}
+// ➔ 3c
+```
+
+The search tries at most 10,000 matches, of the whole pattern or of a part of
+it, and it leaves out some ways to share many operands between two rests. When
+no match that it tried makes the guard true, and it did not try them all, the
+`match` evaluates to `Error("match-search-limit", subject)`. The next cases are
+not tried, because the guard can be true for a match that was not tried. A set
+of 30 numbers matched with `Set(a, b, c, ...r)` can reach the limit: it has
+24,360 choices for `a`, `b` and `c`. A smaller set, or a pattern with fewer
+names, needs a shorter search.
+
+A type or a membership in a pattern (`n: integer`, `n in xs`) is a guard too,
+and so is one name used for an element and for a rest (`(p * ...r, r)`).
+
+A part of the subject that the pattern excludes is not an error, also when
+another part has many matches: with a set of 30 numbers `s`, the patterns
+`(Set(a, b, c, ...r), 8)` and `(Set(a, b, c, ...r), d: string)` do not match
+`(s, 7)`, and the next case is tried.
+
+The same search is made in a pattern that contains a dictionary:
+
+```epsil
+match {x: 3b * c, y: 5b * d} {
+  {x: k * ...m, y: k * ...n} if k == b => (m, n)
+  _ => "no common factor b"
+}
+// ➔ (3c, 5d)
+```
+
+The guard is asked for the other matches of 20 of the values at most. When more
+values have several matches and no match makes the guard true, the `match`
+evaluates to the same error.
+
 The case arrow `=>` is the same arrow that builds a function literal, so a
 guard ends at the first `=>` written at the case's own level: in
 `n if valid => n` the guard is `valid` and the body is `n`, never the function literal
@@ -1226,6 +1352,21 @@ match {x: 3, y: 4, z: 5} {
 
 binds `px = 3` and `py = 4` (the extra `z` key is ignored) and evaluates to
 `7`.
+
+A name that a pattern repeats has one value: the case matches only when the
+values are the same. This holds for a list, a tuple, a dictionary and a
+constructor:
+
+```epsil
+match {x: 1, y: 2} {
+  {x: a, y: a} => a
+  _ => "different"
+}
+// ➔ "different"
+```
+
+The name of a rest follows the same rule. `[r, ...r]` matches `[2, 2]`, where
+the rest is the one element `2`, and it does not match `[1, 2]`.
 
 ### Typed bindings
 
@@ -1537,6 +1678,12 @@ check ("expected `collection`, got `number`"): write `for i in 1..n`. A
 domain whose type does not show it (a variable of type `any` that holds `5`)
 ends the loop with the same error at run time, reported as a runtime error.
 
+An empty collection runs the body zero times. If the interpreter cannot
+compute the collection, the loop stops with `unresolved-loop-domain`.
+For example, `for i in 1..n { print(i) }` needs a value for `n`. If a
+lazy collection fails partway through a loop, the effects of earlier
+iterations remain. A `break` before the failure ends the loop normally.
+
 The loop variable is a binding of the loop. An assignment to it in the body
 changes it for the rest of that iteration only: the next iteration binds it
 to the next element. Such an assignment does not write a variable outside
@@ -1847,8 +1994,8 @@ never rewritten: `xs |> f(y)` applies the *value* of `f(y)` to `xs`, exactly
 as if the pipe were not there.
 
 The variable of `solve`, `D`, `factor`, `series` and the polynomial functions
-can be left out, so `solve(x)` is already complete: it solves the expression
-`x`. Write the `_` to pipe an expression into one of these functions with a
+can be left out, so `solve(x)` is already complete, and `x^2 == 4 |> solve(x)` is
+a type error. Write the `_` to pipe an expression into one of these functions with a
 variable. Without it, `epsil check` warns
 ([`pipe-into-variable`](/errors/#pipe-into-variable)).
 
@@ -1954,6 +2101,17 @@ After an arrow, omit the optional `do`:
 ```epsil
 counter => { counter = counter + 1; counter }
 ```
+
+A `for` or `while` loop is a statement. To use one where an expression is
+expected, for example as the argument of a call, put it in a `do` block:
+
+```epsil
+let s = 0
+let (us, _) = timing(do { for k in 1..3 { s = s + k } })
+s      // ➔ 6
+```
+
+Without the `do` block, the loop is a `loop-in-expression` diagnostic.
 
 A `do` **not** followed by `{` is an `opening-bracket-expected` diagnostic.
 

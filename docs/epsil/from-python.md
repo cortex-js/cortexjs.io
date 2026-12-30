@@ -262,6 +262,7 @@ bites more often because Epsil's constants are ordinary names.
 | `math.log(x)`, `math.log10(x)` | `ln(x)`, `log(x)`; `log(x, b)` for base *b* |
 | `abs`, `round`, `math.floor`, `math.ceil` | `abs`, `round`, `floor`, `ceil` (not `Ceiling`) |
 | `float(expr)` | `N(expr)`, or `N(expr, digits)` for a precision |
+| `math.isclose(a, b)` | `a ~= b` (or `a ≈ b`) — an absolute tolerance of `1e-10`; `math.isclose` is relative by default |
 | `10 ** 100` (bigint) | `10^100` — same unbounded integers |
 | `complex(2, 3)` | `2 + 3i` |
 | `statistics.mean/median` | `mean`, `median`, `variance`, `standardDeviation` |
@@ -269,8 +270,8 @@ bites more often because Epsil's constants are ordinary names.
 | `math.gcd`, `math.factorial` | `gcd`, `lcm`, `n!` |
 | *(SymPy territory)* | `simplify`, `solve`, `D`, `integrate`, `limit`, `series` are built in |
 
-Exactness is the default, and comparison is tolerant, so the classic
-floating-point gotcha does not appear:
+Exactness is the default, and decimals are added with more digits than a
+Python float has, so the classic floating-point gotcha does not appear:
 
 ```epsil
 let exact = 1/3 + 1/6

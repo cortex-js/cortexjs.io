@@ -523,6 +523,22 @@ type + 1
 `=`, declares a type *named* `alias` — legal, but not a spelling to reach
 for.)
 
+The variants of a sum type, or the members of a union, can have a line each. A
+`|` before the first one is optional:
+
+```epsil-live
+type shape =
+  | circle(r: number)
+  | square(s: number)
+  | empty
+[circle(2), empty()]
+// ➔ [circle(2), empty()]
+```
+
+A union that conforms to a protocol in the same statement
+(`type id = integer | string is Tag`, for a protocol `Tag` of the program) is
+written on one line, up to the `is`.
+
 ### Constructors
 
 A type declaration also declares a **constructor**: a function of the same
@@ -704,8 +720,8 @@ On a record, a field that the type does not list is refused (see
 The accessor reads one named field through the type's definition; it does
 not make the value a collection — `first(p)`, `p["x"]` and destructuring
 keep rejecting. (The dot must touch the value it reads: `p.x` is a field
-access, `p .x` is not; and a number never takes a field — `2.x` is a
-multiplication.)
+access, `p .x` is not; and a bare number never takes a field — `2.x` is a
+multiplication, and `(2).x` is a field access.)
 
 The **spread** copies the fields of a value of a declared record type into
 a new record: `{...f, kind: "x"}`. The copy is a plain record, not a

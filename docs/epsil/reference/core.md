@@ -132,6 +132,26 @@ head(x^2)
 // ➔ [1, x]
 ```
 
+This is so for every argument, also a call of a library function or an element
+of a list: `head` gives the name of the call, and `tail` gives its arguments,
+each one evaluated.
+
+```epsil
+(head(max(1, 2)), [tail(max(1 + 1, 5))], [tail(max(1, 2) + x)])
+// ➔ (max, [2, 5], [2, x])
+```
+
+A variable stands for the value it holds. To inspect the value of a call or an
+element of a list, store it in a variable first. `evaluate` does not help here,
+because it is a call too: `head(evaluate(e))` is `Evaluate`.
+
+```epsil
+let equations = [y == 2x]
+let eq = equations[1]
+(head(equations[1]), head(eq), [tail(eq)])
+// ➔ (At, Equal, [y, 2x])
+```
+
 `Hold` quotes the written expression. Ordinary calls inside it stay
 unevaluated until you release the quotation.
 
@@ -257,6 +277,14 @@ N(pi, 20)
 // ➔ 3.1415926535897932385
 ```
 
+`N(expr)` can round intermediate values. `N(evaluate(expr))` computes the exact
+value first, and rounds only the result:
+
+```epsil
+N(evaluate(floor(3 * (1/3))) + 1/2)
+// ➔ 1.5
+```
+
 `simplify` changes an expression to a simpler form, and `solve` finds the
 values of an unknown that make an equation true:
 
@@ -376,8 +404,18 @@ LaTeX string to an expression. In an extended string literal (`#"…"#`), a
 backslash is an ordinary character, so LaTeX commands need no escapes:
 
 ```epsil
-Latex(x^2 / 2)
-// ➔ "\frac{x^2}{2}"
+Latex(x^2 / 2) == #"\frac{x^2}{2}"#
+// ➔ true
+```
+
+A string value is shown as a string literal, with its backslashes and braces
+escaped. `print` writes the LaTeX itself:
+
+```epsil
+let formula = Latex(x^2 / 2)
+print(formula) // prints: \frac{x^2}{2}
+formula
+// ➔ "\\frac\{x^2\}\{2\}"
 ```
 
 ```epsil
@@ -1782,6 +1820,26 @@ BuiltinFunction("Sqrt")(16)
 // ➔ 4
 ```
 
+### callOrMultiply
+
+MathJSON `CallOrMultiply` · `(head: any, argument: any, postfixes: any*) -> unknown`
+
+- `head` — A function or a factor. Sample: `x => x + 1`.
+- `argument` — The argument, or the other factor. A `Sequence` holds several arguments: in the product, they are the group `(x, y)`, a tuple or a list of points. Sample: `2`.
+- `postfixes` — An exponent, or the symbol of a postfix operator such as `Factorial` or `Transpose`, which applies to the call or to the other factor. Sample: `3`.
+
+The call `f(x)` when `f` is a function, and the product `f * x` when it is not (engine-internal). It is the form of `f(x)` in a LaTeX island when only the evaluation tells what `f` is.
+
+```epsil
+callOrMultiply(3, 2)
+// ➔ 6
+```
+
+```epsil
+callOrMultiply(x => x + 1, 2)
+// ➔ 3
+```
+
 ### canonicalForm
 
 `(any, (string | symbol)*) -> any`
@@ -2495,7 +2553,7 @@ See [Exact and numeric evaluation](/compute-engine/guides/numeric-evaluation/).
 
 `(f: function, lower: expression, upper: expression?) -> unknown`
 
-- `f` — The function, or an expression of its free variables. Sample: `x => x^2`.
+- `f` — The function or formula. A formula uses its unknowns first. When all names have values, eligible names can still be variables. Sample: `x => x^2`.
 - `lower` — The lower bound; without `upper`, the point at which `f` is evaluated. Sample: `1`.
 - `upper` — The upper bound: the result is `f(upper) - f(lower)`. Sample: `3`.
 
@@ -2787,9 +2845,11 @@ graphemeClusters("héllo")
 
 `(any) -> symbol`
 
-- argument 1 — The expression; a number gives its kind (`Integer`, `Real`, `Rational`, …), a symbol `Symbol`. Sample: `x^2`.
+- argument 1 — The expression; a number gives its kind (`Integer`, `Real`, `Rational`, …), a symbol with no value `Symbol`. Sample: `x^2`.
 
-Return the head of an expression, the name of the operator
+Return the head of an expression, the name of the operator.
+
+The expression is read as written, without evaluating it: the head of a call is the name of the function called, and the head of `xs[1]` is `At`. A variable stands for the value it holds. To read the head of the value of a call, store the value in a variable first.
 
 ```epsil
 head(x^2)
@@ -3103,11 +3163,13 @@ True for `missing`, `NaN`, or a point whose coordinates are all `NaN`, regardles
 
 `(any+) -> string`
 
-Serialize an expression to LaTeX
+Serialize an expression to LaTeX.
+
+The expression is evaluated first. An operand that is only the name of a parameter of a `hold` function gives the LaTeX of the argument as written.
 
 ```epsil
 Latex(sqrt(x) / 2)
-// ➔ "\frac{\sqrt{x}}{2}"
+// ➔ "\\frac\{\\sqrt\{x\}\}\{2\}"
 ```
 
 `Latex` returns the LaTeX source for an expression. The CLI escapes
@@ -3278,9 +3340,7 @@ MathJSON `NSolve` · `(any, any*) -> list`
 
 NSolve(equation, unknown): the solutions of an equation as floats.
 
-It is Mathematica `nSolve`: it takes the same operands as `solve`, including literal unknowns, `evaluate(vs)` for computed names, domain specs and systems of equations, and gives the `N` of each solution of `solve`. A bare first name supplies its value.
-
-Inside an equation use `evaluate(a)` to read a coefficient or `ReleaseHold(h)` to splice held syntax. For example, `nSolve(x^2 == 2, x)` → `[1.414…, -1.414…]`. When `solve` finds no solution set, `nSolve` stays unevaluated: for a polynomial `solve` already gives numeric roots when there is no closed form, and `findRoot` gives one local root from a start value.
+It is Mathematica `nSolve`: it takes the same operands as `solve`, including literal unknowns, `evaluate(vs)` for computed names, domain specs and systems of equations, and gives the `N` of each solution of `solve`. For example, `nSolve(x^2 == 2, x)` → `[1.414…, -1.414…]`. When `solve` finds no solution set, `nSolve` stays unevaluated: for a polynomial `solve` already gives numeric roots when there is no closed form, and `findRoot` gives one local root from a start value.
 
 ```epsil
 nSolve(x^2 == 2, x)
@@ -3769,7 +3829,7 @@ MathJSON `Print` · `(any*) console -> nothing`
 
 - arguments 1, … — A value to print; a string prints its content, without the quotes. Sample: `"Hello"`.
 
-Print the operands to the host console, separated by spaces and followed by a newline. String operands print their content (without quotes); other expressions print their text form, with a symbol written as its name, without quotes, and the booleans and the absence markers written `true`, `false`, `nothing` and `missing`, also inside a collection. Evaluates to `nothing`. On a host without a console, prints nothing. When the host denies console access, evaluates to a `capability-denied` error.
+Print the operands to the host console, separated by spaces and followed by a newline. String operands print their content (without quotes); other expressions print their text form, with a symbol written as its name, without quotes, and the booleans and the absence markers written `true`, `false`, `nothing` and `missing`, also inside a collection. Each list or range shows at most its first 100 elements, followed by `...` if more remain. Evaluates to `nothing`. On a host without a console, prints nothing. When the host denies console access, evaluates to a `capability-denied` error.
 
 ```epsil
 print("Hello", 42)
@@ -4061,7 +4121,7 @@ A stored key-value pair cannot supply a rule. Several rules may be given as extr
 
 A rule whose left side is a sum or a product, with no term or factor that is a wildcard, also replaces some of the terms of a longer sum, or some of the factors of a longer product, and keeps the others, so `replaceAll(a*b*c, Rule(a*b, z))` is `c*z`. Each call replaces one group of terms or factors of a sum or product. A product that has a matrix factor keeps the order of its factors, so it is replaced whole only.
 
-Match the target as written, then evaluate the result. With `let k = [h^2, 3h]`, `replaceAll(k[2], Rule(h, 2))` gives `3h`.
+A single name supplies its value. Match a compound target as written, then evaluate the result. With `let k = [h^2, 3h]`, `replaceAll(k[2], Rule(h, 2))` gives `3h`.
 
 Use `replaceAll(evaluate(k[2]), Rule(h, 2))` to match the value of the element and get `6`. Inside the target and the pattern, `evaluate` inserts a value and `ReleaseHold` splices quoted syntax before matching. A variable or computation can supply a rule or a finite collection of rules.
 
@@ -4088,6 +4148,8 @@ Use the call form for a guard or to store a rule.
 Inside the pattern, `evaluate` inserts a value and `ReleaseHold` splices syntax once when the rule is built. The replacement waits for a match.
 
 With a predicate, `replaceAll` replaces a match only when the predicate gives `True`. The predicate receives one argument for each named wildcard of `match`, in the order of their first occurrence; the capture of a sequence wildcard (`__x`) is a list. A predicate that is not decided (`x > 0` for an unknown `x`) does not replace.
+
+When a sum or a product matches in several ways, `replaceAll` tries them until the predicate gives `True`: `_k * __v` matches `3 * b * c` with `3`, `b` or `c` for `_k`. It tries at most 10,000 matches, of the whole pattern or of a part of it: when it reaches this limit, the rule does not replace.
 
 ```epsil
 replaceAll(x + y, Rule(x, 2))
@@ -4200,17 +4262,13 @@ simplify(sqrt(x^2), x > 0)
 
 Solve(equation, unknown): the list of solutions of an equation for the unknown. The equation may be an `Equal` expression or a bare expression (read as `= 0`), e.g. `solve(x^2 - 1 == 0, x)` or `solve(x^2 - 1, x)`.
 
-The unknown may be omitted: it defaults to the equation's single free variable, or to `x` when there are several and one of them is `x`.
-
-When no unknown can be chosen, Solve stays unevaluated.
-
-A bare first name supplies its value once, including a stored system.
-
-A compound equation is literal. Use `evaluate(a)` to read a coefficient or `ReleaseHold(h)` to splice a held equation.
+The formulas that the equation reads are formulas in the unknown; the other names have their values. Without the unknown, the equation has one name, which is the unknown: `solve(x^2 == 1)`.
 
 If a host function returns an error while reducing a coefficient, Solve stays unevaluated. An empty list means there are no solutions.
 
 A solution outside the declared range of an unknown (`u: real<0..>`) or outside an assumption on it (`u > 0`) is removed, also for a system. When this is not decided, Solve stays unevaluated.
+
+A solution whose domain or condition depends on a parameter is given with that condition: `solve([x == c, x > 1], x)` → `[If(1 < c, c)]`.
 
 The Lambert forms `p(x)·b^q(x) = c`, with `p` and `q` linear in `x` or `p = a·x^m` and `q = g·x^n + d` (`m` divides `n`), are solved with `lambertW`: `solve(x·e^x == 2, x)` → `[lambertW(2)]`. For an unknown declared `real`, the roots are the principal branch `W₀` and, when `-1/e < z < 0` for the argument `z` of `W`, the branch `W₋₁`, the second real root; there is none for `z < -1/e`. For an unknown with no type, a linear `q` gives the family `lambertW(z, k)` for an integer `k`.
 
@@ -4398,7 +4456,7 @@ API. For a periodic equation, `Solve` gives the families of solutions, and
 
 Spread(t): splice the elements of the tuple or finite list `t` into the enclosing argument list (Epsil surface syntax: `f(...t)`).
 
-A literal tuple splices at canonicalization; a symbolic argument is spliced by the enclosing call at evaluation (step 0 of the evaluate path), which re-validates the resulting arity.
+A literal tuple or list splices at canonicalization; a symbolic argument is spliced by the enclosing call at evaluation (step 0 of the evaluate path), which re-validates the resulting arity.
 
 ```epsil
 max(...(4, 9, 2))
@@ -4966,7 +5024,9 @@ symbol(x, 2)
 
 - argument 1 — The expression whose operands are returned; an expression with no operands gives `Nothing`. Sample: `max(a, b, c)`.
 
-Return the tail of an expression, the operands of the expression
+Return the tail of an expression, the operands of the expression.
+
+The expression is read as written, without evaluating it: the tail of a call is its arguments, not the operands of its value. Each operand is then evaluated, as an argument of a call is. A variable stands for the value it holds. To read the operands of the value of a call, store the value in a variable first.
 
 ```epsil
 [tail(max(a, b, c))]

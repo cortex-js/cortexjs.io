@@ -40,6 +40,54 @@ into the target unit.
 // ➔ 10 m/s
 ```
 
+A printed value has a dot between the factors of a unit. You can also write
+this dot (U+22C5) after a number, in a unit string and in the unit operand of
+a function, between two units with no space: `6 N⋅m` is `6 N*m`. After a pipe,
+write the unit as a string.
+
+```epsil
+[3 N * 2 m, 6 N⋅m == 6 N*m, quantity(3/2, N⋅m/K), 6 J |> "N⋅m"]
+// ➔ [6 N⋅m, true, quantity(3/2, N⋅m/K), 6 N⋅m]
+```
+
+A unit with integer powers and no numerator is printed with negative powers.
+A power after a number is an integer, so a quantity whose unit has a root or a
+fractional power is printed with `quantity()`. So is a quantity whose magnitude
+is not a decimal number, such as a fraction, a root or a name. A measurement
+keeps the form `(5.10 ± 0.20) cm`.
+
+```epsil
+[0.5 / (2 m * 1 s), sqrt(9 Hz), quantity(pi, m)]
+// ➔ [0.25 m^-1⋅s^-1, quantity(3, sqrt(Hz)), quantity(pi, m)]
+```
+
+## Exact results
+
+A conversion between two units of which one is a whole multiple of the
+other, such as `h` and `min` or `ft` and `inch`, keeps an exact value exact.
+The result can be a fraction. This also applies to a sum and to a ratio.
+Use `N()` to get a decimal number.
+
+```epsil
+let t = 2 h + 5 min
+[t, t |> "min", (165 min) / (1 h), N(t)]
+// ➔ [quantity(25/12, h), 125 min, 11/4, 2.08333333333333333333 h]
+```
+
+When the factor has a finite decimal form, as from `cm` to `m`, or when
+neither unit is a whole multiple of the other, as from `mi` to `km`, the
+result is a decimal number: `2 m + 30 cm` is `2.3 m`. A temperature
+difference always converts exactly.
+
+A conversion between radians and another angle unit is also exact, and the
+result can hold `pi`. A measured value, or a value with a decimal point,
+gives a decimal number.
+
+```epsil
+[180 deg |> rad, quantity(pi / 4, rad) |> deg, 1 rad |> deg, 0.5 rad |> deg]
+// ➔ [quantity(pi, rad), 45 deg, quantity(180 / pi, deg), 28.6478897565411604384 deg]
+```
+
 ## Unit names and abbreviations
 
 Use `inch` or `inches` after a number. The word `in` in `2 in [1, 2]`
@@ -93,8 +141,11 @@ Only the size of a degree matters for a difference.
 
 ```epsil
 20 degC + 5 deltaF
-// ➔ 205/9 degC
+// ➔ quantity(205/9, degC)
 ```
+
+A quantity whose magnitude is a fraction is written with `quantity()`,
+because `205/9 degC` is 205 divided by `9 degC`.
 
 ```epsil
 10 deltaC |> deltaF
@@ -113,7 +164,7 @@ a reading on any scale.
 
 ```epsil
 2 J/K * 100 degC
-// ➔ 7463/10 J
+// ➔ quantity(7463/10, J)
 ```
 
 ```epsil
@@ -123,7 +174,7 @@ N(1 - (20 degC) / (300 degC))
 
 ```epsil
 [1/2 * 20 degC + 1/2 * 30 degC, 1/2 * 68 degF + 1/2 * 86 degF]
-// ➔ [5963/20 K, 5963/20 K]
+// ➔ [quantity(5963/20, K), quantity(5963/20, K)]
 ```
 
 Convert the result to read it on another scale. To scale the number of
@@ -141,7 +192,7 @@ in front of it is the negated temperature, in kelvin.
 ```epsil
 let t = 5 degC
 [(-5 degC) * 2 J/K, -t, -t * 2 J/K]
-// ➔ [5363/10 J, -5563/20 K, -5563/10 J]
+// ➔ [quantity(5363/10, J), quantity(-5563/20, K), quantity(-5563/10, J)]
 ```
 
 No temperature is below 0 K, so in a sum a negative number of kelvins is a
@@ -352,6 +403,22 @@ function inUnit(q, target: string) { unitConvert(q, Evaluate(target)) }
 inUnit(2 km, "m")
 // ➔ 2000 m
 ```
+
+The exponent of a unit is a number, and does not read a variable either: with
+`let n = 2`, write `quantity(3, Evaluate(m^n))` for `3 m^2`.
+
+A call in a unit operand does not run either. Write `Evaluate` around it
+to compute the unit, for example to ask if a quantity is an energy:
+
+```epsil
+let work = 3 kN * 2 m
+isCompatibleUnit(Evaluate(quantityUnit(work)), "J")
+// ➔ true
+```
+
+Without `Evaluate`, a call gives an `unknown-unit` error, and the message
+says what to write. In `isCompatibleUnit` and `unitDimension`, a name that
+is not a unit gives this error too: `unitDimension(work)`.
 
 A unit is a name such as `m`, `km` or `h`, or a product, quotient or power
 of names. Each unit operand of `quantity`, `unitConvert`, `isCompatibleUnit`

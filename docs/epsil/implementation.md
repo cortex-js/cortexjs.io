@@ -117,32 +117,17 @@ that binds nothing in the call (`max(pi, pi)`), and `undefined` for a call of
 a name that is not a library operator. The function does not see the
 bindings of the program: call it only for a call whose callee the program
 does not define. A `limit`, `nLimit`, `nd` or `nIntegrate` that does not
-write its variable binds the variable that the engine chooses, in its first
+write its variable binds the parameter of the function, in its first
 operand only: `limit(sin(h)/h, 0)` gives `[{ name: "h", operands: [0] }]`.
-The engine can read values already installed by an earlier program or the
-host, so its choice can depend on that state. When `L` already holds
-`[1, 2]`, the variable of `limit(total(L)*t, 0)` is `t`, because `L` is a
-list. The engine does not choose a `const` name. A host that knows the names the program binds at the
-call gives them as a fifth argument,
-`binderSitesOf(ce, call, source, undefined, (name) => …)`: when such a name
-comes first and other names follow, the result is `[]`. Without it, the
-result for this call is `[{ name: "L", operands: [0] }]`. A host that also
-knows how the program declares such a name gives a sixth argument, a
-function that returns a `ProgramDeclaration` for the name, or `undefined`:
-`{ constant, annotated, value, boxedEarly }`, for a `let` or `const` at the
-top level of the program that no other statement writes. `constant` is
-`true` for a `const`, `annotated` is `true` when the statement has a type
-annotation, `value` is the raw initializer, and `boxedEarly` is `true` when
-the call is boxed before value declarations have executed. Every occurrence
-in a `Program` has this timing, including direct top-level statements and
-function bodies: the whole program is prepared before its first statement
-runs. Constness is already known, so the helper excludes a `const` name
-without evaluating its initializer. A mutable variable's execution value is
-unavailable during that preparation, even when its declaration appears
-earlier in the text; an annotation does not supply that value. The helper
-leaves a value-dependent choice undecided rather than predicting execution.
-For a host that really boxes a call after the relevant declarations have
-executed, `boxedEarly: false` allows the later-value evidence instead.
+The parameter is the one name written in that operand, with or without a
+value; a constant and a function are not parameters. With another number of
+names the call is an error, and the result is `[]`. A host that knows the
+names the program binds at the call gives them as a fifth argument,
+`binderSitesOf(ce, call, source, undefined, (name) => …)`, and a sixth
+argument, a function that returns a `ProgramDeclaration` for such a name, or
+`undefined`: `{ constant, value }`, for a `let` or `const` that no other
+statement of the program writes. `constant` is `true` for a `const`, and
+`value` is the raw initializer.
 
 ### Sites of the names of a program
 
@@ -182,13 +167,16 @@ ce.popScope();
 The result has four fields:
 
 - `bindings`: what the sites resolve to. The `kind` of a binding is
-  `program` (a declaration at the top level of the program), `local` (a
+  `program` (a declaration at the top level of the program, or a name that
+  an `import` binds; the names of `import all` are known only when
+  `ce.importResolver` lists them, and have no `definition` site), `local` (a
   parameter, a loop or comprehension variable, a `match` binder, a `let` of
   a block, a variable that a library call binds), `external` (a binding of
   the engine that the program does not make), `library` (a definition of
   the standard library; `name` is the library name, `Sum` for a site that
   spells `sum`) or `unresolved`. A `program` or `local` binding has a
-  `form` (`variable`, `function`, `parameter`, `loop`, `pattern`, `type`).
+  `form` (`variable`, `function`, `parameter`, `loop`, `pattern`, `type`,
+  `import`).
   An `external` binding has a `scopeDepth`: 0 for the scope the function
   is called in, 1 for the scope around it. The indexes are those of one
   result only.
@@ -2192,6 +2180,9 @@ projection and the missing direction does not, so a program that distinguishes
 the two must not rely on `compile()` to preserve it.
 
 When no case matches, evaluation produces `Error("match-no-case", subject)`.
+When a case has a guard, and the search for a match that the guard accepts stops
+at its limit, evaluation produces `Error("match-search-limit", subject)` and
+tries no later case.
 
 ### Loops and control transfer
 
@@ -2385,10 +2376,132 @@ importing it directly. The functions that take an engine (`executeEpsil`,
 use the `parseLatex`
 option, or else `ce.parse(latex, { form: "raw" })`: the LaTeX syntax of the
 engine, with the engine-wide `ce.latexOptions` and the functions that the
-engine knows when the program is parsed. The program is parsed before its
-first statement runs, so its own bindings do not count: with a function `g`
-declared by the host, `let g = 5` then `$g(3)$` reads the island as a call of
-`g`.
+engine knows when the program is parsed.
+
+An island also knows the variables that the program binds where the island is,
+when the program shows that their value is a number, a quantity or a list of
+them. Such a variable followed by a parenthesis is a factor of a product:
+
+```epsil
+let A = 2
+let sigma = 5
+$\sigma A (2+1)$
+// ➔ 30
+```
+
+The type annotation shows it (`A: number`, for a variable or a parameter), or
+the values that the program gives to the variable: a literal, an arithmetic
+expression, an element of a list of numbers, or a call of a function that the
+program defines, or of the library, whose result is always such a value. The
+variable shadows a definition of the host: with a function `g`
+declared by the host, `let g = 5` then `$g(3)$` is 15.
+
+Every other name keeps the reading that it has with no binding, where `A(2+1)`
+is a call. These are the variables whose value is or can be a function, a
+parameter with no type annotation, a name that a `match` pattern binds, and a
+variable whose value the island cannot tell, such as `let A = L |> m` (a unit
+conversion) or the result of a `match`. To multiply one of them, write
+`$A \cdot (2+1)$`, or give the variable a type: `let A: quantity = L |> m`.
+
+A variable or a parameter declared `any` can hold a function or a number. When
+the program does not show which one, the evaluation reads the value: `f(2)` is
+a call for a function, and a product for a number.
+
+```epsil
+function g(f: any) { $f(2)$ }
+[g((x) => x + 1), g(3)]
+// ➔ [3, 6]
+```
+
+A subscript on a list, a tuple or a string of the program is an index, and a
+subscript on a function of the program is its argument:
+
+```epsil
+let x = [5, 6, 7]
+function f(n) { n + 10 }
+[$x_1$, $x_2^2$, $f_1$]
+// ➔ [5, 36, 11]
+```
+
+The type annotation or the first value of the variable shows what it is: a list,
+a comprehension, an arithmetic expression with a list, or a call whose result is
+a list. When the program binds the name with the subscript (`let x_1 = 9`),
+`$x_1$` is that name. On any other name, a subscript is a part of the name:
+`$x_1$` is the symbol `x_1` when `x` is a number, or a parameter with no type
+annotation. For the first element of such a parameter, write `x[1]` outside the
+island, or give the parameter a type: `x: list<number>`.
+
+A group in parentheses after the subscript is a factor when the value of the
+function is a number, and an argument when it is a function: `$f_1(2)$` is
+`f(1) * 2`, which is 22, and `$P_2(3)$` is 6 after
+`function P(n) { x => n * x }` or `function P(n, x) { n * x }`. A power after the
+group applies to the factor (`$f_1(2)^2$` is `f(1) * 2^2`, which is 44) or to
+the call (`$P_2(3)^2$` is 36).
+
+Two subscripts are a part of the name on a list and on a function too:
+
+- a label: `$x_{\text{max}}$`, `$x_{\mathrm{max}}$` and `$x_{\max}$` are the
+  symbol `x_max`. A variable of the program in `\mathrm{}` is an index;
+- a number, in the body of the function itself: `x_0` is a symbol in
+  `function x(t) { $x_0 + 2t$ }`.
+
+Some LaTeX commands read as a name that is not the word of the command:
+`\varepsilon` is the symbol `epsilonSymbol`, `\vartheta` is `thetaSymbol`, and
+`\gamma` is `EulerGamma`. When the program binds the word of the command where
+the island is (`let varepsilon = 0.8`, a parameter `gamma`), the command is that
+variable. `$\varepsilon_r$` also reads the variable `varepsilon_r`, and
+`$x_\varepsilon$` reads `x_varepsilon`. The same rule applies to `\varphi`
+(`GoldenRatio`), to `\zeta` (`Zeta`), and to `\delta_1`, which is a Kronecker
+delta unless the program binds `delta_1`, or binds `delta` to a list, a tuple, a
+string or a function. After `let zeta = 0.1`, `$\zeta(2)$` is the product 0.2,
+and the zeta function is `$\operatorname{Zeta}(2)$`. There are two exceptions:
+
+- `\pi` and `\Pi` do not read a variable of the program. `\pi_1` reads the
+  variable `pi_1`.
+- `\varepsilon_0` and `\mu_0` are physical constants. With braces,
+  `\varepsilon_{0}` reads the variable `varepsilon_0`.
+
+A command whose word is the name of a function that a `function` statement
+defines is a call: `$-\sigma(3)$` is the opposite of `sigma(3)`.
+
+A command also reads a name that the program writes with the character of the
+letter: `\theta` is `θ` after `let θ = 0.5`. `\theta_0` reads `θ₀`, and
+`x_\theta` reads `x_θ`. The exceptions are the same, except that `\Pi` reads
+`Π`.
+
+- `θ` and `theta` are two symbols. The command is the one of the innermost
+  scope. In the same scope, it is `theta`. A name of an earlier program of the
+  session is in a scope outside the program.
+- `\varepsilon` is `ε` and `\epsilon` is `ϵ`. A command reads the other
+  character when the program has no name for its own. `\phi` reads `ϕ` and `φ`:
+  the one of the innermost scope, and `ϕ` in the same scope. `\varphi` reads
+  only `φ`.
+- A name that the program uses and does not bind is read too:
+  `D($\theta^2$, θ)` is `2θ`.
+- The character `θ` in an island is `θ` when the program has that name. An
+  island that has both `\theta` and `θ` reads the two as one name, that of the
+  command, and so is `\operatorname{theta}` when `\theta` is `θ`. In a
+  subscript, the character is a part of the name: `x_θ` is the variable `x_θ`.
+  For the element `θ` of a list `x`, write `x_\theta`.
+
+A `parseLatex` function that a host writes gets the text of the island only, and
+does not know the variables: leave the option out to read the islands with the
+engine. `parseEpsil` takes no engine. To get a tree whose islands read the same
+names as a run of the program, pass `islandParser(ce)`:
+
+```ts
+import { islandParser, parseEpsil } from "@cortex-js/compute-engine/epsil";
+
+const source = "let θ = 0.5\n$2\\theta$";
+const [program] = parseEpsil(source, undefined, {
+  parseLatex: islandParser(ce),
+});
+// The island is ["InvisibleOperator", 2, "θ"]: it reads θ, and not theta
+```
+
+`islandParser(ce)` is `undefined` for an engine of the core-only entry, which
+has no LaTeX syntax.
+
 Without a parser (`parseEpsil` with no `parseLatex`, or an engine of the
 core-only entry), an island produces a `latex-parsing-unavailable` diagnostic
 instead of a spliced expression.

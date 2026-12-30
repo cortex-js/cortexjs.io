@@ -123,7 +123,7 @@ g(x) + f(2)
 `|>` (pipe) · `->` (rewrite rule in a stage, key-value elsewhere) ·
 `a if c else b` (conditional) · `or` · `and` · `not` ·
 comparisons
-`== != < <= > >= === in not in is is not` (chainable: `1 < 2 < 3`) · `..` (range) ·
+`== != ~= !~= < <= > >= === in not in is is not` (chainable: `1 < 2 < 3`) · `..` (range) ·
 `+ -` · `* / %` · unary `- !` · `^`/`**` (right-associative) · postfix `!`.
 Calls `f(x)` and indexing `xs[i]` bind tightest of all. A bare `=` has no
 fixed tier: it binds like `:=` when it assigns and like `==` when it compares.
@@ -266,6 +266,10 @@ let sym = sqrt(2) * sqrt(2) // symbolic radicals reduce exactly
 "{exact}, {sym}, {N(pi, 10)}"
 // ➔ "1/2, 2, 3.141592654"
 ```
+
+`N(expr)` can round intermediate values. When the result depends on a rounding
+function or a comparison, use `N(evaluate(expr))`: it computes exactly first,
+and rounds only the result.
 
 Functions, recursion (self-reference works in a one-step definition, with
 any number of recursive calls — `fib(n-1) + fib(n-2)` is fine), and closures:
@@ -438,7 +442,9 @@ search by concept with `epsil doc <keywords>`.
 
 Caution: `head` and `tail` exist but are **structural** operators
 (`head([1,2,3])` is the *operator name* `"List"`, not the first element) —
-for elements use `first`/`rest`.
+for elements use `first`/`rest`. They read the argument as written:
+`head(eqs[1])` is `At`. To inspect a value, store it first:
+`let eq = eqs[1]`, then `head(eq)`.
 
 ```epsil
 sort([3, 1, 4, 1, 5], (a, b) => a > b)
@@ -450,8 +456,10 @@ sort([3, 1, 4, 1, 5], (a, b) => a > b)
 - **Comparisons have no tolerance**: `==`, `<`, `<=`, `>`, `>=` and `!=`
   compare two numbers exactly, at the working precision, so `1e-11 > 1e-12`
   is `true` and `sqrt(3.5) * sqrt(3.5) == 3.5` is `false`. Compare two
-  computed values with `abs(a - b) < eps`, or remove a small part with
-  `chop`.
+  computed values with `a ~= b` (`≈`), whose negation is `a !~= b` (`≉`): the
+  difference is at most `1e-10`, an absolute tolerance. It also compares two
+  lists or matrices as a whole. For another tolerance, write
+  `abs(a - b) <= eps`.
 - **`a..b` counts up, `Range(a, b)` counts toward `b`**: `1..n` is empty when
   `n` is 0, so `for k in 1..n { … }` then runs zero times. The call
   `Range(1, n)` with no step is `[1, 0]` when `n` is 0. To count down, write
@@ -471,7 +479,10 @@ sort([3, 1, 4, 1, 5], (a, b) => a > b)
   statement) is listed too when it is a finite generator:
   `map(u => u + 1, [5, 6])` gives the list `[6, 7]`, in the text, the
   MathJSON and the LaTeX of the value. A range stays a range.
-- **Output is the engine's textual form, with Epsil symbols**: a string
+- **Console output.** `print` shows the first 100 elements of each list or
+  range, including nested lists, with `...` if more follow. `listFrom` does
+  not bypass that limit.
+- **The final CLI value is the engine's textual form, with Epsil symbols**: a string
   prints in quotes (`"florb"`), a boolean as `true`/`false`, the absence
   markers as `nothing`/`missing`, and a symbol unquoted (`a1`). A value that
   is still a lazy collection (a `Range`, a generator with no last element)

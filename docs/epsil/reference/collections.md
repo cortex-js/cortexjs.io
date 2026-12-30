@@ -470,8 +470,10 @@ The end is searched up to a limit (see
 [the materialization cap](#the-materialization-cap)). When the predicate holds
 for every element up to it, the call stays unevaluated.
 
-When a lazy collection is printed, only its first elements are computed. An
-ellipsis shows that more elements follow:
+The console operation `print` shows up to 100 elements per list, including
+ranges and nested lists. An ellipsis means more elements follow. When a
+program returns an infinite collection, the command line shows a shorter
+preview of its first elements.
 
 ```epsil
 [x^2 for x in 1..oo]
@@ -499,10 +501,15 @@ membership in a number set, use `in`:
 The engine setting `maxCollectionSize` (default `10000`) limits how many
 elements a lazy collection can have when the engine changes it into a list
 by itself, for example to print or evaluate a result. Such an automatic
-conversion keeps the lazy form when the list would be larger. You can still
+conversion of a pure collection keeps the lazy form when the list would be larger. You can still
 read the elements one at a time, and operations such as `length` still work.
 An explicit conversion with `listFrom` or `setFrom` does not check the
-setting: `listFrom(1..20000)` makes the whole list.
+setting. For example, `listFrom(1..20000)` makes the whole list.
+
+A bounded result with observable effects must fit, including nested rows.
+An oversized result gives `collection-size-limit`. When the size is known
+in advance, the engine checks it before running element callbacks. Otherwise
+effects up to the point of overflow have already happened.
 
 ```epsil
 repeat(7, 3)
@@ -1469,7 +1476,7 @@ MathJSON `Counts` · `(xs: collection) -> dictionary<integer>`
 
 - `xs` — The finite collection whose elements are counted; elements with the same key are counted together. Sample: `["a", "b", "a"]`.
 
-Return a dictionary from each distinct element of the collection to the number of times it occurs, in the order of first occurrence (as in every dictionary, keys that read as non-negative integers come first, in increasing order). The keys of a dictionary are strings: as for `groupBy`, the key of an element is its text, a string or a character as it is, a symbol by its name and another value by its text (`counts([1, 2, 1])` is `{"1": 2, "2": 1}`), so two elements with the same text are counted together. An empty collection gives an empty dictionary. Unlike `tally`, the result is read by key: `counts(xs)["a"]`.
+Return a dictionary from each distinct element of the collection to the number of times it occurs, in the order of first occurrence (as in every dictionary, keys that read as non-negative integers come first, in increasing order). The keys of a dictionary are strings: as for `groupBy`, the key of an element is its text, a string or a character as it is, a constant by its name and another value by its text (`counts([1, 2, 1])` is `{"1": 2, "2": 1}`), so two elements with the same text are counted together. A collection that holds an unknown stays unevaluated. An empty collection gives an empty dictionary. Unlike `tally`, the result is read by key: `counts(xs)["a"]`.
 
 ```epsil
 counts(["a", "b", "a", "c", "a"])
