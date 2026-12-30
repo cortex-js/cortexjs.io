@@ -62,6 +62,40 @@ import ChangeLog from '@site/src/components/ChangeLog';
 
 ### Resolved Issues
 
+- **`solve` finds the roots of more products and polynomials.**
+  `(\sqrt{x}-2)x(x^{1/3}+2) = 0` gave no result after 10 s and now gives `-8`, `0` and
+  `4`. With `a := 1`, `(a-1)x^2+x-2 = 0` gave no result and now gives `[2]`. For a real
+  `x`, `x^4+3x^2+2 = 0` now gives `[]`, because it has no real root.
+- **`solve` gives all the roots of an equation written as a product or a power of
+  factors.** `\pi(x-6)^5 = 0` was not solved and now gives `[6]`; for a real `x`,
+  `(x^2+1)^2(x^2+2) = 0` now gives `[]` (#736).
+- **`solve` reads a coefficient whose assigned value is 0.** With `a := 0`,
+  `ax^2 + x - 2 = 0` gave `[]` and now gives `[2]`. An equation that is true for
+  every `x`, as `a(x - 1)^2 = 0`, now gives `null` (#735).
+- **`Solve` gives every root of a polynomial with repeated factors**, each once.
+  `(x-1)^40(x-2)^40 = 0` gave `null` and now gives `[1, 2]` (#733).
+- **Limits at infinity of a product with a factor that tends to 0 are correct.**
+  `x(π/2 − arctan x)²` gave `+∞` and is `0`; `x²·tan(1/x)²` gave `+∞` and is `1`.
+  `x(π/2 − arctan x)` and `arctan(x)^x` now have their limits, `1` and `+∞`. Some
+  limits that rested on a guess, as `x(π/2 − arctan(ln x))²`, stay unevaluated (#728).
+- **`simplify` keeps the value of an exponential of the logarithm of a negative
+  number.** `e^(ln(-8)/3)` was `-2`; its value is `1 + 1.73i`. For a base known not
+  to be positive, `e^(b ln a)` becomes `a^b` only when `b` is an integer or a
+  rational with an even denominator (#734).
+- **The engine works normally after a stack overflow.** After one, solving
+  `x + 1 = foo(1)` gave `-1 + foo(1)` in place of no roots (#732).
+- **A residue is no longer read from a series that is too short.** The residue of
+  `(tan x − x)/(x⁴ sin² x)` at 0 was `1/9` and is `11/45` (#731).
+- **`simplify` of an odd root of a negative value with no minus sign no longer
+  overflows the stack**, as in `(x + 1)·root(3)(sin(4))` (#730).
+- **`solve` returns every complex root of `x^n = c` with its imaginary part.**
+  `x^4 = -8` gave numbers that are not roots, and `x^8 = 8` missed some.
+  `simplify` dropped the imaginary part of a factor such as `√2 + i√2` (#729).
+- **A limit at infinity of a difference of square roots is found faster.** The
+  limit of `√(x² + x) − x` took 0.76 s and takes 0.13 s. The values do not change (#727).
+- **`Solve` finds the root of a power whose exponent is a fraction written as an
+  expression.** `x^{-1/3} = 2` and `\frac{1}{x^{1/5}} = 2` gave no result since
+  0.216.0 and now give `1/8` and `1/32` (#726).
 - `evaluateAt(make(), 1, 3)` now calls `make` once and uses its function
   at both bounds. The one-point form also evaluates the function first.
 - A deferred branch keeps the bindings of the call that created it.
