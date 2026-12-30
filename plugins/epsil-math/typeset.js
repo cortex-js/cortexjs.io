@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, resolve } from "node:path";
+import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { visit } from "unist-util-visit";
 
@@ -44,34 +44,11 @@ async function load() {
   const file = resolve(cache, `typesetter-${version}.mjs`);
   writeFileSync(file, outputFiles[0].contents);
 
-  const { loadFont, toSVG } = await import(pathToFileURL(file).href);
+  const { loadFont, SVGGlyphRegistry, typesetFormula } = await import(pathToFileURL(file).href);
   loadFont(
     Object.fromEntries(Object.entries(data).map(([k, v]) => [k, JSON.parse(v)])),
   );
-  return { version, toSVG };
-}
-
-/** Draw each outline of `svg` from the glyphs that the page holds once. */
-function shareGlyphs(svg, glyphs) {
-  return svg.replace(/<path d="([^"]+)"/g, (_, d) => {
-    if (!glyphs.has(d))
-      glyphs.set(d, "math-" + createHash("sha256").update(d).digest("hex").slice(0, 8));
-    return `<use href="#${glyphs.get(d)}"`;
-  });
-}
-
-// In em. Narrower pieces fit in the text column of a phone.
-const SCROLL_WIDTH = 12;
-
-/** Put each wide piece of a formula in a box that scrolls when the piece does
- * not fit in the column (style.css). The box takes the place of the piece in
- * the line, so the formula still wraps between its pieces. */
-function scrollWide(svg) {
-  return svg.replace(/<svg [^>]*?style="([^"]*)"[^>]*>.*?<\/svg>/gs, (piece, style) => {
-    if (!(parseFloat(/(?:^|;)width:([\d.]+)em/.exec(style)?.[1]) > SCROLL_WIDTH)) return piece;
-    const place = style.match(/(?:vertical-align|margin-right):[^;]+/g) ?? [];
-    return `<span class="epsil-math-wide" style="${place.join(";")}">${piece}</span>`;
-  });
+  return { version, SVGGlyphRegistry, typesetFormula };
 }
 
 const attribute = (name, value) => ({ type: "mdxJsxAttribute", name, value });
@@ -80,17 +57,25 @@ const attribute = (name, value) => ({ type: "mdxJsxAttribute", name, value });
  * `<Latex>` components their typeset formula. */
 export function rehypeTypesetMath() {
   return async (tree, file) => {
-    const { toSVG } = await loadTypesetter();
-    const glyphs = new Map();
-    const typeset = (latex, options) => {
+    const { SVGGlyphRegistry, typesetFormula } = await loadTypesetter();
+    // Scope the SVG ids to this page so they stay unique across navigation.
+    const pageId = createHash("sha256")
+      .update(relative(site, file.path ?? site))
+      .digest("hex")
+      .slice(0, 12);
+    const glyphRegistry = new SVGGlyphRegistry(`epsil-math-${pageId}`);
+    const typeset = (latex, options, position) => {
+      const line = position?.start.line;
+      const location = line ? `${file.path}:${line}` : file.path;
       try {
-        const svg = toSVG(latex, options);
-        // Tycho draws a command that it does not know as its name, in red.
-        for (const [, command] of svg.matchAll(/>(\\[a-zA-Z]+)</g))
-          console.warn(`[epsil-math] ${file.path}: unknown command ${command} in ${latex}`);
-        return scrollWide(shareGlyphs(svg, glyphs));
+        const { svg, errors } = typesetFormula(latex, { ...options, glyphRegistry });
+        for (const { message, index } of errors)
+          console.warn(
+            `[epsil-math] ${location}: ${message} (LaTeX token ${index + 1}) in ${latex}`,
+          );
+        return svg;
       } catch (error) {
-        console.warn(`[epsil-math] ${file.path}: could not typeset ${latex} (${error.message})`);
+        console.warn(`[epsil-math] ${location}: could not typeset ${latex} (${error.message})`);
         return undefined;
       }
     };
@@ -104,7 +89,9 @@ export function rehypeTypesetMath() {
       const inTable = tableNodes.has(node);
       if (node.name === "Latex") {
         const value = node.attributes.find((x) => x.name === "value")?.value;
-        const svg = typeof value === "string" && typeset(value.trim(), { display: true, inTable });
+        const svg =
+          typeof value === "string" &&
+          typeset(value.trim(), { display: true, inTable }, node.position);
         if (svg) node.attributes.push(attribute("svg", svg));
         return;
       }
@@ -113,7 +100,7 @@ export function rehypeTypesetMath() {
       if (code?.tagName !== "code" || !classes?.includes("language-math")) return;
       const latex = code.children.map((x) => x.value).join("").trim();
       const block = classes.includes("math-display");
-      const svg = typeset(latex, { display: block, inTable });
+      const svg = typeset(latex, { display: block, inTable }, node.position);
       parent.children[index] = {
         type: block ? "mdxJsxFlowElement" : "mdxJsxTextElement",
         name: "TypesetMath",
@@ -126,16 +113,12 @@ export function rehypeTypesetMath() {
       };
       return index + 1;
     });
-    if (glyphs.size)
+    const definitions = glyphRegistry.toSVGMarkup();
+    if (definitions)
       tree.children.push({
         type: "mdxJsxFlowElement",
         name: "TypesetMathGlyphs",
-        attributes: [
-          attribute(
-            "glyphs",
-            [...glyphs].map(([d, id]) => `<path id="${id}" d="${d}"/>`).join(""),
-          ),
-        ],
+        attributes: [attribute("svg", definitions)],
         children: [],
       });
   };

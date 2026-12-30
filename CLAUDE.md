@@ -168,14 +168,15 @@ source in `../tycho`; mathlive.io uses MathLive, for which the shared files
 (`modules/route-update.js`, `plugins/load-scripts`) keep the code.
 
 - The rehype plugin in `typeset.js` replaces `$…$` and `<Latex value="…">`
-  with SVG when the site is built, so a page loads no typesetter. A formula
-  that cannot be typeset stays as LaTeX, and a command that Tycho does not
-  know shows as its name in red; the build log names both (`[epsil-math]`).
+  with SVG when the site is built, so a page loads no typesetter. Tycho
+  collects shared glyph outlines once per page. Its parse diagnostics and
+  rendering errors appear in the build log with the document location
+  (`[epsil-math]`). A formula that fails to render falls back to LaTeX.
 - The browser loads Tycho only for a `<math-field>`, or for `$…$` text that a
   component makes at run time (the Compute Engine demo page). A build with
   `EPSIL_MATH=browser` typesets all the math there instead, to compare the two.
 - A formula wraps between its pieces, and a piece that is wider than the column
-  scrolls by itself (`.epsil-math-wide`, only for math typeset at build time).
+  scrolls by itself. Both renderers use Tycho's `overflow: "scroll"` option.
   The size of the math and the width below which a formula stays on one line
   are in `options.js`.
 - The SVG text needs the web font of `font.css`. A machine with Latin Modern
@@ -185,9 +186,9 @@ source in `../tycho`; mathlive.io uses MathLive, for which the shared files
   `pyftsubset`.
 - The dev server reads the working tree of `../tycho`. `npm run stage` and
   `npm run stage:epsil` read a copy of its last commit instead
-  (`scripts/check-tycho.mjs`, `TYCHO_DIR`), so uncommitted work in Tycho
-  neither blocks a release nor gets into it; `deploy` puts the Tycho commit in
-  the message of the Cloudflare deployment.
+  (`scripts/check-tycho.mjs`, `TYCHO_DIR`). A site change that uses a new Tycho
+  API requires a Tycho commit with that API before preparing a release.
+  `deploy` puts the Tycho commit in the Cloudflare deployment message.
 - Tycho is proprietary and this repository is public: do not commit its
   source, bundles or glyph data.
 

@@ -37,6 +37,7 @@ export function renderMath(root) {
     fontFamily: FONT,
     mathFontScale: SCALE,
     minBreakWidth: MIN_BREAK_WIDTH,
+    overflow: "scroll",
     // Follow the text color, also when the color mode changes.
     color: "currentColor",
     selectors: {

@@ -6,6 +6,7 @@ export default function TypesetMath({ latex, svg, block }) {
   return (
     <span
       className={className}
+      dir="ltr"
       role="math"
       aria-label={latex}
       dangerouslySetInnerHTML={{ __html: svg }}
@@ -14,14 +15,11 @@ export default function TypesetMath({ latex, svg, block }) {
 }
 
 /** The glyph outlines that the formulas of the page refer to. */
-export function TypesetMathGlyphs({ glyphs }) {
+export function TypesetMathGlyphs({ svg }) {
   return (
-    <svg
-      aria-hidden="true"
-      width="0"
-      height="0"
+    <span
       style={{ position: "absolute" }}
-      dangerouslySetInnerHTML={{ __html: `<defs>${glyphs}</defs>` }}
+      dangerouslySetInnerHTML={{ __html: svg }}
     />
   );
 }
