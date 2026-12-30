@@ -1326,6 +1326,23 @@ string as a first argument followed by one or more integers and returns an integ
 To indicate that the function accepts a variable number of arguments of any 
 type, use `any+` or `any*`.
 
+To declare a function that takes **trailing options** written as rules, such as
+`["Rule", "a", 2]`, use `expression<Rule>*`. A rule is a symbolic expression of
+type `expression<Rule>`, not a data value, so a `value*` parameter refuses it:
+
+```js
+ce.declare("F", { signature: "(value, value*) -> list" });
+ce.box(["F", 1, ["Rule", "a", 2]]).isValid;
+// ➔ false  (`incompatible-type`: expected `value`, got `expression<Rule>`)
+
+ce.declare("G", { signature: "(value, expression<Rule>*) -> list" });
+ce.box(["G", 1, ["Rule", "a", 2]]).isValid;
+// ➔ true
+```
+
+Use `expression*` if the trailing arguments can be data values, functions or
+rules, and `any*` if they can also be `Nothing` or `Missing`.
+
 A variadic signature permits calls of *any* length, so no fixed-arity function
 matches one — only another variadic function can:
 
