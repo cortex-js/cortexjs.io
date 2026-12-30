@@ -35,7 +35,11 @@ const CE_DOCS_DIR = path.join(SITE_DIR, 'docs', 'compute-engine');
 // Directories of the build that are not pages, and pages whose text would
 // drown the rest: a changelog has a heading for nearly every topic.
 const SKIP_DIRS = new Set(['assets', 'img', 'fonts', 'js', 'pagefind', 'search']);
-const DEFAULT_EXCLUDE = ['/compute-engine/changelog/', '/compute-engine/api/'];
+const DEFAULT_EXCLUDE = [
+  '/compute-engine/changelog/',
+  '/compute-engine/changelog-2026/',
+  '/compute-engine/api/',
+];
 
 // Kept as word characters: `\` so that `\frac` is one term, `|` and `>` so
 // that `|>` is.

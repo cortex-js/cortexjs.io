@@ -23,7 +23,7 @@ const DOCS_PLUGIN = "docusaurus-plugin-content-docs";
 // individual `.md` files; they are just too large and too low-signal to be
 // worth carrying in a bundle an agent loads wholesale. `changelog` alone is
 // larger than the rest of the Compute Engine documentation combined.
-const BUNDLE_EXCLUDE = [/(^|\/)changelog$/];
+const BUNDLE_EXCLUDE = [/(^|\/)changelog(-\d+)?$/];
 
 const MAX_DESCRIPTION = 200;
 

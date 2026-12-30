@@ -62,7 +62,8 @@ the `.md` files under `docs/epsil/`, merges the reference details, and refreshes
 Engine agent card and generated search and redirect data. The full build
 also assembles `api.md` and `changelog.md` for both libraries from the local
 `_api.md` and `_changelog.md` headers and each sibling's `src/api.md` and
-`CHANGELOG.md`. Review the diff after regenerating.
+`CHANGELOG.md`. The older Compute Engine releases, from `CHANGELOG-2026.md`,
+become `changelog-2026.md`. Review the diff after regenerating.
 
 ### Add an article or recipe
 

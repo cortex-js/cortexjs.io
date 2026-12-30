@@ -569,6 +569,7 @@ body .DocSearch-Footer {
 
 /* The date displayed after the version number in the TOC of the Changelogs */
 .docs-doc-id-compute-engine\/changelog .table-of-contents__link em,
+.docs-doc-id-compute-engine\/changelog-2026 .table-of-contents__link em,
 .docs-doc-id-mathfield\/changelog .table-of-contents__link em  {
   padding-left: 1em;
   font-size: .75em;

@@ -17670,5 +17670,5 @@ not available for this run, so there is no comparison with it.
   declared on the name `l`, and in the cell of a list that holds that point. The
   number `NaN` is still refused there: it is not a point.
 
-## See CHANGELOG-2026.md for previous entries
+For earlier releases, see the [2026 changelog archive](/compute-engine/changelog-2026/).
 </ChangeLog>

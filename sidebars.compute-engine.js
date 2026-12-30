@@ -35,6 +35,11 @@ const computeEngineCategory = {
         id: "compute-engine/changelog",
         className: "changelog-icon",
       },
+      {
+        type: "doc",
+        id: "compute-engine/changelog-2026",
+        className: "changelog-icon",
+      },
       { type: "html", value: "<hr/>" },
       {
         type: "doc",

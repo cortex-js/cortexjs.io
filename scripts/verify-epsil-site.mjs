@@ -50,7 +50,7 @@ for (const path of readdirSync(root, { recursive: true })) {
     continue;
   }
   docs++;
-  if (!alt.endsWith("/changelog.md")) assert.ok(bundle.includes("Source: " + url + "\n"), alt);
+  if (!/\/changelog(-\d+)?\.md$/.test(alt)) assert.ok(bundle.includes("Source: " + url + "\n"), alt);
   const prose = body.replace(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\2[ \t]*$/gm, "");
   assert.doesNotMatch(prose, /@site\/|^:::|className=|style=\{\{/m, alt);
   assert.doesNotMatch(
