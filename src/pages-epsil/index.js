@@ -174,8 +174,9 @@ export default function Home() {
           </p>
           <EpsilPlayground source={HERO_SOURCE} preview={HERO_PREVIEW} />
           <p className={styles.sectionLead}>
-            Try the <a href="/cookbook/">Epsil Cookbook</a> to fit a curve,
-            compare prices or simulate a roll of the dice.
+            Look up syntax in the <a href="/pocket-reference/">pocket reference</a>,
+            check <a href="/common-mistakes/">common mistakes</a> or try a
+            recipe in the <a href="/cookbook/">Epsil Cookbook</a>.
           </p>
         </section>
 

@@ -70,7 +70,13 @@ assert.match(
   /import \{ ComputeEngine \} from "@cortex-js\/compute-engine"/,
 );
 assert.match(read("introduction.md"), /\]\(https:\/\/epsil.dev\/cookbook\/\)/);
-assert.equal(read("cookbook.md").match(/^Expected result /gm)?.length, 13);
+for (const [file, count] of [
+  ["cookbook.md", 19],
+  ["pocket-reference.md", 3],
+  ["common-mistakes.md", 7],
+]) {
+  assert.equal(read(file).match(/^Expected result /gm)?.length, count, file);
+}
 assert.match(read("cookbook.md"), /\(107, 109\)\]/);
 assert.ok(
   read("cookbook.md").includes("[Compare the fits](https://epsil.dev/cookbook/#curve-fit)"),

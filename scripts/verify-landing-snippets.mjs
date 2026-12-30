@@ -1,5 +1,5 @@
 // Check the landing page samples and the results shown before a reader
-// runs a Discover Epsil example.
+// runs a site-authored MDX example.
 //
 // Static examples can silently drift from the site's pinned engine. The hero
 // runs in a persistent session, so check it twice to catch redefinitions.
@@ -125,16 +125,21 @@ function runSample(
   return result;
 }
 
-async function main() {
-  const strict = process.env.EPSIL_SNIPPETS !== "warn";
-
-  const api = await import("@cortex-js/compute-engine/epsil");
+export async function siteSamples() {
   const samples = extractSamples(await fs.readFile(PAGE, "utf8"));
   const docs = path.join(ROOT, "docs/epsil");
-  for (const name of ["why-epsil.mdx", "pendulum-wave.mdx", "collatz-conjecture.mdx", "cookbook.mdx"]) {
+  const articles = (await fs.readdir(docs)).filter((file) => file.endsWith(".mdx"));
+  for (const name of articles.sort()) {
     const source = await fs.readFile(path.join(docs, name), "utf8");
     samples.push(...extractArticleSamples(source, name));
   }
+  return samples;
+}
+
+async function main() {
+  const strict = process.env.EPSIL_SNIPPETS !== "warn";
+  const api = await import("@cortex-js/compute-engine/epsil");
+  const samples = await siteSamples();
   console.log(
     `[verify-landing-snippets] engine ${api.version} — ${samples.length} sample(s)`
   );

@@ -53,6 +53,8 @@ const sidebars = {
         },
         { type: "doc", id: "epsil/getting-started", className: "checklist-icon" },
         { type: "doc", id: "epsil/tour", className: "tutorial-icon" },
+        { type: "doc", id: "epsil/pocket-reference", className: "reference-icon" },
+        { type: "doc", id: "epsil/common-mistakes", className: "checklist-icon" },
         { type: "doc", id: "epsil/cookbook", className: "guide-icon" },
         { type: "doc", id: "epsil/examples", className: "flask-icon" },
         { type: "html", value: "<hr/>" },

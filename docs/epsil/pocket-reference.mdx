@@ -1,0 +1,101 @@
+---
+title: Epsil Pocket Reference
+sidebar_label: Pocket Reference
+slug: /pocket-reference/
+description: Look up Epsil syntax for arithmetic, units, functions, collections, pipelines and symbolic calculations. Try short examples in your browser.
+hide_title: true
+---
+
+# Epsil Pocket Reference
+
+Keep this page beside the [playground](/playground/). Each row shows
+one idiom. The last expression in a program gives its result.
+
+## Numbers and units
+
+| Write | Meaning |
+| --- | --- |
+| `1/3 + 1/6` | Exact sum, `1/2` |
+| `N(pi, 5)` | Five significant digits, `3.1416` |
+| `2x` · `2(x + 1)` | Multiply by two |
+| `x * y` | Multiply two variables |
+| `x^2` · `sqrt(x)` | Square · square root |
+| `7 % 3` · `5!` | Remainder · factorial |
+| `2 m` · `9.81 m/s^2` | Length · acceleration |
+| `measurement(2 m, 0.01)` | Two metres with uncertainty 0.01 m |
+
+Pipe a quantity into the [target unit](/reference/units/).
+
+```epsil-live ➔ quantity(25.0, m / s)
+let speed = 90 km/h
+speed |> m/s
+```
+
+## Names and functions
+
+| Write | Meaning |
+| --- | --- |
+| `let x = 3` · `x = x + 1` | Declare · update |
+| `const tau = 2pi` | Bind a fixed value |
+| `x == 3` · `x != 3` | Equal · unequal |
+| `0 < x <= 5` | Chained comparison |
+| `a if a > b else b` | Choose a value |
+| `square(x) = x^2` | Define a function |
+| `x => x^2` | Pass a function as a value |
+| `let (a, b) = (3, 4)` | Unpack a tuple |
+| `(a, b) := (b, a)` | Swap existing bindings |
+| `// note` | Comment to the end of the line |
+
+See [declarations](/declarations/) and [functions](/control-flow/#functions).
+
+## Collections
+
+| Write | Meaning |
+| --- | --- |
+| `let xs = [3, 5, 8]` | An ordered list |
+| `xs[1]` · `xs[-1]` | First · last |
+| `xs[1..2]` | Slice through position 2, `[3, 5]` |
+| `xs[_ > 4]` | Select values, `[5, 8]` |
+| `5 in xs` | Test membership |
+| `1..5` · `1..oo` | Inclusive range · unbounded range |
+| `[n^2 for n in 1..3]` | Squares, `[1, 4, 9]` |
+| `{"red": 3, "blue": 5}` | Dictionary, indexed by key |
+
+Use a [comprehension](/syntax/#comprehensions) to describe the values
+you want. Use `for` for effects such as `for x in xs { print(x) }`.
+
+## Pipelines
+
+Read `|>` from left to right. In `_^2` the underscore stands for one
+element. In `take(_, 3)` it marks where the whole input goes.
+
+- `xs |> isPrime` keeps primes. `xs |> map(isPrime)` gives one verdict per element.
+- `xs |> sort |> take(_, 3)` selects the three smallest values.
+- `xs |> (min, mean, max)` gives three summaries of the same input.
+
+```epsil-live ➔ 220
+(1..10)[_ % 2 == 0] |> _^2 |> sum
+```
+
+See [pipelines](/pipelines/) and the [style guide](/style/#collections-and-pipelines).
+
+## Formulas
+
+Leave a name unassigned to work with it symbolically.
+
+| Write | Meaning |
+| --- | --- |
+| `D(x^3, x)` | Differentiate with respect to `x` |
+| `integrate(x^2, (x, 0, 1))` | Definite integral, `1/3` |
+| `solve(2x + 1 == 7, x)` | List of solutions, `[3]` |
+| `simplify(sin(x)^2 + cos(x)^2)` | Simplify an expression |
+
+Substitute a value into a formula with `->`.
+
+```epsil-live ➔ 21
+let f = x^2 - 4
+f |> x -> 5
+```
+
+For worked problems, open the [cookbook](/cookbook/). If a result
+surprises you, check [common mistakes](/common-mistakes/).

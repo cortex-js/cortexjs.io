@@ -72,7 +72,9 @@ try {
   assert.equal(await page.locator("main pre").first().textContent(), "2 * pi * r");
   assert.equal(engines.size, 0);
   for (const [slug, count] of [
-    ["cookbook", 13],
+    ["pocket-reference", 3],
+    ["common-mistakes", 7],
+    ["cookbook", 19],
     ["why-epsil", 8],
     ["pendulum-wave", 6],
     ["collatz-conjecture", 4],
@@ -84,6 +86,13 @@ try {
     assert.equal(await previews.count(), count);
     assert.equal(await article.locator("textarea").count(), count);
     if (slug === "cookbook") {
+      const recipeIds = await article.locator("h3[id]").evaluateAll(
+        (headings) => headings.map((heading) => heading.id),
+      );
+      assert.equal(recipeIds.length, count);
+      const links = await article.locator(".markdown ul").first()
+        .locator("a").evaluateAll((anchors) => anchors.map((a) => a.hash.slice(1)));
+      for (const id of recipeIds) assert.ok(links.includes(id), id);
       await article.locator('a[href="#twin-primes"]').first().click();
       await page.waitForURL("**/cookbook/#twin-primes");
       await article.locator("#twin-primes").waitFor();
