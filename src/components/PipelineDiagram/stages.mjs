@@ -1,9 +1,68 @@
 // Show a bounded illustration without loading the engine on page view.
 // Each row retains the original input columns. Nulls are gaps, not Epsil values.
-export const modes = ["Filter", "Map", "Broadcast", "Lazy"];
+export const modes = ["Filter", "Map", "Broadcast", "Lazy", "Branch", "Substitute"];
 const primes = [2, 3, 5, 7];
 
-export function stages(mode, count = 4) {
+export function stages(mode, count = 4, singlePass = false) {
+  if (mode === "Branch") {
+    const readings = [18, 12, 15];
+    return [
+      {
+        title: "Input",
+        code: "[18, 12, 15]",
+        cells: readings,
+        description: "All three readings go to each function. The input is evaluated once.",
+      },
+      {
+        title: "Branch",
+        code: "|> (min, mean, max)",
+        labels: ["min", "mean", "max"],
+        cells: [
+          Math.min(...readings),
+          readings.reduce((a, b) => a + b) / readings.length,
+          Math.max(...readings),
+        ],
+        description:
+          "Each function sees the whole list. The three answers form a tuple in the order of the functions.",
+      },
+    ];
+  }
+  if (mode === "Substitute") {
+    const input = {
+      title: "Input",
+      code: "[x, y]",
+      cells: ["x", "y"],
+      description:
+        "Start with two names. The first rule replaces x with y. The second replaces y with 2.",
+    };
+    if (singlePass)
+      return [
+        input,
+        {
+          title: "One pass",
+          code: "|> [x -> y, y -> 2]",
+          cells: ["y", 2],
+          description:
+            "The rules visit the original names once. Only the original y becomes 2.",
+        },
+      ];
+    return [
+      input,
+      {
+        title: "First pass",
+        code: "|> x -> y",
+        cells: ["y", "y"],
+        description: "Replace x with y. Both positions now contain y.",
+      },
+      {
+        title: "Second pass",
+        code: "|> y -> 2",
+        cells: [2, 2],
+        description:
+          "The second stage sees both occurrences of y, including the one just created. Both become 2.",
+      },
+    ];
+  }
   const lazy = mode === "Lazy";
   const end = lazy ? primes[count - 1] : 8;
   const input = Array.from({ length: end }, (_, i) => i + 1);

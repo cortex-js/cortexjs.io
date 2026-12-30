@@ -3,7 +3,7 @@ import { parseExercise } from "../epsil-playground/exercise.mjs";
 // Keep the authors' Markdown (including LaTeX, tables and code) rather than
 // reconstructing it from highlighted HTML. Render the small vocabulary of
 // components used by the Epsil and Compute Engine docs as static equivalents.
-const inlineCode = (value) => "`" + value + "`";
+const inlineCode = (value) => value.includes("`") ? "`` " + value + " ``" : "`" + value + "`";
 
 function mathJsonLabel(_, name, commands) {
   const latex = commands ? JSON.parse(commands) : [];

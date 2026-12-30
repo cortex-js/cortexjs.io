@@ -29,6 +29,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { lintDocs, reportLint } from "./lint-epsil-docs.mjs";
+import { previewFormat } from "../src/shared/epsilPreview.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE_DIR = path.join(ROOT, "..", "compute-engine", "src", "epsil", "docs");
@@ -353,6 +354,30 @@ async function spliceDetails(content, library, latex, warnings) {
   return out.join("\n");
 }
 
+// The upstream tests check the // ➔ comments in CLI notation. Render the
+// same examples in editor notation for the static site (e.g. quantities).
+async function pipelineGuide(content) {
+  const marker = "<!-- pipeline-diagram -->";
+  if (!content.includes(marker)) throw new Error("Missing pipeline diagram marker in pipelines.md");
+  const { ComputeEngine, executeEpsil, serializeEpsil } =
+    await import("@cortex-js/compute-engine/epsil");
+  return content
+    .replace(marker, 'import PipelineDiagram from "@site/src/components/PipelineDiagram";\n\n<PipelineDiagram />')
+    .replace(/^```epsil-live\n([\s\S]*?)^```$/gm, (_, body) => {
+      const code = body.replace(/\n\/\/ ➔ [^\n]+\n$/, "");
+      if (code === body) throw new Error(`Missing pipeline result for ${body}`);
+      const ce = new ComputeEngine();
+      const { value, diagnostics } = executeEpsil(ce, code, { timeLimitMs: 5000 });
+      if (!value || diagnostics.length || value.json?.[0] === "Error")
+        throw new Error(`Could not preview ${code}: ${JSON.stringify(diagnostics)}`);
+      const answer = serializeEpsil(value.json, previewFormat);
+      if (answer.includes("\n")) throw new Error(`Multi-line pipeline preview for ${code}`);
+      // Backticks in an info string invalidate a backtick fence.
+      const fence = answer.includes("`") ? "~~~" : "```";
+      return fence + "epsil-live ➔ " + answer + "\n" + code + "\n" + fence;
+    });
+}
+
 async function main() {
   let sources;
   try {
@@ -417,6 +442,7 @@ async function main() {
       routes[before.replace(/\/?$/, "/")] = isRoot ? "/" : after;
     };
     let content = rewrite(source, { onUnknown, onSlug });
+    if (name === "pipelines.md") content = await pipelineGuide(content);
     const library = /^reference\/([^/]+)\.md$/.exec(name)?.[1];
     if (library) content = await spliceDetails(content, library, latex, detailWarnings);
     await fs.mkdir(path.dirname(path.join(TARGET_DIR, name)), { recursive: true });

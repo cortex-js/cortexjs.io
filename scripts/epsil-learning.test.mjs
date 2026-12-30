@@ -4,6 +4,27 @@ import { ComputeEngine, executeEpsil } from "@cortex-js/compute-engine/epsil";
 import { modes, stages } from "../src/components/PipelineDiagram/stages.mjs";
 import { extractArticleSamples } from "./verify-landing-snippets.mjs";
 import { epsilMarkdown } from "../plugins/llms-txt/epsil-markdown.js";
+import { onRequest } from "../functions/_middleware.js";
+
+test("old pipeline links preserve queries and select the matching format", async () => {
+  for (const suffix of ["", "/", "/index.html", ".md"]) {
+    const request = new Request("https://epsil.dev/visual-pipelines" + suffix + "?from=guide");
+    const response = await onRequest({ request });
+    assert.equal(response.status, 301);
+    const target = suffix === ".md" ? "/pipelines.md" : "/pipelines/";
+    assert.equal(response.headers.get("Location"), "https://epsil.dev" + target + "?from=guide");
+  }
+});
+
+test("the editor and Markdown keep quoted names in pipeline answers", () => {
+  const answer = "quantity(24, `in`)";
+  const body = "~~~epsil-live ➔ " + answer + "\n2 feet |> inches\n~~~";
+  const [sample] = extractArticleSamples(body, "pipelines.md");
+  assert.equal(sample.preview, answer);
+  assert.equal(sample.code, "2 feet |> inches");
+  assert.equal(epsilMarkdown(body, "https://epsil.dev/pipelines/"),
+    "~~~epsil\n2 feet |> inches\n~~~\n\nExpected result `` " + answer + " ``");
+});
 
 test("each pipeline row agrees with Epsil, including every lazy limit", () => {
   for (const mode of modes) {
@@ -27,10 +48,20 @@ test("each pipeline row agrees with Epsil, including every lazy limit", () => {
         const items = cells.filter(x => x !== null).map(x =>
           typeof x === "boolean" ? (x ? "True" : "False") : x
         );
-        assert.deepEqual(value.json, title === "Reduce" ? items[0] : ["List", ...items], program);
+        const head = title === "Branch" ? "Tuple" : "List";
+        assert.deepEqual(value.json, title === "Reduce" ? items[0] : [head, ...items], program);
       }
     }
   }
+});
+
+test("one list of rules makes a single pass", () => {
+  const rows = stages("Substitute", 4, true);
+  const program = rows.map(row => row.code).join(" ");
+  const { value, diagnostics } = executeEpsil(new ComputeEngine(), program);
+  assert.deepEqual(diagnostics, []);
+  assert.deepEqual(value.json, ["List", ...rows.at(-1).cells]);
+  assert.deepEqual(rows.at(-1).cells, ["y", 2]);
 });
 
 test("exercise solutions are verified independently and exported with the prompt", () => {

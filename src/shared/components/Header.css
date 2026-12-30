@@ -124,6 +124,14 @@
   }
 }
 
+/* Keep the Epsil title clear of the search field on narrow phones. */
+@media (max-width: 360px) {
+  .shared-header .navbar__search-input {
+    width: clamp(94px, 100vw - 226px, 132px);
+    padding-inline: 31px 8px;
+  }
+}
+
 .shared-header .navbar__item {
   color: var(--cortex-navbar-text, var(--ifm-navbar-link-color));
 }

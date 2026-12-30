@@ -17,10 +17,16 @@
 
 export async function onRequest(context) {
   const { request, env, next } = context;
+  const url = new URL(request.url);
+  // A Location without a fragment preserves bookmarks such as #lazy.
+  if (/^\/visual-pipelines(?:\/?|\.md|\/index\.html)$/.test(url.pathname)) {
+    url.pathname = url.pathname.endsWith('.md') ? '/pipelines.md' : '/pipelines/';
+    return Response.redirect(url.href, 301);
+  }
 
   const markdownPath =
     request.method === 'GET' || request.method === 'HEAD'
-      ? markdownPathFor(new URL(request.url).pathname)
+      ? markdownPathFor(url.pathname)
       : null;
 
   if (markdownPath && prefersMarkdown(request.headers.get('Accept'))) {

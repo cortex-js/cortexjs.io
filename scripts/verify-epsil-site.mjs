@@ -25,6 +25,12 @@ for (const path of readdirSync(root, { recursive: true })) {
   if (path !== "index.html" && !path.endsWith("/index.html")) continue;
   const $ = load(read(path));
   const url = site + "/" + path.slice(0, -"index.html".length);
+  if (path === "visual-pipelines/index.html") {
+    assert.equal($('link[rel="canonical"]').attr("href"), site + "/pipelines/");
+    assert.equal($('meta[name="robots"]').attr("content"), "noindex");
+    assert.ok(!sitemap.has(url) && !index.includes("visual-pipelines.md"));
+    continue;
+  }
   for (const key of ['property="og:image"', 'name="twitter:image"'])
     assert.equal($("meta[" + key + "]").attr("content"), site + image, url);
   for (const key of ['property="og:description"', 'name="description"']) {
@@ -58,7 +64,7 @@ for (const path of readdirSync(root, { recursive: true })) {
     /<\/?(?:ReferenceMoved|MemberCard|ReadMore|HeroImage|MathJson|Intro|Icon|ErrorBoundary|GraphPaperBanner|PendulumWave|CollatzPath|CurveFit|PipelineDiagram|ComputeEngineDemo)\b/,
     alt,
   );
-  assert.doesNotMatch(body, /^```(?:epsil-live|epsil-exercise|live)\b/m, alt);
+  assert.doesNotMatch(body, /^(?:```|~~~)(?:epsil-live|epsil-exercise|live)\b/m, alt);
 }
 assert.ok(moved > 0 && docs > 0);
 assert.equal(sitemap.size, docs + 2);
@@ -74,7 +80,7 @@ for (const [file, count] of [
   ["cookbook.md", 19],
   ["pocket-reference.md", 3],
   ["common-mistakes.md", 7],
-  ["visual-pipelines.md", 4],
+  ["pipelines.md", 24],
   ["exercises.md", 9],
 ]) {
   assert.equal(read(file).match(/^Expected result /gm)?.length, count, file);
@@ -82,7 +88,15 @@ for (const [file, count] of [
 assert.match(read("cookbook.md"), /\(107, 109\)\]/);
 assert.equal(read("exercises.md").match(/^\*\*Hint\*\*/gm)?.length, 9);
 assert.equal(read("exercises.md").match(/^\*\*One solution\*\*/gm)?.length, 9);
-assert.ok(read("visual-pipelines.md").includes("[Explore the interactive pipeline diagram]"));
+assert.ok(read("pipelines.md").includes("[Explore the interactive pipeline diagram]"));
+const pipelines = load(read("pipelines/index.html"));
+for (const id of [
+  "filter", "map", "broadcast", "lazy", "what-does-a-function-receive",
+  "where-does-the-input-go", "select-by-value-or-by-position", "sort-then-select-a-field",
+  "look-up-keys-and-convert-measurements", "ask-several-questions-of-one-input",
+  "rewrite-a-formula", "how-much-work-runs",
+]) assert.equal(pipelines("article #" + id).length, 1, id);
+assert.ok(read("llms-guide.txt").includes("Source: " + site + "/examples/"));
 assert.ok(
   read("cookbook.md").includes("[Compare the fits](https://epsil.dev/cookbook/#curve-fit)"),
 );

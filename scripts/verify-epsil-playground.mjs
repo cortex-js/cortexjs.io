@@ -63,6 +63,17 @@ try {
   // Registering WebMCP and displaying the footer should not fetch CE.
   await page.goto("/examples/");
   await page.getByText(version, { exact: true }).first().waitFor();
+  const topicIndex = page.locator("article table").first();
+  assert.equal(await topicIndex.locator('a[href^="/exercises/#"]').count(), 9);
+  await page.setViewportSize({ width: 320, height: 810 });
+  assert.ok(await topicIndex.evaluate((table) => table.scrollWidth <= table.clientWidth));
+  const title = await page.locator(".navbar__title").first().boundingBox();
+  const search = await page.getByLabel("Search the documentation").first().boundingBox();
+  assert.ok(title.x + title.width <= search.x, "Search covers the site title");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await topicIndex.locator('a[href="/exercises/#light"]').click();
+  await page.waitForURL("**/exercises/#light");
+  await page.locator("article #light").waitFor();
   assert.equal(engines.size, 0);
 
   // Reading a preview or using an article's figures should not fetch the engine.
@@ -74,7 +85,7 @@ try {
   for (const [slug, count] of [
     ["pocket-reference", 3],
     ["common-mistakes", 7],
-    ["visual-pipelines", 4],
+    ["pipelines", 24],
     ["cookbook", 19],
     ["why-epsil", 8],
     ["pendulum-wave", 6],
@@ -86,7 +97,7 @@ try {
     const previews = article.getByText("Expected result", { exact: true });
     assert.equal(await previews.count(), count);
     assert.equal(await article.locator("textarea").count(), count);
-    if (slug === "visual-pipelines") {
+    if (slug === "pipelines") {
       const figure = article.getByRole("figure", { name: "Pipeline explorer" });
       const mode = (name) => figure.getByRole("button", { name, exact: true }).click();
       await mode("Next →");
@@ -101,6 +112,13 @@ try {
       const path = await figure.getByRole("link").getAttribute("href");
       assert.equal(new URLSearchParams(path.split("#")[1]).get("code"),
         "1..oo |> isPrime |> take(_, 3) |> sum");
+      await mode("Branch");
+      await figure.getByText(/Each function sees the whole list/).waitFor();
+      await mode("Substitute");
+      await mode("One pass");
+      await figure.getByText(/Only the original y/).waitFor();
+      await mode("Two passes");
+      await figure.getByText(/Both become 2/).waitFor();
     }
     if (slug === "cookbook") {
       const recipeIds = await article.locator("h3[id]").evaluateAll(

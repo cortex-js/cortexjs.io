@@ -77,17 +77,18 @@ export function extractSamples(source) {
 export function extractArticleSamples(source, name) {
   source = source.replaceAll("\r\n", "\n");
   const samples = [];
-  const fences = /^```epsil-(live|exercise)[ \t]+➔[ \t]+([^\n]+)\n([\s\S]*?)^```[ \t]*$/gm;
+  const fences = /^(```|~~~)epsil-(live|exercise)[ \t]+➔[ \t]+([^\n]+)\n([\s\S]*?)^\1[ \t]*$/gm;
   for (const match of source.matchAll(fences)) {
-    const exercise = match[1] === "exercise";
+    const [, , kind, expected, body] = match;
+    const exercise = kind === "exercise";
     samples.push({
       title: `${name}:${source.slice(0, match.index).split("\n").length}`,
-      preview: match[2].trim(),
-      code: exercise ? parseExercise(match[3]).solution : match[3].trimEnd(),
+      preview: expected.trim(),
+      code: exercise ? parseExercise(body).solution : body.trimEnd(),
       rerun: !exercise,
     });
   }
-  const count = source.match(/^```epsil-(live|exercise)\b/gm)?.length ?? 0;
+  const count = source.match(/^(?:```|~~~)epsil-(live|exercise)\b/gm)?.length ?? 0;
   if (!count || count !== samples.length || samples.some((s) => !s.preview))
     throw new Error(`${name}: each live example needs an ➔ result on its opening fence`);
   return samples;
@@ -130,7 +131,9 @@ function runSample(
 export async function siteSamples() {
   const samples = extractSamples(await fs.readFile(PAGE, "utf8"));
   const docs = path.join(ROOT, "docs/epsil");
-  const articles = (await fs.readdir(docs)).filter((file) => file.endsWith(".mdx"));
+  const articles = (await fs.readdir(docs)).filter(
+    (file) => file.endsWith(".mdx") || file === "pipelines.md"
+  );
   for (const name of articles.sort()) {
     const source = await fs.readFile(path.join(docs, name), "utf8");
     samples.push(...extractArticleSamples(source, name));

@@ -65,6 +65,12 @@ also assembles `api.md` and `changelog.md` for both libraries from the local
 `CHANGELOG.md`. The older Compute Engine releases, from `CHANGELOG-2026.md`,
 become `changelog-2026.md`. Review the diff after regenerating.
 
+The [Pipelines guide](docs/epsil/pipelines.md) comes from
+`../compute-engine/src/epsil/docs/pipelines.md`. At sync time the site
+replaces `<!-- pipeline-diagram -->` with the interactive diagram and
+renders the CLI examples with the pinned editor's output formatting.
+Keep the upstream `// ➔` assertions for the engine's documentation tests.
+
 ### Add an article or recipe
 
 Create a page in `docs/epsil/` with the `.mdx` extension and add it to
@@ -78,6 +84,8 @@ For a short recipe, edit [the cookbook](docs/epsil/cookbook.mdx).
 Give the question a stable heading ID, link to it in the opening list,
 and explain the result and one input the reader can change. Update the
 recipe counts in the browser and output checks when adding a recipe.
+The topic index at the top of `../compute-engine/src/epsil/docs/examples.md`
+connects programs, recipes and related exercises.
 
 Keep each example independent. Put its single-line Epsil result after
 `➔` on the opening fence so the HTML includes the answer before the

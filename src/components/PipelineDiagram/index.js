@@ -7,7 +7,8 @@ export default function PipelineDiagram() {
   const [mode, setMode] = useState("Filter");
   const [count, setCount] = useState(4);
   const [step, setStep] = useState(1);
-  const rows = stages(mode, count);
+  const [singlePass, setSinglePass] = useState(false);
+  const rows = stages(mode, count, singlePass);
   const program = rows.map((row) => row.code).join(" ");
   return (
     <figure className={styles.figure} aria-label="Pipeline explorer">
@@ -26,6 +27,23 @@ export default function PipelineDiagram() {
           </button>
         ))}
       </div>
+      {mode === "Substitute" && (
+        <div className={styles.passes} role="group" aria-label="Apply the rules">
+          {["One pass", "Two passes"].map((label, i) => (
+            <button
+              type="button"
+              key={label}
+              aria-pressed={singlePass === (i === 0)}
+              onClick={() => {
+                setSinglePass(i === 0);
+                setStep(i + 1);
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       {mode === "Lazy" && (
         <label className={styles.slider}>
           Primes to take
@@ -43,10 +61,10 @@ export default function PipelineDiagram() {
         </label>
       )}
       <div className={styles.flow} role="group" aria-label="Inspect a stage">
-        {rows.map(({ title, code, cells }, i) => (
+        {rows.map(({ title, code, cells, labels }, i) => (
           <button
             key={title}
-            className={styles.row}
+            className={labels ? styles.row + " " + styles.branch : styles.row}
             type="button"
             aria-pressed={i === step}
             onClick={() => setStep(i)}
@@ -56,12 +74,23 @@ export default function PipelineDiagram() {
               <code>{code}</code>
             </span>
             <span className={styles.cells}>
+              {labels && (
+                <svg
+                  className={styles.fork}
+                  aria-hidden="true"
+                  viewBox="0 0 300 36"
+                  preserveAspectRatio="none"
+                >
+                  <path d="M150 0V32 M50 32V16H250V32 M46 26L50 32L54 26 M146 26L150 32L154 26 M246 26L250 32L254 26" />
+                </svg>
+              )}
               {cells.map((value, j) => (
                 <span
                   className={value === null ? styles.gap : styles.cell}
                   key={j}
                   aria-label={value === null ? "removed" : undefined}
                 >
+                  {labels && <span className={styles.functionName}>{labels[j]}</span>}
                   {value === null
                     ? "–"
                     : value === true

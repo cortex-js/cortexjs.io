@@ -39,7 +39,8 @@ async function collect() {
   for (const dir of ["docs/epsil/", "docs/epsil/reference/", "reference-details/"]) {
     const base = new URL(dir, root);
     for (const file of (await readdir(base)).sort()) {
-      if (!file.endsWith(".md")) continue;
+      // siteSamples already checks the previews in the synced pipeline guide.
+      if (!file.endsWith(".md") || (dir === "docs/epsil/" && file === "pipelines.md")) continue;
       const text = await readFile(new URL(file, base), "utf8");
       if (dir !== "reference-details/") {
         samples.push(...guideSamples(text, dir.slice("docs/epsil/".length) + file));

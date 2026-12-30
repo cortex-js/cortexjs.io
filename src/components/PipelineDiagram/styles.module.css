@@ -24,7 +24,7 @@
 .figure button:hover:not(:disabled) { border-color: var(--accent); }
 .figure button:disabled { cursor: default; opacity: 0.5; }
 
-.modes, .slider, .footer {
+.modes, .slider, .footer, .passes {
   display: flex;
   align-items: center;
   gap: 0.3rem;
@@ -37,7 +37,10 @@
   border-radius: 10px;
 }
 
-.modes button { flex: 1; font-weight: 600; }
+.modes button { flex: 1; font-weight: 600; padding-inline: 0.35rem; }
+.passes { justify-content: center; margin-top: 0.75rem; }
+.passes button { border-color: var(--line); }
+.passes button[aria-pressed="true"] { color: var(--accent); border-color: currentColor; background: var(--tint); }
 .modes button[aria-pressed="true"] {
   background: var(--accent);
   color: var(--neutral-1000);
@@ -56,7 +59,7 @@
 .flow .row {
   position: relative;
   display: grid;
-  grid-template-columns: 9rem 1fr;
+  grid-template-columns: 10rem 1fr;
   align-items: center;
   gap: 0.6rem;
   padding: 0.55rem 1.1rem 0.55rem 0.65rem;
@@ -73,7 +76,7 @@
   content: "↓";
   position: absolute;
   top: -1rem;
-  left: calc(50% + 4.5rem);
+  left: calc(50% + 5rem);
   color: var(--accent);
   background: var(--neutral-1000);
   line-height: 1.2rem;
@@ -120,6 +123,20 @@
 }
 
 .more { position: absolute; right: -0.9rem; }
+.row.branch::before { content: none; }
+.branch .cells { padding-top: 2rem; }
+.branch .cell { max-width: none; }
+.functionName { display: block; font-size: 0.85em; font-weight: 400; }
+.fork {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  height: 1.8rem;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.fork path { vector-effect: non-scaling-stroke; }
 .figure .caption {
   text-align: left;
   font: inherit;
@@ -132,10 +149,15 @@
 .footer a { margin-left: auto; }
 
 @container (max-width: 33rem) {
-  .modes { display: grid; grid-template-columns: 1fr 1fr; }
+  .modes { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .modes button { padding-inline: 0.1rem; }
   .flow .row { grid-template-columns: 1fr; gap: 0.3rem; }
   .stage { flex-direction: row; align-items: center; justify-content: space-between; }
   .row + .row::before { left: 48%; }
   .footer a { flex-basis: 100%; text-align: right; margin-top: 0.4rem; }
   .cells { gap: 0.15rem; font-size: 0.92em; }
+}
+@container (max-width: 18rem) {
+  .modes { grid-template-columns: 1fr 1fr; }
+  .stage { flex-wrap: wrap; }
 }

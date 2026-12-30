@@ -77,8 +77,11 @@ function flattenSidebars(sidebars) {
   const walk = (items, section) => {
     for (const item of items ?? []) {
       if (item.type === "doc") order.push({ id: item.id, section });
-      else if (item.type === "category")
+      else if (item.type === "category") {
+        if (item.link?.type === "doc")
+          order.push({ id: item.link.id, section: section ?? item.label });
         walk(item.items, section ?? item.label);
+      }
     }
   };
   for (const items of Object.values(sidebars ?? {})) walk(items, undefined);
