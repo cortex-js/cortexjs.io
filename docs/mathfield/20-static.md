@@ -7,46 +7,33 @@ slug: /mathfield/guides/static/
 <Intro>
 Use `<math-span>` for an inline formula, `<math-div>` for a block, or
 `renderMathInDocument()` for a document that already contains LaTeX
-delimiters. You can also generate HTML on the server.
+delimiters.
 </Intro>
 
 ## Converting LaTeX to Various Formats
 
-To generate HTML, MathML, or AsciiMath in Node.js, install `mathlive` and
-import the conversion functions from `mathlive/ssr`. In browser code you
-can import the same functions from `mathlive`.
-
-```js
-import {
-  convertLatexToMarkup,
-  convertLatexToMathMl,
-  convertLatexToAsciiMath,
-} from "mathlive/ssr";
-
-const latex = String.raw`\frac{1}{2}`;
-console.log(convertLatexToMarkup(latex));
-console.log(convertLatexToMathMl(latex));
-console.log(convertLatexToAsciiMath(latex));
-```
-
-To display the HTML returned by
-[`convertLatexToMarkup()`](/mathfield/api/#convertlatextomarkup), import
-`mathlive/static.css` in your client bundle or link to the stylesheet in
-the page's `<head>`. The browser can display the generated markup without
-loading MathLive's JavaScript.
+**To convert a formula to MathML, AsciiMath, or spoken text**, call
+[`getValue()`](/mathfield/api/#getvalue) on a mathfield with the name of the
+output format. The mathfield must be attached to the document: before that,
+only its LaTeX value is available.
 
 ```html
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/mathlive/mathlive-static.css">
+<math-field id="formula">\frac{1}{2}</math-field>
+<script type="module">
+  import "https://esm.run/mathlive";
+
+  const mf = document.getElementById("formula");
+  console.log(mf.getValue("math-ml"));
+  console.log(mf.getValue("ascii-math"));
+  console.log(mf.getValue("spoken-text"));
+</script>
 ```
 
-**To generate a spoken description**, call `convertLatexToSpeakableText()`
-in the browser, where MathLive can read the [speech settings](/mathfield/guides/speech/).
+The spoken text depends on the [speech settings](/mathfield/guides/speech/).
 
-```js
-import { convertLatexToSpeakableText } from "mathlive";
-
-console.log(convertLatexToSpeakableText(String.raw`\frac{1}{2}`));
-```
+MathLive runs only in the browser. If your pages are rendered on a server,
+include `<math-span>` or `<math-div>` elements in the HTML and
+[load MathLive on the client](/mathfield/guides/integration/#displaying-non-editable-formulas).
 
 ## Converting From Various Formats to LaTeX
 
@@ -60,13 +47,17 @@ const ce = new ComputeEngine();
 console.log(ce.expr(["Add", "x", "y"]).latex);
 ```
 
-**To convert AsciiMath to LaTeX**, use
-[`convertAsciiMathToLatex()`](/mathfield/api/#convertasciimathtolatex).
+**To convert AsciiMath to LaTeX**, set the value of a mathfield attached to the
+document with the `ascii-math` format, then read its LaTeX value.
 
 ```js
-import { convertAsciiMathToLatex } from "mathlive/ssr";
-console.log(convertAsciiMathToLatex("x^2 + y^2 = z^2"));
+const mf = document.querySelector("math-field");
+mf.setValue("x^2 + y^2 = z^2", { format: "ascii-math" });
+console.log(mf.value);
 ```
+
+**To display AsciiMath without converting it**, use
+`<math-span format="ascii-math">`.
 
 ## Rendering Static Math Formulas
 

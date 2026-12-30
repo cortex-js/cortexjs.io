@@ -194,6 +194,7 @@ body.glyphs .if-glyphs, body:not(.glyphs) .if-not-glyphs {
   }
 
   #result {
+    display: block;
     margin-left: 8px;
     font-size: 24px;
     overflow-x: auto;
@@ -551,7 +552,7 @@ export function MathfieldDemo({children}) {
       if (result === original && expr.operator !== 'Equal') result = expr.evaluate().latex;
       // Canonicalization alone can calculate a sum such as 1+2.
       if (result === original && ce.parse(mf.value, { form: 'raw' }).latex === original) return;
-      output.innerHTML = window.MathLive.convertLatexToMarkup('= ' + result);
+      output.textContent = '= ' + result;
       section.classList.add('is-visible');
     }
     function fromMathfield() {
@@ -595,7 +596,7 @@ export function MathfieldDemo({children}) {
 </div>
 
 <section id='result-section'>
-<div id='result'></div>
+<math-div id='result'></math-div>
 
 
 <ReadMore path="https://epsil.dev/compute-engine/" >

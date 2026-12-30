@@ -101,7 +101,6 @@ are minified. The other browser builds are easier to debug.
 | `mathlive.min.js`, `mathlive.js` | Classic scripts |
 | `fonts/`, `mathlive-fonts.css` | Math fonts and their CSS declarations |
 | `sounds/` | Optional keyboard sounds |
-| `mathlive-ssr.min.mjs` | Conversion functions for environments without a DOM |
 | `mathlive-static.css` | Styles and font declarations for pre-rendered markup |
 | `types/` | TypeScript declarations |
 
@@ -161,9 +160,13 @@ Learn when a mathfield is ready in the **web component lifecycle** <Icon name="c
 Use `<math-span>` for an inline formula or `<math-div>` for a block. For
 existing documents with LaTeX delimiters, use `renderMathInDocument()`.
 
-To generate HTML on the server, import `convertLatexToMarkup` from
-`mathlive/ssr`. Include `mathlive/static.css` in the client build to style
-the resulting markup.
+MathLive runs only in the browser. In an application with server-rendered
+pages, include these elements in the HTML and load MathLive in code that runs
+only on the client:
+
+```js
+await import("mathlive");
+```
 
 <ReadMore path="/mathfield/guides/static/">
 Learn more about **static math formulas** <Icon name="chevron-right-bold" />
