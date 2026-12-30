@@ -9,8 +9,11 @@ cd "$(dirname "$0")/.."
 
 # Make a build
 
+# epsil.dev bundles Tycho's source: release only what is committed there.
+node ./scripts/check-tycho.mjs before
 ./scripts/setup.sh
 ./scripts/build.sh production
+node ./scripts/check-tycho.mjs after
 # npm run build
 ./scripts/test.sh
 

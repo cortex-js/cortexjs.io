@@ -179,6 +179,10 @@ source in `../tycho`; mathlive.io uses MathLive, for which the shared files
   `document.fonts`, not only the picture. `node
   plugins/epsil-math/build-font.mjs` regenerates the two font files; it needs
   `pyftsubset`.
+- The build reads the working tree of `../tycho`. `npm run stage` and
+  `npm run stage:epsil` run `scripts/check-tycho.mjs`, which refuses
+  uncommitted changes in the files that the site uses; `deploy` puts the Tycho
+  commit in the message of the Cloudflare deployment.
 - Tycho is proprietary and this repository is public: do not commit its
   source, bundles or glyph data.
 
