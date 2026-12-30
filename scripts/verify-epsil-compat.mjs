@@ -104,7 +104,8 @@ async function main() {
   const pin = pkg.dependencies["@cortex-js/compute-engine"];
   if (pinned.version !== pin)
     throw new Error(`Installed Compute Engine ${pinned.version} differs from the site pin ${pin}. Run npm ci.`);
-  const source = await import("../../compute-engine/src/epsil.ts");
+  // Leave the sibling TypeScript project to its own compiler configuration.
+  const source = await import(new URL("../compute-engine/src/epsil.ts", root).href);
   // The source's version export is a placeholder until the SDK is built.
   const manifest = new URL("../compute-engine/package.json", root);
   const { version } = JSON.parse(await readFile(manifest, "utf8"));
