@@ -48,7 +48,7 @@ after changing headings or adding pages to test search results.
 | Mathfield guides and tutorials | [docs/mathfield](docs/mathfield/) | [sidebars.js](sidebars.js) |
 | Compute Engine guides and MathJSON | [docs/compute-engine](docs/compute-engine/) | [sidebars.compute-engine.js](sidebars.compute-engine.js) |
 | Epsil language guides | `../compute-engine/src/epsil/docs/` | [sidebars.epsil.js](sidebars.epsil.js) |
-| Discover Epsil articles and the cookbook | [docs/epsil](docs/epsil/) (`.mdx` only) | [sidebars.epsil.js](sidebars.epsil.js) |
+| Epsil articles, pocket reference, common mistakes and cookbook | [docs/epsil](docs/epsil/) (`.mdx` only) | [sidebars.epsil.js](sidebars.epsil.js) |
 | Long examples and explanations in library entries | [reference-details](reference-details/README.md) | [sidebars.epsil.js](sidebars.epsil.js) |
 | Landing pages | [src/pages](src/pages/) and [src/pages-epsil](src/pages-epsil/) | [Shared navigation](src/shared/config/) |
 
@@ -66,9 +66,11 @@ also assembles `api.md` and `changelog.md` for both libraries from the local
 
 ### Add an article or recipe
 
-Start from [Why Epsil?](docs/epsil/why-epsil.mdx). Register the article in
-the Discover Epsil sidebar group and in [the snippet checks](scripts/verify-landing-snippets.mjs).
-Copy its notebook export from `../tycho/playground/notebook/` to
+Create a page in `docs/epsil/` with the `.mdx` extension and add it to
+[the sidebar](sidebars.epsil.js). The [snippet checks](scripts/verify-landing-snippets.mjs)
+discover these pages automatically. For a notebook article, follow
+[Why Epsil?](docs/epsil/why-epsil.mdx) in the Discover Epsil group.
+Copy the notebook export from `../tycho/playground/notebook/` to
 `static-epsil/notebooks/` and link to it with the `download` attribute.
 
 For a short recipe, edit [the cookbook](docs/epsil/cookbook.mdx).
@@ -124,7 +126,8 @@ dependencies and build them before preparing a release.
 
 | Command | What it does |
 | :--- | :--- |
-| `npm run verify:snippets` | Checks the landing page, Discover Epsil and the cookbook against the pinned Compute Engine. Runs each preview twice and reports style suggestions. |
+| `npm run verify:snippets` | Checks the landing page and all Epsil MDX pages against the pinned Compute Engine. Runs each preview twice and reports style suggestions. |
+| `npm run verify:compat` | Compares examples on the installed release and the local Compute Engine source. Requires the sibling checkout's `tsx`. |
 | `npm run lint:examples` | Reports style suggestions for Epsil examples in Markdown and MDX. |
 | `node --test scripts/lint-epsil-examples.test.mjs` | Tests the example style checks. |
 | `node scripts/verify-epsil-site.mjs` | Checks the built site in `build-epsil/` for link previews, sitemap entries, Markdown exports and moved references. Pass another output directory as an argument. |
@@ -170,9 +173,16 @@ Epsil dev server to see the new version. To publish, stop that server,
 run `npm run stage:epsil`, review the synced docs and preview the build,
 then run `npm run deploy:epsil`.
 
-The docs sync and `verify:details` still use the sibling `../compute-engine`
-checkout. Check its revision if the docs describe features missing from the
-pinned release.
+Before publishing synced docs, run `npm run verify:compat`. It compares the
+site's installed release with `../compute-engine/src/` on the landing page,
+MDX previews, live guide examples, selected guides with standalone programs
+and reference examples with expected outputs. It skips unseeded random
+draws and guide examples marked as intentional errors.
+
+A difference in the result, printed output or diagnostic codes fails the
+check and shows both runs. Check the sibling revision and the site pin
+before changing an example. Keep running `verify:snippets` and
+`verify:details` to check the answers printed on the site.
 
 ## Stage and publish
 

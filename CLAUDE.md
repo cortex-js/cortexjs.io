@@ -35,7 +35,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### Utility Commands
 - `npm run clear` - Clear Docusaurus cache
 - `npm run swizzle` - Eject Docusaurus components for customization
-- `npm run verify:snippets` - Execute the landing page and Discover Epsil examples
+- `npm run verify:snippets` - Execute the landing page and Epsil MDX examples
   against the site's pinned Compute Engine and check their printed results.
   Run after an engine bump and before a release. `EPSIL_SNIPPETS=warn`
   reports without failing. See README.md for the upgrade and browser checks.
@@ -104,7 +104,7 @@ So is `docs/compute-engine/for-agents.md`, the Compute Engine card for AI
 agents (upstream `src/compute-engine/docs/for-agents.md`); it is published on
 epsil.dev only, and mathlive.io excludes it.
 
-Discover Epsil articles (`docs/epsil/*.mdx`) are maintained here. The sync
+Epsil articles, quick guides and the cookbook (`docs/epsil/*.mdx`) are maintained here. The sync
 only manages `.md` files. See README.md for the preview syntax, snippet
 checks and notebook snapshots.
 
@@ -303,10 +303,11 @@ CSS follows CSS Modules pattern (`index.module.css` files).
 
 ## Testing
 
-There is no test suite. Two checks run Epsil code against the engine:
-`npm run verify:snippets` runs the landing page and Discover Epsil examples,
+`npm run verify:snippets` runs the landing page and Epsil MDX examples,
 and `npm run verify:details` the examples of `reference-details/`. Each fails
 when a sample stops producing the result the page prints.
+`npm run verify:compat` compares examples on the pinned release and the
+local Compute Engine source before publishing synced docs.
 `node scripts/verify-epsil-playground.mjs` checks the worker, inline examples,
 JavaScript guides and WebMCP in Chromium against a running Epsil dev server.
 Also check the following manually.

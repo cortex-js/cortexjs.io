@@ -31,6 +31,7 @@
     "update:ce": "node scripts/update-ce.mjs",
     "sync:epsil": "node scripts/sync-epsil-docs.mjs",
     "verify:snippets": "node scripts/verify-landing-snippets.mjs",
+    "verify:compat": "../compute-engine/node_modules/.bin/tsx scripts/verify-epsil-compat.mjs",
     "lint:examples": "node scripts/lint-epsil-examples.mjs",
     "verify:details": "../compute-engine/node_modules/.bin/tsx scripts/verify-reference-details.mjs",
     "stage": "bash scripts/stage.sh",
