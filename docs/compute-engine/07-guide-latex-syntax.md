@@ -463,6 +463,11 @@ a_i`.
 ### A stored formula in a derivative, an integral or a limit
 
 In LaTeX, a derivative, an integral or a limit names its variable.
+Write the differential when integrating a formula. Without it the engine
+expects a function. For example, `\int_0^1 \sin x` gives a type error
+and keeps both bounds in the diagnostic. Include `dx` to integrate
+the formula with respect to `x`.
+
 `\frac{d}{dx} x^3` is the derivative of the formula `x^3` in the variable `x`:
 
 ```js
@@ -494,9 +499,21 @@ ce.parse('\\lim_{x \\to 3} q(x)').evaluate().print();
 Parentheses around the name, as in `\frac{\mathrm{d}\left(p\right)}{\mathrm{d}x}`,
 do not change the result.
 
+A function supplied with a variable is called at that variable. With
+`q` as defined above, both `["D", "q", "x"]` and
+`["D", ["Function", ["Power", "t", 2], "t"], "x"]` give `2x`.
+
 The MathJSON forms with a variable, such as `["D", "p", "x"]`, give the same
 results. In a function that you write, `["Function", "p", "x"]`, the parameter is
 not the `x` of `p`, so the derivative of that function is `0`.
+
+### Evaluation at a point
+
+When a bar follows a formula, name the variable on the bar.
+`\left.\left(x^2\right)\right|_{x=1}^{3}` gives 8. The engine evaluates
+the square at 3 and subtracts its value at 1. With only numbers on the
+bar, the operand must be a function. The engine never chooses a variable
+from the names in the formula.
 
 ### Notation Recoveries
 

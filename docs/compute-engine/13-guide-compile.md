@@ -2753,7 +2753,7 @@ and `Remainder`, only the dividend is checked. `IntegerDigits`,
 `IsCenteredSquare`, `IsOctahedral`, `IsHappy`, `IsPerfect`, `IsAbundant`,
 `IsPerfectPower`, `IsSquareFree`, `Divides`,
 `Congruent`, `PowerMod`, `ModularInverse`, `FactorInteger`, `NextPrime`,
-`IntegerSqrt`, `Sigma1`, `JacobiSymbol`, `LucasL`, `CatalanNumber`,
+`IntegerSqrt`, `Sigma1`, `JacobiSymbol`, `Ackermann`, `LucasL`, `CatalanNumber`,
 `Subfactorial`, `BellNumber`, `NPartition`, `Stirling` and `Eulerian` compile to
 `javascript`. The result is a double: `BellNumber(60)` is rounded.
 `ModularInverse` computes with exact intermediate integers. Both operands

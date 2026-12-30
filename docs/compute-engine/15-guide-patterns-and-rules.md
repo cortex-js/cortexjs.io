@@ -343,6 +343,11 @@ console.log(ce.expr(["Add", "x", "x"]).match(ce.expr(["Add", '_a', '_a'])));
 // ➔ { _a: "x" }
 ```
 
+A captured expression keeps its original bindings. If a pattern extracts
+`g(y)` from `sin(g(y))` before `g` has a definition, the call still looks up
+`g` in the scope where you built the expression. A local definition of
+`g` in the scope that runs the match does not change the captured call.
+
 ### Capturing the Head of Functions
 
 Wildcards can be used to capture the head of functions:

@@ -724,6 +724,84 @@ See also: [Carmichael function](https://en.wikipedia.org/wiki/Carmichael_functio
 // ➔ 4
 ```
 
+## Ackermann
+
+The function grows faster than any tower of powers of a fixed height. A result
+of more than a million digits stays symbolic: a power in row 3, and Knuth
+up-arrows in the rows above it, from A(m, n) = (2 ↑^(m−2) (n+3)) − 3. A
+negative argument stays unevaluated.
+
+```epsil
+[ackermann(2, 3), ackermann(3, 3), ackermann(5, 0)]
+// ➔ [9,61,65533]
+ackermann(4, 3)
+// ➔ -3 + KnuthUpArrow(2, 2, 6)
+ackermann(3, 10000000)
+// ➔ -3 + 2^(10000003)
+```
+
+See also: [Ackermann function](https://en.wikipedia.org/wiki/Ackermann_function).
+
+### MathJSON
+
+`["Ackermann", m, n]`.
+
+```json example
+["Ackermann", 3, 3]
+// ➔ 61
+```
+
+## KnuthUpArrow
+
+One arrow is a power. Two arrows are a right-associated tower of `b` copies of
+`a`, and each further arrow iterates the operation before it. The right operand
+0 gives 1. With two arrows or more, the base is positive. A tower that is too
+large stays symbolic.
+
+```epsil
+[knuthUpArrow(3, 1, 4), knuthUpArrow(2, 2, 4), knuthUpArrow(3, 3, 2)]
+// ➔ [81,65536,7625597484987]
+knuthUpArrow(3, 2, 4)
+// ➔ KnuthUpArrow(3, 2, 4)
+```
+
+See also: [Knuth's up-arrow notation](https://en.wikipedia.org/wiki/Knuth%27s_up-arrow_notation).
+
+### MathJSON
+
+`["KnuthUpArrow", a, k, b]`. In LaTeX, repeat the arrow or give a count:
+`2\uparrow\uparrow 4` and `2\uparrow^{2}4` are the same expression.
+
+```json example
+["KnuthUpArrow", 2, 2, 4]
+// ➔ 65536
+```
+
+## ConwayChain
+
+The arrow count comes last: `conwayChain(a, b, k)` is `knuthUpArrow(a, k, b)`.
+A 1 ends the chain, and a chain that starts with 2 → 2 is 4. Another chain of
+more than three entries stays symbolic.
+
+```epsil
+[conwayChain(3, 4), conwayChain(2, 4, 2), conwayChain(3, 2, 1, 5)]
+// ➔ [81,65536,9]
+conwayChain(3, 3, 3, 3)
+// ➔ ConwayChain(3, 3, 3, 3)
+```
+
+See also: [Conway chained arrow notation](https://en.wikipedia.org/wiki/Conway_chained_arrow_notation).
+
+### MathJSON
+
+`["ConwayChain", a, b, k, …]`. In LaTeX, write
+`\operatorname{ConwayChain}(a, b, k)`: `\to` describes a mapping.
+
+```json example
+["ConwayChain", 2, 4, 2]
+// ➔ 65536
+```
+
 ## LucasL
 
 `lucas` is an alias: it becomes `LucasL`.
