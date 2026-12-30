@@ -14,8 +14,7 @@ import {
   epsilDebugStatements,
   parseEpsil,
 } from "@cortex-js/compute-engine/epsil";
-import { DebugRuntime } from "@tycho/graph-paper/epsil-debug/debug-runtime.ts";
-import { debugHookLines } from "@tycho/graph-paper/epsil-debug/debug-hook-lines.ts";
+import { DebugRuntime, debugHookLines } from "@tycho/epsil-debugger.ts";
 
 let runtime;
 const analysis = new ComputeEngine();

@@ -9,7 +9,8 @@ import { visit } from "unist-util-visit";
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const site = resolve(dir, "../..");
-export const tycho = resolve(site, "../tycho");
+// A release sets TYCHO_DIR (scripts/check-tycho.mjs).
+export const tycho = resolve(site, process.env.TYCHO_DIR ?? "../tycho");
 export const fromTycho = createRequire(resolve(tycho, "package.json"));
 
 let typesetter;

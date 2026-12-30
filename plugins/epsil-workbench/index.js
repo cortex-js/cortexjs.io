@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 
 export default function epsilWorkbench({ siteDir }) {
-  const tycho = resolve(siteDir, "../tycho");
+  // A release sets TYCHO_DIR (scripts/check-tycho.mjs).
+  const tycho = resolve(siteDir, process.env.TYCHO_DIR ?? "../tycho");
   const fromSite = createRequire(resolve(siteDir, "package.json"));
   const fromTycho = createRequire(resolve(tycho, "package.json"));
   const dir = resolve(siteDir, "plugins/epsil-workbench");
