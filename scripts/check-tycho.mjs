@@ -9,7 +9,7 @@
 //   node scripts/check-tycho.mjs commit   print the commit of build-epsil/
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, globSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const path = (name) => fileURLToPath(new URL("../" + name, import.meta.url));
@@ -38,6 +38,18 @@ if (mode === "commit") {
 } else if (mode === "before") {
   if (!existsSync(tycho)) fail(`${tycho} does not exist.`);
   const commit = git("rev-parse", "HEAD");
+  // Stop now, not after the build of mathlive.io, which comes first.
+  const imports = globSync(path("plugins/epsil-*/*.js")).flatMap((file) =>
+    [...readFileSync(file, "utf8").matchAll(/from "@tycho\/(.+?)"/g)].map((m) => "src/" + m[1]),
+  );
+  const committed = git("ls-tree", "-r", "--name-only", commit, "src").split("\n");
+  const missing = [...new Set(imports)].filter((file) => !committed.includes(file));
+  if (missing.length)
+    fail(
+      `the last commit of Tycho (${commit.slice(0, 9)}) does not have these files, which epsil.dev imports:\n  ` +
+        missing.join("\n  ") +
+        "\nCommit them in ../tycho, then stage again.",
+    );
   rmSync(copy, { recursive: true, force: true });
   mkdirSync(copy, { recursive: true });
   const archive = copy + ".tar";
