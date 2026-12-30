@@ -1,7 +1,6 @@
 // Typeset math in Node, as the HTML of SVG images. Bundled by typeset.js.
 import { math, parse, registerMathFontFiles, renderToSVGMarkup } from "@tycho/ssr.ts";
-
-const FONT = "Latin Modern Math";
+import { FONT, SCALE } from "./options.js";
 
 export function loadFont(files) {
   registerMathFontFiles(files);
@@ -11,5 +10,8 @@ export function loadFont(files) {
 }
 
 export function toSVG(latex, display) {
-  return renderToSVGMarkup(parse(latex), { mode: display ? "display" : "inline" });
+  return renderToSVGMarkup(parse(latex), {
+    mode: display ? "display" : "inline",
+    mathFontScale: SCALE,
+  });
 }

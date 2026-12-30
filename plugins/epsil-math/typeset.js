@@ -70,7 +70,11 @@ export function rehypeTypesetMath() {
     const glyphs = new Map();
     const typeset = (latex, display) => {
       try {
-        return shareGlyphs(toSVG(latex, display), glyphs);
+        const svg = toSVG(latex, display);
+        // Tycho draws a command that it does not know as its name, in red.
+        for (const [, command] of svg.matchAll(/>(\\[a-zA-Z]+)</g))
+          console.warn(`[epsil-math] ${file.path}: unknown command ${command} in ${latex}`);
+        return shareGlyphs(svg, glyphs);
       } catch (error) {
         console.warn(`[epsil-math] ${file.path}: could not typeset ${latex} (${error.message})`);
         return undefined;

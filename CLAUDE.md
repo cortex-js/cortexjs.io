@@ -169,8 +169,8 @@ source in `../tycho`; mathlive.io uses MathLive, for which the shared files
 
 - The rehype plugin in `typeset.js` replaces `$…$` and `<Latex value="…">`
   with SVG when the site is built, so a page loads no typesetter. A formula
-  that cannot be typeset stays as LaTeX, and the build log names it
-  (`[epsil-math]`).
+  that cannot be typeset stays as LaTeX, and a command that Tycho does not
+  know shows as its name in red; the build log names both (`[epsil-math]`).
 - The browser loads Tycho only for a `<math-field>`, or for `$…$` text that a
   component makes at run time (the Compute Engine demo page). A build with
   `EPSIL_MATH=browser` typesets all the math there instead, to compare the two.

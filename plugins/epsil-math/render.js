@@ -8,8 +8,7 @@ import {
   waitForGlyphTextMetricsLoad,
 } from "@tycho/render.ts";
 import { SKIP } from "./find.js";
-
-const FONT = "Latin Modern Math";
+import { FONT, SCALE } from "./options.js";
 
 let ready;
 
@@ -36,6 +35,7 @@ export function renderMath(root) {
   return typesetMath(root, {
     output: "svg",
     fontFamily: FONT,
+    mathFontScale: SCALE,
     // Follow the text color, also when the color mode changes.
     color: "currentColor",
     selectors: {
