@@ -18,6 +18,9 @@ import EpsilPlayground from "@site/src/components/EpsilPlayground";
 import GraphPaperBanner from "@site/src/components/GraphPaperBanner";
 import MathJson from "@site/src/components/MathJson";
 import ReferenceMoved from "@site/src/components/ReferenceMoved";
+import TypesetMath, {
+  TypesetMathGlyphs,
+} from "@site/src/components/TypesetMath";
 
 export default {
   // Re-use the default mapping
@@ -37,4 +40,6 @@ export default {
   GraphPaperBanner,
   MathJson,
   ReferenceMoved,
+  TypesetMath,
+  TypesetMathGlyphs,
 };

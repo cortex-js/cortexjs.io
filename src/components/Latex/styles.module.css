@@ -93,6 +93,7 @@
   padding-bottom: .5em;
 }
 
+.display :global(.epsil-math),
 .display .ML__mathlive {
   font-size: 2em;
 }

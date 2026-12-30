@@ -21,6 +21,8 @@ import loadScripts from './plugins/load-scripts';
 import llmsTxt from './plugins/llms-txt';
 import epsilSearch from './plugins/epsil-search';
 import epsilWorkbench from './plugins/epsil-workbench';
+import epsilMath from './plugins/epsil-math';
+import { rehypeTypesetMath } from './plugins/epsil-math/typeset';
 import remarkMath from 'remark-math';
 
 import codePlaygroundRemarkPlugin from './plugins/code-playground';
@@ -40,6 +42,11 @@ const remarkPlugins = [
   remarkLatexDelimiters,
   remarkMath,
 ];
+
+// Typeset the math when the site is built. `EPSIL_MATH=browser` leaves it to
+// the browser instead, to compare the two.
+const rehypePlugins =
+  process.env.EPSIL_MATH === 'browser' ? [] : [rehypeTypesetMath];
 
 // ──────────────────────────────────────────────────────────────────────────
 // Structured data. Two nodes in one graph:
@@ -178,12 +185,14 @@ const config: Config = {
           sidebarPath: './sidebars.epsil.js',
           showLastUpdateTime: true,
           remarkPlugins,
+          rehypePlugins,
         },
 
         // The mathlive.io homepage lives in `src/pages`; this site has its own.
         pages: {
           path: 'src/pages-epsil',
           remarkPlugins,
+          rehypePlugins,
         },
 
         blog: false,
@@ -246,8 +255,6 @@ const config: Config = {
     },
   ],
 
-  // Several Epsil pages use `$…$` math, rendered by MathLive after each route
-  // change — same mechanism as mathlive.io.
   // The WebMCP tools of epsil.dev (src/epsil-webmcp) are registered once, on
   // page load, in a browser that has the API.
   clientModules: ['./modules/route-update.js', './src/epsil-webmcp/index.js'],
@@ -255,6 +262,7 @@ const config: Config = {
   plugins: [
     separateWebpackCache,
     epsilWorkbench,
+    epsilMath,
     loadScripts,
     // Search. mathlive.io uses Algolia DocSearch, whose index holds no
     // epsil.dev URLs. This site indexes itself after the build: a symbol table

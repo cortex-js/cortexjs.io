@@ -1,7 +1,8 @@
 import styles from "./styles.module.css";
 import { Children } from "react";
+import TypesetMath from "../TypesetMath";
 
-export default function ({ children, value, flow = "row", source, aside }) {
+export default function ({ children, value, flow = "row", source, aside, svg }) {
   value = value ?? children;
 
   if (typeof value !== "string") {
@@ -17,7 +18,8 @@ export default function ({ children, value, flow = "row", source, aside }) {
 
   source = source ?? value;
 
-  value = `$$$${value}$$`;
+  // epsil.dev typesets the formula when the site is built (plugins/epsil-math).
+  value = svg ? <TypesetMath latex={value} svg={svg} /> : `$$$${value}$$`;
 
   if (flow === "column") {
     return (

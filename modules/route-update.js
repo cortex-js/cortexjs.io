@@ -1,4 +1,5 @@
 import { loadEpsil } from "../src/shared/loadEpsil";
+import { afterHydration } from "./after-hydration";
 
 const EXPORTED_COMPUTE_ENGINE_FREE_FUNCTIONS = [
   "parse",
@@ -38,23 +39,6 @@ function setupComputeEngine(delay) {
   setTimeout(() => document.querySelectorAll("code-playground").forEach((x) => {
     if (typeof x.run === 'function' ) x.run(); 
   }), 20);
-}
-
-// MathLive replaces the math elements of the page, nodes that React owns. On
-// the first load the content of the page is a chunk that React hydrates after
-// its first pass: if MathLive (often from the cache) rewrites those nodes
-// before that hydration, React finds a different tree and the page crashes
-// ("This page crashed.", a removeChild NotFoundError). So the first render
-// waits until the page has loaded and the browser is idle, which is after
-// the hydration.
-function afterHydration(fn) {
-  if (document.readyState !== "complete") {
-    window.addEventListener("load", () => afterHydration(fn), { once: true });
-    return;
-  }
-  if ("requestIdleCallback" in window)
-    window.requestIdleCallback(fn, { timeout: 2000 });
-  else setTimeout(fn, 200);
 }
 
 function renderMath(delay) {
@@ -114,7 +98,8 @@ export function onRouteDidUpdate({ location, previousLocation }) {
   // Don't execute if we are still on the same page; the lifecycle may be fired
   // because the hash changes (e.g. when navigating between headings)
   if (location.pathname !== previousLocation?.pathname) {
-    renderMath(20);
+    // On epsil.dev, plugins/epsil-math typesets the math with Tycho.
+    if (window.moduleMap?.mathlive) renderMath(20);
     // On epsil.dev only the live JavaScript guides need the CE globals.
     if (!window.moduleMap?.["@cortex-js/compute-engine/epsil"]) {
       setupComputeEngine(10);

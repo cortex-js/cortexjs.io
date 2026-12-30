@@ -161,6 +161,27 @@ on epsil.dev only, at the paths they had on mathlive.io (`/compute-engine/…`,
 - Epsil links to `/compute-engine/…` and `/math-json/…` stay relative
   (`EPSIL_SECTIONS` in the sync), so the epsil.dev build checks them.
 
+### Math on epsil.dev
+
+`plugins/epsil-math/` typesets the math of epsil.dev with Tycho, from the
+source in `../tycho`; mathlive.io uses MathLive, for which the shared files
+(`modules/route-update.js`, `plugins/load-scripts`) keep the code.
+
+- The rehype plugin in `typeset.js` replaces `$…$` and `<Latex value="…">`
+  with SVG when the site is built, so a page loads no typesetter. A formula
+  that cannot be typeset stays as LaTeX, and the build log names it
+  (`[epsil-math]`).
+- The browser loads Tycho only for a `<math-field>`, or for `$…$` text that a
+  component makes at run time (the Compute Engine demo page). A build with
+  `EPSIL_MATH=browser` typesets all the math there instead, to compare the two.
+- The SVG text needs the web font of `font.css`. A machine with Latin Modern
+  Math installed shows correct math also when that font does not load: check
+  `document.fonts`, not only the picture. `node
+  plugins/epsil-math/build-font.mjs` regenerates the two font files; it needs
+  `pyftsubset`.
+- Tycho is proprietary and this repository is public: do not commit its
+  source, bundles or glyph data.
+
 ### Search on epsil.dev
 
 `plugins/epsil-search/` replaces the search box of epsil.dev only (mathlive.io

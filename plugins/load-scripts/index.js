@@ -5,13 +5,14 @@
 // between pages.
 
 // epsil.dev registers its local module in plugins/epsil-workbench/client.js.
-// MathLive keeps its existing CDN imports.
+// Its math is typeset by Tycho (plugins/epsil-math), so only mathlive.io loads
+// MathLive: the first library that registers <math-field> keeps it.
 const cdnEngine = "https://esm.run/@cortex-js/compute-engine";
-const loadScripts = (modules) => `
+const cdnMathLive = "https://cdn.jsdelivr.net/npm/mathlive";
+const loadScripts = (modules, scripts) => `
 (function() {
 window.moduleMap = {
   ...window.moduleMap,
-  mathlive: "https://esm.run/mathlive",
   ...${JSON.stringify(modules)},
 };
 function hash(str, seed = 0) {
@@ -54,7 +55,7 @@ loadScripts([
   "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js",
   "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js",
   "https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/xml/xml.min.js",
-  "https://cdn.jsdelivr.net/npm/mathlive",
+  ...${JSON.stringify(scripts)},
   "https://cdn.jsdelivr.net/npm/@ui-js/code-playground@1.13.2/dist/code-playground.min.js@module",
   ]
 );
@@ -75,7 +76,7 @@ export default function (context, options) {
   const local = context.siteConfig.customFields?.computeEngineVersion;
   const modules = local
     ? {}
-    : { "compute-engine": cdnEngine, "@cortex-js/compute-engine": cdnEngine };
+    : { mathlive: "https://esm.run/mathlive", "compute-engine": cdnEngine, "@cortex-js/compute-engine": cdnEngine };
   return {
     name: "load-scripts",
     injectHtmlTags(page) {
@@ -93,7 +94,7 @@ export default function (context, options) {
           },
           {
             tagName: "script",
-            innerHTML: loadScripts(modules),
+            innerHTML: loadScripts(modules, local ? [] : [cdnMathLive]),
           },
           // epsil.dev can show its pinned version without fetching CE.
           ...(local

@@ -24,7 +24,8 @@ Compute Engine, run `npm run start:epsil` in another terminal and open
 [localhost:3001](http://localhost:3001/). Both servers can run together.
 The Epsil site needs a sibling `../tycho` checkout with its npm dependencies
 installed. The [playground plugin](plugins/epsil-workbench/) bundles the editor
-and debugger directly from Tycho source. You can skip building Tycho itself.
+and debugger directly from Tycho source, and the [math plugin](plugins/epsil-math/)
+typesets the formulas with it. You can skip building Tycho itself.
 Restart the dev server after updating Tycho.
 
 To try the [playground](http://localhost:3001/playground/), click line 6 of
