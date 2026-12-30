@@ -7,6 +7,20 @@
   overflow: visible;
 }
 
+/* A piece of a formula that can be wider than the column (typeset.js). The
+   baseline of a box that scrolls is its bottom edge, as for an image, so the
+   box takes over the vertical position and the margin of the image. */
+.epsil-math-wide {
+  display: inline-block;
+  max-width: 100%;
+  overflow: auto hidden;
+}
+
+.epsil-math .epsil-math-wide svg {
+  display: block;
+  margin-right: 0 !important;
+}
+
 .epsil-math-block {
   display: block;
   margin: 1em 0;

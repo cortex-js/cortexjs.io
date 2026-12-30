@@ -8,7 +8,7 @@ import {
   waitForGlyphTextMetricsLoad,
 } from "@tycho/render.ts";
 import { SKIP } from "./find.js";
-import { FONT, SCALE } from "./options.js";
+import { FONT, MIN_BREAK_WIDTH, SCALE } from "./options.js";
 
 let ready;
 
@@ -36,6 +36,7 @@ export function renderMath(root) {
     output: "svg",
     fontFamily: FONT,
     mathFontScale: SCALE,
+    minBreakWidth: MIN_BREAK_WIDTH,
     // Follow the text color, also when the color mode changes.
     color: "currentColor",
     selectors: {

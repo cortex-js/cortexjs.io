@@ -60,6 +60,20 @@ function shareGlyphs(svg, glyphs) {
   });
 }
 
+// In em. Narrower pieces fit in the text column of a phone.
+const SCROLL_WIDTH = 12;
+
+/** Put each wide piece of a formula in a box that scrolls when the piece does
+ * not fit in the column (style.css). The box takes the place of the piece in
+ * the line, so the formula still wraps between its pieces. */
+function scrollWide(svg) {
+  return svg.replace(/<svg [^>]*?style="([^"]*)"[^>]*>.*?<\/svg>/gs, (piece, style) => {
+    if (!(parseFloat(/(?:^|;)width:([\d.]+)em/.exec(style)?.[1]) > SCROLL_WIDTH)) return piece;
+    const place = style.match(/(?:vertical-align|margin-right):[^;]+/g) ?? [];
+    return `<span class="epsil-math-wide" style="${place.join(";")}">${piece}</span>`;
+  });
+}
+
 const attribute = (name, value) => ({ type: "mdxJsxAttribute", name, value });
 
 /** Rehype plugin: replace the math that remark-math found, and give the
@@ -68,23 +82,29 @@ export function rehypeTypesetMath() {
   return async (tree, file) => {
     const { toSVG } = await loadTypesetter();
     const glyphs = new Map();
-    const typeset = (latex, display) => {
+    const typeset = (latex, options) => {
       try {
-        const svg = toSVG(latex, display);
+        const svg = toSVG(latex, options);
         // Tycho draws a command that it does not know as its name, in red.
         for (const [, command] of svg.matchAll(/>(\\[a-zA-Z]+)</g))
           console.warn(`[epsil-math] ${file.path}: unknown command ${command} in ${latex}`);
-        return shareGlyphs(svg, glyphs);
+        return scrollWide(shareGlyphs(svg, glyphs));
       } catch (error) {
         console.warn(`[epsil-math] ${file.path}: could not typeset ${latex} (${error.message})`);
         return undefined;
       }
     };
 
+    const tableNodes = new Set();
+    visit(tree, (node) => {
+      if ((node.tagName ?? node.name) === "table") visit(node, (x) => void tableNodes.add(x));
+    });
+
     visit(tree, (node, index, parent) => {
+      const inTable = tableNodes.has(node);
       if (node.name === "Latex") {
         const value = node.attributes.find((x) => x.name === "value")?.value;
-        const svg = typeof value === "string" && typeset(value.trim(), true);
+        const svg = typeof value === "string" && typeset(value.trim(), { display: true, inTable });
         if (svg) node.attributes.push(attribute("svg", svg));
         return;
       }
@@ -93,7 +113,7 @@ export function rehypeTypesetMath() {
       if (code?.tagName !== "code" || !classes?.includes("language-math")) return;
       const latex = code.children.map((x) => x.value).join("").trim();
       const block = classes.includes("math-display");
-      const svg = typeset(latex, block);
+      const svg = typeset(latex, { display: block, inTable });
       parent.children[index] = {
         type: block ? "mdxJsxFlowElement" : "mdxJsxTextElement",
         name: "TypesetMath",

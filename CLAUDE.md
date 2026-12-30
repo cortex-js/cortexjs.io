@@ -174,6 +174,10 @@ source in `../tycho`; mathlive.io uses MathLive, for which the shared files
 - The browser loads Tycho only for a `<math-field>`, or for `$…$` text that a
   component makes at run time (the Compute Engine demo page). A build with
   `EPSIL_MATH=browser` typesets all the math there instead, to compare the two.
+- A formula wraps between its pieces, and a piece that is wider than the column
+  scrolls by itself (`.epsil-math-wide`, only for math typeset at build time).
+  The size of the math and the width below which a formula stays on one line
+  are in `options.js`.
 - The SVG text needs the web font of `font.css`. A machine with Latin Modern
   Math installed shows correct math also when that font does not load: check
   `document.fonts`, not only the picture. `node
