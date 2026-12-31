@@ -1876,6 +1876,10 @@ evaluated, as an argument of that type is: with `h` declared
 valid, gives `2` when `y` is `2`, and is an `incompatible-type` error when `y`
 is `1.5`.
 
+Collection operators apply the same parameter checks to their callbacks.
+With `function f(x: real) { 7 }`, mapping `f` over `[NaN, Missing]` gives
+`[7, 7]`.
+
 ## Generic Signatures
 
 A signature such as `(list<number>) -> number` pins the types of a function
@@ -3978,6 +3982,10 @@ ce.type("meters").matches("number");  // ➔ false
 ```
 
 ### Equality of Nominal Values
+
+A constructed value compares unequal to `Nothing`. For example,
+`ce.expr(["Equal", ["point", 1, 2], "Nothing"]).evaluate()` returns
+`False` after the `point` declaration above.
 
 Two values built by the same constructor are equal when their arguments are;
 values built by different constructors — or a constructed value and a plain

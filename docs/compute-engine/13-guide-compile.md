@@ -745,6 +745,11 @@ pass on every machine. To get a time limit, measure the cost of a pass.
   the GLSL Target Compiles: `canCompile()`").
 - A `Sum` or `Product` over the budget gives `NaN` and does not throw. On
   `interval-js` it gives the `entire` interval.
+  JavaScript can reuse the previous sum when a list comprehension sums
+  from 1 to each successive index, including through a small user function.
+  The budget still applies to each sum's full range. For example, summing
+  the integers from 1 to each index in `[1, 2, 3, 4]` with a budget of
+  2 gives `[1, 3, NaN, NaN]`.
 - On `interval-js`, a `Loop` over a `Range` of 2^32 elements or more gives the
   `entire` interval before its first pass, whatever the budget.
 
@@ -1725,6 +1730,17 @@ rounding.
 part of its type, for example `list<real^4>`.
 
 ### Densities and Distribution Functions
+
+JavaScript also compiles Student t quantiles. Write the distribution
+constructor in the expression. Both the degrees of freedom and the
+probability can come from inputs.
+
+```js
+ce.declare('nu', 'real');
+ce.declare('p', 'real');
+const quantile = compile(ce.expr(['Quantile', ['StudentTDistribution', 'nu'], 'p']));
+quantile.run({ nu: 3, p: 0.3 }); // approximately -0.584389727439819
+```
 
 `PDF` and `CDF` of a distribution compile to the closed form of the
 distribution. The parameters and the point can be inputs.
@@ -5909,6 +5925,11 @@ return a point with a complex coordinate. For example, with a parameter
 At `p.z = 3`, `PointX(A(p))` gives `1`, and `PointY(A(p))` gives the
 complex value of `arccos(3)`. The call can also broadcast over a list of
 points.
+
+You can also declare `-> tuple<integer, number>` for `A`. The compiler
+checks each coordinate against its declared type. Here the first
+coordinate is an integer, and the `number` slot accepts the complex
+result of `arccos(3)`.
 
 For a single point, a fixed coordinate can keep the type proved by the
 function body. If `double(t: real) = 2 * t`, then

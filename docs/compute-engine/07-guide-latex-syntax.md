@@ -1471,11 +1471,16 @@ console.log(parse("\\sqrt{2}").toLatex({
 }));
 ```
 
-|              |     |     |
-| :----------- | :-- | :-- |
-| `"radical"`  |     |     |
-| `"quotient"` |     |     |
-| `"solidus"`  |     |     |
+To serialize the square root of $-4$ before it simplifies to $2i$, keep its
+written form with `ce.box(["Sqrt", -4], { canonical: false })`. Calling
+`.toLatex({ rootStyle: "solidus" })` on that expression gives
+`(-4)^{1/2}`. Both exponent styles enclose the negative base in parentheses.
+
+| `rootStyle`  | LaTeX                  |
+| :----------- | :--------------------- |
+| `"radical"`  | `\sqrt{-4}`            |
+| `"quotient"` | `(-4)^{\frac{1}{2}}`   |
+| `"solidus"`  | `(-4)^{1/2}`           |
 
 #### Fraction
 

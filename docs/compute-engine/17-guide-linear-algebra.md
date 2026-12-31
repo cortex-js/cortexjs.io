@@ -486,6 +486,11 @@ ce.expr(['Diagonal', ['List', 1, 1, 1]]).evaluate();
 
 ## Matrix Computations
 
+A determinant, inverse, trace, or matrix rank returns the original error
+when a matrix cell has failed. A transpose moves the failed cell with its
+row and column. An element-wise product keeps the error in that cell and
+computes the other products.
+
 ### Determinant
 
 The determinant is defined for square matrices:
