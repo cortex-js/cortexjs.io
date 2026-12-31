@@ -1,6 +1,6 @@
-# CortexJS.io AI Coding Agent Instructions
+# epsil.dev AI Coding Agent Instructions
 
-This guide provides essential knowledge for AI coding agents to be productive in the cortexjs.io codebase. It covers architecture, workflows, conventions, and integration points specific to this project.
+This guide provides essential knowledge for AI coding agents to be productive in the epsil.dev codebase. It covers architecture, workflows, conventions, and integration points specific to this project.
 
 ## Architecture Overview
 - The site is built with [Docusaurus](https://docusaurus.io/) and published via GitHub Pages.

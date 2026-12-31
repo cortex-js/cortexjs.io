@@ -1,4 +1,4 @@
-# MathLive and Epsil documentation
+# Documentation website for Epsil, Compute Engine and MathLive
 
 This repository builds two Docusaurus sites from Markdown, MDX, and shared
 React components.
@@ -26,7 +26,8 @@ The Epsil site needs a sibling `../tycho` checkout with its npm dependencies
 installed. The [playground plugin](plugins/epsil-workbench/) bundles the editor
 and debugger directly from Tycho source, and the [math plugin](plugins/epsil-math/)
 typesets the formulas with it. You can skip building Tycho itself.
-Restart the dev server after updating Tycho.
+Restart the dev server after updating Tycho. The dev server reads Tycho's
+working tree, but `npm run stage` and `npm run stage:epsil` use its last commit.
 
 To try the [playground](http://localhost:3001/playground/), click line 6 of
 the sample, choose **Debug**, then **Step into** to inspect the argument of
@@ -46,11 +47,12 @@ after changing headings or adding pages to test search results.
 
 | Change | Edit | Navigation |
 | :--- | :--- | :--- |
-| Mathfield guides and tutorials | [docs/mathfield](docs/mathfield/) | [sidebars.js](sidebars.js) |
+| Mathfield guides and tutorials, and the About and SDK pages | [docs/mathfield](docs/mathfield/) and [docs](docs/) | [sidebars.js](sidebars.js) |
 | Compute Engine guides and MathJSON | [docs/compute-engine](docs/compute-engine/) | [sidebars.compute-engine.js](sidebars.compute-engine.js) |
 | Epsil language guides | `../compute-engine/src/epsil/docs/` | [sidebars.epsil.js](sidebars.epsil.js) |
 | Site-authored Epsil guides, exercises and cookbook | [docs/epsil](docs/epsil/) (`.mdx` only) | [sidebars.epsil.js](sidebars.epsil.js) |
 | Long examples and explanations in library entries | [reference-details](reference-details/README.md) | [sidebars.epsil.js](sidebars.epsil.js) |
+| Operators and keywords in the epsil.dev search | [config/search-aliases.json](config/search-aliases.json) | None |
 | Landing pages | [src/pages](src/pages/) and [src/pages-epsil](src/pages-epsil/) | [Shared navigation](src/shared/config/) |
 
 Follow the [documentation style guide](STYLE_GUIDE.md). Use root-relative
@@ -64,7 +66,8 @@ Engine agent card and generated search and redirect data. The full build
 also assembles `api.md` and `changelog.md` for both libraries from the local
 `_api.md` and `_changelog.md` headers and each sibling's `src/api.md` and
 `CHANGELOG.md`. The older Compute Engine releases, from `CHANGELOG-2026.md`,
-become `changelog-2026.md`. Review the diff after regenerating.
+become `changelog-2026.md`. It also copies the Epsil syntax highlighter to
+`src/hljs/epsil-mode.js` from `../compute-engine/src/epsil/highlight-js-mode.js`. Review the diff after regenerating.
 
 The [Pipelines guide](docs/epsil/pipelines.md) comes from
 `../compute-engine/src/epsil/docs/pipelines.md`. At sync time the site
@@ -99,8 +102,8 @@ reader loads the engine.
 ````
 
 Run `npm run verify:snippets` after changing any examples. The check uses
-the same serializer as the inline editor. Fences without a preview elsewhere
-in the guides still run automatically.
+the same serializer as the inline editor. An `epsil-live` fence without a
+`➔` result runs when the page loads, but the check rejects one in an `.mdx` page.
 
 For [exercises](docs/epsil/exercises.mdx), put a working starter that
 returns a different answer, a one-line hint and the solution in one fence.
@@ -149,13 +152,14 @@ Docusaurus checks links within each site separately.
 
 ### Refresh content and verify examples
 
-For the full workflow, keep the `mathlive`, `compute-engine`, and
-`cortexjs.io` checkouts side by side. Install the sibling packages'
-dependencies and build them before preparing a release.
+For the full workflow, keep the `mathlive`, `compute-engine`, `tycho`, and
+`epsil.dev` checkouts side by side. Install the sibling packages'
+dependencies, and build `mathlive` and `compute-engine` before preparing a
+release.
 
 | Command | What it does |
 | :--- | :--- |
-| `npm run verify:snippets` | Checks the landing page and all Epsil MDX pages against the pinned Compute Engine. Runs each preview twice and reports style suggestions. |
+| `npm run verify:snippets` | Checks the landing page, all Epsil MDX pages and the Pipelines guide against the pinned Compute Engine. Runs the landing page's main example and each `epsil-live` preview twice, and reports style suggestions. |
 | `npm run verify:compat` | Compares examples on the installed release and the local Compute Engine source. Requires the sibling checkout's `tsx`. |
 | `npm run lint:examples` | Reports style suggestions for Epsil examples in Markdown and MDX. |
 | `node --test scripts/lint-epsil-examples.test.mjs` | Tests the example style checks. |
@@ -192,7 +196,7 @@ from that release. Updating Tycho or publishing a new package leaves the
 deployed version unchanged.
 
 Run `npm run update:ce` for the latest published release. To select a
-specific release, use `npm run update:ce -- 0.238.0` with the desired version.
+specific release, use `npm run update:ce -- <version>`.
 The command pins the dependency, checks the snippets and TypeScript, builds
 epsil.dev in a temporary directory, and runs the Chromium checks against
 that build. It uses the same Tycho checkout and browser as the playground
@@ -219,7 +223,8 @@ before changing an example. Keep running `verify:snippets` and
 The [staging script](scripts/stage.sh) clears both output directories,
 builds both sites, assembles the declaration bundles from the siblings'
 `dist/types/` directories, and copies MathLive to the GitHub Pages
-submodule. Initialize it before staging.
+submodule. Initialize it before staging. The Epsil build uses the last commit
+of `../tycho`, so commit any Tycho change that the site needs first.
 
 ```bash
 git submodule update --init

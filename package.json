@@ -1,11 +1,11 @@
 {
-  "name": "cortexjs.io",
+  "name": "epsil.dev",
   "version": "1.0.0",
-  "description": "cortexjs.io website source",
+  "description": "Source for the epsil.dev and mathlive.io websites",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/cortex-js/cortexjs.io.git"
+    "url": "https://github.com/cortex-js/epsil.dev.git"
   },
   "keywords": [
     "web components",
@@ -78,7 +78,7 @@
     }
   },
   "engines": {
-    "node": ">=21.0"
+    "node": ">=26.13.0"
   },
   "browserslist": {
     "production": [
@@ -92,7 +92,7 @@
   },
   "author": "Arno Gourdol <arno@arno.org>",
   "contributors": [],
-  "bugs": "https://github.com/cortex-js/cortexjs.io/issues/",
+  "bugs": "https://github.com/cortex-js/epsil.dev/issues/",
   "prettier": "@cortex-js/prettier-config",
   "husky": {
     "hooks": {
