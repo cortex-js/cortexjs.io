@@ -1,5 +1,6 @@
 ---
 title: Units and Quantities
+description: Create quantities with physical units, parse measurements from LaTeX and convert between compatible units.
 slug: /compute-engine/guides/units/
 date: Last Modified
 ---

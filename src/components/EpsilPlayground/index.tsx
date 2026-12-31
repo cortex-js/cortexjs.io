@@ -1,37 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import useIsBrowser from "@docusaurus/useIsBrowser";
+import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
 import ConsoleMarkup from "@site/src/components/ConsoleMarkup";
 import EpsilCode from "@site/src/components/EpsilCode";
+import { previewFormat } from "@site/src/shared/epsilPreview.mjs";
+import { loadEpsil } from "@site/src/shared/loadEpsil";
+import type { ComputeEngine } from "@cortex-js/compute-engine/epsil";
+import { playgroundLink } from "./links";
+import ClipboardActions from "./ClipboardActions";
 import styles from "./styles.module.css";
-
-// The Epsil language lives in the `@cortex-js/compute-engine/epsil` entry
-// point, loaded lazily from the CDN so it only downloads on pages that embed a
-// playground. The import goes through `new Function` so the bundler never sees
-// it (webpack would otherwise try, and fail, to resolve the absolute `https:`
-// URL at build time). This only ever runs in the browser (guarded by
-// `useIsBrowser`), never during server-side rendering.
-//
-// Deliberately unversioned: the REPL tracks whatever engine is `latest`, so it
-// matches the docs synced from the compute-engine repo without a bump here.
-// The trade-off is that a breaking engine release reaches the playground
-// immediately — if the REPL starts failing on every page, suspect a new
-// publish first and pin a version here to confirm.
-//
-// This URL used to be pinned to `@0.102.0/cortex`: the language was renamed
-// from Cortex to Epsil after that release, and until `/epsil` published, the
-// unpinned URL would have 404'd. Since 0.104.1 the entry point is `/epsil` and
-// exports `executeEpsil`/`serializeEpsil`/`parseEpsil`; the `/cortex` entry and
-// the `executeCortex` spelling are gone, so nothing here falls back to them.
-const EPSIL_MODULE_URL = "https://esm.run/@cortex-js/compute-engine/epsil";
-const nativeImport = new Function("url", "return import(url)") as (
-  url: string
-) => Promise<any>;
-
-let epsilModulePromise: Promise<any> | null = null;
-function loadEpsil(): Promise<any> {
-  if (!epsilModulePromise) epsilModulePromise = nativeImport(EPSIL_MODULE_URL);
-  return epsilModulePromise;
-}
 
 // Turn a `DiagnosticMessage` (`code` or `[code, ...args]`) into a readable
 // one-liner. We don't try to reproduce the engine's full message catalog —
@@ -61,63 +38,106 @@ interface Result {
 
 export default function EpsilPlayground({
   source = "",
+  preview,
+  hint,
+  solution,
   autorun = true,
 }: {
   source?: string;
+  preview?: string;
+  hint?: string;
+  solution?: string;
   autorun?: boolean;
 }): React.ReactNode {
   const isBrowser = useIsBrowser();
-  const [code, setCode] = useState(source.replace(/\n$/, ""));
-  const [result, setResult] = useState<Result | null>(null);
+  const { siteConfig } = useDocusaurusContext();
+  const original = source.replace(/\n$/, "");
+  const exercise = solution !== undefined;
+  const [code, setCode] = useState(original);
+  const [output, setOutput] = useState<Result | null>(null);
+  const showingPreview = !exercise && !output && preview && code === original;
+  const result: Result | null = showingPreview ? { epsil: preview, diagnostics: [] } : output;
   const [status, setStatus] = useState<"idle" | "loading" | "ready">("idle");
-  const engineRef = useRef<any>(null);
-  const apiRef = useRef<any>(null);
+  const engineRef = useRef<ComputeEngine | null>(null);
+  const help = useRef<HTMLDivElement>(null);
+  const revision = useRef(0);
 
-  const run = useCallback(async () => {
-    setStatus((s) => (s === "ready" ? s : "loading"));
-    try {
-      if (!apiRef.current) apiRef.current = await loadEpsil();
-      const { ComputeEngine, executeEpsil, serializeEpsil } = apiRef.current;
-      if (!engineRef.current) engineRef.current = new ComputeEngine();
-      const ce = engineRef.current;
-      setStatus("ready");
-
-      const { value, diagnostics } = executeEpsil(ce, code, {
-        // Wire `$…$` LaTeX islands to the engine's own LaTeX parser.
-        parseLatex: (latex: string) => ce.parse(latex).json,
-      });
-
-      const json = value?.json;
-      let epsil: string | undefined;
+  const run = useCallback(
+    async (program: string) => {
+      const requested = ++revision.current;
+      setStatus((s) => (s === "ready" ? s : "loading"));
       try {
-        // Serialize the result back to Epsil source for a readable rendering.
-        if (json !== undefined) epsil = serializeEpsil(json);
-      } catch {
-        epsil = undefined;
+        const { ComputeEngine, executeEpsil, serializeEpsil } = await loadEpsil();
+        // The reader may have edited the example during a slow download.
+        if (requested !== revision.current) return;
+        if (exercise || !engineRef.current) engineRef.current = new ComputeEngine();
+        const ce = engineRef.current;
+        setStatus("ready");
+
+        const { value, diagnostics } = executeEpsil(ce, program, {
+          // Wire `$…$` LaTeX islands to the engine's own LaTeX parser.
+          parseLatex: (latex: string) => ce.parse(latex).json,
+          ...(exercise ? { timeLimitMs: 3000 } : {}),
+        });
+
+        const json = value?.json;
+        let epsil: string | undefined;
+        try {
+          // Serialize the result back to Epsil source for a readable rendering.
+          if (json !== undefined)
+            epsil = serializeEpsil(json, preview ? previewFormat : undefined);
+        } catch {
+          epsil = undefined;
+        }
+
+        setOutput({ json, epsil, diagnostics: diagnostics ?? [] });
+      } catch (err) {
+        if (requested !== revision.current) return;
+        setStatus("ready");
+        setOutput({
+          diagnostics: [],
+          error: err instanceof Error ? err.message : String(err),
+        });
       }
+    },
+    [exercise, preview],
+  );
 
-      setResult({ json, epsil, diagnostics: diagnostics ?? [] });
-    } catch (err) {
-      setStatus("ready");
-      setResult({
-        diagnostics: [],
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
-  }, [code]);
+  function edit(text: string) {
+    revision.current++;
+    setCode(text);
+    setStatus("idle");
+    setOutput(null);
+  }
 
-  // Auto-run once the component is live in the browser.
+  function reset() {
+    engineRef.current = null;
+    help.current?.querySelectorAll("details").forEach((detail) => {
+      detail.open = false;
+    });
+    edit(original);
+    if (autorun && !preview) run(original);
+  }
+
+  // Verified examples render their initial answer in the HTML. Load the
+  // shared module on focus so it can download while the reader edits.
   useEffect(() => {
-    if (isBrowser && autorun) run();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isBrowser]);
+    if (isBrowser && autorun && !preview) run(original);
+    return () => {
+      revision.current++;
+    };
+  }, [isBrowser, autorun, preview, original, run]);
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
       e.preventDefault();
-      run();
+      run(code);
     }
   };
+
+  const correct =
+    output?.epsil === preview && !output?.diagnostics.some((d) => d.severity === "error");
+  const onEpsilSite = siteConfig.url === "https://epsil.dev";
 
   return (
     <div className={styles.playground}>
@@ -129,33 +149,61 @@ export default function EpsilPlayground({
           autoCorrect="off"
           value={code}
           rows={Math.max(2, code.split("\n").length)}
-          onChange={(e) => setCode(e.target.value)}
+          onFocus={preview ? () => void loadEpsil().catch(() => {}) : undefined}
+          onChange={(e) => edit(e.target.value)}
           onKeyDown={onKeyDown}
           aria-label="Epsil source code"
         />
         <div className={styles.toolbar}>
           <button
             className={styles.run}
-            onClick={run}
+            type="button"
+            onClick={() => run(code)}
             disabled={status === "loading"}
           >
-            {status === "loading" ? "Loading…" : "Run ⏎"}
+            {status === "loading" ? "Loading…" : exercise ? "Check" : "Run ⏎"}
           </button>
           <span className={styles.hint}>{"⌘/Ctrl + Enter"}</span>
+          <button
+            type="button"
+            className={styles.action}
+            onClick={reset}
+            title="Restore the original code and clear the session"
+          >
+            Reset
+          </button>
+          <ClipboardActions key={code} code={code} share={onEpsilSite} />
+          {onEpsilSite && (
+            <a
+              className={styles.open}
+              href={playgroundLink(code)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Open in playground ↗
+            </a>
+          )}
         </div>
       </div>
 
+      {exercise && (
+        <div role="status" className={styles.feedback}>
+          {output &&
+            (correct ? (
+              <strong className={styles.success}>Correct! Your result matches.</strong>
+            ) : output.error || output.diagnostics.some((d) => d.severity === "error") ? (
+              "Check the error below and try again."
+            ) : (
+              "Try again. Compare your result with the question or open the hint."
+            ))}
+        </div>
+      )}
       {result && (
         <div className={styles.output}>
-          {result.error && (
-            <div className={styles.fatal}>{result.error}</div>
-          )}
+          {result.error && <div className={styles.fatal}>{result.error}</div>}
 
           {result.diagnostics?.map((d, i) => (
-            <div
-              key={i}
-              className={d.severity === "error" ? styles.error : styles.warning}
-            >
+            <div key={i} className={d.severity === "error" ? styles.error : styles.warning}>
               <span className={styles.badge}>{d.severity}</span>
               {formatDiagnostic(d.message)}
             </div>
@@ -163,17 +211,34 @@ export default function EpsilPlayground({
 
           {!result.error && result.epsil !== undefined && (
             <div className={styles.result}>
-              <span className={styles.label}>Epsil</span>
+              <span className={styles.label}>
+                {showingPreview ? "Expected result" : "Epsil"}
+              </span>
               <EpsilCode className={styles.epsil} code={result.epsil} />
             </div>
           )}
 
-          {!result.error && result.json !== undefined && (
+          {!exercise && !result.error && result.json !== undefined && (
             <div className={styles.result}>
               <span className={styles.label}>MathJSON</span>
               <ConsoleMarkup value={result.json} />
             </div>
           )}
+        </div>
+      )}
+      {exercise && (
+        <div ref={help} className={styles.help}>
+          <details>
+            <summary>Hint</summary>
+            <p>{hint}</p>
+          </details>
+          <details>
+            <summary>One solution</summary>
+            <EpsilCode className={styles.epsil} code={solution} />
+            <button type="button" className={styles.action} onClick={() => edit(solution)}>
+              Load solution
+            </button>
+          </details>
         </div>
       )}
     </div>

@@ -1,0 +1,518 @@
+---
+title: Why Epsil?
+slug: /why-epsil/
+description: Why learn Epsil if you already use Python or JavaScript? See how the language handles fractions, formulas, measurements and simulations.
+hide_title: true
+---
+
+# Why Epsil?
+
+**Who needs another programming language?** Epsil is for people who
+want to write math the way they would on paper and run it as code.
+
+**Why not just use a math library?** In Python and JavaScript, the
+division in `f(1 / 3)` rounds the result before the function sees it.
+In Python, you can import `Fraction` and write `f(Fraction(1, 3))`
+to pass an exact fraction. In Epsil, `f(1 / 3)` already does that.
+You decide when to round.
+
+**What makes Epsil different?**
+
+- **[Exact by default](#exact-arithmetic).** A fraction stays a fraction, and a
+  root stays a root.
+- **[Units and uncertainties](#units-and-uncertainties).** A quantity has a unit,
+  and a measurement carries its uncertainty through a computation.
+- **[Symbolic](#symbolic-computing).** A formula is a value. You can differentiate
+  it, integrate it and solve equations with it.
+- **[LaTeX islands](#latex-islands).** Paste a formula from a paper directly
+  into a program.
+- **[Broadcasting and pipes](#broadcasting-and-pipes).** An operation on a list
+  applies to each element, with no loop.
+- **[Types that catch mistakes](#types-that-catch-mistakes).** Specify a range of
+  integers or the fields of a record. An error in one reading leaves the others intact.
+- **[Protocols](#protocols).** Different shapes can share an `area` function
+  and keep their areas exact.
+- **[Effects in the types](#effects-in-the-types).** Epsil knows which functions
+  are pure, so it can keep their results.
+- **[Parallel and GPU work](#parallel-and-gpu-work).** You write a function once.
+  The host can compile it, run it on the GPU or distribute work across threads.
+
+**What if I already use NumPy, SymPy or Mathematica?** Many of these
+ideas will feel familiar. Epsil brings them together in one language.
+For example, the [pendulum tutorial](/pendulum-wave/) uses the same
+formula to time a swing, propagate measurement uncertainty and solve
+for the length of a clock pendulum.
+
+**When should I stick with Python?** If your project depends on a Python
+package or needs a stable language for long-term maintenance, keep
+using it. Epsil is experimental. You can try a single calculation in
+the [playground](/playground/) without moving your project.
+
+In a [Graph Paper](https://graph-paper.io/) notebook, Epsil code cells
+use the same [Compute Engine](/compute-engine/) as the math cells, plots
+and tables.
+
+Each section below shows one property in action. Edit an example and
+press **Run**, or choose **Open in playground** on a longer program.
+Comments marked `// ➔` show sample results.
+
+## 1. Exact arithmetic {#exact-arithmetic}
+
+In JavaScript and Python, ordinary floating-point arithmetic gives
+$0.1 + 0.2 = 0.30000000000000004$. A long computation can lose digits
+without a warning. In Epsil, a rational number stays a fraction,
+$\sqrt{8}$ simplifies to $2\sqrt{2}$, and an integer keeps all its
+digits. Decimal arithmetic can still round, depending on the precision.
+
+```epsil
+// In JavaScript and Python this comparison is false.
+// With the precision used here, Epsil gives true.
+print(0.1 + 0.2 == 0.3)
+// ➔ true
+
+// A fraction stays a fraction, and a root stays a root.
+print(1 / 3 + 1 / 6)
+// ➔ 1/2
+print(sqrt(8))
+// ➔ 2sqrt(2)
+
+// An integer has as many digits as it needs.
+print(2^200)
+// ➔ 1606938044258990275541962092341162602522202993782792835301376
+```
+
+```epsil-live ➔ 7_381 / 2_520
+// The sum of 1/k for k from 1 to 10, exactly
+[1 / k for k in 1..10] |> sum
+```
+
+A decimal is one step away. `N(x)` gives the value of `x` as a decimal,
+and `N(x, n)` asks for `n` significant digits. Keeping the exact value
+until that step lets you choose the precision when you need it.
+
+```epsil
+[1 / k for k in 1..10] |> sum |> N
+// ➔ 2.92896825396825396825
+```
+
+```epsil-live ➔ 3.141_592_653_589_793_238_462_643_383_279_502_884_197_169_399_375_105_820_974_94
+// Ask for a decimal when you want one, with as many digits as you want.
+N(pi, 60)
+```
+
+## 2. Units and uncertainties {#units-and-uncertainties}
+
+A quantity is a number with a unit. Units multiply and divide with their
+numbers, convert to other units of the same dimension, and simplify to a
+named unit when one exists. Adding metres to seconds gives an error.
+
+```epsil
+// A quantity is a number with a unit. Arithmetic keeps track of the units.
+let speed = 42.195 km / (2 h)
+print(speed)
+// ➔ 21.0975 km/h
+print(speed |> m/s)
+// ➔ 5.86041666666666666667 m/s
+print(3 m + 50 cm)
+// ➔ 3.5 m
+print(1 kg*m/s^2 |> unitSimplify)
+// ➔ 1 N
+```
+
+A measurement is a value with an uncertainty, written $1.20 \pm 0.01$.
+A computation with measurements gives a measurement. Epsil carries the
+uncertainty through each operation, so you don't have to work out the
+propagation of errors by hand.
+
+```epsil-live ➔ quantity(measurement(2.197_5, 0.009_426_4), s)
+// A pendulum: the length and g are measured, each with an uncertainty.
+let L = measurement(1.20 m, 0.01)
+let g = measurement(9.81 m/s^2, 0.02)
+
+// The period carries the uncertainty of L and g.
+2pi * sqrt(L / g) |> N(_, 5)
+```
+
+With length in metres and gravity in metres per second squared, the
+period is about $2.1975 \pm 0.0094$ seconds.
+
+## 3. Symbolic computing {#symbolic-computing}
+
+In Epsil, a formula is a value. A name with no assigned value, such as
+`x`, is a symbol, so `x^2 * sin(x)` is an expression. You can differentiate,
+integrate, solve and expand expressions as you would in a computer algebra
+system, in the same language as the loops and functions of your program.
+
+```epsil
+let f = x^2 * sin(x)
+print("f'(x) =", D(f, x))
+// ➔ f'(x) = cos(x) * x^2 + 2x * sin(x)
+print("an antiderivative of x e^x:", integrate(x * exp(x), x))
+// ➔ an antiderivative of x e^x: x * e^x - e^x
+print("the roots of x^2 - 2x - 1:", solve(x^2 - 2x - 1 == 0, x))
+// ➔ the roots of x^2 - 2x - 1: [1 + sqrt(2),1 - sqrt(2)]
+print("exp(x) near 0:", series(exp(x), x, 0, 5))
+// ➔ exp(x) near 0: 1 + x + 1/2 * x^2 + 1/6 * x^3 + 1/24 * x^4 + 1/120 * x^5 + BigO(x^6)
+```
+
+```epsil-live ➔ sqrt(pi)
+// The Gaussian integral
+integrate(exp(-x^2), (x, -oo, oo))
+```
+
+## 4. LaTeX islands {#latex-islands}
+
+Between two dollar signs, a program can hold a formula written in LaTeX,
+just as it appears in a paper or a notebook math cell. Epsil parses the
+formula and uses it as an expression in the program. You can paste it
+directly, and it can refer to names in your program, here `mu` and `sigma`.
+
+```epsil
+// A formula copied from a paper, as LaTeX, inside a program
+let mu = 0
+let sigma = 1
+pdf(x) = $\frac{1}{\sigma\sqrt{2\pi}}e^{-\frac{(x-\mu)^2}{2\sigma^2}}$
+
+print("pdf(0) =", pdf(0))
+// ➔ pdf(0) = sqrt(2) / (2sqrt(pi))
+print("sum of k^2 for k = 1..100:", $\sum_{k=1}^{100} k^2$)
+// ➔ sum of k^2 for k = 1..100: 338350
+print("det =", det($\begin{pmatrix}1 & 2\\ 3 & 4\end{pmatrix}$))
+// ➔ det = -2
+
+// The probability of a value within one standard deviation of the mean
+let p = integrate(pdf(x), (x, -1, 1))
+N(p)
+```
+
+The probability is about $0.682\,689\,492\,137\,086$, or 68.27%.
+
+## 5. Broadcasting and pipes {#broadcasting-and-pipes}
+
+Arithmetic, comparisons and the library's numeric functions apply to
+each element of a list or range and give a list. Two lists of the same
+length combine element by element. You can write a computation on a
+thousand values just as you would on one value, with no loop or index.
+
+A function you write broadcasts when its parameter has the type
+`broadcastable<number>`. With the type `number`, passing a list is an
+error, as it should be for a function that expects one number.
+
+```epsil
+let xs = [1, 2, 3, 4]
+print(xs^2 + 1)
+// ➔ [2,5,10,17]
+print(sqrt(1..5))
+// ➔ [1,sqrt(2),sqrt(3),2,sqrt(5)]
+print(isPrime(1..12))
+// ➔ [false,true,true,false,true,false,true,false,false,false,true,false]
+print([1, 2, 3] * [10, 20, 30])
+// ➔ [10,40,90]
+
+// A function of yours broadcasts too, at a parameter that says so.
+bump(x: broadcastable<number>) = x^2 + 1
+print(bump(1..5))
+// ➔ [2,5,10,17,26]
+```
+
+The pipe `|>` chains the steps of a computation from left to right, in
+the order in which you think of them.
+
+```epsil
+// The sum of the first 100 primes, with no loop
+print(nthPrime(1..100) |> sum)
+// ➔ 24133
+
+// Keep the primes, square each one, then add the squares.
+print(1..10 |> isPrime |> _^2 |> sum)
+// ➔ 87
+```
+
+A comprehension can be lazy, even over an infinite range. Each `p`
+below starts a pair of twin primes, `p` and `p + 2`. The search stops
+as soon as `take` has eight matches.
+
+```epsil-live ➔ [3, 5, 11, 17, 29, 41, 59, 71]
+[p for p in 1..oo if isPrime(p) and isPrime(p + 2)]
+  |> take(_, 8)
+  |> listFrom
+```
+
+To see both numbers in each pair, try the [twin primes recipe](/cookbook/#twin-primes).
+
+## 6. Types that catch mistakes {#types-that-catch-mistakes}
+
+Types are optional in Epsil. When you write one, Epsil checks it before
+the program runs if the value is known, and at the call if the value is
+computed. A type can be a range of integers, such as `integer<0..255>`
+for a color channel.
+
+```epsil
+// The parameter takes the integers from 0 to 255, and no other value.
+function shade(v: integer<0..255>) { v / 255 }
+
+// Epsil infers the range of the result too.
+print(type(shade))
+// ➔ TypeFrom("(v: integer<0..255>) -> rational<0..1.021>")
+
+function brighten(n) { shade(n * 100) }
+print(brighten(2))
+// ➔ 40/51
+print(brighten(3))
+// 300 is outside 0..255, so this call reports an error.
+print("The program goes on after the error.")
+// ➔ The program goes on after the error.
+```
+
+A record type lists the fields of a dictionary. You can read only the
+fields the type lists, and a field marked `?` can be absent.
+
+A change to a record makes a new value. The old one stays as it was.
+A value you can change in place has a type that says so, `object{…}`.
+
+```epsil
+// A record type lists its fields. A field marked ? can be absent,
+// and ?? gives a default for it.
+function area(r: record{w: real, h: real}) { r.w * r.h }
+function label(r: record{id: integer, name: string?}) { r.name ?? "no name" }
+print(area({w: 2, h: 3}))
+// ➔ 6
+print(label({id: 1, name: "Ada"}), label({id: 2}))
+// ➔ Ada no name
+
+// A value is never changed in place: the spread makes a copy.
+let p = {x: 1, y: 2}
+print({...p, z: 3}, p)
+// ➔ {"x" -> 1, "y" -> 2, "z" -> 3} {"x" -> 1, "y" -> 2}
+
+// An object type is the exception: its fields change in place, and
+// every name that holds the object sees the change.
+type Counter = object{n: integer}
+let a = Counter(n: 0)
+let b = a
+a.n = a.n + 1
+b.n = b.n + 1
+print(a.n, b.n)
+// ➔ 2 2
+
+// Two objects are equal only when they are the same object.
+print(a == b, a == Counter(n: 2))
+// ➔ true false
+```
+
+An error is a value. A failed element of a list is an error, and the
+other elements keep their values. A function that needs all the elements,
+such as a sum, gives the error. Graph Paper lists each error under its
+cell in red.
+
+```epsil
+function safeDiv(a, b) {
+  if b == 0 { RuntimeError("division-by-zero") } else { a / b }
+}
+
+// One element is an error; the others keep their values.
+let results = [safeDiv(6, 3), safeDiv(1, 0), safeDiv(5, 2)]
+print(results)
+// ➔ [2,Error("division-by-zero"),5/2]
+
+// The program goes on.
+print("errors:", count(results, isError))
+// ➔ errors: 1
+```
+
+## 7. Protocols {#protocols}
+
+A protocol names the functions that a type must have. A type declares
+the protocols it conforms to, and Epsil checks the declaration.
+
+A call such as `d.area()` uses the function for the type of `d`.
+It's the same call as `area(d)`, so the function also works with `map`
+and in a pipe. The areas below are exact, $\pi$ and $4\pi$.
+
+```epsil
+protocol HasArea {
+  function area(self: Self) -> number
+  function scale(self: Self, k: number) -> Self
+}
+
+type Disc = tuple<r: number> is HasArea {
+  function area(self: Disc) -> number { pi * self.r^2 }
+  function scale(self: Disc, k: number) -> Disc { Disc(self.r * k) }
+}
+
+type Sheet = tuple<w: number, h: number> is HasArea {
+  function area(self: Sheet) -> number { self.w * self.h }
+  function scale(self: Sheet, k: number) -> Sheet {
+    Sheet(self.w * k, self.h * k)
+  }
+}
+
+let d = Disc(1)
+print(d.area(), d.scale(2).area())
+// ➔ pi 4pi
+
+// `area` is also a function, so it works with `map` and pipes.
+let shapes = [Disc(1), Sheet(2, 3), Disc(1 / 2)]
+print(shapes |> map(area))
+// ➔ [pi,6,1/4 * pi]
+shapes |> map(area) |> sum
+```
+
+The total area is $6 + \frac{5\pi}{4}$.
+
+## 8. Effects in the types {#effects-in-the-types}
+
+A function can do more than compute its result. It can draw a random
+number, print, or change a variable outside itself. These are its
+**effects**. Epsil infers the effects of each function from its body and
+writes them in the function's type, between the parameters and the arrow.
+For example, `() random -> integer` is the type of a function that draws
+a random integer. A function with no effects is **pure**. Its result
+depends only on its arguments.
+
+```epsil
+square(x) = x^2
+roll() = random(1..6)
+greet(name: string) = print("Hello, {name}!")
+
+// The type of each function lists its effects. Epsil inferred them
+// from the bodies: no annotation says them.
+print(type(square))
+// ➔ TypeFrom("(x: unknown) -> number")
+print(type(roll))
+// ➔ TypeFrom("() random -> integer")
+print(type(greet))
+// ➔ TypeFrom("(name: string) console -> nothing")
+
+// A function that writes a variable outside itself must say so with
+// `scope`; without it, the call is an error.
+let total = 0
+function add(k: number) scope { total = total + k }
+add(5)
+add(7)
+print("total =", total, "and", type(add))
+// ➔ total = 12 and TypeFrom("(k: number) scope -> number")
+```
+
+Because a pure function always gives the same result for the same
+arguments, Epsil can keep the result of a call with numbers and reuse it.
+This makes the textbook recursion for the Fibonacci numbers practical
+even for $F_{100}$.
+
+```epsil-live ➔ 354_224_848_179_261_915_075
+// The textbook recursion: fib(n) calls fib twice. Without a cache,
+// fib(100) makes about 10^21 calls and would never finish.
+fib(n) = n if n < 2 else fib(n - 1) + fib(n - 2)
+fib(100)
+```
+
+A function with an effect is called each time. Here all six rolls are drawn.
+
+```epsil
+die() = random(1..6)
+[die() for k in 1..6]
+// ➔ [4, 5, 2, 1, 6, 5] (one possible run)
+```
+
+A random draw is an effect, so Epsil knows which values depend on the
+draws. `withRandomSeed` gives the draws a seed. The example below gives
+the same rolls at every run.
+
+```epsil-live ➔ [1, 2, 2, 5, 2, 6]
+// With a seed, the draws are the same at every run.
+withRandomSeed(7, [random(1..6) for k in 1..6] |> listFrom)
+```
+
+The notebook uses the same information. A function that formats the cells
+of a table must be pure, so the table looks the same each time it's drawn.
+
+## 9. Parallel and GPU work {#parallel-and-gpu-work}
+
+The Compute Engine can interpret Epsil, compile it to JavaScript or
+compile a numeric function to GLSL, a language for the GPU. The program
+stays the same and the host chooses where it runs.
+
+A bitmap in a Graph Paper notebook shows how this works. `board.fill(next)`
+computes each pixel with the function `next`. When `next` compiles to
+GLSL, the GPU computes the pixels in parallel. Otherwise the same
+function runs as JavaScript.
+
+The example below is Conway's Game of Life on a board of 1024 × 1024
+cells, over a million cells. It uses Graph Paper's drawing and timer
+functions. Run it in the <a href="/notebooks/why-epsil.notebook.json" download>Why
+Epsil? notebook</a> and press **Stop** to end it.
+
+```epsil
+const side = 1024
+let board = bitmap(side, side)
+
+// Start one glider in each 32 × 32 tile.
+board.fill((x: integer, y: integer) => {
+  let u = x % 32
+  let v = y % 32
+  if (v == 1 and u == 2)
+      or (v == 2 and u == 3)
+      or (v == 3 and u >= 1 and u <= 3) {
+    rgb255(131, 241, 216)
+  } else {
+    rgb255(12, 20, 36)
+  }
+})
+
+let live = rgb255(131, 241, 216)
+let dead = rgb255(12, 20, 36)
+
+// 1 when the cell at (x, y) is live. The board wraps at its sides.
+function at(x: integer, y: integer) -> integer {
+  if board.get((x + side) % side, (y + side) % side) == live { 1 } else { 0 }
+}
+
+function next(x: integer, y: integer) -> color {
+  let k = at(x - 1, y - 1)
+    + at(x, y - 1)
+    + at(x + 1, y - 1)
+    + at(x - 1, y)
+    + at(x + 1, y)
+    + at(x - 1, y + 1)
+    + at(x, y + 1)
+    + at(x + 1, y + 1)
+  if k == 3 or (k == 2 and at(x, y) == 1) { live } else { dead }
+}
+
+draw(image(board))
+timer(16, t => {
+  board.fill(next)
+  draw(image(board))
+})
+```
+
+Use `parallel for` in a comprehension when each term can be computed
+independently. A host with a pool of worker threads can divide this work
+among several cores. In a notebook code cell and on this page, the terms
+are computed one after another.
+
+```epsil
+// Compute the terms independently, then add them.
+[1 / k^2 parallel for k in 1..1000] |> sum |> N
+// ➔ 1.64393456668155980314
+```
+
+```epsil-live ➔ [1, 4, 9, 16, 25, 36, 49, 64, 81, 100]
+[k^2 parallel for k in 1..10]
+```
+
+## Try next
+
+Pick a problem in the [cookbook](/cookbook/) or compare familiar
+expressions in the guides for [Python](/from-python/) and
+[Mathematica](/from-mathematica/) users.
+
+<a href="/notebooks/why-epsil.notebook.json" download>Download the full
+Why Epsil? notebook</a> and open it in [Graph Paper](https://graph-paper.io/).
+The <a href="/notebooks/epsil-code-blocks.notebook.json" download>Epsil
+code blocks notebook</a> shows how to draw figures, plots and bitmaps
+and animate them with timers. See the [standard library](/library/) for
+the available functions.
+
+Next in **Discover Epsil**, [build a pendulum wave](/pendulum-wave/)
+or [explore the Collatz conjecture](/collatz-conjecture/).

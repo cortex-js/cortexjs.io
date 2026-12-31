@@ -1,5 +1,6 @@
 ---
 title: Canonical Form
+description: See how the Compute Engine rewrites equivalent expressions into a common form and choose which transformations to apply.
 slug: /compute-engine/guides/canonical-form/
 layout: single
 date: Last Modified

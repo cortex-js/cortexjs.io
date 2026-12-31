@@ -69,7 +69,8 @@ that evaluates to an error value also raises a diagnostic, so nothing vanishes
 silently.
 
 To replace in the value of a variable, use
-`replaceAll(Evaluate(expr), Rule(x, 3))`. See
+`replaceAll(expr, Rule(x, 3))`. For a compound target, use
+`evaluate` to compute it before matching. See
 [explicit evaluation](/evaluation/#asking-for-a-value-explicitly).
 
 ### `==` vs `===` (Wolfram's `SameQ`) {#equality-vs-sameq}
@@ -87,7 +88,8 @@ such as `x == y`, which you can hand to `solve`. Like Wolfram's `SameQ`,
 Unlike Wolfram's `Equal`, `==` has no tolerance: two floats are equal only
 when they have the same value at the working precision, so
 `1e-11 == 1e-12` is `false` and `1e-11 > 1e-12` is `true`. To compare two
-computed values within a tolerance, write `abs(a - b) < eps`.
+computed values within the absolute tolerance `1e-10`, write `a ~= b`
+(or `a ≈ b`). For another tolerance, write `abs(a - b) < eps`.
 
 One caveat for Wolfram users: `SameQ[1, 1.]` is `False` there, because `1` and
 `1.` are different *kinds* of number. In Epsil `1 === 1.0` is `True` — the
@@ -181,16 +183,17 @@ a stored coefficient. For a formula stored with `Hold`, use
 `ReleaseHold(expr)` in the same position.
 
 ```epsil
-sum(table(k^2, (k, 5)))
+table(k^2, (k, 5)) |> sum
 // ➔ 55
 ```
 
-`table` is a lazy generator, so the value above is materialized by `sum`. When
-you want an ordinary list, index it, aggregate it, or build it with `map`:
+`table` produces its values on demand as `sum` consumes them. The same
+pipeline works with a function literal. Here `g` acts on each element of
+`1..4` and `sum` combines the results.
 
 ```epsil
 let g = x => x^2 + 1
-(g(3), sum(map(g, 1..4)))
+(g(3), 1..4 |> g |> sum)
 // ➔ (10, 34)
 ```
 
@@ -218,7 +221,7 @@ classify(z) = match z {
   n if n > 0 => "positive"
   _ => "negative"
 }
-map(classify, [-2, 0, 5])
+[-2, 0, 5] |> map(classify)
 // ➔ ["negative", "zero", "positive"]
 ```
 

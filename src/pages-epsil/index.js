@@ -13,58 +13,32 @@ import EpsilPlayground from "@site/src/components/EpsilPlayground";
 import GraphPaperBanner from "@site/src/components/GraphPaperBanner";
 import styles from "./index.module.css";
 
-// Runs on mount (EpsilPlayground autoruns), so it has to evaluate cleanly on
-// the pinned engine and stay clean when re-run — the REPL keeps one
-// ComputeEngine across runs, so a redefinition that collides with an earlier
-// binding surfaces as an error on the second click.
-//
-// Verified against the deployed REPL. Note `->` lambdas take no type
-// annotation in the published engine (`let f = (x: number) -> …` is a parse
-// error, and without the annotation `x` infers as string) — hence the
-// `function` declaration form, which is what the docs use.
-const HERO_SOURCE = `// Fibonacci
+// The playground reuses the engine. Verify the result on both runs with
+// npm run verify:snippets.
+const HERO_SOURCE = `area(r) = pi * r^2
+D(area(r), r)`;
+const HERO_PREVIEW = "2 * pi * r";
 
-// Multi-clause function definition
-fib(0) = 0
-fib(1) = 1
-fib(n) = fib(n - 1) + fib(n - 2)
-
-// Numeric range, auto-mapping, and pipe operators to chain operations
-5..10 |> fib |> Sum
-`;
-
-// Each `code` is lifted or adapted from a fence in `docs/epsil/`, noted per
-// entry — and every one has been executed against the engine in
-// ../compute-engine, with its `// ➔` comments checked against real output.
-// Re-run them after an engine bump rather than trusting them by eye: import
-// `executeEpsil` from the sibling repo's `dist/esm/epsil.js`, pass a
-// `parseLatex` option (the `$…$` islands below need it), and treat any
-// `severity === "error"` diagnostic as a failure — except in the types sample,
-// where the rejected binding is the point.
-// Unlike HERO_SOURCE these are static — never executed on the page — so they
-// carry their result comments rather than relying on the REPL to produce one.
+// These static examples come from docs/epsil/. Run npm run verify:snippets
+// to check their printed results and the expected type error against the
+// site's pinned Compute Engine.
 const FEATURES = [
   {
     // docs/epsil/tour.md — pipelines
     title: "Expressive",
-    body: "Pipelines, lambdas and multi-clause definitions carry a computation from input to result, in the order you would describe it out loud. Conditionals, matches and blocks all produce values, so any of them can feed the next step.",
-    code: `1..10
-  |> Filter(n |-> n % 2 == 0)
-  |> n |-> n^2
-  |> Sum
+    body: "Read a pipeline from top to bottom. Start with the numbers from 1 to 10, keep the even ones, square each one and add the results.",
+    code: `(1..10)[_ % 2 == 0]
+  |> _^2
+  |> sum
 // ➔ 220`,
     href: "/tour/",
     cta: "Take the tour",
   },
   {
-    // Composed from docs/epsil/examples.md — "Solve, then verify" and the
-    // Calculus section. Engine-checked: the simplification is exact and the
-    // solution set is [5].
+    // docs/epsil/examples.md — "Solve, then verify"
     title: "Symbolic by default",
     body: "Expressions stay exact until you ask for a number. Simplify, differentiate and solve without leaving the language.",
-    code: `let e = Simplify((x^2 - 1) / (x - 1))
-// ➔ x + 1
-Solve(e == 6, x)
+    code: `solve(x + 1 == 6, x)
 // ➔ [5]`,
     href: "/evaluation/#symbolic-by-default",
     cta: "How evaluation works",
@@ -74,7 +48,7 @@ Solve(e == 6, x)
     title: "Math you can read",
     body: "Implicit multiplication, superscripts, ranges and LaTeX islands — notation that matches what you would write on paper.",
     code: `2x + 3x^3           // 2 * x + 3 * (x^3)
-$\\sqrt{\\frac1n}$    // √(1/n)`  ,
+$\\sqrt{\\frac1n}$    // √(1/n)`,
     href: "/syntax/",
     cta: "Read the syntax",
   },
@@ -84,36 +58,27 @@ $\\sqrt{\\frac1n}$    // √(1/n)`  ,
     // and the quadrature error comes out at 0.32 m².
     title: "Units and uncertainty",
     body: "Quantities carry their units through a computation and reconcile as they go, while measurements propagate their error — 10 ± 0.1 m by 250 ± 2 cm is 25.00 ± 0.32 m².",
-    code: `let L = Measurement($10\\,\\mathrm{m}$, 0.1)
-let W = Measurement($250\\,\\mathrm{cm}$, 2)
-N(UnitConvert(L * W, $\\mathrm{m^2}$))
+    code: `let L = measurement(10 m, 0.1)
+let W = measurement(250 cm, 2)
+L * W |> m^2 |> N
 // ➔ (25.00 ± 0.32) m^2`,
     href: "/examples/#units-and-measurements",
     cta: "See it work",
   },
   {
-    // docs/epsil/examples.md — the `json` alias from the JSON parser, wrapped
-    // across two lines. Checked against the engine in ../compute-engine: the
-    // wrapped alias parses, the dictionary conforms, and the lambda is a
-    // static-type-error — i.e. reported before the program runs.
     title: "Types that describe your data",
-    body: "Type inference covers most code, so annotations are for when the shape itself matters. Recursive unions, generics with bounds, structural aliases for convenience and nominal types so a celsius never passes for a fahrenheit — all checked before anything runs.",
-    code: `type alias json = number | string | boolean
-                | missing | list<json> | dictionary<json>
-
-let doc: json = {"tags" -> ["math", "computing"]}
-let bad: json = x |-> x  // rejected before it runs`,
+    body: "Epsil infers types from values. Add an annotation to check a constraint, such as requiring every measurement in a list to be a number.",
+    code: `let lengths: list<number> = [1, 2, "three"]
+// The type checker flags the string before the code runs.`,
     href: "/types/",
     cta: "How types work",
   },
   {
-    // docs/epsil/evaluation.md — "Values and bindings". The second half of the
-    // body is the pragmatic counterweight: immutable values do not imply a
-    // dogmatically pure style (see `/examples/#iteration-and-accumulation`).
+    // docs/epsil/evaluation.md — "Values and bindings"
     title: "Values never change",
-    body: "A value is immutable; a binding is the part that moves. Sort, Append and Join all hand back something new. Functional, but not dogmatic about it: when a mutable local and a for loop read better, take them.",
+    body: "Sorting a list produces a new list. Keep both versions by giving the result a new name, or assign it back to the original variable.",
     code: `let xs = [3, 1, 2]
-let ys = Sort(xs)
+let ys = sort(xs)
 (xs, ys)
 // ➔ ([3, 1, 2], [1, 2, 3])`,
     href: "/evaluation/#values-and-bindings",
@@ -125,7 +90,7 @@ let ys = Sort(xs)
     // integer, and the same body declared `pure` is rejected.
     title: "Effects are in the signature",
     body: "Console, network, filesystem, randomness and six more are tracked. Effects are inferred from a body, and a written specifier becomes a contract it has to keep.",
-    code: `function roll(xs) random -> integer { Random(xs) }
+    code: `function roll(xs) random -> integer { random(xs) }
 function double(x) pure -> number { 2x }
 
 // Declaring the first one pure is rejected: its
@@ -136,9 +101,12 @@ function double(x) pure -> number { 2x }
   {
     // docs/epsil/from-python.md — "Errors"
     title: "Errors are values",
-    body: "A failed computation produces a value that flows through the rest of the work, not an exception that unwinds your program.",
-    code: `Map([16, -4, "banana", 81], x |-> Sqrt(x))
-// ➔ [4, 2i, NaN, 9]`,
+    body: "If one square root fails, the other results are still available. Count the failures by selecting the error values.",
+    code: `[16, -4, "banana", 81]
+  |> map(sqrt)
+  |> filter(isError)
+  |> length
+// ➔ 1`,
     href: "/control-flow/",
     cta: "Control flow",
   },
@@ -174,7 +142,10 @@ export default function Home() {
               <a className={styles.primaryButton} href="/getting-started/">
                 Get Started
               </a>
-              <a className={styles.secondaryButton} href="/syntax/">
+              <a className={styles.secondaryButton} href="/why-epsil/">
+                Why Epsil?
+              </a>
+              <a className={styles.referenceLink} href="/syntax/">
                 Language Reference
               </a>
             </div>
@@ -194,15 +165,23 @@ export default function Home() {
           </div>
         </header>
 
-        <GraphPaperBanner />
-
         <section className={styles.playground} aria-label="Try Epsil">
-          <h2 className={styles.sectionTitle}>Try it</h2>
+          <h2 className={styles.sectionTitle}>How fast does a circle grow?</h2>
           <p className={styles.sectionLead}>
-            This runs in your browser. Edit the source and re-run it.
+            Differentiate a circle’s area with respect to its radius and you
+            get its circumference. Change the last line to <code>area(3)</code>{" "}
+            and press <strong>Run</strong> to find the exact area for a radius of 3.
           </p>
-          <EpsilPlayground source={HERO_SOURCE} />
+          <EpsilPlayground source={HERO_SOURCE} preview={HERO_PREVIEW} />
+          <p className={styles.sectionLead}>
+            <a href="/pipelines/">Trace a pipeline</a> step by step or{" "}
+            <a href="/examples/">browse examples, recipes and exercises</a> by topic.
+            Look up syntax in the <a href="/pocket-reference/">pocket reference</a>,
+            or check <a href="/common-mistakes/">common mistakes</a>.
+          </p>
         </section>
+
+        <GraphPaperBanner />
 
         <section className={styles.features} aria-label="Highlights">
           {FEATURES.map((feature) => (

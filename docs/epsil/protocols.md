@@ -208,14 +208,14 @@ type shape = circle(r: number) | square(s: number)
 type shape is Area {
   function area(self: Self) -> number {
     match self {
-      circle(r) => 3 * r * r
-      square(s) => s * s
+      circle(r) => pi * r^2
+      square(s) => s^2
     }
   }
 }
 
-area(square(3))
-// ➔ 9
+(area(circle(2)), area(square(3)))
+// ➔ (4pi, 9)
 ```
 
 Because the conformance is per variant, dispatch is unchanged: a value of
@@ -424,7 +424,8 @@ protocol's name (`Rounded.floor(m)`).
 compare("a", "b")
 // -> protocol-call-ambiguous: `compare` applies to a value of type
 //    `string` through `Comparable(string)` and `Comparator(string)`.
-//    Use a qualified name to narrow the one you meant.
+//    Write `Comparable.compare("a", "b")` or `Comparator.compare("a", "b")`
+//    to name the one you meant.
 
 Comparable.compare("a", "b")   // ➔ "<" — just Comparable's
 Comparator.compare("a", "b")   // ➔ -1  — just Comparator's
@@ -444,7 +445,7 @@ function is expected:
 protocol Negatable { function negated(self: Self) -> Self }
 type number is Negatable { function negated(self) -> number { -self } }
 
-map(Negatable.negated, [1, 2, 3])
+[1, 2, 3] |> map(Negatable.negated)
 // ➔ [-1, -2, -3]
 ```
 
@@ -498,9 +499,9 @@ definitions above, `c |> scale(2)` is `c.scale(2)`, and
 Two details follow from the rest of the language. A field the receiver's
 type declares wins over a protocol function of the same name, so on a
 record or object whose field `f` holds a function, `v.f(2)` still calls the
-stored function. And a number literal never takes a dot (`5.name()` reads as
-`5.` followed by `name()`, the same rule that makes `2.x` a multiplication):
-bind the number to a name first.
+stored function. And a bare number literal never takes a dot (`5.name()`
+reads as `5.` followed by `name()`, the same rule that makes `2.x` a
+multiplication): write the number in parentheses, `(5).name()`.
 
 A `color` has built-in members: the fields `r`, `g`, `b`, `l`, `c`, `h`,
 `alpha` and `hex`, and the functions `matches` and `update`
@@ -765,8 +766,9 @@ spelling to use instead.
 ## Diagnostics
 
 The protocol diagnostics carry their explanation in the message itself —
-each names the protocol, the type, and the way out. The full set of codes,
-grouped by when they fire:
+each names the protocol, the type, and the way out. `epsil doc <code>` prints
+a longer explanation of each code, with examples; the same text is in
+[Errors](/errors/). The full set of codes, grouped by when they fire:
 
 - **Declaring**: `protocol-member-keyword-missing`,
   `protocol-self-required`, `protocol-scope-invalid`,

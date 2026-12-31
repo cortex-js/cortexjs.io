@@ -7,7 +7,7 @@ slug: /compute-engine/reference/fungrim/
 
 The Compute Engine ships a library of **special-function identities** derived from the [Fungrim](https://fungrim.org/) "Mathematical Functions Grimoire". These identities drive symbolic simplification, expansion, and equation solving for functions such as the elliptic integrals, Jacobi theta functions, Bessel functions, the Riemann zeta function, and many more.
 
-This reference catalogues the **1490 identities** behind the engine's **1500 Fungrim rules** (a few identities back both a simplification and a solving rule), organized into the areas below. Each identity shows the formula, the conditions under which it holds, the symbols it involves, how the engine uses it, and a link to the authoritative upstream Fungrim entry (whose page carries the full prose description, proof sketch, and references).
+This reference catalogues the **1489 identities** behind the engine's **1499 Fungrim rules** (a few identities back both a simplification and a solving rule), organized into the areas below. Each identity shows the formula, the conditions under which it holds, the symbols it involves, how the engine uses it, and a link to the authoritative upstream Fungrim entry (whose page carries the full prose description, proof sketch, and references).
 
 :::info[Generated reference]
 This page is generated from the compiled Fungrim artifact by `scripts/fungrim/gen-reference-doc.ts` (upstream snapshot `6d46503fddb5`, translator `grim2mathjson 0.1.0`). Do not edit it by hand. The corpus is MIT-licensed; see `data/fungrim/LICENSE`.
@@ -15,9 +15,9 @@ This page is generated from the compiled Fungrim artifact by `scripts/fungrim/ge
 
 ## Areas
 
-### [Elementary functions](/compute-engine/reference/fungrim-elementary/) (231)
+### [Elementary functions](/compute-engine/reference/fungrim-elementary/) (230)
 
-Exponential function (16) · Golden ratio (5) · Inverse tangent (54) · Lambert W-function (20) · Natural logarithm (11) · Pi (4) · Powers (7) · Sinc function (25) · Sine (61) · Square roots (28)
+Exponential function (16) · Golden ratio (5) · Inverse tangent (54) · Lambert W-function (20) · Natural logarithm (11) · Pi (4) · Powers (6) · Sinc function (25) · Sine (61) · Square roots (28)
 
 ### [Complex numbers](/compute-engine/reference/fungrim-complex/) (36)
 

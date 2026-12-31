@@ -1,5 +1,6 @@
 ---
 title: Assumptions
+description: Tell the Compute Engine what is known about a symbol and see how assumptions affect values, types and inequalities.
 slug: /compute-engine/guides/assumptions/
 ---
 

@@ -140,6 +140,11 @@
   text-decoration: none;
 }
 
+.referenceLink {
+  align-self: center;
+  padding: 0.5rem;
+}
+
 .secondaryButton {
   border: 1px solid var(--ifm-color-emphasis-300);
   color: var(--ifm-font-color-base);

@@ -1,5 +1,6 @@
 ---
 title: Symbols
+description: Give symbols values and types, control their scope and use names such as i, e and max as variables.
 slug: /compute-engine/guides/symbols/
 layout: single
 date: Last Modified

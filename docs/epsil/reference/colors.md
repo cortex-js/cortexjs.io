@@ -717,11 +717,11 @@ one at index `round(t × (n − 1))` (counting from 0) in a palette of `n`
 colors.
 
 ```epsil
-map(colorToString, colormap("viridis", 3))
+colormap("viridis", 3) |> map(colorToString)
 // ➔ ["#440154","#21918d","#fde725"]
 colorToString(colormap("viridis", 0.5))
 // ➔ "#21918d"
-map(colorToString, colormap("tycho11", 3))
+colormap("tycho11", 3) |> map(colorToString)
 // ➔ ["#4e79a7","#f28e2b","#59a14f"]
 [colorToString(colormap("tycho11", 0.05)), colorToString(colormap("tycho11", 0.5))]
 // ➔ ["#f28e2b","#9c755f"]

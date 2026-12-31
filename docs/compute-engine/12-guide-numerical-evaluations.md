@@ -1,5 +1,6 @@
 ---
 title: Numeric Evaluation
+description: Keep results exact or request a decimal approximation. Set the precision and choose angular units for trigonometry.
 slug: /compute-engine/guides/numeric-evaluation/
 date: Last Modified
 ---

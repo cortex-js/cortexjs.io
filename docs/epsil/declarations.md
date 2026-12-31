@@ -59,6 +59,7 @@ The pattern is **irrefutable in form** — no literals, pins, or guards (use
 [`match`](/control-flow/) for conditional destructuring). The value is
 evaluated once; it must be a tuple of the same shape, otherwise the
 declaration yields an `incompatible-type` **error value** and binds nothing.
+A value that is itself an error is the value of the declaration.
 A value whose type is a tuple type but that did not evaluate to a tuple, such
 as `svd([[1, 2], [3, 4]])`, which stays unevaluated until `N`, yields the
 error `unevaluated-tuple` instead. With `const`, every bound name is a
@@ -569,22 +570,20 @@ do { let t = [t, (n) => t]; t[2](0) }   // the list [5, (n) => t]
 do { let t = map((v) => v + t, [1, 2]); t }   // [6, 7]
 ```
 
-Across programs — a rerun notebook cell or a later REPL line — a top-level
-`let` or `const` may replace an earlier declaration and establish a new
-type. For example, a later `let value = "text"` can replace an earlier
-`let value = 1`. A subsequent assignment `value = 2` keeps the new `string`
-contract, fails, and leaves `value` equal to `"text"`. Redeclaration creates
-a new contract; assignment writes a value under the existing contract. A
-function of an earlier program that reads a variable declared again reads the
-new binding, and its result type follows the new type, unless the
-function states its result type: after `let x = 3` and `function g() { x }`, a
-later `let x = [1, 2]` gives `g` the type `() -> list<number>`.
+A declaration in a later notebook cell or REPL input introduces a new
+binding. Earlier functions still use the binding they captured. For
+example, define `function f(x: real) { x + 1 }` and
+`function g(u: real) { f(u) }`. If a later cell declares
+`let f = (x: real) => x + 100`, then `f(1)` is 101 and `g(1)` is still 2.
+The same rule applies to a later `function f`. Define all overloads in one
+cell. Saved functions, lists and callbacks keep their earlier bindings.
 
-This also works when the function copies the variable into a local with
-an inferred type. Suppose one cell defines `let x = 3` and
-`function g() { let a = x; a }`. A later `const x = [1, 2]` makes `g()`
-return `[1, 2]`, and a subsequent `let x = 5` makes it return `5`. A
-function keeps the value of a `const` that it read when it was made.
+To update callers deliberately, assign to the existing variable. In the
+example, using `f = (x: real) => x + 100` in place of the new declaration
+makes both calls give 101. An assignment must satisfy the existing
+contract. A saved function value keeps its body, including references to
+variables that can still change. To use a new declaration in an earlier
+function, rerun its definition. Cells never replay automatically.
 
 [Type declarations](/types/) are the exception: types (and their
 constructors) are **global** — a `type` statement is only allowed at the top

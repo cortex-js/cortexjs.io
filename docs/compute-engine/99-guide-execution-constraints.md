@@ -1,5 +1,6 @@
 ---
 title: Execution Constraints
+description: Limit evaluation time, recursion and iterations, and cancel long calculations to keep an application responsive.
 slug: /compute-engine/guides/execution-constraints/
 date: Last Modified
 ---
@@ -300,11 +301,6 @@ If you relied on the old 2000ms ambient default, wrap the work you want
 bounded in a span:
 
 ```js
-// Before (no longer compiles)
-ce.timeLimit = 500;
-const r = expr.evaluate();
-
-// After
 const r = ce.withTimeLimit({ ms: 500, label: "my-app:eval" }, () =>
   expr.evaluate()
 );

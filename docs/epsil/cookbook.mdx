@@ -1,0 +1,355 @@
+---
+title: Epsil Cookbook
+sidebar_label: Cookbook
+slug: /cookbook/
+description: Find twin primes, fit a curve, propagate measurement uncertainty and simulate dice. Edit and run short Epsil recipes in your browser.
+hide_title: true
+---
+
+# Epsil Cookbook
+
+Pick a question, change a number and press **Run**. Each recipe stands
+on its own. **Open in playground** takes your version to a larger editor.
+Use the [topic index](/examples/#find-an-example) to pair a recipe with
+a language example or a [practice exercise](/exercises/).
+
+- **[Physics](#physics)** · [Find the peak of a trajectory](#peak) · [Convert a speed](#speed)
+- **[Measurements](#measurements)** · [Propagate uncertainty](#uncertainty) · [Estimate repeatability](#repeatability)
+- **[Statistics](#statistics)** · [Fit a curve](#curve-fit) · [Inspect residuals](#residuals) · [Calibrate a sensor](#calibration)
+- **[Finance](#finance)** · [Compare pricing plans](#break-even) · [Compound interest](#compound-interest) · [Make monthly deposits](#monthly-deposits)
+- **[Geometry](#geometry)** · [Measure a diagonal](#diagonal) · [Find a triangle’s area](#triangle) · [Intersect two circles](#circle-intersections)
+- **[Simulation](#simulation)** · [Roll two dice](#dice) · [Take a random walk](#random-walk) · [Estimate π](#monte-carlo-pi)
+- **[Number theory](#number-theory)** · [Find twin primes](#twin-primes) · [Build Pascal’s triangle](#pascal)
+- **[Probability](#probability)** · [Find a shared birthday](#birthdays)
+
+## Physics
+
+### When does a ball reach its highest point? {#peak}
+
+A ball leaves the ground at 20 m/s. Ignore air resistance and use
+10 m/s² for gravity. Its height in metres after `t` seconds is
+$20t - 5t^2$. The derivative of height is velocity. At the top, the
+velocity is zero.
+
+```epsil-live ➔ (-10 * t + 20, [2])
+let height = 20t - 5t^2
+(D(height, t), solve(D(height, t) == 0, t))
+```
+
+The first result is the velocity formula. The second is a list of times
+when it vanishes. The ball peaks after **2 seconds**. Change `20` to
+`30` to try a faster launch.
+
+### How fast is that in metres per second? {#speed}
+
+A train covers 180 km in two hours. Write each unit after its number.
+The [pipe operator](/pipelines/#look-up-keys-and-convert-measurements)
+`|>` converts the average speed to metres per second.
+
+```epsil-live ➔ quantity(25.0, m / s)
+let distance = 180 km
+let duration = 2 h
+distance / duration |> m/s
+```
+
+That's **25 m/s**. Replace `m/s` with `km/h` and run it again
+to get **90 km/h**.
+
+## Measurements
+
+### How uncertain is the area of a room? {#uncertainty}
+
+A room measures $3.00 \pm 0.03$ m by $4.00 \pm 0.04$ m. Give
+`measurement` each length with its unit. The second argument is the
+absolute uncertainty in the same unit.
+Assume the measurements are independent.
+
+```epsil-live ➔ quantity(measurement(12, 0.17), m ^ 2)
+let width = measurement(3 m, 0.03)
+let depth = measurement(4 m, 0.04)
+N(width * depth, 2)
+```
+
+The area is **12.00 ± 0.17 m²**. Each length contributes 0.12 m²
+of uncertainty. Epsil squares the two contributions, adds them and
+takes the square root. Try setting one uncertainty to zero.
+
+See [Build a pendulum wave](/pendulum-wave/#how-good-is-the-measurement)
+for a measurement that goes through a square root.
+
+### How consistent are repeated measurements? {#repeatability}
+
+Five runs of a small program took 10, 11, 9, 12 and 8 milliseconds.
+Find the average and the sample standard deviation.
+
+```epsil-live ➔ (10, 1.58)
+let runs = [10, 11, 9, 12, 8]
+let (average, spread) = runs |> (mean, standardDeviation)
+(average, N(spread, 3))
+```
+
+The runs average **10 ms**, with a sample standard deviation of about
+**1.58 ms**. Replace `12` with `22` and see how both numbers change.
+
+## Statistics
+
+### How do I fit a curve to experimental data? {#curve-fit}
+
+A camera records the height of a ball in metres at one-second intervals.
+The readings include measurement error. Fit a quadratic by least squares
+using all five points.
+
+```epsil-live ➔ -2.43 * t ^ 2 + 9.71t + 0.943
+let times = [0, 1, 2, 3, 4]
+let heights = [1, 8, 11, 8, 1]
+polynomialFit(times, heights, 2, t) |> N(_, 3)
+```
+
+The fitted height at time zero is **0.943 m**, slightly below the
+first reading. The fit minimizes the sum of squared vertical errors
+across the entire data set. Change the degree from `2` to `1` to see
+what a straight line misses.
+
+Compare the two fits for the **original five readings**. The dots show
+the measurements. The vertical gaps show the errors in the fitted heights.
+
+import CurveFit from '@site/src/components/CurveFit';
+
+<CurveFit />
+
+### Where does the fitted curve miss the measurements? {#residuals}
+
+A **residual** is the observed height minus the height predicted by the
+model. Fit the same five readings as [above](#curve-fit). In the
+comprehension, `t -> time` substitutes each observation time into the
+fitted polynomial.
+
+```epsil-live ➔ [0.057_1, -0.229, 0.343, -0.229, 0.057_1]
+let times = [0, 1, 2, 3, 4]
+let heights = [1, 8, 11, 8, 1]
+let fit = polynomialFit(times, heights, 2, t)
+let predicted = [fit |> t -> time for time in times]
+heights - predicted |> N(_, 3)
+```
+
+At two seconds the ball is about **0.343 m above** the fitted curve.
+Change the degree from `2` to `1`. The middle residual grows to **5.2 m**,
+and the negative residuals at both ends show where the line runs too high.
+
+### How do I calibrate a sensor? {#calibration}
+
+Place known loads on a sensor and record its readings. Assume the
+reading varies linearly with the load. What reading should you expect
+at 2.5 kg?
+
+```epsil-live ➔ (9 / 10, 12 / 5, 69 / 10)
+let loads = [0, 1, 2, 3]
+let readings = [1, 3, 6, 8]
+let (offset, slope) = linearRegression(loads, readings)
+let load = 5/2
+(offset, slope, offset + slope * load)
+```
+
+Writing 2.5 kg as `5/2` keeps the calculation exact. The line starts at
+0.9 and rises by 2.4 units per kilogram. The predicted reading is
+$69/10$, or **6.9**. Change `load` to `3/2` to predict the reading at 1.5 kg.
+
+## Finance
+
+### When do two pricing plans cost the same? {#break-even}
+
+One printer charges a setup fee of 300 plus 2 per copy. Another
+charges 60 plus 5 per copy. Use `x` for the number of copies.
+
+```epsil-live ➔ [80]
+solve(300 + 2x == 60 + 5x, x)
+```
+
+At **80 copies**, both quotes come to 460. Above 80 copies the first
+printer costs less. Change the setup fee to see where the quotes cross.
+
+### What happens when interest compounds? {#compound-interest}
+
+Start with 1,000, earn 4% each year and leave the interest in the account
+for five years. Assume a fixed rate, no fees and no further deposits.
+
+```epsil-live ➔ 1_216.65
+let rate = 4 / 100
+let years = 5
+let balance = 1000 * (1 + rate)^years
+balance |> round(_, 1 / 100) |> N
+```
+
+The final balance is **1,216.65**. The rate stays a fraction until
+the last line, which rounds to the nearest cent and displays a decimal.
+Compare that with adding 40 each year without compounding.
+
+### What if I deposit money every month? {#monthly-deposits}
+
+Start at zero and deposit 100 at the **end** of each month for a year.
+Assume a nominal annual rate of 6% compounded monthly. Each step of
+`fold` pays interest on the previous balance, then adds the deposit.
+
+```epsil-live ➔ 1_233.56
+let monthly = 6 / 100 / 12
+let deposit = 100
+let balance = 1..12 |> fold((b, _) => b * (1 + monthly) + deposit, 0)
+balance |> round(_, 1 / 100) |> N
+```
+
+The 12 deposits total 1,200. The remaining **33.56** is interest,
+rounded once at the end. For deposits at the beginning of each month,
+replace `b * (1 + monthly) + deposit` with `(b + deposit) * (1 + monthly)`.
+
+## Geometry
+
+### How long is the diagonal of a rectangle? {#diagonal}
+
+A rectangular panel is 3 m wide and 5 m high. Use the Pythagorean
+theorem and keep both the exact length and a decimal for the tape measure.
+
+```epsil-live ➔ (quantity(sqrt(34), m), quantity(5.831, m))
+let diagonal = sqrt((3 m)^2 + (5 m)^2)
+(diagonal, N(diagonal, 4))
+```
+
+The parentheses square each length, including its unit. The diagonal
+is $\sqrt{34}$ m, about **5.831 m**. Try a 3 m by 4 m
+panel to see when the square root simplifies to an integer.
+
+### What is the area of a triangle in 3D? {#triangle}
+
+Subtract one vertex from the other two to form vectors along the sides.
+The length of their cross product is the area of the parallelogram
+they span. The triangle takes up half of it.
+
+```epsil-live ➔ 6
+let a = [0, 0, 0]
+let b = [4, 0, 0]
+let c = [1, 3, 0]
+norm(cross(b - a, c - a)) / 2
+```
+
+The area is **6 square units**. Lift the third vertex to `[1, 3, 4]`
+to tilt the triangle out of the plane.
+
+### Where do two circles intersect? {#circle-intersections}
+
+Two circles of radius 5 have centres at $(0, 0)$ and $(6, 0)$. A point
+on both circles must satisfy both equations. In each one, the squared
+distance from the centre is $5^2 = 25$.
+
+```epsil-live ➔ [(3, -4), (3, 4)]
+solve([x^2 + y^2 == 25, (x - 6)^2 + y^2 == 25], [x, y])
+```
+
+The intersections **(3, −4)** and **(3, 4)** lie halfway between the
+centres along the horizontal axis. Change `6` to `10`. The circles just
+touch, so the only solution is **(5, 0)**.
+
+## Simulation
+
+### How often do two dice add up to seven? {#dice}
+
+Roll two six-sided dice 600 times. A seed lets you reproduce the
+experiment. A comprehension can be lazy, so use `listFrom` inside
+`withRandomSeed` to collect the rolls while the seed is in effect.
+
+```epsil-live ➔ (101, 0.168)
+roll() = random(1..6) + random(1..6)
+let rolls = withRandomSeed(7, [roll() for k in 1..600] |> listFrom)
+let hits = rolls[_ == 7] |> length
+(hits, N(hits / length(rolls), 3))
+```
+
+This run gives **101 sevens**. Six of the 36 equally likely pairs
+add up to seven, so you'd expect about 100. Change the seed from
+`7` to `8` for a different run.
+
+### Where does a random walk end? {#random-walk}
+
+Start at zero. At each step move one unit left or right with equal
+probability. The sum of the steps gives the final position.
+
+```epsil-live ➔ ([1, -1, 1, 1, -1, 1, -1, -1, 1, -1], 0)
+step() = random([-1, 1])
+let steps = withRandomSeed(42, [step() for k in 1..10] |> listFrom)
+(steps, steps |> sum)
+```
+
+With this seed, ten steps bring you back to **zero**. Change `10` to
+`11`. Can any seed bring you back in an odd number of steps?
+
+### How can random points estimate π? {#monte-carlo-pi}
+
+Pick two coordinates independently between 0 and 1. The point lies
+inside a quarter of the unit circle when $x^2 + y^2 \le 1$. That
+quarter circle covers $\pi/4$ of the unit square.
+
+```epsil-live ➔ (767, 3.068)
+let n = 1000
+hit() = random()^2 + random()^2 <= 1
+let inside = withRandomSeed(7, [1 for k in 1..n if hit()] |> sum)
+(inside, N(4 * inside / n))
+```
+
+With this seed, 767 of the 1,000 points land inside. Multiplying that
+fraction by four gives **3.068**. Change the seed from `7` to `8` to
+see how much the estimate varies for the same sample size.
+
+## Number theory
+
+### How do I find the first ten pairs of twin primes? {#twin-primes}
+
+Twin primes differ by two. For example, 5 belongs to both `(3, 5)` and
+`(5, 7)`. We want ten pairs without having to guess how far to search.
+
+```epsil-live ➔ [(3, 5), (5, 7), (11, 13), (17, 19), (29, 31), (41, 43), (59, 61), (71, 73), (101, 103), (107, 109)]
+[(p, p + 2) for p in 2..oo
+  if isPrime(p) and
+     isPrime(p + 2)]
+  |> take(_, 10)
+  |> listFrom
+```
+
+The range `2..oo` has no upper bound. The [comprehension](/syntax/#comprehensions)
+produces pairs on demand, so `take` stops the search at **(107, 109)**.
+`listFrom` collects just those ten pairs. Change `10` to `5` and the
+search stops at **(29, 31)**.
+
+### How do I build Pascal’s triangle? {#pascal}
+
+Each row gives the coefficients of $(a+b)^n$, starting with $n=0$.
+The outer comprehension chooses a row. The inner one computes its
+$n+1$ binomial coefficients.
+
+```epsil-live ➔ [[1], [1, 1], [1, 2, 1], [1, 3, 3, 1], [1, 4, 6, 4, 1]]
+let rows = 5
+[[binomial(n, k) for k in 0..n] for n in 0..(rows - 1)]
+```
+
+The middle **6** in the last row is the sum of the two 3s above it.
+Change `rows` to `6`. Which two numbers add up to the first 10?
+
+## Probability
+
+### How many people make a shared birthday likely? {#birthdays}
+
+Assume 365 equally likely birthdays, independent of one another. The
+first person can have any birthday. For everyone to have a different
+birthday, the next person has 364 choices, the next has 363, and so on.
+
+```epsil-live ➔ 50.73
+let people = 23
+let distinct = [(365 - k) / 365 for k in 0..(people - 1)] |> product
+100 * (1 - distinct) |> N(_, 4)
+```
+
+Subtracting the probability of all birthdays being distinct from 1
+gives the chance that **at least one pair** shares a birthday. With
+23 people it's **50.73%**. Try `22` people and it drops to **47.57%**.
+
+## Keep exploring
+
+Look up syntax in the [pocket reference](/pocket-reference/), check
+[common mistakes](/common-mistakes/) or browse [examples by language feature](/examples/).

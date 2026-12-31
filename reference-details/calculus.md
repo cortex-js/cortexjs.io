@@ -506,7 +506,7 @@ integrate(sin(x)/x, (x, -oo, oo))
 integrate(1/(1 + x^2), (x, -oo, oo))
 // ➔ pi
 [integrate(1/(2 + cos(x)), (x, 0, 2pi)), integrate(1/x^2, (x, -oo, oo))]
-// ➔ [2/3 * sqrt(3) * pi,+oo]
+// ➔ [2sqrt(3)/3 * pi,+oo]
 ```
 
 To ask for a principal value, integrate over the real line with

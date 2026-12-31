@@ -1,5 +1,6 @@
 ---
 title: Sets
+description: Work with sets and intervals, check membership and relations, and construct rings, vector spaces and matrix spaces.
 slug: /compute-engine/reference/sets/
 ---
 
@@ -115,6 +116,19 @@ result is a `Set`, so duplicate elements are removed:
 A MathJSON `List` is always a collection here, including when it has two
 elements. Interval notation is interpreted as an `Interval` while parsing
 LaTeX, before the set operation is constructed.
+
+Two symbols that have no value may turn out to be equal, so an operation whose
+result depends on it stays unevaluated until they have a value. This applies to
+`Intersection`, `SetMinus`, `SymmetricDifference` and the `Length` of a set. For
+elements that are always different, use strings:
+
+```json example
+["Intersection", ["Set", "a", "b"], ["Set", "b", "d"]]
+// ➔ ["Intersection", ["Set", "a", "b"], ["Set", "b", "d"]]
+
+["Intersection", ["Set", "'a'", "'b'"], ["Set", "'b'", "'d'"]]
+// ➔ ["Set", "'b'"]
+```
 
 ## Functions
 
@@ -401,10 +415,23 @@ The Compute Engine supports both American and ISO/European interval notation:
 | $[a, b)$ | `[a, b)` | `["Interval", a, ["Open", b]]` | Half-open (closed-open) |
 | $(a, b]$ | `(a, b]` | `["Interval", ["Open", a], b]` | Half-open (open-closed) |
 | $]a, b[$ | `]a, b[` | `["Interval", ["Open", a], ["Open", b]]` | Open interval (ISO notation) |
+| $[a, b[$ | `[a, b[` | `["Interval", a, ["Open", b]]` | Half-open (closed-open, ISO notation) |
+| $]a, b]$ | `]a, b]` | `["Interval", ["Open", a], b]` | Half-open (open-closed, ISO notation) |
 
 </div>
 
 The `Open` wrapper indicates that an endpoint is excluded from the interval.
+
+A semicolon can separate the endpoints, as is usual where the decimal separator
+is a comma. It is accepted with any value of the `decimalSeparator` option:
+
+```js
+ce.parse(']0;1]').json;
+// ➔ ["Interval", ["Open", 0], 1]
+```
+
+After the second endpoint, a `[` that has a matching `]` starts an index or a
+list: `[a, b[1]]` is a list whose last element is `b[1]`.
 
 ### Delimiter Variants
 
@@ -473,9 +500,16 @@ ce.parse('x \\in [0, 1]').json;
 ce.parse('[0, 1] \\cup [2, 3]').json;
 // ➔ ["Union", ["Interval", 0, 1], ["Interval", 2, 3]]
 
+ce.parse('x \\in [0; 1]').json;
+// ➔ ["Element", "x", ["Interval", 0, 1]]
+
 // Standalone: [0, 1] remains a List for backward compatibility
 ce.parse('[0, 1]').json;
 // ➔ ["List", 0, 1]
+
+// Standalone: a semicolon separates the rows of a matrix
+ce.parse('[0; 1]').json;
+// ➔ ["List", ["List", 0], ["List", 1]]
 ```
 
 ### Interval Serialization

@@ -20,13 +20,19 @@ D(x^3 + 2*x, x)
 // ➔ 3x^2 + 2
 ```
 
-Use `derivative` to get a function you can call at different points.
-Here `apply` evaluates the same slope at 2.
+Give `D` a function alone to get a function you can call at different points.
+A function has its own variable, so a value of `x` in your program does not
+matter.
 
 ```epsil
-apply(derivative(x => x^3 + 2*x), 2)
+let x = 5
+D(x => x^3 + 2*x)(2)
 // ➔ 14
 ```
+
+When you name a variable and give a function, the engine calls the
+function at that variable. For example, `D(z => 5*z^2, t)` gives `10t`.
+For a named function `f`, `D(f, x)` means `D(f(x), x)`.
 
 For an antiderivative, give `integrate` the variable alone. For a definite
 integral, supply the variable and both bounds as a tuple. In the second
@@ -42,46 +48,59 @@ integrate(2*x, (x, 1, 3))
 // ➔ 8
 ```
 
-A single name supplies its stored formula. Function parameters also supply
-their arguments inside compound formulas. Other coefficients stay symbolic
-unless you insert their values with `evaluate`. The mathematical variable
-keeps its name.
+For a function, supply the bounds alone. The function can be a name.
+
+```epsil
+f(t) = 2*t
+(integrate(f, 1, 3), integrate(x => 2*x, 1, 3))
+// ➔ (8, 8)
+```
+
+The formula is about the name `x`, also in the formulas that it reads. The
+other names have their values.
 
 ```epsil
 let p = x^2
-(D(p, x), D(evaluate(p), x), integrate(p, x), integrate(evaluate(p), x))
-// ➔ (2x, 2x, 1/3 * x^3, 1/3 * x^3)
+let a = 3
+(D(p, x), D(a*p, x), integrate(p, x))
+// ➔ (2x, 6x, 1/3 * x^3)
 ```
 
 The point a limit approaches, the center of a series and its order are
-values. The first argument remains a formula in each case.
+values.
+
+Even a familiar constant can be the variable in a formula.
+`limit(i^2, i, 2)` gives 4. With a function, the point can be a constant.
+`limit(cos, pi, 1)` approaches π from above and gives −1.
 
 ```epsil
 let p = x^2
 let a = 3
 let n = 2
-(limit(p, x, a), limit(evaluate(p), x, a),
- series(p, x, 0, n), series(evaluate(p), x, 0, n))
-// ➔ (9, 9, x^2, x^2)
+(limit(p, x, a), series(p, x, 0, n))
+// ➔ (9, x^2)
 ```
 
-When you omit the variable, `D` infers it from the formula after processing
-the stored formula. Both calls below differentiate with respect to `x`.
+When you omit the variable, pass a function. For a stored formula, name
+the variable even if the formula has only one unknown. To update an older
+call such as `D(x^2)`, use `D(x => x^2)` to get a function or `D(x^2, x)`
+to get a formula.
 
 ```epsil
 let p = x^2
-(D(p), D(evaluate(p)))
-// ➔ (2x, 2x)
+let square = x => x^2
+(D(p, x), D(square)(3))
+// ➔ (2x, 6)
 ```
 
-Use `ReleaseHold` to insert a quoted formula without evaluating it. Here
-the stored formula and both results keep `x` symbolic.
+The derivative and the antiderivative are formulas in `x`, so they have the
+value of `x` when it has one. `ReleaseHold` inserts a quoted formula.
 
 ```epsil
 let p = Hold(x^2)
 let x = 5
 (D(ReleaseHold(p), x), integrate(ReleaseHold(p), x))
-// ➔ (2x, 1/3 * x^3)
+// ➔ (10, 125/3)
 ```
 
 A limit asks what a function approaches. The quotient below is undefined
@@ -109,37 +128,37 @@ gives a definite integral from an antiderivative:
 
 $$\int_a^b f(x) \,\mathrm{d}x = F(b) - F(a)$$
 
-### The variable stays symbolic
+### The variable
 
-The variable of `D`, `integrate` and `limit` is a **bound variable**: its
-declared type and the assumptions about it apply, but a value assigned to a
-symbol of the same name does not, and the variable stays symbolic in the
-result. Inside a compound formula, every other symbol stays symbolic too:
-insert its value with `evaluate`.
+`D(e, x)`, `integrate(e, (x, a, b))`, `limit(e, x, a)` and `series(e, x)` are about the
+name `x`: every `x` in the formula `e`, and in the formulas that `e` reads, is the
+variable. The other names have their values.
+
+```epsil
+let G = sin(x)
+let a = 3
+[D(a * x^2, x), D(2 * G, x), integrate(G, x), limit(G / x, x, 0)]
+// ➔ [6x,2cos(x),-cos(x),1]
+```
+
+The result of a derivative, of an antiderivative and of a series is a formula in `x`. When
+`x` has a value, it is the value at that point.
 
 ```epsil
 let x = 5
 [D(x^2, x), integrate(x^2, x), limit(x^2, x, 0)]
-// ➔ [2x,1/3 * x^3,0]
-let x = 5
-let a = 3
-[D(a * x^2, x), D(evaluate(a) * x^2, x)]
-// ➔ [2a * x,6x]
+// ➔ [10,125/3,0]
 ```
 
-A single name whose value is a formula in the variable supplies that
-formula, so `D`, `integrate`, `limit` and `series` apply to a formula
-stored in a variable. Inside a larger formula, such as `G / x`, write
-`evaluate(G)`:
+With no variable, the operator expects a function, and an expression is read as a
+function of the name written in it. An expression with several names is an error. `D` and
+`integrate` then give a function.
 
 ```epsil
-let G = sin(x)
-[D(G, x), integrate(G, x), limit(evaluate(G) / x, x, 0), series(G, x, 0, 3)]
-// ➔ [cos(x),-cos(x),1,x - 1/6 * x^3 + BigO(x^5)]
+let x = 5
+[D(x^2)(2), integrate(x => x^2, 0, 1), limit(x^2, 3)]
+// ➔ [4,1/3,9]
 ```
-
-To evaluate a result at the value of the variable, evaluate it again, or
-substitute the value.
 
 ## Definitions
 
@@ -246,20 +265,21 @@ contourIntegrate(1/(x^2 + 1), x, realLineContour())
 
 Differentiate a formula with respect to one or more variables.
 
-A single name supplies its value. Inside a compound formula, function arguments supply values and other coefficients stay symbolic.
+D(e, x) is the derivative of the expression e with respect to x. The formulas that e reads are formulas in x; the other names have their values. For a function f, D(f, x) means D(f(x), x).
 
-Use Evaluate to insert a coefficient or ReleaseHold to splice a formula.
+D(f) returns the derivative as a function.
 
-`D(f, x)` is the derivative of the expression `f` with respect to `x`. With
-no variable, it is the single free variable of `f`, or `x` when there are
-several and one of them is `x`. With several variables, it is the partial
+D(x =&gt; x^2)(3) gives 6.
+
+`D(f, x)` is the derivative of the expression `f` with respect to `x`, and `D(f)` is the
+derivative of the function `f`, a function. With several variables, it is the partial
 derivative with respect to each in turn, so a repeated variable gives a
 higher derivative. `D(f, [x, n])` is the `n`-th derivative in `x`. A negative
 order is an error; a fractional or symbolic order, or an order above 1,000,
 leaves the derivative unevaluated.
 
 ```epsil
-[D(x^3), D(x^3, x, x), D(x^2 * y^3, x, y)]
+[D(x^3, x), D(x^3, x, x), D(x^2 * y^3, x, y)]
 // ➔ [3x^2,6x,6x * y^2]
 [D(x^5, [x, 3]), D(sin(x^2), x)]
 // ➔ [60x^2,2x * cos(x^2)]
@@ -628,18 +648,18 @@ LaTeX; unapplied, it is written `f^{(1,0)}`, which parses back to the same
 
 ### integrate
 
-`(function, limits+) -> list<tuple> | number | tensor | tuple`
+`(function, limits*) -> function | list<tuple> | number | tensor | tuple`
 
 - argument 1 — The integrand. Sample: `x => x^2`.
 - arguments 2, … — The variable of integration, alone for an antiderivative or with its bounds as `(x, a, b)`; several limits give a multiple integral.
 
 Integrate a formula with respect to the named variable.
 
-A single name supplies the integrand. Function arguments also supply values inside a compound integrand.
+Integrate(e, (x, a, b)) integrates the expression e over x. The formulas that e reads are formulas in x; the other names have their values.
 
-Use Evaluate to insert a value or ReleaseHold to splice a formula.
+Integrate(f, a, b) integrates a function, as in Integrate(x =&gt; x^2, 0, 1).
 
-The optional bounds supply values in their enclosing scopes.
+Integrate(f) returns an antiderivative as a function.
 
 ```epsil
 integrate(x^2, x)
@@ -793,7 +813,7 @@ integrate(sin(x)/x, (x, -oo, oo))
 integrate(1/(1 + x^2), (x, -oo, oo))
 // ➔ pi
 [integrate(1/(2 + cos(x)), (x, 0, 2pi)), integrate(1/x^2, (x, -oo, oo))]
-// ➔ [2/3 * sqrt(3) * pi,+oo]
+// ➔ [2sqrt(3)/3 * pi,+oo]
 ```
 
 To ask for a principal value, integrate over the real line with
@@ -825,9 +845,8 @@ harder algebraic integrands.
 `["Limits", var, lower, upper]` or a `Tuple`. The integrand is a function
 literal: a symbol whose value is a function, the name of a library function
 (`["Integrate", "Sin"]`), a `Function` expression, a shorthand literal
-(`["Power", "_", 2]`) or an expression with unknowns. The variable can be
-omitted from a bound when it is the argument of the function:
-`["Tuple", 0, 2]`. A bound with only an upper value is
+(`["Power", "_", 2]`) or an expression with one name. For a function, the bounds
+follow it: `["Integrate", f, 0, 2]`. A bound with only an upper value is
 `["Limits", "y", "Nothing", 2]`.
 
 ```json example
@@ -886,15 +905,13 @@ whole table.
 MathJSON `JacobianMatrix` · `(fs: any, variables: any?) -> value`
 
 - `fs` — The list of expressions to differentiate, one row each, or a single expression for its gradient. Sample: `[x * y, x + y]`.
-- `variables` — The list of the variables, one column each; by default, the parameters of a function `fs`, or else the free variables of `fs` in lexicographic order. Sample: `[x, y]`.
+- `variables` — One variable per column. Omit this list to use the parameters of a function `fs`. Sample: `[x, y]`.
 
 JacobianMatrix(fs, variables): the matrix of partial derivatives ∂fᵢ/∂xⱼ, one row per function and one column per variable.
 
-`fs` is a list of expressions. A single (non-list) expression is the gradient case: the result is the flat vector [∂f/∂x₁, …, ∂f/∂xₙ].
+`fs` is a list of expressions, or an expression whose value is a list. Any other expression is the gradient case: the result is the flat vector [∂f/∂x₁, …, ∂f/∂xₙ].
 
-`variables` is a list of symbols and may be omitted, in which case the free variables of `fs` are used, in lexicographic order.
-
-A single name supplies its stored system. Use `ReleaseHold(h)` to splice a held formula. Variable names stay literal.
+For a formula, give `variables` as a list of symbols. A function supplies its own parameters in declaration order. A list of functions can omit the variables when all share the same parameter names and order.
 
 Use `evaluate(vs)` for a stored list of columns or `[x, evaluate(v)]` for a computed column.
 
@@ -912,19 +929,13 @@ jacobianMatrix(x^2 * y, [x, y])
 
 `(function, point: number, direction: number?) -> number`
 
-- argument 1 — The expression, function literal or function name whose limit is taken. Sample: `x => sin(x) / x`.
+- argument 1 — A function, or a formula with an explicit variable. Sample: `x => sin(x) / x`.
 - `point` — The point that the variable approaches, possibly `Infinity` or `-Infinity`; in the form `Limit(f, x, a)`, the variable. Sample: `0`.
 - `direction` — 1 for the limit from above, -1 for the limit from below; by default, the two-sided limit, which stays unevaluated when the one-sided limits differ (its numeric value is `NaN`); in the form `Limit(f, x, a)`, the point, and the direction is a fourth argument. Sample: `1`.
 
 Limit of a function.
 
-Limit(f, x, a) is the limit of f as x approaches a.
-
-Limit(f, a) does not write the variable: it is the first, in sorted order (an uppercase letter before a lowercase one), of the symbols that the expression f reads from outside: not a constant, a library name, a function, or a symbol bound inside f such as the index of a Sum. A symbol with an assigned value is a candidate too, so an assignment does not change the variable. A function name such as Sin still denotes its function. A single name supplies its value.
-
-Use Evaluate to insert a value or ReleaseHold to splice a held formula.
-
-When the limit has no closed form in these names, and each of them that has a value has a number as its value, the limit is computed with these values.
+Limit(e, x, a) is the limit of the expression e as x approaches a. The formulas that e reads are formulas in x; the other names have their values. Limit(f, a) takes a function, as in Limit(x =&gt; x^2, 3).
 
 The point and direction are values in the enclosing scope.
 
@@ -933,7 +944,7 @@ The variable is bound: it never takes the value assigned to a symbol of the same
 The limit does not use the value 1 of 0^0: in a limit, 0^0 is an indeterminate form. The limit of x^x as x approaches 0 from above is 1, and the limit of 0^x is 0. A limit that does not exist is NaN under N().
 
 ```epsil
-limit(sqrt(x), 3)
+limit(sqrt, 3)
 // ➔ sqrt(3)
 ```
 
@@ -943,13 +954,12 @@ limit(sin(x)/x, x, 0)
 ```
 
 ```epsil
-limit(1/x, 0, -1)
+limit(x => 1/x, 0, -1)
 // ➔ -oo
 ```
 
 `limit(f, x, a)` is the limit of `f` as `x` approaches `a`. `limit(f, a)`
-does not name the variable: it is the first, in sorted order, of the symbols
-of `f`. A fourth argument, `1` or `-1`, gives the direction. `N` of a limit
+is the limit of the function `f`, or of an expression with one name. A fourth argument, `1` or `-1`, gives the direction. `N` of a limit
 gives a numeric approximation; `nLimit` computes one directly.
 
 ```epsil
@@ -993,15 +1003,17 @@ Limits of a function
 
 `(function, at: number) -> list<number> | number | tuple`
 
-- argument 1 — The function to differentiate: an expression in one variable, a function literal or the name of a function. Sample: `x => x^3`.
+- argument 1 — The function to differentiate, given as a function value. Sample: `x => x^3`.
 - `at` — The point where the derivative is evaluated; a symbol with no value leaves the call unevaluated. Sample: `2`.
 
 Numerical derivative evaluated at a point.
 
-The function is an expression (ND(Sin(x), 1)), a function literal or the name of a function (ND(Sin, 1)): each gives cos(1). A symbol that holds a formula is read as that formula: with G := sin(x), ND(G, 1) is cos(1).
+Supply a function, as in ND(x =&gt; Sin(x), 1) or ND(Sin, 1).
+
+ND(e, x, a) names the variable: the formulas that e reads are formulas in x.
 
 ```epsil
-nd(sin(x), 1)
+nd(sin, 1)
 // ➔ 0.5403023058595877
 ```
 
@@ -1012,7 +1024,8 @@ nd(x => x^3, 2)
 
 `nd(f, x0)` is a numerical approximation of the derivative of the expression
 `f` at `x0`. The expression is written with its variable, `nd(sin(x), 1)`, or
-as the name of a function of one argument, `nd(sin, 1)`.
+as the name of a function of one argument, `nd(sin, 1)`. `nd(f, x, x0)` names the
+variable.
 
 ```epsil
 [nd(sin(x), 1), nd(sin, 1)]
@@ -1021,7 +1034,7 @@ as the name of a function of one argument, `nd(sin, 1)`.
 
 <MathJson name="ND">
 
-`["ND", f, x0]`.
+`["ND", f, x0]`, `["ND", f, x, x0]`.
 
 </MathJson>
 
@@ -1129,20 +1142,24 @@ let f = ndSolveFunction(D(y(x), x) == y(x), y, (x, 0, 1), 1)
 
 `(function, lower: number, upper: number) -> number`
 
-- argument 1 — The integrand: an expression in one variable, a function literal or the name of a function. Sample: `x => x^2`.
+- argument 1 — The integrand, given as a function value. Sample: `x => x^2`.
 - `lower` — The lower bound, possibly `-Infinity`; a lower bound above the upper bound gives the negated integral. Sample: `0`.
 - `upper` — The upper bound, possibly `Infinity`. Sample: `1`.
 
 Numerical approximation of a definite integral.
 
+NIntegrate(f, a, b) integrates a function, as in NIntegrate(x =&gt; x^2, 0, 1).
+
+NIntegrate(e, (x, a, b)) names the variable of the expression e.
+
 ```epsil
-nIntegrate(exp(-x^2), 0, 1)
+nIntegrate(x => exp(-x^2), 0, 1)
 // ➔ 0.7468241328124271
 ```
 
 `nIntegrate(f, a, b)` is a numerical approximation of the integral of `f`
 from `a` to `b`. The integrand is an expression with one unknown, or the name
-of a function. The bounds are two numbers; for a multiple integral, use `N` of
+of a function. `nIntegrate(f, (x, a, b))` names the variable of an expression. For a multiple integral, use `N` of
 an `integrate` with one bound per variable. The methods are those of `N` of an
 `integrate`: adaptive Gauss–Kronrod quadrature, with an oscillatory rule on a
 semi-infinite interval, and Monte Carlo sampling only when the quadrature
@@ -1167,7 +1184,7 @@ nIntegrate(1/(t * (-ln(t))^1.001), 0, 0.5)
 
 <MathJson name="NIntegrate">
 
-`["NIntegrate", f, lower, upper]`.
+`["NIntegrate", f, lower, upper]`, `["NIntegrate", f, ["Tuple", "x", lower, upper]]`.
 
 </MathJson>
 
@@ -1181,21 +1198,17 @@ nIntegrate(1/(t * (-ln(t))^1.001), 0, 0.5)
 
 Numerical approximation of the limit of a function.
 
-NLimit(f, a) finds its variable with the same rule as Limit(f, a): the first of the symbols written in the expression f, in sorted order, also when it has an assigned value. A bare symbol f names a function, or, when it holds a formula (G := sin(x)), is read as that formula, whose variable is chosen with the same rule.
+NLimit(f, a) is the limit of a function at a, as in NLimit(x =&gt; x^2, 3).
 
-A name bound around the call (a function parameter, the index of a sum)
-
-is the variable only when f has no other name, or when the point a is written with that name.
-
-Write the variable (x =&gt; a*x) to choose it.
+NLimit(e, x, a) names the variable of the expression e.
 
 ```epsil
-nLimit((1 + 1/x)^x, Infinity)
+nLimit(x => (1 + 1/x)^x, Infinity)
 // ➔ 2.718281828459045
 ```
 
 ```epsil
-nLimit(abs(x)/x, 0, -1)
+nLimit(x => abs(x)/x, 0, -1)
 // ➔ -1
 ```
 
@@ -1208,7 +1221,7 @@ nLimit(sin(x)/x, 0)
 
 <MathJson name="NLimit">
 
-`["NLimit", f, value]`.
+`["NLimit", f, value]`, `["NLimit", f, "x", value]`.
 
 </MathJson>
 
@@ -1317,7 +1330,7 @@ Residue of a function at a point (the coefficient of (x-a)⁻¹ in its Laurent e
 
 ```epsil
 residue(1/(z^2 + 1), z, i)
-// ➔ -1/2 * i
+// ➔ -i/2
 ```
 
 ```epsil
@@ -1327,10 +1340,10 @@ residue(exp(z)/z^2, z, 0)
 
 ### series
 
-`(expression, variable: symbol?, point: value?, order: number?) -> number`
+`(expression, variable: symbol?, point: value?, order: number?) -> function | number`
 
-- argument 1 — The expression as written. Use Evaluate to insert a value or ReleaseHold to splice held syntax. Sample: `sin(x)`.
-- `variable` — The variable of the expansion; by default, the single symbol of the expression, or `x` among several; with several symbols and no `x`, the call stays unevaluated.
+- argument 1 — The expression. The formulas that it reads are formulas in the variable; the other names have their values. Sample: `sin(x)`.
+- `variable` — The variable of the expansion. Without it, the first operand is a function, and so is the result.
 - `point` — The point of the expansion, possibly `Infinity`; by default, 0. Sample: `0`.
 - `order` — The order of the last term kept, in powers of the distance to the point (of `1/x` at infinity), after which a `BigO` term stands; by default, 5. Sample: `3`.
 
@@ -1343,8 +1356,7 @@ series(sin(x), x)
 
 `series(f, x, x0, n)` is the expansion of `f` in `x` about `x0`, up to and
 including the power `n`, plus a `bigO` remainder term. The defaults are
-`x0 = 0` and `n = 5`, and with no variable, it is the single free variable of
-`f`. The coefficients are exact. Because `bigO` is inert, a series carries
+`x0 = 0` and `n = 5`, and with no variable, `f` is a function and so is the result. The coefficients are exact. Because `bigO` is inert, a series carries
 the order of the discarded terms; `normal` drops them and gives the
 polynomial, which can be approximated, compiled and plotted.
 

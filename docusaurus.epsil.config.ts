@@ -15,10 +15,14 @@
 // the `/epsil` prefix the upstream authors write into slugs and internal links.
 // Run it (or `npm run build`) before starting the dev server on a fresh clone.
 
+import pkg from './package.json';
 import styles from './src/prism/theme-light';
 import loadScripts from './plugins/load-scripts';
 import llmsTxt from './plugins/llms-txt';
 import epsilSearch from './plugins/epsil-search';
+import epsilWorkbench from './plugins/epsil-workbench';
+import epsilMath from './plugins/epsil-math';
+import { rehypeTypesetMath } from './plugins/epsil-math/typeset';
 import remarkMath from 'remark-math';
 
 import codePlaygroundRemarkPlugin from './plugins/code-playground';
@@ -38,6 +42,11 @@ const remarkPlugins = [
   remarkLatexDelimiters,
   remarkMath,
 ];
+
+// Typeset the math when the site is built. `EPSIL_MATH=browser` leaves it to
+// the browser instead, to compare the two.
+const rehypePlugins =
+  process.env.EPSIL_MATH === 'browser' ? [] : [rehypeTypesetMath];
 
 // ──────────────────────────────────────────────────────────────────────────
 // Structured data. Two nodes in one graph:
@@ -92,7 +101,17 @@ function separateWebpackCache() {
     configureWebpack(webpackConfig) {
       const cache = webpackConfig.cache;
       if (!cache || typeof cache !== 'object' || !('name' in cache)) return {};
-      return { cache: { ...cache, name: `epsil-${cache.name}` } };
+      // Webpack can reuse the previous @generated alias when a build uses
+      // a different output directory for routes. That silently renders new
+      // docs as 404 pages even though the new route table lists them.
+      const generated = webpackConfig.resolve.alias['@generated'];
+      return {
+        cache: {
+          ...cache,
+          name: `epsil-${cache.name}`,
+          version: `${cache.version}:${generated}`,
+        },
+      };
     },
   };
 }
@@ -105,6 +124,7 @@ const config: Config = {
   favicon: '/img/logo.webp',
 
   url: 'https://epsil.dev',
+  customFields: { computeEngineVersion: pkg.dependencies['@cortex-js/compute-engine'] },
   baseUrl: '/',
   trailingSlash: true,
 
@@ -165,12 +185,14 @@ const config: Config = {
           sidebarPath: './sidebars.epsil.js',
           showLastUpdateTime: true,
           remarkPlugins,
+          rehypePlugins,
         },
 
         // The mathlive.io homepage lives in `src/pages`; this site has its own.
         pages: {
           path: 'src/pages-epsil',
           remarkPlugins,
+          rehypePlugins,
         },
 
         blog: false,
@@ -233,14 +255,14 @@ const config: Config = {
     },
   ],
 
-  // Several Epsil pages use `$…$` math, rendered by MathLive after each route
-  // change — same mechanism as mathlive.io.
   // The WebMCP tools of epsil.dev (src/epsil-webmcp) are registered once, on
   // page load, in a browser that has the API.
   clientModules: ['./modules/route-update.js', './src/epsil-webmcp/index.js'],
 
   plugins: [
     separateWebpackCache,
+    epsilWorkbench,
+    epsilMath,
     loadScripts,
     // Search. mathlive.io uses Algolia DocSearch, whose index holds no
     // epsil.dev URLs. This site indexes itself after the build: a symbol table
@@ -252,6 +274,7 @@ const config: Config = {
     [
       llmsTxt,
       {
+        epsilMarkdown: true,
         summary:
           'Documentation for Epsil, a programming language for scientific computing built on the Compute Engine.',
         // A single-product site: one bundle with every page is more useful to
@@ -286,7 +309,7 @@ const config: Config = {
   themeConfig:
     /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
     {
-      image: 'img/social-card.jpg',
+      image: 'img/epsil-card.png',
       colorMode: {
         disableSwitch: true,
         respectPrefersColorScheme: true,

@@ -1,4 +1,4 @@
-// Maps a page permalink to the path of its raw markdown twin:
+// Maps a page permalink to the path of its Markdown version:
 //
 //   /epsil/mcp/  ->  /epsil/mcp.md
 //   /             ->  /index.md

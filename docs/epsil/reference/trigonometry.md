@@ -169,6 +169,14 @@ trigReduce(cos(x)^3)
 // ➔ 1/4 * cos(3x) + 3/4 * cos(x)
 ```
 
+A quotient such as `tan(x)` or `sec(x)` has no such form. `trigReduce` cancels
+it when it can, and keeps the others:
+
+```epsil
+trigReduce(tan(x) * cos(x) + tan(x) * sin(x))
+// ➔ -cos(x) + sin(x) + sec(x)
+```
+
 `trigToExp` writes the functions with the complex exponential:
 
 ```epsil
@@ -187,6 +195,13 @@ simplify(sin(x)^2 + cos(x)^2)
 ```epsil
 simplify(1 + tan(x)^2)
 // ➔ sec(x)^2
+```
+
+To check an identity, simplify the difference of its two sides:
+
+```epsil
+simplify(sin(3x) - (3sin(x) - 4sin(x)^3))
+// ➔ 0
 ```
 
 ## Trigonometric functions
@@ -353,7 +368,7 @@ axis above `i` and below `-i`.
 
 ```epsil
 N(arccot(-3 + 10^(-12) * i))
-// ➔ (2.819842099193151 - 9.999999999999999e-14 * i)
+// ➔ (2.819842099193151 - 9.999999999999999e-14i)
 N(arccot(-3))
 // ➔ 2.81984209919315104506
 N([arccot(2i), arccot(-2i)])
@@ -1275,7 +1290,7 @@ variable holds, and the result of another rewrite:
 let f = sin(3x)
 let g = trigExpand(f)
 [g, trigReduce(g), trigToExp(f)]
-// ➔ [-sin(x)^3 + 3sin(x) * cos(x)^2,sin(3x),-1/2 * i * e^(3i * x) + 1/2 * i * e^(-3i * x)]
+// ➔ [-sin(x)^3 + 3sin(x) * cos(x)^2,sin(3x),-i/2 * e^(3i * x) + i/2 * e^(-3i * x)]
 ```
 
 <MathJson name="TrigReduce">
@@ -1301,7 +1316,7 @@ Rewrite trigonometric and hyperbolic functions in terms of the complex exponenti
 
 ```epsil
 trigToExp(sin(x))
-// ➔ -1/2 * i * e^(i * x) + 1/2 * i * e^(-i * x)
+// ➔ -i/2 * e^(i * x) + i/2 * e^(-i * x)
 ```
 
 ```epsil

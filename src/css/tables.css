@@ -173,3 +173,44 @@ table tr:nth-child(2n) {
     margin: 0;
   }
 }
+
+/* Keep the topic and all three ways to explore it together when the
+   Examples index has too little room for four columns. */
+@media (max-width: 740px), (min-width: 997px) and (max-width: 1230px) {
+  #find-an-example + table,
+  #find-an-example + table tbody,
+  #find-an-example + table tr {
+    display: block;
+    width: 100%;
+  }
+  #find-an-example + table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  #find-an-example + table tr {
+    border-bottom: 1px solid var(--table-thin-line-color);
+    margin-bottom: 0.5em;
+    padding-bottom: 0.5em;
+  }
+  #find-an-example + table td {
+    display: block;
+    text-align: left;
+    border: none;
+    padding: 0.3em 0;
+    line-height: 1.4;
+  }
+  #find-an-example + table td:first-child { font-weight: bold; }
+  #find-an-example + table td:not(:first-child) { padding-left: 5.4em; }
+  #find-an-example + table td::before {
+    float: left;
+    margin-left: -6em;
+    font-size: 0.9em;
+    color: var(--ifm-color-emphasis-700);
+  }
+  #find-an-example + table td:nth-child(2)::before { content: "Example"; }
+  #find-an-example + table td:nth-child(3)::before { content: "Cookbook"; }
+  #find-an-example + table td:nth-child(4)::before { content: "Exercise"; }
+}

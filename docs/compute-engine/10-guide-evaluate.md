@@ -1,5 +1,6 @@
 ---
 title: Evaluation of Expressions
+description: Evaluate expressions with the Compute Engine. Work with scopes, handle errors and cancel asynchronous calculations.
 slug: /compute-engine/guides/evaluate/
 preamble:
 ---
@@ -532,21 +533,36 @@ To keep the result unevaluated, put `Hold` around the target. For example,
 `['ReplaceAll', ['Hold', ['Power', 'x', 2]], ['Rule', 'x', 3]]` gives
 `['Hold', ['Power', 3, 2]]`. Use `ReleaseHold` when ready to evaluate it.
 
-When you name no variable, the expression is read as a function of the names written
-in it, with or without a value. The result is a function:
+A callback argument is evaluated once. For example, when a call produces
+a mapping function, the same function processes each element. To obtain
+a fresh function per element, make the call inside a function literal.
+A finite elementwise calculation keeps its source values if you later
+assign a different list to a source variable.
+
+When you omit the variable, supply a function. You can use a function
+literal, a name or a call that returns a function. This applies to
+`D`, `Integrate`, `Limit`, `Solve` and `NSolve`. The function
+supplies the variable. The derivative and the antiderivative are functions:
 
 ```js
-ce.assign('x', 5);
-ce.box(['Integrate', ['Power', 'x', 2]]).evaluate().print();
-// ➔ (x) => 1/3 * x^3
+ce.assign('f', ce.parse('t \\mapsto t^2'));
+ce.box(['D', 'f']).evaluate().print();
+// ➔ (t) => 2t
 
-ce.box(['Integrate', ['Power', 'x', 2], 0, 1]).evaluate().print();
+ce.box(['Integrate', 'f', 0, 1]).evaluate().print();
 // ➔ 1/3
+
+ce.box(['Limit', 'f', 2]).evaluate().print();
+// ➔ 4
+
+ce.box(['Solve', ['Function', ['Subtract', ['Power', 't', 2], 4], 't']])
+  .evaluate().print();
+// ➔ [2,-2]
 ```
 
-An expression with several names, such as `['D', ['Multiply', 'a', 'x']]`, does not
-say which one is the variable, and is an error. Name the variable:
-`['D', ['Multiply', 'a', 'x'], 'x']`. In LaTeX, write the differential: `\int_0^1 x`,
+The engine never chooses a parameter from the names in a formula.
+Even a formula with one free name needs a variable or an explicit
+function. In LaTeX, write the differential: `\int_0^1 x`,
 with no `dx`, is the integral of a function named `x`.
 
 ### Using a stored formula
@@ -566,6 +582,11 @@ ce.box(['Integrate', 'G', 'x']).evaluate().print();
 ce.box(['Integrate', 'G', ['Limits', 'x', 0, 'Pi']]).evaluate().print();
 // ➔ 2
 ```
+
+When the operand is a function, the engine calls it at the variables
+you name, in order. For a function `f`, `D(f, x)` means `D(f(x), x)`.
+To get the derivative as a function you can use at several points,
+write `D(f)`.
 
 The index of a sum is separate from the names of a stored formula and of an
 argument. In this example, both `p` and `a` give an `x` that is not the index.
@@ -602,8 +623,8 @@ ce.box(['s', 2]).evaluate().print();
 ```
 
 When you omit the variable, a stored formula is a type error: `['D', 'G']` expects a
-function in `G`. Use `Evaluate` to put the formula in the expression:
-`['D', ['Evaluate', 'G']]` is the function `(x) => cos(x)`.
+function in `G`. Evaluating a stored formula does not introduce a
+parameter. Name the variable as in the examples above.
 
 `Limit` and `Series` use the same rule. The limit point, direction, expansion point and series order are
 values. In a fresh engine, try the same stored sine formula.

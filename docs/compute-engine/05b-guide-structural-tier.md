@@ -1,5 +1,6 @@
 ---
 title: The Structural Tier
+description: Keep the structure of a parsed expression while resolving operators and types. Compare raw, structural and canonical expressions.
 slug: /compute-engine/guides/structural-tier/
 layout: single
 date: Last Modified
@@ -327,7 +328,8 @@ ce.parse('x \\mapsto x^2 + 1').json;
 // ➔ ["Function", ["Block", ["Add", ["Power", "x", 2], 1]], "x"]
 ```
 
-`D` **retains** its `Delimiter`; canonicalization erases it:
+The formula of a derivative **retains** its `Delimiter`; canonicalization
+erases it:
 
 ```ts
 ce.parse('\\frac{d}{dx}(x^2+1)', { form: 'structural' }).json;
@@ -336,8 +338,7 @@ ce.parse('\\frac{d}{dx}(x^2+1)').json;
 // ➔ ["D", ["Add", ["Power", "x", 2], 1], "x"]
 ```
 
-`Integrate` combines both rewrites — the `Tuple` becomes `Limits` *and* the
-integrand is lifted into a `Function`/`Block`:
+The integrand of `Integrate` becomes a function whose body is a `Block`:
 
 ```ts
 ce.parse('\\int_0^1 x^2 dx', { form: 'structural' }).json;
@@ -562,14 +563,14 @@ is the *scope's initializer*, so `scope` stays the single per-call option and
 no option-interaction rules exist.
 
 ```ts
-ce.createScope(
-  bindings?: Record<string, Type | TypeString | BoxedDefinition>,
-  parent?: Scope
-): InspectableScope;
-
+const row = "h(x)";
 const scope = ce.createScope({ h: 'function', p: 'tuple<3>' });
 const expr = ce.parse(row, { scope });
 ```
+
+The signature is `ce.createScope(bindings?, parent?)`. The first argument
+maps names to types, type strings, or definitions. The returned
+`InspectableScope` can be shared by several calls to `ce.parse()`.
 
 `parent` defaults to the engine's current lexical scope **at call time**;
 callers with ordering discipline should pass their document scope explicitly.

@@ -142,7 +142,7 @@ size([1, 2, 3])   // 3
 function w(v) { let u = v; mean(u) }
 w([1, 2, 3])      // 2
 
-function double(x: broadcastable<real>) { 2 * x }
+function double(x: broadcastable<real>) { 2x }
 double([1, 2, 3]) // [2,4,6]
 double((1, 2))    // incompatible-type
 
@@ -523,6 +523,22 @@ type + 1
 `=`, declares a type *named* `alias` — legal, but not a spelling to reach
 for.)
 
+The variants of a sum type, or the members of a union, can have a line each. A
+`|` before the first one is optional:
+
+```epsil-live
+type shape =
+  | circle(r: number)
+  | square(s: number)
+  | empty
+[circle(2), empty()]
+// ➔ [circle(2), empty()]
+```
+
+A union that conforms to a protocol in the same statement
+(`type id = integer | string is Tag`, for a protocol `Tag` of the program) is
+written on one line, up to the `is`.
+
 ### Constructors
 
 A type declaration also declares a **constructor**: a function of the same
@@ -599,7 +615,7 @@ body still returns the payload:
 
 ```epsil-live
 type pt = tuple<x: real, y: real>
-function pt(r: real) -> pt { (r, 2 * r) }
+function pt(r: real) -> pt { (r, 2r) }
 pt(3)
 // ➔ pt(3, 6)
 ```
@@ -704,8 +720,8 @@ On a record, a field that the type does not list is refused (see
 The accessor reads one named field through the type's definition; it does
 not make the value a collection — `first(p)`, `p["x"]` and destructuring
 keep rejecting. (The dot must touch the value it reads: `p.x` is a field
-access, `p .x` is not; and a number never takes a field — `2.x` is a
-multiplication.)
+access, `p .x` is not; and a bare number never takes a field — `2.x` is a
+multiplication, and `(2).x` is a field access.)
 
 The **spread** copies the fields of a value of a declared record type into
 a new record: `{...f, kind: "x"}`. The copy is a plain record, not a
@@ -1231,8 +1247,8 @@ it. A default that names a variable (`(k = n) => k`), or a symbol that is not
 declared and that no `symbol<…>` parameter type lists, is a static error:
 write a constant, or pass the argument.
 
-Read the absent value before you compute. In the interpreter, any other
-operator over `missing` gives `missing` (`missing + 1` is `missing`), and a
+Read the absent value before you compute. In the interpreter, addition
+over `missing` gives `missing` (`missing + 1` is `missing`), and a
 comparison gives `False` (`missing > 0` is `False`), but compiled code
 promises only the readers above and the
 accessors that move a value without computing on it (`xs[i]`, `first`,
@@ -1249,7 +1265,9 @@ it gives `missing` when `i` is past the end. A declaration accepts that
 value where its type accepts a present value: `let y: string = xs[i]` gives
 `missing` past the end, with no diagnostic, and so do `let s: string =
 missing`, a later `s := missing`, and `let xs: list<string> = ["a",
-missing]`. A value of another type is still refused: `let s: string = 5` is
+missing]`. A user function parameter follows the same rule. The body runs
+with `missing` and can [supply a fallback](/operators/#absence-coalescing). A value
+of another type is still refused: `let s: string = 5` is
 an error. `NaN` is not absorbed this way: a `number` declaration admits it
 (`let n: number = NaN`, `let n: number = zs[i]` for `zs: list<number>`), but
 the types `real`, `integer` and `complex` hold finite values only, so `let r:

@@ -4,36 +4,38 @@ title: Speech
 slug: /mathfield/guides/speech/
 description: "Speech output for mathfields: keyboard shortcuts to speak a formula or the selection, the speak command, and how to configure the speech engine."
 ---
+
+<Intro>
+Have MathLive read a formula aloud, speak just the selected part, or
+return a text description for your application.
+</Intro>
+
 ## Using Speech Output
 
-**To speak the formula or a portion of it**, use these keyboard shortcuts:
+Select part of a formula and try the second shortcut to hear just that part.
 
-- <kbd>alt/⌥</kbd> + <kbd>ctrl</kbd> + <kbd>⇡</kbd>: speak the entire formula
-- <kbd>alt/⌥</kbd> + <kbd>ctrl</kbd> + <kbd>⇣</kbd>: speak the selection
+| Shortcut | What you hear |
+| :--- | :--- |
+| <kbd>Alt/⌥</kbd> + <kbd>Ctrl</kbd> + <kbd>↑</kbd> | The entire formula |
+| <kbd>Alt/⌥</kbd> + <kbd>Ctrl</kbd> + <kbd>↓</kbd> | The selection |
 
-**To programatically trigger speech output**, use:
-
-```js
-mf.executeCommand('speak');
-```
-
-The command above will speak the entire formula. To speak a subset of the
-formula use:
+**To start speech from JavaScript**, call `executeCommand()` on the mathfield.
+Pass a scope to choose which part to read.
 
 ```js
-mf.executeCommand(['speak', 'selection');
+mf.executeCommand("speak");                // Entire formula
+mf.executeCommand(["speak", "selection"]); // Selected portion
 ```
-The options to specify the speech "scope" are:
 
 <div className='symbols-table first-column-header'>
 
-| | |
-|---:|:---|
+| Scope | What MathLive reads |
+|:---|:---|
 | `all` | the entire formula |
-| `selection` | the selection portion of the formula |
+| `selection` | the selected portion of the formula |
 | `left` | the element to the left of the selection |
 | `right` | the element to the right of the selection |
-| `group` | the group (numerator, root, etc..) the selection is in |
+| `group` | the group (numerator, root, etc.) the selection is in |
 | `parent` | the parent of the selection |
 
 </div>
@@ -47,25 +49,15 @@ mf.getValue('spoken-text');
 
 ## Configuring Speech Options
 
-There are two aspects that can be configured independently:
-
-1. Speech Rules: the set of rules use to produce readable text from a math expression. 
-
-2. Text-to-Speech engine: the software used to transform the readable text 
-   produced by the speech rules into sound. By default, the TTS engine provide 
-   by the operating system will be used, but you can use the Amazon Cloud TTS engine as well.
-
+**Speech rules** produce readable text from a formula. The
+**text-to-speech engine** turns that text into sound. You can configure
+them independently. MathLive uses the operating system's voice by default.
 
 ### Speech Rules
 
-A set of **speech rules** define how a math formula is transformed to speakable
-text.
-
 **To use the built-in speech rules**, set `MathfieldElement.textToSpeechRules` to `"mathlive"`.
 
-Another set of speech rules supported are the SRE speech rules from Volker Sorge
-
-**To use the SRE speech rules**:
+**To use Volker Sorge’s Speech Rule Engine (SRE)**, follow these steps.
 
 1. Include the browser version of the SRE JavaScript file in your project. 
    You can download it on [GitHub](https://github.com/zorkow/speech-rule-engine)

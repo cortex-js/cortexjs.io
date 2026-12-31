@@ -1,0 +1,659 @@
+{
+  "formatVersion": 1,
+  "exportedAt": "2026-12-04T12:00:00.000Z",
+  "documents": [
+    {
+      "title": "Why Epsil?",
+      "type": "notebook",
+      "contentHash": "531977cff0789cd8f7377ef50212b0dfe34436bc94300ccb7d77f549c3271fc3",
+      "createdAt": "2026-12-04T12:00:00.000Z",
+      "content": {
+        "version": 1,
+        "page": {
+          "format": "infinite",
+          "orientation": "portrait"
+        },
+        "preset": {
+          "base": "academic"
+        },
+        "sections": [
+          {
+            "id": "sec-why-epsil-014",
+            "name": "Why Epsil?",
+            "layout": {
+              "columns": 1,
+              "columnGutter": 24
+            },
+            "items": [
+              {
+                "id": "item-why-epsil-001",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-002",
+                    "role": "heading-1",
+                    "source": "Why Epsil?"
+                  },
+                  {
+                    "id": "blk-why-epsil-003",
+                    "role": "body",
+                    "source": "Epsil is the language of the code cells of a Graph Paper notebook. It is a language for mathematics and science, made for the Compute Engine, the engine that also evaluates the math cells, the plots and the tables of the notebook. Nine properties set it apart from the languages that you may know, such as Python and JavaScript:"
+                  },
+                  {
+                    "id": "blk-why-epsil-004",
+                    "role": "list-item",
+                    "source": "**Exact by default.** A fraction stays a fraction, and a root stays a root.",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
+                  },
+                  {
+                    "id": "blk-why-epsil-005",
+                    "role": "list-item",
+                    "source": "**Units and uncertainties.** A quantity has a unit, and a measurement carries its uncertainty through a computation.",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
+                  },
+                  {
+                    "id": "blk-why-epsil-006",
+                    "role": "list-item",
+                    "source": "**Symbolic.** A formula is a value: you can differentiate it, integrate it and solve it.",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
+                  },
+                  {
+                    "id": "blk-why-epsil-007",
+                    "role": "list-item",
+                    "source": "**LaTeX islands.** A formula written in LaTeX can go in a program, as it is.",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
+                  },
+                  {
+                    "id": "blk-why-epsil-008",
+                    "role": "list-item",
+                    "source": "**Broadcasting and pipes.** An operation on a list applies to each element, with no loop.",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
+                  },
+                  {
+                    "id": "blk-why-epsil-009",
+                    "role": "list-item",
+                    "source": "**Types that catch mistakes.** A parameter can take a range of integers, and a record its fields. Values do not change unless their type says so, and an error is a value.",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
+                  },
+                  {
+                    "id": "blk-why-epsil-010",
+                    "role": "list-item",
+                    "source": "**Protocols.** Types share functions through a protocol, and the values stay exact.",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
+                  },
+                  {
+                    "id": "blk-why-epsil-011",
+                    "role": "list-item",
+                    "source": "**Effects in the types.** Epsil knows which functions are pure, so it can keep their results.",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
+                  },
+                  {
+                    "id": "blk-why-epsil-012",
+                    "role": "list-item",
+                    "source": "**Parallel and GPU work.** You write a function once; the host runs it as compiled code, on the GPU or on several threads when it can.",
+                    "list": {
+                      "marker": "-",
+                      "indent": 0
+                    }
+                  },
+                  {
+                    "id": "blk-why-epsil-013",
+                    "role": "body",
+                    "source": "Each section below shows one property in a code cell. Press Run (or F6) in a cell to run it again, change a number, and run it once more."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "sec-why-epsil-022",
+            "name": "Exact",
+            "layout": {
+              "columns": 1,
+              "columnGutter": 24
+            },
+            "items": [
+              {
+                "id": "item-why-epsil-015",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-016",
+                    "role": "heading-2",
+                    "source": "1. Exact arithmetic"
+                  },
+                  {
+                    "id": "blk-why-epsil-017",
+                    "role": "body",
+                    "source": "Most languages compute with floating-point numbers: $0.1 + 0.2$ is $0.30000000000000004$, and a long computation can lose digits without a warning. Epsil computes exactly. A rational number is a fraction, $\\sqrt 8$ is $2\\sqrt 2$, and an integer has all its digits. The result of a cell is typeset as mathematics."
+                  }
+                ]
+              },
+              {
+                "id": "item-why-epsil-018",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "// In JavaScript and in Python, 0.1 + 0.2 == 0.3 is false.\nprint(0.1 + 0.2 == 0.3)\n\n// A fraction stays a fraction, and a root stays a root.\nprint(1 / 3 + 1 / 6)\nprint(sqrt(8))\n\n// An integer has as many digits as it needs.\nprint(2^200)\n\n// The sum of 1/k for k from 1 to 10, exactly\nsum(1 / (1..10))",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              },
+              {
+                "id": "item-why-epsil-019",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-020",
+                    "role": "body",
+                    "source": "A decimal is one step away: `N(x)` gives the value of `x` as a decimal, and `N(x, n)` gives it to `n` digits. Because the exact value is kept until that step, the digits are correct."
+                  }
+                ]
+              },
+              {
+                "id": "item-why-epsil-021",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "// Ask for a decimal when you want one, with as many digits as you want.\nprint(N(sum(1 / (1..10))))\nN(pi, 60)",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              }
+            ]
+          },
+          {
+            "id": "sec-why-epsil-030",
+            "name": "Units",
+            "layout": {
+              "columns": 1,
+              "columnGutter": 24
+            },
+            "items": [
+              {
+                "id": "item-why-epsil-023",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-024",
+                    "role": "heading-2",
+                    "source": "2. Units and uncertainties"
+                  },
+                  {
+                    "id": "blk-why-epsil-025",
+                    "role": "body",
+                    "source": "A quantity is a number with a unit. Units multiply and divide with their numbers, convert to other units of the same dimension, and simplify to a named unit when one exists. A sum of metres and seconds is an error, not a number."
+                  }
+                ]
+              },
+              {
+                "id": "item-why-epsil-026",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "// A quantity is a number with a unit. Arithmetic keeps track of the units.\nlet speed = 42.195 km / 2 h\nprint(speed)\nprint(speed |> m/s)\nprint(3 m + 50 cm)\nprint(unitSimplify(1 kg*m/s^2))",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              },
+              {
+                "id": "item-why-epsil-027",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-028",
+                    "role": "body",
+                    "source": "A measurement is a value with an uncertainty, written $1.20 \\pm 0.01$. A computation with measurements gives a measurement: Epsil carries the uncertainty through each operation, so you do not compute the propagation of errors by hand."
+                  }
+                ]
+              },
+              {
+                "id": "item-why-epsil-029",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "// A pendulum: the length and g are measured, each with an uncertainty.\nlet L = measurement(1.20, 0.01)\nlet g = measurement(9.81, 0.02)\n\n// The period carries the uncertainty of L and g.\n2 * pi * sqrt(L / g)",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              }
+            ]
+          },
+          {
+            "id": "sec-why-epsil-035",
+            "name": "Symbolic",
+            "layout": {
+              "columns": 1,
+              "columnGutter": 24
+            },
+            "items": [
+              {
+                "id": "item-why-epsil-031",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-032",
+                    "role": "heading-2",
+                    "source": "3. Symbolic computing"
+                  },
+                  {
+                    "id": "blk-why-epsil-033",
+                    "role": "body",
+                    "source": "In Epsil, a formula is a value. A name with no value, such as `x`, is a symbol, so `x^2 * sin(x)` is an expression, not an error. The library differentiates, integrates, solves and expands such expressions, as a computer algebra system does, in the same language as the loops and the functions of your program."
+                  }
+                ]
+              },
+              {
+                "id": "item-why-epsil-034",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "let f = x^2 * sin(x)\nprint(\"f'(x) =\", D(f, x))\nprint(\"an antiderivative of x e^x:\", integrate(x * exp(x), x))\nprint(\"the roots of x^2 - 2x - 1:\", solve(x^2 - 2x - 1 == 0, x))\nprint(\"exp(x) near 0:\", series(exp(x), x, 0, 5))\n\n// The Gaussian integral\nintegrate(exp(-x^2), (x, -oo, oo))",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              }
+            ]
+          },
+          {
+            "id": "sec-why-epsil-040",
+            "name": "LaTeX islands",
+            "layout": {
+              "columns": 1,
+              "columnGutter": 24
+            },
+            "items": [
+              {
+                "id": "item-why-epsil-036",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-037",
+                    "role": "heading-2",
+                    "source": "4. LaTeX islands"
+                  },
+                  {
+                    "id": "blk-why-epsil-038",
+                    "role": "body",
+                    "source": "Between two dollar signs, a program can hold a formula written in LaTeX, as it is in a paper or in a math cell of this notebook. Epsil parses the formula and uses it as an expression of the program: you do not translate it by hand, and the formula in the program looks like the formula in the text. An island reads the names of the program, here `mu` and `sigma`."
+                  }
+                ]
+              },
+              {
+                "id": "item-why-epsil-039",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "// A formula copied from a paper, as LaTeX, inside a program\nlet mu = 0\nlet sigma = 1\npdf(x) = $\\frac{1}{\\sigma\\sqrt{2\\pi}}e^{-\\frac{(x-\\mu)^2}{2\\sigma^2}}$\n\nprint(\"pdf(0) =\", pdf(0))\nprint(\"sum of k^2 for k = 1..100:\", $\\sum_{k=1}^{100} k^2$)\nprint(\"det =\", det($\\begin{pmatrix}1 & 2\\\\ 3 & 4\\end{pmatrix}$))\n\n// The probability of a value within one standard deviation of the mean\nlet p = integrate(pdf(x), (x, -1, 1))\nN(p)",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              }
+            ]
+          },
+          {
+            "id": "sec-why-epsil-047",
+            "name": "Broadcasting",
+            "layout": {
+              "columns": 1,
+              "columnGutter": 24
+            },
+            "items": [
+              {
+                "id": "item-why-epsil-041",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-042",
+                    "role": "heading-2",
+                    "source": "5. Broadcasting and pipes"
+                  },
+                  {
+                    "id": "blk-why-epsil-043",
+                    "role": "body",
+                    "source": "Arithmetic, comparisons and the numeric functions of the library apply to each element of a list or a range, and give a list. Two lists of the same length combine element by element. So a computation on a thousand values is written as a computation on one value, with no loop and no index."
+                  },
+                  {
+                    "id": "blk-why-epsil-044",
+                    "role": "body",
+                    "source": "A function that you write broadcasts when its parameter has the type `broadcastable<number>`. With the type `number`, a list is an error, as it should be for a function that expects one number."
+                  },
+                  {
+                    "id": "blk-why-epsil-045",
+                    "role": "body",
+                    "source": "The pipe `|>` chains the steps of a computation from left to right, in the order in which you think of them. A range such as `1..oo` has no end: Epsil computes its elements only when they are read."
+                  }
+                ]
+              },
+              {
+                "id": "item-why-epsil-046",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "let xs = [1, 2, 3, 4]\nprint(xs^2 + 1)\nprint(sqrt(1..5))\nprint(isPrime(1..12))\nprint([1, 2, 3] * [10, 20, 30])\n\n// A function of yours broadcasts too, at a parameter that says so.\nbump(x: broadcastable<number>) = x^2 + 1\nprint(bump(1..5))\n\n// The sum of the first 100 primes, with no loop\nprint(nthPrime(1..100) |> sum)\n\n// A pipe gives a value to the next stage, where `_` stands for it.\n// A stage written with operators, such as `_^2`, broadcasts.\nprint(1..10 |> filter(_, isPrime) |> _^2 |> sum)\n\n// A range can have no end: its elements are computed when they are read.\nlet twins = filter(1..oo, p => isPrime(p) and isPrime(p + 2))\ntake(twins, 8) |> listFrom",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              }
+            ]
+          },
+          {
+            "id": "sec-why-epsil-058",
+            "name": "Types",
+            "layout": {
+              "columns": 1,
+              "columnGutter": 24
+            },
+            "items": [
+              {
+                "id": "item-why-epsil-048",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-049",
+                    "role": "heading-2",
+                    "source": "6. Types that catch mistakes"
+                  },
+                  {
+                    "id": "blk-why-epsil-050",
+                    "role": "body",
+                    "source": "Types are optional in Epsil. When you write one, it is checked: before the program runs when the value is known, and at the call when it is computed. A type can be a range of integers, such as `integer<0..255>` for a color channel. Python and JavaScript have no such type."
+                  }
+                ]
+              },
+              {
+                "id": "item-why-epsil-051",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "// The parameter takes the integers from 0 to 255, and no other value.\nfunction shade(v: integer<0..255>) { v / 255 }\n\n// Epsil infers the range of the result too.\nprint(type(shade))\n\nfunction brighten(n) { shade(n * 100) }\nprint(brighten(2))\nprint(brighten(3))\nprint(\"The program goes on after the error.\")",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              },
+              {
+                "id": "item-why-epsil-052",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-053",
+                    "role": "body",
+                    "source": "A record type lists the fields of a dictionary. A field that the type does not list cannot be read, and a field marked `?` can be absent. Values do not change in place: a change makes a new value, and the old one stays as it was. In Python and JavaScript, any object can change; in Epsil, a value that can change has a type that says so, `object{…}`."
+                  }
+                ]
+              },
+              {
+                "id": "item-why-epsil-054",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "// A record type lists its fields. A field marked ? can be absent,\n// and ?? gives a default for it.\nfunction area(r: record{w: real, h: real}) { r.w * r.h }\nfunction label(r: record{id: integer, name: string?}) { r.name ?? \"no name\" }\nprint(area({w: 2, h: 3}))\nprint(label({id: 1, name: \"Ada\"}), label({id: 2}))\n\n// A value is never changed in place: the spread makes a copy.\nlet p = {x: 1, y: 2}\nprint({...p, z: 3}, p)\n\n// An object type is the exception: its fields change in place, and\n// every name that holds the object sees the change.\ntype Counter = object{n: integer}\nlet a = Counter(n: 0)\nlet b = a\na.n = a.n + 1\nb.n = b.n + 1\nprint(a.n, b.n)\n\n// Two objects are equal only when they are the same object.\nprint(a == b, a == Counter(n: 2))",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              },
+              {
+                "id": "item-why-epsil-055",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-056",
+                    "role": "body",
+                    "source": "An error is a value, not an exception that stops the program. A failed element of a list is an error, and the other elements keep their values. A function that needs all the elements, such as a sum, gives the error. The notebook lists each error under its cell, in red."
+                  }
+                ]
+              },
+              {
+                "id": "item-why-epsil-057",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "function safeDiv(a, b) {\n  if b == 0 { RuntimeError(\"division-by-zero\") } else { a / b }\n}\n\n// One element is an error; the others keep their values.\nlet results = [safeDiv(6, 3), safeDiv(1, 0), safeDiv(5, 2)]\nprint(results)\n\n// The program goes on.\nprint(\"errors:\", count(results, isError))",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              }
+            ]
+          },
+          {
+            "id": "sec-why-epsil-063",
+            "name": "Protocols",
+            "layout": {
+              "columns": 1,
+              "columnGutter": 24
+            },
+            "items": [
+              {
+                "id": "item-why-epsil-059",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-060",
+                    "role": "heading-2",
+                    "source": "7. Protocols"
+                  },
+                  {
+                    "id": "blk-why-epsil-061",
+                    "role": "body",
+                    "source": "A protocol names the functions that a type must have. A type declares the protocols that it conforms to, and Epsil checks the declaration. A call such as `d.area()` uses the function of the type of `d`; it is the same call as `area(d)`, so the function also works with `map` and in a pipe. The areas below are exact: $\\pi$ and $4\\pi$, not decimals."
+                  }
+                ]
+              },
+              {
+                "id": "item-why-epsil-062",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "protocol HasArea {\n  function area(self: Self) -> number\n  function scale(self: Self, k: number) -> Self\n}\n\ntype Disc = tuple<r: number> is HasArea {\n  function area(self: Disc) -> number { pi * self.r^2 }\n  function scale(self: Disc, k: number) -> Disc { Disc(self.r * k) }\n}\n\ntype Sheet = tuple<w: number, h: number> is HasArea {\n  function area(self: Sheet) -> number { self.w * self.h }\n  function scale(self: Sheet, k: number) -> Sheet {\n    Sheet(self.w * k, self.h * k)\n  }\n}\n\nlet d = Disc(1)\nprint(d.area(), d.scale(2).area())\n\n// `area` is also a function, so it works with `map` and pipes.\nlet shapes = [Disc(1), Sheet(2, 3), Disc(1 / 2)]\nprint(map(area, shapes))\nshapes |> map(area, _) |> sum",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              }
+            ]
+          },
+          {
+            "id": "sec-why-epsil-076",
+            "name": "Effects",
+            "layout": {
+              "columns": 1,
+              "columnGutter": 24
+            },
+            "items": [
+              {
+                "id": "item-why-epsil-064",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-065",
+                    "role": "heading-2",
+                    "source": "8. Effects in the types"
+                  },
+                  {
+                    "id": "blk-why-epsil-066",
+                    "role": "body",
+                    "source": "A function can do more than compute its result: it can draw a random number, print, or change a variable outside itself. These are its **effects**. Epsil infers the effects of each function from its body and writes them in the function's type, between the parameters and the arrow: `() random -> integer` is the type of a function that draws a random number. A function with no effect is **pure**: its result depends only on its arguments."
+                  }
+                ]
+              },
+              {
+                "id": "item-why-epsil-067",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "square(x) = x^2\nroll() = random(1..6)\ngreet(name: string) = print(\"Hello, {name}!\")\n\n// The type of each function lists its effects. Epsil inferred them\n// from the bodies: no annotation says them.\nprint(type(square))\nprint(type(roll))\nprint(type(greet))\n\n// A function that writes a variable outside itself must say so with\n// `scope`; without it, the call is an error.\nlet total = 0\nfunction add(k: number) scope { total = total + k }\nadd(5)\nadd(7)\nprint(\"total =\", total, \"and\", type(add))",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              },
+              {
+                "id": "item-why-epsil-068",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-069",
+                    "role": "body",
+                    "source": "Because a pure function always gives the same result for the same arguments, Epsil can keep the result of a call with numbers and reuse it. A function with an effect is called each time. In the cell below, the textbook recursion for the Fibonacci numbers computes $F_{100}$ at once, and the random rolls are all drawn."
+                  }
+                ]
+              },
+              {
+                "id": "item-why-epsil-070",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "// The textbook recursion: fib(n) calls fib twice. Without a cache,\n// fib(100) makes about 10^21 calls and would never finish.\nfib(n) = n if n < 2 else fib(n - 1) + fib(n - 2)\nprint(fib(100))\n\n// fib is pure, so Epsil keeps each result and computes it once.\n// die draws a random number: its calls are never reused.\ndie() = random(1..6)\n[die(), die(), die(), die(), die(), die()]",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              },
+              {
+                "id": "item-why-epsil-071",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-072",
+                    "role": "body",
+                    "source": "A draw of a random number is an effect, so Epsil knows which values depend on the draws. `withRandomSeed` gives the draws a seed: the cell below gives the same rolls at every run."
+                  }
+                ]
+              },
+              {
+                "id": "item-why-epsil-073",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "// With a seed, the draws are the same at every run.\nwithRandomSeed(7, listFrom(map(k => random(1..6), 1..6)))",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              },
+              {
+                "id": "item-why-epsil-074",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-075",
+                    "role": "body",
+                    "source": "The notebook uses the same information. A function that formats the cells of a table must be pure, so that a table looks the same each time it is drawn."
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "sec-why-epsil-085",
+            "name": "Parallel",
+            "layout": {
+              "columns": 1,
+              "columnGutter": 24
+            },
+            "items": [
+              {
+                "id": "item-why-epsil-077",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-078",
+                    "role": "heading-2",
+                    "source": "9. Parallel and GPU work"
+                  },
+                  {
+                    "id": "blk-why-epsil-079",
+                    "role": "body",
+                    "source": "Epsil code is not only interpreted: the Compute Engine compiles it to JavaScript, and a function of numbers to GLSL, the language of the GPU. The program stays the same, and the host chooses where it runs: when the code cannot be compiled, it is interpreted, with the same result."
+                  },
+                  {
+                    "id": "blk-why-epsil-080",
+                    "role": "body",
+                    "source": "A bitmap of the notebook shows this. `board.fill(next)` computes each pixel of the bitmap with the function `next`. When `next` compiles to GLSL, all the pixels are computed on the GPU at once; when it cannot, the same function runs as JavaScript. The cell below is Conway's Game of Life on a board of 1024 × 1024 cells, a million cells, which on the GPU shows about 60 generations a second. Press Stop to end it."
+                  }
+                ]
+              },
+              {
+                "id": "item-why-epsil-081",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "const side = 1024\nlet board = bitmap(side, side)\n\n// Start one glider in each 32 × 32 tile.\nboard.fill((x: integer, y: integer) => {\n  let u = x % 32\n  let v = y % 32\n  if (v == 1 and u == 2)\n      or (v == 2 and u == 3)\n      or (v == 3 and u >= 1 and u <= 3) {\n    rgb255(131, 241, 216)\n  } else {\n    rgb255(12, 20, 36)\n  }\n})\n\nlet live = rgb255(131, 241, 216)\nlet dead = rgb255(12, 20, 36)\n\n// 1 when the cell at (x, y) is live. The board wraps at its sides.\nfunction at(x: integer, y: integer) -> integer {\n  if board.get((x + side) % side, (y + side) % side) == live { 1 } else { 0 }\n}\n\nfunction next(x: integer, y: integer) -> color {\n  let k = at(x - 1, y - 1)\n    + at(x, y - 1)\n    + at(x + 1, y - 1)\n    + at(x - 1, y)\n    + at(x + 1, y)\n    + at(x - 1, y + 1)\n    + at(x, y + 1)\n    + at(x + 1, y + 1)\n  if k == 3 or (k == 2 and at(x, y) == 1) { live } else { dead }\n}\n\ndraw(image(board))\ntimer(16, t => {\n  board.fill(next)\n  draw(image(board))\n})",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              },
+              {
+                "id": "item-why-epsil-082",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-083",
+                    "role": "body",
+                    "source": "A loop can say that its passes are independent, with `parallel for`. The passes then do not depend on each other's order, and a host that gives Epsil a pool of worker threads, such as the Prelude of a graph, divides them among the cores of the computer. The result is the same as with one thread. A notebook code cell has no such pool today: there, the passes run one after the other."
+                  }
+                ]
+              },
+              {
+                "id": "item-why-epsil-084",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "// Each pass of a `parallel for` is independent of the others: the\n// passes can run in any order, and on several threads.\nlet s = 0\nparallel for k in 1..1000 { s += 1 / k^2 }\nprint(\"sum of 1/k^2 for k = 1..1000:\", N(s))\n\n// A comprehension can say the same\n[k^2 parallel for k in 1..10]",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              }
+            ]
+          },
+          {
+            "id": "sec-why-epsil-089",
+            "name": "Next",
+            "layout": {
+              "columns": 1,
+              "columnGutter": 24
+            },
+            "items": [
+              {
+                "id": "item-why-epsil-086",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-why-epsil-087",
+                    "role": "heading-2",
+                    "source": "Try next"
+                  },
+                  {
+                    "id": "blk-why-epsil-088",
+                    "role": "body",
+                    "source": "Change a number in a cell and run it again: a larger `n` in the Fibonacci cell, another formula in an island, another range in the broadcasting cell. The Programming Guide lists every function of the library, and the notebook *Epsil code blocks* shows the drawing library: figures, plots, timers and bitmaps."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

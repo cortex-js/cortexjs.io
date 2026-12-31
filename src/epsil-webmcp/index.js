@@ -10,33 +10,19 @@
 //
 // Every tool runs in the visitor's browser. The documentation tools read the
 // files the build writes (`/search/symbols.json`, `/pagefind/`, the `.md`
-// copy of each page). The Epsil tools load the engine from the same URL as
-// the playground, at their first call, so a page load costs nothing more.
+// copy of each page). The Epsil tools load the same engine module as
+// the inline examples on their first call.
 
 import ExecutionEnvironment from '@docusaurus/ExecutionEnvironment';
 
 import { prepareSymbols, rankSymbols } from '../../plugins/epsil-search/theme/SearchBar/rank';
-
-const EPSIL_MODULE_URL = 'https://esm.run/@cortex-js/compute-engine/epsil';
+import { importAtRuntime, loadEpsil } from '../shared/loadEpsil';
 
 /** The deadline of one `evaluate_epsil` or `check_epsil` call, as in `epsil mcp`. */
 const TIME_LIMIT_MS = 10_000;
 
 /** The largest program the Epsil tools accept, in characters. */
 const MAX_SOURCE_LENGTH = 100_000;
-
-// The engine and Pagefind are files fetched at run time, not modules of the
-// bundle: a plain `import()` would make webpack try to bundle them.
-const importAtRuntime = new Function('url', 'return import(url)');
-
-let epsilPromise;
-function loadEpsil() {
-  epsilPromise ??= importAtRuntime(EPSIL_MODULE_URL).catch((err) => {
-    epsilPromise = undefined;
-    throw err;
-  });
-  return epsilPromise;
-}
 
 let symbolsPromise;
 function loadSymbols() {
@@ -50,6 +36,7 @@ function loadSymbols() {
   return symbolsPromise;
 }
 
+// Pagefind is generated after webpack has finished.
 let pagefindPromise;
 function loadPagefind() {
   pagefindPromise ??= importAtRuntime('/pagefind/pagefind.js')

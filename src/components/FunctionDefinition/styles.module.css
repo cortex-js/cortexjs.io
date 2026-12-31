@@ -8,6 +8,7 @@
   margin-bottom: 4em;
 }
 
+.functionDefinition :global(.epsil-math),
 .functionDefinition :global(.ML__mathlive) {
   font-size: .8em;
 }

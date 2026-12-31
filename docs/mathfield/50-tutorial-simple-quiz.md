@@ -1,408 +1,255 @@
 ---
 title: "Tutorial: Simple Quiz"
 slug: /tutorials/simple-quiz/
+description: "Build an algebra quiz with MathLive and the Compute Engine. Check an expanded polynomial, give feedback, and generate a new question."
 ---
 
-# <em>Tutorial</em> Simple Quiz
-
-
-In this tutorial, we'll create a web-based quiz application that allows 
-students to practice simplifying mathematical expressions into polynomials. 
-
-We'll use two powerful tools: **MathLive** for math input and 
-**Compute Engine** for evaluating mathematical expressions.
+<Intro>
+Build a quiz that asks students to expand `(x+1)(2x-1)` and combine like
+terms. MathLive captures their answer as LaTeX. The Compute Engine lets
+you check the structure of the polynomial, so students can write its terms
+in any order.
+</Intro>
 
 ## Step 1: Setting Up Your Project
 
-In this tutorial, we'll use HTML and JavaScript.
-
-Let's start by setting up our HTML file.
+Create `index.html` and serve it with a [local web server](/mathfield/guides/getting-started/#vanilla-html-example).
+We'll add the interface inside `<body>` and the JavaScript below the imports.
+You can also [copy the complete page](#conclusion).
 
 ```html
 <!doctype html>
-<html>
-<head>
-    <title>Math Quiz</title>
-</head>
-<body>
-    <!-- Interactive elements will be added here -->
-</body>
-<script type="module">
-  // Import the Mathfield and Compute Engine libraries
-  import "https://esm.run/mathlive";
-  import "https://esm.run/@cortex-js/compute-engine";
-  
-  // JavaScript code will be added here
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Expand the product</title>
+  </head>
+  <body>
+    <!-- Add the quiz here. -->
+    <script type="module">
+      import "https://esm.run/mathlive";
+      import { ComputeEngine } from "https://esm.run/@cortex-js/compute-engine";
 
-</script>
+      const ce = new ComputeEngine();
+      // Add the quiz logic here.
+    </script>
+  </body>
 </html>
 ```
 
-For convenience, we're loading the MathLive and ComputeEngine library from 
-the **jsdelivr** CDN. You can also download the libraries and host them locally.
-
-Since we want to use the Compute Engine, we'll need to load its library as well.
-We could use MathLive without the Compute Engine, but we'll need it to evaluate
-the student's input.
-
-:::warning
-Note that the `<script>` tag has a `type="module"` attribute. This is required
-to use the `import` statement.
-:::
-
-
 ## Step 2: Creating the Quiz Interface
 
-Our quiz will have a simple interface: a question area, an input field for 
-the answer, a submission button, and a feedback section.
+Use `<math-span>` for the question and `<math-field>` for the answer.
+The feedback area has `role="status"` so assistive technology can announce
+the result without moving focus.
 
 ```html
-<p>Simplify the expression: (x+1)(2x -1)</p>
-<math-field id="answer"></math-field>
-<button id="submitAnswer">Check Answer</button>
-<div id="feedback"></div>
-```
-
-When the MathLive library is loaded, a new HTML element becomes available: 
-`<math-field>`.
-
-This element is a math input field that allows users to type math expressions.
-
-We'll use this element to allow students to input their answers.
-
-Let's add some CSS to make our quiz look nicer.
-
-```html
-<style>
-  math-field {
-    width: 100%;
-    border-radius: 8px;
-    margin: 8px 0;
-  }
-  button {
-    border-radius: 8px;
-    padding: 8px;
-    margin: 8px 0;
-    font-size: 1em;
-    font-weight: bold;
-    font-family: system-ui;
-  }
-  p {
-    font-family: system-ui;
-    font-size: 1.5em;
-    padding: 8px;
-  }
-  #feedback {
-    font-family: system-ui;
-    font-size: 1.2em;
-    font-weight: bold;
-    display: flex;
-    justify-content: center;
-    padding: 8px;
-    border: 1px solid #ddd;
-    border-radius: 8px;
-    background: #f0f0f0;
-  }
-</style>
+<p>Expand <math-span id="question">(x+1)(2x-1)</math-span> and combine like terms.</p>
+<math-field id="answer" aria-label="Expanded polynomial"></math-field>
+<button type="button" id="check">Check answer</button>
+<p id="feedback" role="status"></p>
 ```
 
 ## Step 3: Processing and Checking Answers
 
-Now, let's add functionality to process the student's input and compare it with the expected answer.
+Read `answer.value` when the student chooses **Check answer**. For now,
+display the LaTeX to see what MathLive sends to the checker.
 
-```javascript example
-const expectedAnswer = "2x^2+x-1";
+```js
+const answer = document.getElementById("answer");
+const feedback = document.getElementById("feedback");
+document.getElementById("check").addEventListener("click", checkAnswer);
 
 function checkAnswer() {
-  const studentInput = mathfield.value;
-
-  // Compare the expressions as strings
-  const feedback = studentInput === expectedAnswer ?
-     'Correct! 😃' : 'Try again. 😞';
-
-  document.getElementById('feedback').textContent = feedback;
+  feedback.textContent = answer.value;
 }
-
-const answerButton = document.getElementById('submitAnswer');
-answerButton.addEventListener('click', checkAnswer);
 ```
 
-To read the content of the math input field, we use the `value` property of the `<math-field>` element. This property returns a LaTeX string representation of 
-the math expression
-
-We then compare the student's input with the expected answer. If the student's input matches the expected answer, we'll display a "Correct!" message. Otherwise, we'll display a "Try again." message.
+Enter `2x^2+x-1`, then try `x-1+2x^2`. Both answers satisfy the exercise,
+but their LaTeX strings differ.
 
 ## Step 4: Using the Compute Engine
 
-While comparing the student's input with the expected answer works, it's not very flexible. For example, if we want to accept equivalent answers, we'll have to manually check for each possible equivalent answer. This can be tedious and error-prone.
+Replace the `checkAnswer` function with the following code. Parse the expected
+answer once, then parse each submission. The resulting **expression** has an
+`isValid` flag and methods for comparing it with other expressions.
 
-Instead, we can use the Compute Engine to evaluate the student's input and compare it with the expected answer. This way, we can accept equivalent answers without having to manually check for each one.
-
-When the Compute Engine library is loaded in the page, the MathLive library
-automatically uses it to evaluate the math expressions entered in the math input field.
-
-The Compute Engine represents mathematical expressions as a MathJSON data structure.
-This is a more flexible representation than LaTeX, and allows us to compare expressions
-in a more robust way.
-
-To get the MathJSON representation of the student's input, we can use the `expression` property of the `<math-field>` element.
-
-We can get a reference to the Compute Engine instance used by MathLive by accessing the `computeEngine` property of `MathfieldElement`. We can then use the `parse()` method to convert the expected answer into a MathJSON expression.
-
-
-We'll modify our `checkAnswer()` function as follows:
-
-
-```javascript example
-const ce = MathfieldElement.computeEngine;
-const expectedAnswer = ce.parse("2x^2+x-1");
+```js
+let expected = ce.parse("2x^2+x-1");
 
 function checkAnswer() {
-  const studentInput = mathfield.expression;
-
-  // Compare the expressions using `isSame()`
-  const feedback = studentInput.isSame(expectedAnswer) ?
-     'Correct! 😃' : 'Try again. 😞';
-
-  document.getElementById('feedback').textContent = feedback;
+  if (!answer.value.trim()) {
+    feedback.textContent = "Enter an answer first.";
+    return;
+  }
+  const submitted = ce.parse(answer.value);
+  if (!submitted.isValid) {
+    feedback.textContent = "Check for missing terms or symbols.";
+    return;
+  }
+  feedback.textContent = submitted.isSame(expected)
+    ? "Correct!"
+    : "Try again. Expand both factors and combine like terms.";
 }
 ```
 
-The method `ce.parse()` returns a **boxed expression** from a LaTeX string. A
-boxed expression is a JavaScript object that represents a mathematical 
-expression.
+By default, `parse()` puts expressions in **canonical form**, which includes
+sorting the terms of a sum. `isSame()` compares the resulting structures.
+We leave the student's expression unsimplified so that copying the question
+back doesn't earn credit.
 
-The Compute Engine provides many operations that can be performed on 
-boxed expressions, including calculus, statistical operations and linear algebra.
+| Try entering | Expected response | Why |
+| :--- | :--- | :--- |
+| `2x^2+x-1` | Correct | Matches the expanded polynomial |
+| `x-1+2x^2` | Correct | Canonical ordering puts the terms in the same order |
+| `(x+1)(2x-1)` | Try again | The expression is still a product |
+| `2x^2+2x-x-1` | Try again | The two linear terms still need to be combined |
+| `x+` | Check for missing terms or symbols | The sum is incomplete |
 
-For example, we can simplify an expression, expand it or evaluate it for a 
-given value of `x`.
-
-
-Using the `isSame()` method, we can compare the student's input with the 
-expected answer. This method returns `true` if the two expressions are 
-structurally equivalent, and `false` otherwise.
-
-This method compares the two expressions not as strings, but as mathematical
-expressions. For example, it will consider `2x` or `2\times x` to be the same.
-
+This check enforces a particular answer form. For exercises that accept other
+forms, review [how the engine compares expressions](https://epsil.dev/compute-engine/guides/symbolic-computing/#comparing-expressions)
+before choosing a comparison.
 
 ## Step 5: Listening for Keyboard Events
 
-We can make our quiz more user-friendly by allowing students to validate their
-answer by pressing the <kbd>Enter</kbd> key.
+Let the student press <kbd>Enter</kbd> to check the answer. On other edits,
+clear the previous feedback. Some browsers expose the operation in `data`
+when `inputType` is empty.
 
-To do this, we'll add an event listener to the math input field to listen for
-keyboard events.
-
-```javascript example
-const answerField = document.getElementById('answer');
-answerField.addEventListener('input', (event) => {
-  if (event.data === 'insertLineBreak') checkAnswer()
+```js
+answer.addEventListener("input", event => {
+  if ((event.inputType || event.data) === "insertLineBreak") checkAnswer();
+  else feedback.textContent = "";
 });
 ```
 
-Note that we could also use the `keypress` event, but the `input` event is
-will work both when using a physical keyboard and when using the virtual
-keyboard.
-
 ## Step 6: Displaying Static Math
 
-In our example so far, we display the question in plain text. We can
-display it as LaTeX instead. It doesn't make much of a difference in this
-case, but it can be useful when we want to display more complex math.
+When you change questions, update the LaTeX inside `<math-span>` and call `render()`.
+For example, this displays the original question using the engine's
+LaTeX formatting.
 
-First, we'll modify the HTML to indicate that a portion of the question 
-should be rendered as math by surrounding it with `$$` delimiters.
-
-```html
-<div>Simplify the expression: $$ (x+1)(2x-1) $$</div>
+```js
+const question = document.getElementById("question");
+question.textContent = ce.parse("(x+1)(2x-1)").latex;
+question.render();
 ```
-
-Then we'll call the `renderMathInElement()` function to render the math in the question.
-
-```javascript example
-renderMathInElement(document.getElementById('question'));
-```
-
-If we had a lot of math in our quiz, we could call `renderMathInDocument()` 
-to render all the math in the page.
-
-
-We also need to load a CSS stylesheet to render the math. We can use the
-`mathlive-static.css` stylesheet provided by the MathLive library.
-
-```html
-<link
-  rel="stylesheet"
-  href="https://cdn.jsdelivr.net/npm/mathlive/mathlive-static.css"
-/>
-```
-
-
-Another way to render math is to use the `convertLatexToMarkup()` function.
-
-To do this, we'll modify our markup to use a `<span>` element.
-
-```html
-<p>Simplify the expression: <span id="question">(x+1)(2x-1)</span></p>
-```
-
-Then we'll modify our JavaScript to use this function to render the question.
-
-```javascript example
-const questionSpan = document.getElementById('question');
-questionSpan.innerHTML = 
-  convertLatexToMarkup(questionSpan.textContent);
-```
-
-Here we're using `convertLatexToMarkup()` to convert the LaTeX representation
-of the expression into HTML markup. It's a more direct way to render static 
-math in the page.
-
-Note that we need to modify our `import` statement to import the `convertLatexToMarkup()` function.
-
-```javascript
-import { renderMathInElement, convertLatexToMarkup } from "https://esm.run/mathlive";
-```
-
-
 
 ## Step 7: Generating Random Questions
 
-So far our quiz always asks the same question. To keep it interesting, we can 
-generate random questions.
+Add a second button next to **Check answer**.
 
-We'll create a function that generates a product of two random terms.
+```html
+<button type="button" id="next">New question</button>
+```
 
-```javascript example
-function generateRandomQuestion() {
-  const ce = MathfieldElement.computeEngine;
-  const a = Math.floor(Math.random() * 10) + 1;
-  const b = Math.floor(Math.random() * 10) ;
-  const c = Math.floor(Math.random() * 10) + 1;
-  const d = Math.floor(Math.random() * 10) ;
-  // (ax+b)(cx+d)
-  return ce.box(["Multiply", 
-    ["Add", ["Multiply", a, "x"], b], 
-    ["Add", ["Multiply", c, "x"], d]]);
+For `(ax+b)(cx+d)`, the coefficients of the expanded polynomial are `ac`,
+`ad+bc`, and `bd`. Choose positive integers for the four coefficients and
+use the same values to build the question and its answer. Here `ce.expr()`
+takes a [MathJSON expression](https://epsil.dev/math-json/) built with
+JavaScript numbers.
+
+```js
+function coefficient() {
+  return 1 + Math.floor(Math.random() * 9);
 }
+
+document.getElementById("next").addEventListener("click", () => {
+  const [a, b, c, d] = Array.from({ length: 4 }, coefficient);
+  question.textContent = ce.parse(`(${a}x+${b})(${c}x+${d})`).latex;
+  question.render();
+  expected = ce.expr(["Add",
+    ["Multiply", a * c, ["Power", "x", 2]],
+    ["Multiply", a * d + b * c, "x"],
+    b * d
+  ]);
+  answer.value = "";
+  feedback.textContent = "";
+  answer.focus();
+});
 ```
 
-The `ce.box()` function creates a boxed expression from a MathJSON expression.
+## Complete Quiz {#conclusion}
 
-
-Then we'll update our script to use this function to generate the question.
-
-```js example
-const question = generateRandomQuestion();
-document.getElementById('question').innerHTML = 
-  convertLatexToMarkup(question.latex);
-const expectedAnswer = question.simplify();
-```
-
-Since we expect the student to have simplified the expression,
-we use `simplify()` to simplify the product of two terms into a polynomial and
-compare it with the student's input.
-
-
-
-## Conclusion
-
-Here's the complete code for our quiz application:
+The first question is always the same so you can try the answers above.
+Choose **New question** to practice with different coefficients.
 
 ```html example
 <!doctype html>
-<html>
-<head>
-    <title>Math Quiz</title>
-    <link
-      rel="stylesheet"
-      href="https://cdn.jsdelivr.net/npm/mathlive/mathlive-static.css"
-    />
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Expand the product</title>
     <style>
-      math-field {
-        width: 100%;
-        border-radius: 8px;
-        margin: 8px 0;
-      }
-      button {
-        border-radius: 8px;
-        padding: 8px;
-        margin: 8px 0;
-        font-size: 1em;
-        font-weight: bold;
-        font-family: system-ui;
-      }
-      p {
-        font-family: system-ui;
-        font-size: 1.5em;
-        padding: 8px;
-      }
-      #feedback {
-        font-family: system-ui;
-        font-size: 1.2em;
-        font-weight: bold;
-        display: flex;
-        justify-content: center;
-        padding: 8px;
-        border: 1px solid #ddd;
-        border-radius: 8px;
-        background: #f0f0f0;
-      }
+      body { font: 1.2rem system-ui; max-width: 32rem; margin: 2rem auto; padding: 1rem; }
+      math-field { display: block; padding: 0.5rem; margin-bottom: 1rem; }
+      button { font: inherit; padding: 0.5rem; }
     </style>
-</head>
-<body>
-    <p>Simplify the expression <span id="question"></span></p>
-    <math-field id="answer"></math-field>
-    <button id="submitAnswer">Check Answer</button>
-    <div id="feedback"></div>
-</body>
-<script type="module">
-  import { convertLatexToMarkup } from "https://esm.run/mathlive";
-  import "https://esm.run/@cortex-js/compute-engine";
-  const ce = MathfieldElement.computeEngine;
-  const question = generateRandomQuestion();
-  const expectedAnswer = question.simplify();
+  </head>
+  <body>
+    <p>Expand <math-span id="question">(x+1)(2x-1)</math-span> and combine like terms.</p>
+    <math-field id="answer" aria-label="Expanded polynomial"></math-field>
+    <button type="button" id="check">Check answer</button>
+    <button type="button" id="next">New question</button>
+    <p id="feedback" role="status"></p>
 
-  document.getElementById('question').innerHTML = 
-    convertLatexToMarkup(question.latex);
-  
-  const answerButton = document.getElementById('submitAnswer');
-  answerButton.addEventListener('click', checkAnswer);
+    <script type="module">
+      import "https://esm.run/mathlive";
+      import { ComputeEngine } from "https://esm.run/@cortex-js/compute-engine";
 
-  const answerField = document.getElementById('answer');
-  answerField.addEventListener('input', (event) => {
-    if (event.data === 'insertLineBreak') checkAnswer();
-  });
+      const ce = new ComputeEngine();
 
-  function generateRandomQuestion() {
-      const a = Math.floor(Math.random() * 10) + 1;
-      const b = Math.floor(Math.random() * 10) ;
-      const c = Math.floor(Math.random() * 10) + 1;
-      const d = Math.floor(Math.random() * 10) ;
-      // (ax+b)(cx+d)
-      return ce.box(["Multiply", 
-        ["Add", ["Multiply", a, "x"], b], 
-        ["Add", ["Multiply", c, "x"], d]]);
-  }
+      const answer = document.getElementById("answer");
+      const feedback = document.getElementById("feedback");
+      document.getElementById("check").addEventListener("click", checkAnswer);
 
-  function checkAnswer() {
-    const answer = document.getElementById('answer');
-    const studentInput = answer.expression;
+      const question = document.getElementById("question");
 
-    // Compare the expressions using `isSame()`
-    const feedback = studentInput.isSame(expectedAnswer) ?
-      'Correct! 😃' : 'Try again. 😞';
+      let expected = ce.parse("2x^2+x-1");
 
-    document.getElementById('feedback').textContent = feedback;
-  }
-</script>
+      function checkAnswer() {
+        if (!answer.value.trim()) {
+          feedback.textContent = "Enter an answer first.";
+          return;
+        }
+        const submitted = ce.parse(answer.value);
+        if (!submitted.isValid) {
+          feedback.textContent = "Check for missing terms or symbols.";
+          return;
+        }
+        feedback.textContent = submitted.isSame(expected)
+          ? "Correct!"
+          : "Try again. Expand both factors and combine like terms.";
+      }
+
+      answer.addEventListener("input", event => {
+        if ((event.inputType || event.data) === "insertLineBreak") checkAnswer();
+        else feedback.textContent = "";
+      });
+
+      function coefficient() {
+        return 1 + Math.floor(Math.random() * 9);
+      }
+
+      document.getElementById("next").addEventListener("click", () => {
+        const [a, b, c, d] = Array.from({ length: 4 }, coefficient);
+        question.textContent = ce.parse(`(${a}x+${b})(${c}x+${d})`).latex;
+        question.render();
+        expected = ce.expr(["Add",
+          ["Multiply", a * c, ["Power", "x", 2]],
+          ["Multiply", a * d + b * c, "x"],
+          b * d
+        ]);
+        answer.value = "";
+        feedback.textContent = "";
+        answer.focus();
+      });
+    </script>
+  </body>
 </html>
 ```
 
-
-We've just scratched the surface of what's possible with MathLive and 
-Compute Engine. This simple quiz application demonstrates the potential for 
-creating interactive educational tools. Explore further to see how you can 
-enhance and adapt this application to suit various educational needs.
+<ReadMore path="/mathfield/guides/fill-in-the-blank/">
+Ask students to **fill in part of a formula** <Icon name="chevron-right-bold" />
+</ReadMore>

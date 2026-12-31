@@ -1,6 +1,7 @@
 node_modules
 /build
 /build-epsil
+/build-epsil.tycho.json
 /.docusaurus
 /.docusaurus-epsil
 .DS_Store

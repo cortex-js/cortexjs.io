@@ -29,6 +29,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { lintDocs, reportLint } from "./lint-epsil-docs.mjs";
+import { previewFormat } from "../src/shared/epsilPreview.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE_DIR = path.join(ROOT, "..", "compute-engine", "src", "epsil", "docs");
@@ -60,7 +61,7 @@ const INTRODUCTION_PATH = "/introduction/";
 // link is noticed here rather than by a reader hitting a 404.
 // The Compute Engine and MathJSON docs are published on epsil.dev too, at the
 // same paths, so links to them stay relative and the build checks them.
-const EPSIL_SECTIONS = ["compute-engine", "math-json"];
+const EPSIL_SECTIONS = new Set(["compute-engine", "math-json", "playground"]);
 const MATHLIVE_SECTIONS = ["mathfield", "mathlive", "about", "sdk"];
 
 /**
@@ -87,7 +88,7 @@ function rewriteUrl(url, onUnknown) {
   if (url.startsWith("/epsil/")) return url.slice("/epsil".length);
 
   const section = url.split("/")[1];
-  if (EPSIL_SECTIONS.includes(section)) return url;
+  if (EPSIL_SECTIONS.has(section)) return url;
   if (MATHLIVE_SECTIONS.includes(section)) return MATHLIVE_URL + url;
 
   onUnknown(url);
@@ -172,7 +173,7 @@ async function checkSidebarCoverage(pageIds) {
   if (missing.length > 0) {
     console.warn(
       `[sync-epsil-docs] sidebars.epsil.js lists ${missing.length} page(s) that no ` +
-        `longer exist upstream (the build will fail on these):\n  ` +
+        `longer exist (the build will fail on these):\n  ` +
         missing.join("\n  ")
     );
   }
@@ -353,6 +354,30 @@ async function spliceDetails(content, library, latex, warnings) {
   return out.join("\n");
 }
 
+// The upstream tests check the // ➔ comments in CLI notation. Render the
+// same examples in editor notation for the static site (e.g. quantities).
+async function pipelineGuide(content) {
+  const marker = "<!-- pipeline-diagram -->";
+  if (!content.includes(marker)) throw new Error("Missing pipeline diagram marker in pipelines.md");
+  const { ComputeEngine, executeEpsil, serializeEpsil } =
+    await import("@cortex-js/compute-engine/epsil");
+  return content
+    .replace(marker, 'import PipelineDiagram from "@site/src/components/PipelineDiagram";\n\n<PipelineDiagram />')
+    .replace(/^```epsil-live\n([\s\S]*?)^```$/gm, (_, body) => {
+      const code = body.replace(/\n\/\/ ➔ [^\n]+\n$/, "");
+      if (code === body) throw new Error(`Missing pipeline result for ${body}`);
+      const ce = new ComputeEngine();
+      const { value, diagnostics } = executeEpsil(ce, code, { timeLimitMs: 5000 });
+      if (!value || diagnostics.length || value.json?.[0] === "Error")
+        throw new Error(`Could not preview ${code}: ${JSON.stringify(diagnostics)}`);
+      const answer = serializeEpsil(value.json, previewFormat);
+      if (answer.includes("\n")) throw new Error(`Multi-line pipeline preview for ${code}`);
+      // Backticks in an info string invalidate a backtick fence.
+      const fence = answer.includes("`") ? "~~~" : "```";
+      return fence + "epsil-live ➔ " + answer + "\n" + code + "\n" + fence;
+    });
+}
+
 async function main() {
   let sources;
   try {
@@ -371,6 +396,14 @@ async function main() {
   }
 
   await fs.mkdir(TARGET_DIR, { recursive: true });
+
+  // Site-authored MDX guides share the sidebar with the upstream pages.
+  // Count them for navigation and recognize links to their local routes,
+  // but leave the files out of the generated Markdown cleanup below.
+  const guides = (await fs.readdir(TARGET_DIR))
+    .filter((name) => name.endsWith(".mdx"))
+    .map((name) => name.slice(0, -4));
+  for (const id of guides) EPSIL_SECTIONS.add(id);
 
   // Remove stale pages: a doc deleted upstream would otherwise linger here and
   // keep being published.
@@ -409,6 +442,7 @@ async function main() {
       routes[before.replace(/\/?$/, "/")] = isRoot ? "/" : after;
     };
     let content = rewrite(source, { onUnknown, onSlug });
+    if (name === "pipelines.md") content = await pipelineGuide(content);
     const library = /^reference\/([^/]+)\.md$/.exec(name)?.[1];
     if (library) content = await spliceDetails(content, library, latex, detailWarnings);
     await fs.mkdir(path.dirname(path.join(TARGET_DIR, name)), { recursive: true });
@@ -436,7 +470,7 @@ async function main() {
   await syncSearchSymbols(unknown);
   await syncComputeEngineCard(unknown);
 
-  await checkSidebarCoverage(sources.map((name) => name.replace(/\.md$/, "")));
+  await checkSidebarCoverage([...guides, ...sources.map((name) => name.slice(0, -3))]);
 
   const shouldFail = reportLint(lintDocs(linted), {
     strict: process.env.EPSIL_DOCS_LINT !== "warn",

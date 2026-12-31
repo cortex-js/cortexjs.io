@@ -1,26 +1,8 @@
-// Execute every Epsil code sample on the epsil.dev landing page against a real
-// engine, so the samples — and the `// ➔` results printed beside them — are
-// verified rather than assumed.
+// Check the landing page samples and the results shown before a reader
+// runs a site-authored MDX example.
 //
-// This exists because of two decisions that pull against each other:
-//
-//  1. `src/components/EpsilPlayground` loads the engine UNVERSIONED
-//     (`https://esm.run/@cortex-js/compute-engine/epsil`), so the REPL tracks
-//     whatever is `latest`. A breaking release reaches the page immediately.
-//  2. The landing page samples are static — they are never executed in the
-//     browser, so a sample that stopped working would look completely fine and
-//     go on quietly printing a result the engine no longer produces.
-//
-// The hero snippet has the opposite risk: it DOES run on mount, in a REPL that
-// keeps one ComputeEngine across runs, so a redefinition that collides with an
-// earlier binding only fails on the second click. It is run twice here, in one
-// engine, for exactly that reason.
-//
-// The engine comes from the sibling `../compute-engine` checkout rather than
-// the CDN, matching how the rest of the build already sources that repo. It is
-// the version the docs were written against; the CDN serves whatever is
-// published, so the two can differ across a release. That gap is the point —
-// a mismatch shows up here as a failing sample instead of on the live site.
+// Static examples can silently drift from the site's pinned engine. The hero
+// runs in a persistent session, so check it twice to catch redefinitions.
 //
 // Run it after an engine bump, after editing the page, and before a release:
 //
@@ -29,18 +11,20 @@
 // Set EPSIL_SNIPPETS=warn to report without failing (a release should not be
 // held up by a cosmetic drift in a printed result).
 
+import { previewFormat } from "../src/shared/epsilPreview.mjs";
+import { parseExercise } from "../plugins/epsil-playground/exercise.mjs";
+import { suggestions } from "./lint-epsil-examples.mjs";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PAGE = path.join(ROOT, "src/pages-epsil/index.js");
-const ENGINE = path.join(ROOT, "../compute-engine/dist/esm/epsil.js");
 
 // Samples that are SUPPOSED to produce an error diagnostic, keyed by card
 // title. A title listed here that no longer appears on the page is itself an
 // error — otherwise renaming a card would silently disable its check.
-const EXPECTED_ERROR = new Set(["Types that describe your data"]);
+const EXPECTED_ERROR = new Map([["Types that describe your data", "static-type-error"]]);
 
 /** Undo the escaping a JS template literal would have applied. */
 function unescapeTemplate(raw) {
@@ -60,7 +44,9 @@ export function extractSamples(source) {
 
   const hero = source.match(/const HERO_SOURCE = `([\s\S]*?)`;/);
   if (!hero) throw new Error("HERO_SOURCE not found in the page");
-  samples.push({ title: "(hero)", code: unescapeTemplate(hero[1]), rerun: true });
+  const preview = source.match(/const HERO_PREVIEW = "([^"]+)";/);
+  if (!preview) throw new Error("HERO_PREVIEW not found in the page");
+  samples.push({ title: "(hero)", code: unescapeTemplate(hero[1]), preview: preview[1], rerun: true });
 
   const featureRe =
     /title: "([^"]+)",\n\s*body:[\s\S]*?\n\s*code: `([\s\S]*?)`\s*,/g;
@@ -86,56 +72,100 @@ export function extractSamples(source) {
   return samples;
 }
 
+// Each site-authored article declares its initial outputs on the fences.
+// Reject missing or malformed previews instead of silently losing coverage.
+export function extractArticleSamples(source, name) {
+  source = source.replaceAll("\r\n", "\n");
+  const samples = [];
+  const fences = /^(```|~~~)epsil-(live|exercise)[ \t]+➔[ \t]+([^\n]+)\n([\s\S]*?)^\1[ \t]*$/gm;
+  for (const match of source.matchAll(fences)) {
+    const [, , kind, expected, body] = match;
+    const exercise = kind === "exercise";
+    samples.push({
+      title: `${name}:${source.slice(0, match.index).split("\n").length}`,
+      preview: expected.trim(),
+      code: exercise ? parseExercise(body).solution : body.trimEnd(),
+      rerun: !exercise,
+    });
+  }
+  const count = source.match(/^(?:```|~~~)epsil-(live|exercise)\b/gm)?.length ?? 0;
+  if (!count || count !== samples.length || samples.some((s) => !s.preview))
+    throw new Error(`${name}: each live example needs an ➔ result on its opening fence`);
+  return samples;
+}
+
 /** Run one sample, returning its value and any error diagnostics. */
-function runSample({ ComputeEngine, executeEpsil }, code, { rerun }) {
+function runSample(
+  { ComputeEngine, executeEpsil, serializeEpsil },
+  { code, title, rerun, preview }
+) {
   // One engine across passes, mirroring the REPL's shared session.
   const ce = new ComputeEngine();
   const parseLatex = (latex) => ce.parse(latex).json; // `$…$` islands
-  let last;
-  for (let pass = 0; pass < (rerun ? 2 : 1); pass++)
-    last = executeEpsil(ce, code, { parseLatex });
+  const lastLine = code.trimEnd().split("\n").at(-1);
+  const expected = preview ?? lastLine.match(/^\/\/ ➔ (.+)$/)?.[1];
+  const expectedError = EXPECTED_ERROR.get(title);
+  // Allow spacing after commas in the examples even if the printer omits it.
+  const normalize = (text) => preview ? text : text.replace(/, +/g, ",");
+  let result;
+  for (let pass = 0; pass < (rerun ? 2 : 1); pass++) {
+    const last = executeEpsil(ce, code, { parseLatex });
+    const errors = (last.diagnostics ?? [])
+      .filter((d) => d.severity === "error")
+      .map((d) => (Array.isArray(d.message) ? d.message[0] : String(d.message)));
+    // The inline editor shows serialized Epsil. The landing cards use String().
+    const value = preview && last.value
+      ? serializeEpsil(last.value.json, previewFormat)
+      : String(last.value);
+    const ok = expectedError
+      ? errors.length === 1 && errors[0] === expectedError
+      : errors.length === 0 &&
+        !/^error\(/i.test(value) &&
+        (expected === undefined || normalize(value) === normalize(expected));
+    result = { ok, value, errors, expected: expectedError ?? expected };
+    if (!ok) break;
+  }
+  return result;
+}
 
-  const errors = (last.diagnostics ?? [])
-    .filter((d) => d.severity === "error")
-    .map((d) => (Array.isArray(d.message) ? d.message[0] : String(d.message)));
-  return { value: last.value?.toString?.() ?? String(last.value), errors };
+export async function siteSamples() {
+  const samples = extractSamples(await fs.readFile(PAGE, "utf8"));
+  const docs = path.join(ROOT, "docs/epsil");
+  const articles = (await fs.readdir(docs)).filter(
+    (file) => file.endsWith(".mdx") || file === "pipelines.md"
+  );
+  for (const name of articles.sort()) {
+    const source = await fs.readFile(path.join(docs, name), "utf8");
+    samples.push(...extractArticleSamples(source, name));
+  }
+  return samples;
 }
 
 async function main() {
   const strict = process.env.EPSIL_SNIPPETS !== "warn";
-
-  try {
-    await fs.access(ENGINE);
-  } catch {
-    console.error(
-      `[verify-landing-snippets] no engine at ${path.relative(ROOT, ENGINE)}\n` +
-        `  The sibling compute-engine checkout has to be built first ` +
-        `(see CLAUDE.md, "External Dependencies").`
-    );
-    process.exit(strict ? 1 : 0);
-  }
-
-  const api = await import(pathToFileURL(ENGINE).href);
-  const samples = extractSamples(await fs.readFile(PAGE, "utf8"));
+  const api = await import("@cortex-js/compute-engine/epsil");
+  const samples = await siteSamples();
   console.log(
     `[verify-landing-snippets] engine ${api.version} — ${samples.length} sample(s)`
   );
 
   const failures = [];
   for (const sample of samples) {
+    for (const { line, message } of suggestions(sample.code))
+      console.warn(`  style  ${sample.title} (line ${line} of sample)  ${message}`);
     const expectError = EXPECTED_ERROR.has(sample.title);
-    const { value, errors } = runSample(api, sample.code, sample);
-    const ok = expectError ? errors.length > 0 : errors.length === 0;
+    const { ok, value, errors, expected } = runSample(api, sample);
 
     const label = ok ? (expectError ? "ok (expected error)" : "ok") : "FAIL";
     console.log(`  ${label}  ${sample.title}${sample.rerun ? " (run twice)" : ""}`);
     console.log(`      -> ${value}`);
+    if (!ok && expected) console.log(`      expected: ${expected}`);
     if (errors.length) console.log(`      diagnostics: ${errors.join(", ")}`);
     if (!ok) failures.push(sample.title);
   }
 
   const titles = new Set(samples.map((s) => s.title));
-  for (const title of EXPECTED_ERROR) {
+  for (const title of EXPECTED_ERROR.keys()) {
     if (!titles.has(title)) {
       console.log(`  FAIL  "${title}" is listed as expecting an error but is not on the page`);
       failures.push(title);

@@ -1,475 +1,199 @@
 ---
-title: Add A Mathfield to Your Project
+title: Add a Mathfield to Your Project
 slug: /mathfield/guides/integration/
+description: "Load MathLive from a CDN or npm, configure fonts and sounds, and create a mathfield in JavaScript."
 ---
 
-As discussed in [Getting Started](/mathfield/guides/getting-started/) the
-simplest way to use mathfields is by loading the library from a CDN.
+<Intro>
+Choose one way to load MathLive. Each browser build registers the
+`<math-field>` element, so the same markup works with all three options.
+</Intro>
 
-In this section we'll discuss other options for adding a mathfield to a web page.
+| If you want to… | Start with |
+| :--- | :--- |
+| Add an editor to a plain HTML page | [A script tag](#using-a-script-tag) |
+| Import individual functions directly in the browser | [JavaScript modules](#using-javascript-modules) |
+| Build an app with a bundler or TypeScript | [npm](#using-npm) |
+| Display a formula without an editor | [Static math](#displaying-non-editable-formulas) |
 
 ## Using JavaScript Modules
 
-In addition to `MathfieldElement`, the Mathfield library provide some functions
-such as [`renderMathInDocument()`](/mathfield/api/#rendermathindocument).
-
-**To access those functions**, import them from the MathLive module.
-
-JavaScript modules offer several benefits (asynchronous, deterministics loading,
-no pollution of the global namespace, etc...). They are the recommended approach
-to use mathfield APIs in your project.
-
-**To use MathLive as a JavaScript module**:
-
-1. Include a `<script>` tag, with a `type="module"` attribute
-2. In the body of this `<script>` tag, use an `import` directive pointing to a
-   CDN URL for MathLive, such as `https://esm.run/mathlive`. If your
-   target browser supports it, you can also use the `import()` function for a
-   dynamic import.
-
-
-3. Invoke a mathfield API, such as `renderMathInDocument()`.
-
-With this setup one or more stylesheets will be dynamically inserted in
-the page, as needed, for example when a mathfield is created. The required 
-fonts will be automatically downloaded from the CDN as well.
+A module script runs after the browser parses the page. Import the functions
+you need from the same URL as the library. This example includes an editable
+formula and renders a separate line of static math.
 
 ```html
-<!DOCTYPE html>
-<html>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>MathLive modules</title>
+  </head>
   <body>
-    <p>$$\frac{\pi}{2}$$</p>
+    <p>Enter an angle in radians. A right angle is \(\frac{\pi}{2}\).</p>
+    <math-field aria-label="Angle">\frac{\pi}{4}</math-field>
     <script type="module">
-      window.addEventListener("DOMContentLoaded", () =>
-        import("https://esm.run/mathlive").then((mathlive) =>
-          mathlive.renderMathInDocument(),
-        ),
-      );
+      import { renderMathInDocument } from "https://esm.run/mathlive";
+      renderMathInDocument();
     </script>
   </body>
 </html>
 ```
 
-If this option works for you, you can move on to the Mathfield API reference
-to find out how to customize mathfields, receive change notifications, define
-keyboard shortcuts, use custom macros and more.
+## Using npm
 
-The section below discuss additional options to load the library for more
-complex configurations.
-
-## Using NPM
-
-If you need...
-
-- to use mathfields with TypeScript
-- to bundle the library with other code
-- to integrate the library with your asset pipeline
-- to support older browsers
-- more control over network caching of the library and its assets
-
-...then you should use a version of the library installed from NPM instead 
-of from a CDN.
-
-**To add a local version of MathLive to your project**, use the following command:
+Install MathLive in your application directory.
 
 ```bash
-$ npm install --save mathlive
+npm install mathlive
 ```
 
-After you've completed this step, you can use the library as any other modules
-in your project:
+For a bundler that handles CSS and font imports, add these lines to your
+browser entry point.
 
-```javascript
-import { MathfieldElement } from "mathlive";
-const mfe = new MathfieldElement();
+```js
+import "mathlive/fonts.css";
+import "mathlive";
 ```
 
-Your bundler/transpiler (for example `esbuild`, `Rollup`, `WebPack`, `Babel`,
-`TypeScript`) will locate the library in the `node_modules` directory
-and apply the necessary transformations to it, as per the settings in your project.
+You can now use `<math-field>` in your markup. If you also need the
+constructor, replace `import "mathlive"` with
+`import { MathfieldElement } from "mathlive"`.
 
-:::info[Note]
-Make sure the contents of the `/fonts/` and `/sounds/` folder are copied to
-your build output directory.
-:::
+See [React](/mathfield/guides/react/) and [Svelte](/mathfield/guides/svelte/)
+for framework examples.
 
 ## Using a `<script>` Tag
 
-If you need to support browsers that don't support JavaScript modules, you
-can use a `<script>` tag to load a UMD version of the library.
-
-A few things to note:
-
-1. After loading the script, the global `MathLive` object will provide access
-   to the MathLive API. Unlike with modules, you may run into situations where the
-   scripts are loaded out of order therefore the `MathLive` global may be
-   `undefined` by the time your script is run.
-2. Just like with modules, the necessary stylesheets and fonts will be loaded
-   when required.
+Add this script to the `<head>` of your page and put the mathfield in the
+`<body>`. The classic script exposes the global `MathLive` object and
+`MathfieldElement` constructor.
 
 ```html
-<!DOCTYPE html>
-<html>
-  <body>
-    <p>$$\frac{\pi}{2}$$</p>
-    <script src="https://cdn.jsdelivr.net/npm/mathlive"></script>
-    <script>
-      window.addEventListener("DOMContentLoaded", () =>
-        MathLive.renderMathInDocument(),
-      );
-    </script>
-  </body>
-</html>
+<script defer src="https://cdn.jsdelivr.net/npm/mathlive"></script>
 ```
+
+```html
+<math-field aria-label="Angle">\frac{\pi}{4}</math-field>
+```
+
+If your own script runs before the library loads, wait for
+`customElements.whenDefined("math-field")` before calling the element's
+methods. See the [complete HTML page](/mathfield/guides/getting-started/#vanilla-html-example).
 
 ## Checking the Version of the Library
 
-The version of the library currently loaded can be obtained with:
+When reporting an issue, include the version loaded by the page. Run this
+in the browser console after MathLive loads.
 
-```javascript
+```js
 console.log(MathfieldElement.version);
 ```
 
 ## Library Files
 
-If you need to incorporate the library files directly into your project
-(for example if you are building a standalone application), you can obtain
-those files directly from npm (see above).
+For a self-hosted app, look in `node_modules/mathlive/`. The `.min` builds
+are minified. The other browser builds are easier to debug.
 
-The `.mjs` suffix indicates ESM/module versions. The `.min` tag
-indicates a "minified" version. The ones without `.min` are more legible
-and may be useful for debugging.
+| Files | Purpose |
+| :--- | :--- |
+| `mathlive.min.mjs`, `mathlive.mjs` | Browser ES modules |
+| `mathlive.min.js`, `mathlive.js` | Classic scripts |
+| `fonts/`, `mathlive-fonts.css` | Math fonts and their CSS declarations |
+| `sounds/` | Optional keyboard sounds |
+| `mathlive-static.css` | Styles and font declarations for pre-rendered markup |
+| `types/` | TypeScript declarations |
 
-| File                        | Usage                                                                                                                                                                                                               |
-| :-------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `./fonts/`                | The fonts required to render MathLive content                                                                                                                                                                       |
-| `./sounds/`               | The optional sound files used when typing on the virtual keyboard                                                                                                                                                   |
-| `./mathlive.min.mjs`     | MathLive library, as a JavScript module, minified                                                                                                                                                                   |
-| `./mathlive.mjs`         | MathLive library, as a JavScript module, not minified, useful for debugging                                                                                                                                         |
-| `./mathlive.min.js`      | MathLive library, as a UMD package if your environment doesn't support modules, minified                                                                                                                            |
-| `./mathlive.js`          | MathLive library, as a UMD package if your environment doesn't support modules, not minified, useful for debugging                                                                                                  |
-| `./mathlive-ssr.min.mjs` | A subset of the MathLive library which can be used on the server side or in environments that do not have a DOM. Does not include the MathfieldElement, but does include functions such as `convertLatexToMarkup()` |
-| `./mathlive-static.css`  | A stylesheet which can be used when the MathLive library is not loaded to display markup that has been rendered by the MathLive library previously. Rarely needed.                                                  |
-| `./types/`                | The TypeScript declaration files. Not needed at runtime.                                                                                                                                                            |
+### Controlling the Location of the `fonts` Folder
 
-Controlling the Location of the `fonts` Folder
-
-In order to display mathfields correctly a set of specialized math fonts must
-be available. These fonts are provided as part of the library in a directory called `fonts`.
-
-If the global setup of your project requires a different organization,
-for example locating all the static assets in an `/assets/` directory and all the
-JavaScript code in a `/js/` directory, you can specify where those assets can
-be found using the `fontsDirectory` static property.
+By default, MathLive looks for `fonts/` and `sounds/` next to the library
+script. If you copy those folders there, keep the original filenames.
+If you serve them from another directory, set the paths before creating
+the first mathfield. Root-relative URLs are useful when your JavaScript
+bundle lives in a separate directory.
 
 ```js
-MathfieldElement.fontsDirectory = "../assets/mathlive-fonts";
+import { MathfieldElement } from "mathlive";
+
+MathfieldElement.fontsDirectory = "/assets/mathlive/fonts";
+MathfieldElement.soundsDirectory = "/assets/mathlive/sounds";
+document.body.append(new MathfieldElement());
 ```
-
-:::info[Note]
-The `MathfieldElement` variable is a global variable available after the
-library has been loaded. It is attached to `globalThis`, that is the
-`window` object, and does not need to be imported explicitly.
-:::
-
-The path used by `fontsDirectory` is a path relative to the bundled runtime
-location of the directory containting the MathLive library.
-
-In the example above, if the MathLive library is in a `/js/` directory and the
-MathLive fonts are in a `/assets/mathlive-fonts/` directory, then the relative
-path from the JavaScript directory to the fonts directory is `../assets/mathlive-fonts`.
-
-The [`MathfieldElement.soundsDirectory`](/mathfield/api/#soundsdirectory) property can similarly be set to point
-to the sound file assets.
 
 ## Integrating with a Bundler or an Asset Pipeline
 
-In some cases, simply pointing MathLive to the directory where the fonts can
-be located might not be enough. For example, some bundlers, such as WebPack,
-can modify the names of the files containting assets, including a hash string
-in order to provide more control of the caching of those assets.
+If your bundler adds hashes to asset filenames, use the `mathlive/fonts.css`
+import shown [above](#using-npm). The bundler can then rewrite the font URLs
+in the stylesheet. MathLive detects the stylesheet and skips its own font
+loader. If you use keyboard sounds, copy `sounds/` separately and set
+`MathfieldElement.soundsDirectory`.
 
-In this case, you should include the stylesheet `mathlive-fonts.css` to your
-project. You can find this stylesheet in the
-`mathlive` folder in your `node_modules` directory.
-
-If you import this stylesheet, use `import mathliveStyle from "mathlive/fonts.css"`
-
-This stylesheet will explicitly load the required font files. Because your
-bundler will be able to parse it, it will do the necessary changes to the font
-files such as renaming them with the appropriate hash string and adapting
-the path to reflect their actual location after processing by the asset
-pipeline.
-
-The MathLive library will detect if you include the `mathlive-fonts.css`
-stylesheet in your page and will not attempt to dynamically load the fonts,
-relying instead on the regular process to do so. This may result in some
-redrawing of formulas, or incorrect drawing while the browser completes the
-font loading.
-
-```html
-<!DOCTYPE html>
-<head>
-  <link rel="stylesheet" href="mathlive-fonts.css" />
-</head>
-<html>
-  <body>
-    <math-field>\tan(x) = \frac{\sin \theta}{\cos \theta}</math-field>
-    <script src="./vendor/mathlive.min.js"></script>
-  </body>
-</html>
-```
+**To diagnose missing symbols**, open the browser's Network panel, reload
+the page, and filter for `woff2`. Compare the requested URLs with the files
+in your build output. If a request returns HTML, your server may be sending
+the app's index page for a missing font.
 
 ## Creating Mathfield Elements Programmatically
 
-**To add an editable mathfield to a document** use a `<math-field>` tag:
+Create a `MathfieldElement`, set its initial LaTeX, and append it to a
+container. Use `String.raw` to preserve LaTeX backslashes.
 
-```html
-<math-field>e^{i\pi}</math-field>
+```js
+import { MathfieldElement } from "mathlive";
+
+const mf = new MathfieldElement();
+mf.value = String.raw`\frac{\pi}{2}`;
+mf.addEventListener("input", () => console.log(mf.value));
+document.body.append(mf);
 ```
-
-If you need to add a mathfield to your DOM dynamically, you can create
-new mathfield DOM elements and add them to the DOM.
-
-**To create a mathfield element programatically**, use `new MathfieldElement()`.
-
-```javascript
-const mfe = new MathfieldElement();
-mfe.value = "\\frac{\\pi}{2}";
-document.body.appendChild(mfe);
-```
-
-:::info[Note]
-In JavaScript, the `\` in a string must be escaped and the escape character
-is also `\`. So, in JavaScript strings LaTeX commands start with a `\\`.
-:::
 
 <ReadMore path="/mathfield/api/#mathfieldelement">
-Learn more about the attributes, properties, methods and events <kbd>ENTER</kbd> supported in the **`MathfieldElement`** documentation.
+Explore **MathfieldElement** properties, methods, and events <Icon name="chevron-right-bold" />
 </ReadMore>
 
-<ReadMore path="/mathfield/guides/lifecycle/" >
-Learn more about the <strong>Lifecycle</strong> of the mathfield web component.
+<ReadMore path="/mathfield/lifecycle/">
+Learn when a mathfield is ready in the **web component lifecycle** <Icon name="chevron-right-bold" />
 </ReadMore>
 
 ## Displaying Non-Editable Formulas
 
-While MathLive is primarily a math editor, the same engine that renders
-an interactive math formula can also render "static" formulas in a web page,
-along the lines of what the MathJax or KaTeX libraries provide.
+Use `<math-span>` for an inline formula or `<math-div>` for a block. For
+existing documents with LaTeX delimiters, use `renderMathInDocument()`.
 
-**To render a non-editable formula**, use `renderMathInDocument()`
+MathLive runs only in the browser. In an application with server-rendered
+pages, include these elements in the HTML and load MathLive in code that runs
+only on the client:
 
-The `renderMathInDocument()` will parse the DOM and converts LaTeX or MathASCII
-strings it finds into corresponding HTML markup. The options argument of
-`renderMathInDocument()` can control the delimiters it considers, as well
-as which DOM elements to consider or skip. The necessary stylesheet and
-fonts will be injected in the current page.
-
-**To generate markup for a formula**, use `convertLatexToMarkup()`. You may
-save the output or return it from a server-side process.
-
-To correctly display this markup, import the stylesheet with
-`import "mathlive/static.css"`.
-
-When using this method, the MathLive library is not necessary to render the
-formula once the markup has been generated.
-
-```html
-<!DOCTYPE html>
-<head>
-  <link
-    rel="stylesheet"
-    href="https://cdn.jsdelivr.net/npm/mathlive/mathlive-static.css"
-  />
-</head>
-<html>
-  <body>
-    <div id="formula"></div>
-    <script type="module">
-      window.addEventListener("DOMContentLoaded", () =>
-        import("https://esm.run/mathlive").then((mathlive) => {
-          document.getElementById("formula").innerHTML =
-            mathlive.convertLatexToMarkup(
-              `\\xrightarrow[\\Delta]{\\text{abcd}}`,
-            );
-        }),
-      );
-    </script>
-  </body>
-</html>
+```js
+await import("mathlive");
 ```
 
-<ReadMore path="/mathlive/guides/static/" >
-Learn more about rendering <strong>static</strong> math content.<Icon name="chevron-right-bold" />
+<ReadMore path="/mathfield/guides/static/">
+Learn more about **static math formulas** <Icon name="chevron-right-bold" />
 </ReadMore>
 
 ## Optimizing Load Performance
 
-Loading a page with web components involve a complex set of steps. If there
-are many mathfields in a page, this may result in visible layout shifts as
-the components and their dependencies, the fonts required in particular, get
-fully loaded.
+Reserve space for the editor while the library loads. This keeps the rest of
+the page visible and reduces movement when the mathfield appears. Choose a
+height that fits your initial formula.
 
-In most cases, the impact on loading performance is minimal and it is not
-worth taking steps to reduce it. However, follow the steps below for the
-smoothest loading experience.
-
-First, provide a hint to the browser that a set of fonts will be needed.
-This helps prioritize the order in which they are loaded so that they are ready
-and available by the time the mathfield component is rendered.
-
-**To preload the fonts**, include a series of `<link>` tags in the page
-`<header>` section. The `href` attributes should be modified to point to where
-the fonts are located. You can also use the fonts from a CDN.
-
-Second, include the `"mathlive-fonts.css"` stylesheet. This will instruct the
-browser to make the fonts available for use in the page. Use another `<link>`
-tag in the `<head>` section to do so.
-
-Finally, set the visibility of the `<body>` of the page to `"hidden"` until
-the mathfield custom elements have been connected to the page.
-
-The code snippets below demonstrate how to do this.
-
-```html
-<!-- Before </body> -->
-<script type="module">
-  customElements
-    .whenDefined("math-field")
-    .then(() => document.body.classList.add("ready"));
-</script>
+```css
+math-field {
+  display: block;
+  min-height: 3em;
+}
+math-field:not(:defined) {
+  visibility: hidden;
+}
 ```
 
+For self-hosted fonts, you can preload a frequently used font in the
+`<head>`. Use the same URL as the stylesheet so the browser can reuse
+the download. Preload only the fonts needed for the initial view.
+
 ```html
-<!-- In the <head> section -->
-<style>
-  body {
-    visibility: hidden;
-  }
-  body.ready {
-    visibility: visible;
-  }
-</style>
-<link
-  rel="preload"
-  as="font"
-  crossorigin
-  href="../fonts/KaTeX_AMS-Regular.woff2"
-/>
-<link
-  rel="preload"
-  as="font"
-  crossorigin
-  href="../fonts/KaTeX_Caligraphic-Bold.woff2"
-/>
-<link
-  rel="preload"
-  as="font"
-  crossorigin
-  href="../fonts/KaTeX_Caligraphic-Regular.woff2"
-/>
-<link
-  rel="preload"
-  as="font"
-  crossorigin
-  href="../fonts/KaTeX_Fraktur-Bold.woff2"
-/>
-<link
-  rel="preload"
-  as="font"
-  crossorigin
-  href="../fonts/KaTeX_Fraktur-Regular.woff2"
-/>
-<link
-  rel="preload"
-  as="font"
-  crossorigin
-  href="../fonts/KaTeX_Main-BoldItalic.woff2"
-/>
-<link
-  rel="preload"
-  as="font"
-  crossorigin
-  href="../fonts/KaTeX_Main-Bold.woff2"
-/>
-<link
-  rel="preload"
-  as="font"
-  crossorigin
-  href="../fonts/KaTeX_Main-Italic.woff2"
-/>
-<link
-  rel="preload"
-  as="font"
-  crossorigin
-  href="../fonts/KaTeX_Main-Regular.woff2"
-/>
-<link
-  rel="preload"
-  as="font"
-  crossorigin
-  href="../fonts/KaTeX_Math-BoldItalic.woff2"
-/>
-<link
-  rel="preload"
-  as="font"
-  crossorigin
-  href="../fonts/KaTeX_Math-Italic.woff2"
-/>
-<link
-  rel="preload"
-  as="font"
-  crossorigin
-  href="../fonts/KaTeX_SansSerif-Bold.woff2"
-/>
-<link
-  rel="preload"
-  as="font"
-  crossorigin
-  href="../fonts/KaTeX_SansSerif-Italic.woff2"
-/>
-<link
-  rel="preload"
-  as="font"
-  crossorigin
-  href="../fonts/KaTeX_SansSerif-Regular.woff2"
-/>
-<link
-  rel="preload"
-  as="font"
-  crossorigin
-  href="../fonts/KaTeX_Script-Regular.woff2"
-/>
-<link
-  rel="preload"
-  as="font"
-  crossorigin
-  href="../fonts/KaTeX_Size1-Regular.woff2"
-/>
-<link
-  rel="preload"
-  as="font"
-  crossorigin
-  href="../fonts/KaTeX_Size2-Regular.woff2"
-/>
-<link
-  rel="preload"
-  as="font"
-  crossorigin
-  href="../fonts/KaTeX_Size3-Regular.woff2"
-/>
-<link
-  rel="preload"
-  as="font"
-  crossorigin
-  href="../fonts/KaTeX_Size4-Regular.woff2"
-/>
-<link
-  rel="preload"
-  as="font"
-  crossorigin
-  href="../fonts/KaTeX_Typewriter-Regular.woff2"
-/>
-<link rel="stylesheet" href="../mathlive-fonts.css" />
+<link rel="preload" as="font" type="font/woff2" crossorigin
+      href="/assets/mathlive/fonts/KaTeX_Main-Regular.woff2">
+<link rel="stylesheet" href="/assets/mathlive/mathlive-fonts.css">
 ```

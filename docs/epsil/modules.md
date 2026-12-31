@@ -76,8 +76,8 @@ another Epsil file exports. A file that a program imports is a **module**:
 
 ```epsil
 // geometry.epsil
-const tau = 2 * Pi
-export function area(r) { Pi * r^2 }
+const tau = 2pi
+export function area(r) { pi * r^2 }
 export function perimeter(r) { tau * r }
 ```
 
@@ -171,7 +171,8 @@ MCP server runs self-contained programs and does not read files.
 
 `epsil check` and the VS Code extension read the modules that a program
 imports and run none of them. A problem of a module is reported at the
-`import`, and an imported name has the type that the module gives it: after
+`import`, also an error that the check of the module alone gives, such as a
+wrong call in it. An imported name has the type that the module gives it: after
 `from "./geometry.epsil" import area`, where `area` is declared
 `function area(r: real) -> real`, the call `area("x")` is an error, and the
 editor shows the signature of `area` as you type a call. The editor reads a
@@ -457,7 +458,7 @@ import {
 } from "@cortex-js/compute-engine/epsil";
 
 const files = {
-  "/geometry.epsil": "export function area(r) { Pi * r^2 }",
+  "/geometry.epsil": "export function area(r) { pi * r^2 }",
 };
 const ce = new ComputeEngine();
 const session = createEpsilModuleSession(ce, {
@@ -478,13 +479,20 @@ An editor checks a program without running its modules:
 modules, checks them, and returns their problems and a resolver that answers
 each imported name with its type and no value. Pass the resolver to
 `checkEpsil()` and to the editor services (`epsilCompletions()`,
-`epsilSignatureHelp()`, `epsilInlayHints()`) as `resolveImport`. Each check
-reads the sources again; the checker keeps the interface of a module while
-its source and the interfaces of the modules that it imports are the same.
+`epsilHover()`, `epsilSignatureHelp()`, `epsilInlayHints()`) as
+`resolveImport`. Each check reads the sources again; the checker keeps the
+interface of a module while its source and the interfaces of the modules that
+it imports are the same.
+
+`prepare()` and `check()` report a problem of a module once, at the first
+import item that leads to it. `failedImports` holds the range of each import
+item that a problem prevents. `checkEpsil()` can report such an item again,
+as an `unresolved-import` or an `unsupported-import-all`: leave out that
+second error when you show the problems of the modules.
 
 ```ts
 const typed = {
-  "/geometry.epsil": "export function area(r: real) -> real { Pi * r^2 }",
+  "/geometry.epsil": "export function area(r: real) -> real { pi * r^2 }",
 };
 const checker = createEpsilModuleChecker(ce, {
   resolve: (specifier) => ({ id: specifier.slice(1) }),

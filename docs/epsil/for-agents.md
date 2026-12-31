@@ -123,7 +123,7 @@ g(x) + f(2)
 `|>` (pipe) · `->` (rewrite rule in a stage, key-value elsewhere) ·
 `a if c else b` (conditional) · `or` · `and` · `not` ·
 comparisons
-`== != < <= > >= === in not in is is not` (chainable: `1 < 2 < 3`) · `..` (range) ·
+`== != ~= !~= < <= > >= === in not in is is not` (chainable: `1 < 2 < 3`) · `..` (range) ·
 `+ -` · `* / %` · unary `- !` · `^`/`**` (right-associative) · postfix `!`.
 Calls `f(x)` and indexing `xs[i]` bind tightest of all. A bare `=` has no
 fixed tier: it binds like `:=` when it assigns and like `==` when it compares.
@@ -157,7 +157,7 @@ actually happens → write instead:**
 | `and` / `or` / `not` | Work as in Python | `and`, `or`, `not` |
 | `x**0.5` habits: `x^1/2` | Parses as `(x^1)/2` — precedence, not a root | `sqrt(x)` or `x^(1/2)` |
 | `math.floor`, `np.mean` | No namespaces; the library needs no import | Everything is global: `floor`, `mean`, `sin`, … |
-| `for` loop building a value | Loops are for **effect**; their value is `nothing` | Accumulate into a `let`, or use `map`/`filter`/`reduce` |
+| `for` loop building a value | Loops are for **effect**; their value is `nothing` | Use a comprehension such as `[x^2 for x in xs]` or a pipeline |
 | f-strings / template literals | Backtick is the verbatim-symbol quote; `${}` invalid | `"x is {x}"` works in any string |
 
 Comfortable habits that **do** transfer: `**` is an accepted alias of `^`
@@ -169,9 +169,9 @@ work; `2 in [1, 2, 3]` works; lowercase `true`/`false` are accepted
 
 ## Order of Preference
 
-Prefer a library function, then broadcasting, then a pipeline, and write a loop
-last. Search the library (`epsil doc <keywords>`, or your host's lookup) before
-you write a loop: `nthPrime`, `primeFactors`, `gcd`, `mandelbrot` and `julia` are library
+Prefer a library function, then broadcasting, then a pipeline or comprehension.
+Before writing a loop, search the library with `epsil doc <keywords>` or
+your host’s lookup. For example, `nthPrime`, `primeFactors`, `gcd`, `mandelbrot` and `julia` are library
 functions, and a hand-written loop for one of them is longer and slower.
 
 1. **A library function**: `gcd(1071, 462)`, `nthPrime(100)`,
@@ -198,7 +198,10 @@ functions, and a hand-written loop for one of them is longer and slower.
    operator-written stage (`_^2`, `_ + 1`) `_` is the parameter of that
    function literal; in a call stage (`take(_, 10)`, `length(_)`) `_` is the whole piped
    value.
-4. **A loop**, for an effect (a `print`, a write to an array) or for a state
+4. **A comprehension** for a formula with named indices or a condition.
+   A list comprehension can be lazy. Limit an unbounded input before
+   collecting it, as in `[n^2 for n in 1..oo] |> take(_, 5) |> listFrom`.
+5. **A loop**, for an effect (a `print`, a write to an array) or for a state
    whose next value depends on the previous one and whose number of turns is
    not known in advance.
 
@@ -264,6 +267,10 @@ let sym = sqrt(2) * sqrt(2) // symbolic radicals reduce exactly
 // ➔ "1/2, 2, 3.141592654"
 ```
 
+`N(expr)` can round intermediate values. When the result depends on a rounding
+function or a comparison, use `N(evaluate(expr))`: it computes exactly first,
+and rounds only the result.
+
 Functions, recursion (self-reference works in a one-step definition, with
 any number of recursive calls — `fib(n-1) + fib(n-2)` is fine), and closures:
 
@@ -324,25 +331,24 @@ xs[[1, 2]] = xs[[2, 1]]
 // ➔ ([4, 0, 1, 0], [1, 0], [4, 1])
 ```
 
-Use `reduce` for a custom accumulation.
+Use `reduce` when the next value depends on the running result.
+Here each digit shifts the preceding digits one place to the left.
 
 ```epsil
-reduce([1, 2, 3, 4], (acc, x) => acc + x, 0) + sum(1..100)
-// ➔ 5060
+[1, 2, 3, 4] |> reduce(_, (acc, digit) => 10 * acc + digit, 0)
+// ➔ 1234
 ```
 
-A loop is the right form when each turn depends on the previous one and the
-number of turns is not known in advance. It evaluates to `nothing`, so
-accumulate into a variable declared outside. To build a list in a loop, spread
-the old list into a new literal (each literal snapshots the current value);
-never `join(xs, [k])` on every turn, which nests a lazy recipe per turn and
-takes seconds by a thousand elements. The Collatz path of 6:
+Use a loop when the next step depends on the previous one and the
+number of steps is unknown. For example, the Collatz path of 6 ends
+when it reaches 1. Spreading the path copies it at each step, which
+is practical for a short path.
 
 ```epsil
 let n = 6
 let path = [n]
 while n != 1 {
-  n = n / 2 if n % 2 == 0 else 3 * n + 1
+  n = n / 2 if n % 2 == 0 else 3n + 1
   path = [...path, n]
 }
 path
@@ -436,7 +442,9 @@ search by concept with `epsil doc <keywords>`.
 
 Caution: `head` and `tail` exist but are **structural** operators
 (`head([1,2,3])` is the *operator name* `"List"`, not the first element) —
-for elements use `first`/`rest`.
+for elements use `first`/`rest`. They read the argument as written:
+`head(eqs[1])` is `At`. To inspect a value, store it first:
+`let eq = eqs[1]`, then `head(eq)`.
 
 ```epsil
 sort([3, 1, 4, 1, 5], (a, b) => a > b)
@@ -448,8 +456,10 @@ sort([3, 1, 4, 1, 5], (a, b) => a > b)
 - **Comparisons have no tolerance**: `==`, `<`, `<=`, `>`, `>=` and `!=`
   compare two numbers exactly, at the working precision, so `1e-11 > 1e-12`
   is `true` and `sqrt(3.5) * sqrt(3.5) == 3.5` is `false`. Compare two
-  computed values with `abs(a - b) < eps`, or remove a small part with
-  `chop`.
+  computed values with `a ~= b` (`≈`), whose negation is `a !~= b` (`≉`): the
+  difference is at most `1e-10`, an absolute tolerance. It also compares two
+  lists or matrices as a whole. For another tolerance, write
+  `abs(a - b) <= eps`.
 - **`a..b` counts up, `Range(a, b)` counts toward `b`**: `1..n` is empty when
   `n` is 0, so `for k in 1..n { … }` then runs zero times. The call
   `Range(1, n)` with no step is `[1, 0]` when `n` is 0. To count down, write
@@ -469,7 +479,10 @@ sort([3, 1, 4, 1, 5], (a, b) => a > b)
   statement) is listed too when it is a finite generator:
   `map(u => u + 1, [5, 6])` gives the list `[6, 7]`, in the text, the
   MathJSON and the LaTeX of the value. A range stays a range.
-- **Output is the engine's textual form, with Epsil symbols**: a string
+- **Console output.** `print` shows the first 100 elements of each list or
+  range, including nested lists, with `...` if more follow. `listFrom` does
+  not bypass that limit.
+- **The final CLI value is the engine's textual form, with Epsil symbols**: a string
   prints in quotes (`"florb"`), a boolean as `true`/`false`, the absence
   markers as `nothing`/`missing`, and a symbol unquoted (`a1`). A value that
   is still a lazy collection (a `Range`, a generator with no last element)

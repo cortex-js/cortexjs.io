@@ -35,6 +35,11 @@ const computeEngineCategory = {
         id: "compute-engine/changelog",
         className: "changelog-icon",
       },
+      {
+        type: "doc",
+        id: "compute-engine/changelog-2026",
+        className: "changelog-icon",
+      },
       { type: "html", value: "<hr/>" },
       {
         type: "doc",
@@ -64,6 +69,11 @@ const computeEngineCategory = {
       {
         type: "doc",
         id: "compute-engine/guide-canonical-form",
+        className: "guide-icon",
+      },
+      {
+        type: "doc",
+        id: "compute-engine/05b-guide-structural-tier",
         className: "guide-icon",
       },
       {
@@ -118,12 +128,22 @@ const computeEngineCategory = {
       },
       {
         type: "doc",
+        id: "compute-engine/15c-guide-integration-rules",
+        className: "guide-icon",
+      },
+      {
+        type: "doc",
         id: "compute-engine/guide-logic",
         className: "guide-icon",
       },
       {
         type: "doc",
         id: "compute-engine/guide-linear-algebra",
+        className: "guide-icon",
+      },
+      {
+        type: "doc",
+        id: "compute-engine/guide-sequences",
         className: "guide-icon",
       },
       { type: "html", value: "<hr/>" },
@@ -160,6 +180,11 @@ const computeEngineCategory = {
       {
         type: "doc",
         id: "compute-engine/97a-reference-group-theory",
+        className: "reference-icon",
+      },
+      {
+        type: "doc",
+        id: "compute-engine/reference-fungrim",
         className: "reference-icon",
       },
     ],

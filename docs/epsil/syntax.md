@@ -168,7 +168,7 @@ _match-expression_ → **`match`** _expression_ **`{`** _match-case_+ **`}`**
 
 _quantity_ → (_binary-number_ | _hexadecimal-number_ | _decimal-number_)
 _horizontal-space_+ _unit-factor_
-(**`*`** _unit-factor_)\* \[**`/`** _unit-factor_\]
+((**`*`** | **`⋅`**) _unit-factor_)\* \[**`/`** _unit-factor_\]
 
 _unit-factor_ → _unit-name_ \[(**`^`** | **`**`**) \[**`-`**\] (_digit_)+ | _superscript-integer_\]
 
@@ -514,10 +514,11 @@ a.b.c
 p.x(2)
 ```
 
-A number literal never takes a field: the lexer folds a trailing dot into
-the number, so `2.x` is the multiplication `2. * x`, and `1..5` stays a
-range. See [Types](/types/#values-of-a-new-type-are-opaque) for what
-`p.x` means on values of declared types, records and dictionaries.
+A bare number literal never takes a field: the lexer folds a trailing dot
+into the number, so `2.x` is the multiplication `2. * x`, and `1..5` stays a
+range. A number in parentheses does: `(2).x` reads the member `x` of 2. See
+[Types](/types/#values-of-a-new-type-are-opaque) for what `p.x` means on
+values of declared types, records and dictionaries.
 
 A field clause immediately followed — again with no whitespace — by a
 parenthesized argument list is a **member call**: `c.area()` calls the
@@ -623,10 +624,12 @@ of a sum of rows, without declaring the row type.
 The binding is a name or a tuple destructuring pattern, with the same grammar
 as the `for` statement. The bound names are visible in the guard, in the later
 clauses and in the body, and nowhere outside the brackets. An element is kept
-only when its guard evaluates to `true`; a guard that cannot be decided
-excludes the element, and the run gives the warning
-[`undecided-predicate`](/errors/#undecided-predicate): with `q` that has no
-definition, `[k for k in 1..3 if q(k) != 5]` is `[]`, with the warning. Write
+only when its guard evaluates to `true`. While a guard cannot be decided, because
+a name in it has no value, the comprehension stays unevaluated, and the run gives the
+warning [`undecided-predicate`](/errors/#undecided-predicate): with `y` that has no
+value, `[k for k in 1..3 if k < y]` is not `[]`, and it is `[1, 2]` when `y` is 3. Over an
+endless range, the search for the next element stops when it meets more than 1024
+such elements, and `take([k for k in 1..oo if k > y], 3)` stays unevaluated. Write
 `isTrue(…)` around such a guard to decide it. An element that does not match a tuple pattern is the
 `incompatible-type` error value in its position, and the comprehension goes
 on with the next element: `[p + q for (p, q) in [(1, 2), 5, (3, 4)]]` has
@@ -668,6 +671,19 @@ and diffs:
 
 ```epsil
 [1, 2, 3,]    // same as [1, 2, 3]
+```
+
+They are also allowed in a type: after the last field of a `record{…}` or an
+`object{…}`, the last element of a `tuple<…>`, the last argument of a generic
+type (`Pair<integer,>`), and the last parameter of a function type. The type
+`(integer, real,)` is `tuple<integer, real>`, but `(integer,)` is an error:
+write `tuple<integer>`.
+
+```epsil
+type alias Row = record{
+  id: integer,
+  email: string,
+}
 ```
 
 A bare, top-level comma-separated sequence with no enclosing delimiter (for

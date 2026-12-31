@@ -1,0 +1,373 @@
+{
+  "formatVersion": 1,
+  "exportedAt": "2026-11-24T12:00:00.000Z",
+  "documents": [
+    {
+      "title": "Epsil code blocks",
+      "type": "notebook",
+      "contentHash": "d54cc581808f08aabd872d8e99d36f8f6f397c03d7ab7e10f3d09863ec6a1a49",
+      "createdAt": "2026-11-24T12:00:00.000Z",
+      "content": {
+        "version": 1,
+        "page": {
+          "format": "infinite",
+          "orientation": "portrait"
+        },
+        "preset": {
+          "base": "academic"
+        },
+        "sections": [
+          {
+            "id": "sec-ep-052",
+            "name": "Epsil code blocks",
+            "layout": {
+              "columns": 1,
+              "columnGutter": 24
+            },
+            "items": [
+              {
+                "id": "item-ep-001",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-ep-002",
+                    "role": "heading-1",
+                    "source": "Epsil code blocks"
+                  },
+                  {
+                    "id": "blk-ep-003",
+                    "role": "body",
+                    "source": "A code block runs a program in Epsil, the language of the Compute Engine. Press Run (or F6) to run it. The value of the last statement is the result of the block; `print` writes to its console. A block can draw figures, show a plot, and animate a drawing with a timer. The examples below go from a function to the Game of Life."
+                  }
+                ]
+              },
+              {
+                "id": "item-ep-004",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-ep-005",
+                    "role": "heading-2",
+                    "source": "Functions and the console"
+                  },
+                  {
+                    "id": "blk-ep-006",
+                    "role": "body",
+                    "source": "A `function` declares its parameters and, if you want, their types. `print` writes a line to the console; `math` typesets LaTeX there and `markdown` formats text."
+                  }
+                ]
+              },
+              {
+                "id": "item-ep-007",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "function fib(n: integer) -> integer {\n  if n < 2 { n } else { fib(n - 1) + fib(n - 2) }\n}\nprint(\"The first Fibonacci numbers:\", map(k => fib(k), 0..12))\nprint(math(\"\\\\sum_\\{k=1\\}^\\{100\\} k = {sum(Range(1, 100))}\"))\nprint(markdown(\"**Bold**, *italic* and `code` in the console\"))\nfib(25)",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              },
+              {
+                "id": "item-ep-008",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-ep-009",
+                    "role": "heading-2",
+                    "source": "Figures"
+                  },
+                  {
+                    "id": "blk-ep-010",
+                    "role": "body",
+                    "source": "A figure is a value: `rect`, `circle`, `arrow`, `label` and the other primitives make one, and methods give a new one: `.rotate`, `.scale`, `.translate`, `.update`. The style (`color`, `width`, `fill`, `dash`, `opacity`) is a dictionary after the last argument of a primitive, or in `.update`. A list of figures is drawn as one picture."
+                  }
+                ]
+              },
+              {
+                "id": "item-ep-011",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "let r = rect((0, 0), 2, 1, {fill: \"steelblue\"})\n[\n  r,\n  r.rotate(pi / 6).update({fill: \"orange\", opacity: 0.6}),\n  circle((1, 0.5), 0.15, {color: \"black\", width: 2}),\n  arrow((-0.5, -0.5), (1, 0.5)),\n  label((1, 1.8), \"$\\\\theta = \\\\pi/6$\"),\n]",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              },
+              {
+                "id": "item-ep-012",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-ep-013",
+                    "role": "heading-2",
+                    "source": "Curves on a canvas"
+                  },
+                  {
+                    "id": "blk-ep-014",
+                    "role": "body",
+                    "source": "`graph(f, (x0, x1))` draws the graph of a function and `curve(f, (t0, t1))` a parametric curve. Where the function is not a real number, or jumps, the curve has a gap: see `1/x` at 0. `canvas` adds a grid, axes and the region shown."
+                  }
+                ]
+              },
+              {
+                "id": "item-ep-015",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "canvas(\n  [\n    graph(x => sin(x), (-pi, pi), {color: \"crimson\", width: 2}),\n    graph(x => 1 / x, (-pi, pi), {color: \"gray\", dash: [4, 3]}),\n    curve(\n      t => (cos(3 * t), sin(2 * t)),\n      (0, 2 * pi),\n      {color: \"teal\", width: 2},\n    ),\n  ],\n  {grid: true, axes: true, bounds: ((-pi, -2), (pi, 2))},\n)",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              },
+              {
+                "id": "item-ep-016",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-ep-017",
+                    "role": "heading-2",
+                    "source": "SVG paths"
+                  },
+                  {
+                    "id": "blk-ep-018",
+                    "role": "body",
+                    "source": "`path` takes SVG path notation, in drawing units with y up. `.bounds()` gives the box of a figure, after its transform."
+                  }
+                ]
+              },
+              {
+                "id": "item-ep-019",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "let star = path(\n  \"M 0,1 L 0.22,0.3 L 0.95,0.31 L 0.36,-0.12 L 0.59,-0.81 L 0,-0.38 L -0.59,-0.81 L -0.36,-0.12 L -0.95,0.31 L -0.22,0.3 Z\"\n)\nprint(\"The box of the star:\", star.bounds())\n[\n  star.update({fill: \"gold\", color: \"darkorange\", width: 2}),\n  star.scale(0.4).translate((2.2, 0)).update({fill: \"tomato\"}),\n]",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              },
+              {
+                "id": "item-ep-020",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-ep-021",
+                    "role": "heading-2",
+                    "source": "Heatmaps"
+                  },
+                  {
+                    "id": "blk-ep-022",
+                    "role": "body",
+                    "source": "`heatmap` samples a function at each pixel of the rectangle of a range of x and a range of y, and shows the values through a colormap. A matrix (a list of rows) works too: the Game of Life below draws its board that way."
+                  }
+                ]
+              },
+              {
+                "id": "item-ep-023",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "heatmap((x, y) => sin(x * y), (-3, 3), (-3, 3), {colormap: \"magma\"})",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              },
+              {
+                "id": "item-ep-024",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-ep-025",
+                    "role": "heading-2",
+                    "source": "Live plots"
+                  },
+                  {
+                    "id": "blk-ep-026",
+                    "role": "body",
+                    "source": "`plot` makes the result of the block a live plot that the reader can pan and zoom. An item can carry its color and its label in the legend."
+                  }
+                ]
+              },
+              {
+                "id": "item-ep-027",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "plot(\n  [x => sin(x), (x => cos(x), {color: \"crimson\", label: \"cos\"})],\n  {x: (-2 * pi, 2 * pi), legend: true},\n)",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              },
+              {
+                "id": "item-ep-028",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-ep-029",
+                    "role": "heading-2",
+                    "source": "An orbit (retained mode)"
+                  },
+                  {
+                    "id": "blk-ep-030",
+                    "role": "body",
+                    "source": "`timer(ms, callback)` calls the callback every `ms` milliseconds after the run ends; `t` is the time since the timer started. The scene is built once, and each tick draws it with the earth moved. Stop ends the timers, and so does the next Run."
+                  }
+                ]
+              },
+              {
+                "id": "item-ep-031",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "let sun = circle((0, 0), 0.5, {fill: \"orange\"})\nlet earth = circle((2, 0), 0.2, {fill: \"blue\"})\nlet orbit = circle((0, 0), 2, {color: \"gray\"})\ndraw([orbit, sun, earth])\ntimer(16, t => draw([orbit, sun, earth.rotateAbout(t / 1000, (0, 0))]))",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              },
+              {
+                "id": "item-ep-032",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-ep-033",
+                    "role": "heading-2",
+                    "source": "The Game of Life (immediate mode)"
+                  },
+                  {
+                    "id": "blk-ep-034",
+                    "role": "body",
+                    "source": "Conway's Game of Life on a 32 × 32 board that wraps around, starting from a glider. Each tick computes the next board and draws it as a heatmap, ten times a second. The callback assigns `g`, a variable of the run. The Compute Engine compiles `g = step(g)` to JavaScript, and the `draw` runs interpreted: a tick takes about 2 ms."
+                  }
+                ]
+              },
+              {
+                "id": "item-ep-035",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "let n = 32\nglider(i: integer, j: integer) = (i == 1 and j == 2)\n  or (i == 2 and j == 3)\n  or (i == 3 and (j == 1 or j == 2 or j == 3))\nlet g =\n  map(i => map(j => if glider(i, j) { 1 } else { 0 }, Range(1, n)), Range(1, n))\nwrap(k: integer) = (k - 1 + n) % n + 1\ncount(g: list, i: integer, j: integer) = sum(\n  map(d => g[wrap(i + d[1])][wrap(j + d[2])], [\n    (-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1),\n  ])\n)\nnextCell(g: list, i: integer, j: integer) = if count(g, i, j) == 3\n    or (count(g, i, j) == 2 and g[i][j] == 1) {\n  1\n} else {\n  0\n}\nstep(g: list) = map(i => map(j => nextCell(g, i, j), Range(1, n)), Range(1, n))\n\ndraw(heatmap(g, (0, n), (0, n)))\ntimer(100, t => {\n  g = step(g)\n  draw(heatmap(g, (0, n), (0, n)))\n})",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              },
+              {
+                "id": "item-ep-036",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-ep-037",
+                    "role": "heading-2",
+                    "source": "The Game of Life on a million cells"
+                  },
+                  {
+                    "id": "blk-ep-038",
+                    "role": "body",
+                    "source": "Each glider starts with five live cells. On this 1024 × 1024 board, gliders that cross one side reappear on the other. The bitmap stores four color bytes per cell. At each tick, `board.fill(next)` writes the next generation: every read of `board` in `next` gives the pixel of the generation before. The Compute Engine compiles the loop over the pixels to JavaScript."
+                  }
+                ]
+              },
+              {
+                "id": "item-ep-039",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "const side = 1024\nlet board = bitmap(side, side)\n\n// Start one glider in each 32 × 32 tile.\nboard.fill((x: integer, y: integer) => {\n  let u = x % 32\n  let v = y % 32\n  if (v == 1 and u == 2)\n      or (v == 2 and u == 3)\n      or (v == 3 and u >= 1 and u <= 3) {\n    rgb255(131, 241, 216)\n  } else {\n    rgb255(12, 20, 36)\n  }\n})\n\nlet live = rgb255(131, 241, 216)\nlet dead = rgb255(12, 20, 36)\n\n// 1 when the cell at (x, y) is live. The board wraps at its sides.\nfunction at(x: integer, y: integer) -> integer {\n  if board.get((x + side) % side, (y + side) % side) == live { 1 } else { 0 }\n}\n\nfunction next(x: integer, y: integer) -> color {\n  let k = at(x - 1, y - 1)\n    + at(x, y - 1)\n    + at(x + 1, y - 1)\n    + at(x - 1, y)\n    + at(x + 1, y)\n    + at(x - 1, y + 1)\n    + at(x, y + 1)\n    + at(x + 1, y + 1)\n  if k == 3 or (k == 2 and at(x, y) == 1) { live } else { dead }\n}\n\ndraw(image(board))\ntimer(16, t => {\n  board.fill(next)\n  draw(image(board))\n})",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              },
+              {
+                "id": "item-ep-040",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-ep-041",
+                    "role": "heading-2",
+                    "source": "Paint"
+                  },
+                  {
+                    "id": "blk-ep-042",
+                    "role": "body",
+                    "source": "Drag on the white page to paint in navy. A handler on the image gets `e.pixel`, the pixel of the page under the pointer, and `page.line` writes the pixels from the last position. Each event that writes pixels draws the page again."
+                  }
+                ]
+              },
+              {
+                "id": "item-ep-043",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "let page = bitmap(400, 300, \"white\")\nlet ink = \"navy\"\nlet down = false\nlet from = (0, 0)\n\n// Drag on the page to paint. `e.pixel` is the pixel under the pointer,\n// and `page.line` writes the pixels from the last one.\n// epsil-format: off\nlet view = () => image(page)\n  .on(\"pointerdown\", e => {\n    down = true\n    from = e.pixel\n    page.fillRect(from, (1, 1), ink)\n    draw(view())\n  })\n  .on(\"pointerup\", e => { down = false })\n  .on(\"pointermove\", e => {\n    if down {\n      page.line(from, e.pixel, ink)\n      from = e.pixel\n      draw(view())\n    }\n  })\n// epsil-format: on\ndraw(view())",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              },
+              {
+                "id": "item-ep-044",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-ep-045",
+                    "role": "heading-2",
+                    "source": "A timer that reads a panel"
+                  },
+                  {
+                    "id": "blk-ep-046",
+                    "role": "body",
+                    "source": "A code block reads the variables of the notebook as they are when it runs, and a timer reads them at each tick. Move the Speed slider while the moon turns: the next tick uses the new value. The callback keeps its own state in `angle`, so a change of speed does not make the moon jump."
+                  }
+                ]
+              },
+              {
+                "id": "item-ep-047",
+                "kind": "panel",
+                "layout": {
+                  "columns": 1
+                },
+                "items": [
+                  {
+                    "id": "i1",
+                    "kind": "control",
+                    "name": "speed",
+                    "domain": {
+                      "type": "range",
+                      "min": 0,
+                      "max": 5,
+                      "step": 0.1
+                    },
+                    "value": 1.5
+                  }
+                ]
+              },
+              {
+                "id": "item-ep-048",
+                "kind": "compute",
+                "inputType": "cortex",
+                "input": "let sun = circle((0, 0), 0.5, {fill: \"orange\"})\nlet moon = circle((1.5, 0), 0.15, {fill: \"slategray\"})\nlet orbit = circle((0, 0), 1.5, {color: \"gray\", dash: [3, 3]})\nlet angle = 0\ndraw([orbit, sun, moon])\ntimer(16, t => {\n  angle = angle + speed * 0.016\n  draw([orbit, sun, moon.rotateAbout(angle, (0, 0))])\n})",
+                "output": {
+                  "as": "auto",
+                  "placement": "below"
+                }
+              },
+              {
+                "id": "item-ep-049",
+                "kind": "text",
+                "paragraphs": [
+                  {
+                    "id": "blk-ep-050",
+                    "role": "heading-2",
+                    "source": "Try next"
+                  },
+                  {
+                    "id": "blk-ep-051",
+                    "role": "body",
+                    "source": "Change a number and run a block again. In the Game of Life, start from another pattern or make the board larger; in the orbit, add a moon that turns around the earth. The Programming Guide lists every function of the drawing library."
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

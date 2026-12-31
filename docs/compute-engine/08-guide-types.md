@@ -1,5 +1,6 @@
 ---
 title: Types
+description: Describe numbers, collections and functions with Compute Engine types. Check compatibility and inspect the type of an expression.
 slug: /compute-engine/guides/types/
 ---
 
@@ -1277,10 +1278,8 @@ ce.box(["Scaled", 3]).json;         // ➔ ["Scaled", 3, 2]
 ce.box(["Scaled", 3]).evaluate();   // ➔ 6
 ```
 
-The default fills only an argument that the call leaves out. An absent value
-that the call supplies, written or computed, is passed as the argument, and
-the rules of `Missing` then apply. A default no longer fills a supplied absent
-value. To replace an absent argument, write `Coalesce` in the call:
+The default fills only an omitted argument. A supplied `Missing` reaches
+the handler. To replace an absent argument, write `Coalesce` in the call:
 
 ```js
 ce.box(["Scaled", 3, "Missing"]).json;                      // ➔ ["Scaled", 3, "Missing"]
@@ -1326,6 +1325,23 @@ string as a first argument followed by one or more integers and returns an integ
 
 To indicate that the function accepts a variable number of arguments of any 
 type, use `any+` or `any*`.
+
+To declare a function that takes **trailing options** written as rules, such as
+`["Rule", "a", 2]`, use `expression<Rule>*`. A rule is a symbolic expression of
+type `expression<Rule>`, not a data value, so a `value*` parameter refuses it:
+
+```js
+ce.declare("F", { signature: "(value, value*) -> list" });
+ce.box(["F", 1, ["Rule", "a", 2]]).isValid;
+// ➔ false  (`incompatible-type`: expected `value`, got `expression<Rule>`)
+
+ce.declare("G", { signature: "(value, expression<Rule>*) -> list" });
+ce.box(["G", 1, ["Rule", "a", 2]]).isValid;
+// ➔ true
+```
+
+Use `expression*` if the trailing arguments can be data values, functions or
+rules, and `any*` if they can also be `Nothing` or `Missing`.
 
 A variadic signature permits calls of *any* length, so no fixed-arity function
 matches one — only another variadic function can:
@@ -3222,21 +3238,19 @@ declaration admits `NaN`, the numeric absence marker (`real`, `integer` and
 `complex` hold finite values and refuse it; declare `real | nan`), so
 `n: number := 3 {a > 0}` binds (a numeric restriction masks to `NaN`).
 
-**A possibly absent value at a contract that excludes absence** (`xs[i]`,
-typed `string`, at a `string` parameter) is admitted by the engine and
-checked when the call runs. Three discharges exist: a fallback
-(`xs[i] ?? "d"`), a guard (`isMissing(v)`, which narrows `v` in the present branch), and the presence assertion
-`xs[i]?!` (`AssertPresent`), which returns the value when present and an
-`expected-present` error when absent. The assertion's type is the present
-part of the operand's type. A library operator whose parameter excludes
-absence refuses an absent argument at evaluation with an `incompatible-type`
-error naming the parameter, as a user function does for a parameter of another
-type; a call with `Missing` at a parameter declared as a number or a point
-gives `Missing` without running the body (`((x: integer) ↦ x + 1)(Missing)` is
-`Missing`), also when the parameter has a default value: a default fills only
-an argument that the call leaves out. When a named function receives a
-missing point in a partial call, completing the call gives the same type
-(`missing`) and value (`Missing`) as passing all arguments at once.
+**User functions receive `Missing` even at a typed parameter.** The body
+runs, including its effects. For example, `f(x: string) = 7` gives
+`f(Missing) = 7`. A literal pattern still requires that literal. A direct
+error stops an ordinary call. A list can contain an error and you can
+still read its other elements.
+
+Use `xs[i] ?? "d"` for a fallback, guard the call with `isMissing(v)`, or
+require a value with `xs[i]?!` (`AssertPresent`). The assertion returns the
+present value or an `expected-present` error. Its type is the present part
+of the operand's type.
+
+A library operator can require a present argument and give an
+`incompatible-type` error when it is absent.
 Numeric and collection
 operators answer `Missing` instead (`Sin(Missing)` and `Reverse(Missing)` are
 `Missing`; a comparison is `False`), and operators that own their
@@ -3417,7 +3431,7 @@ you do write one of the loose spellings, pick by role:
   values, to be determined", which is almost always what you mean about
   your own data.
 - **Expecting absent entries in your own data?** A type cannot name
-  `missing`. Use `list<any>` to leave the door fully open, or read each
+  `missing`. Keep the element type you need and read each
   entry with `IsMissing` or `Coalesce`. Inference still gives a list that
   holds `Missing` the type `list<integer | missing>`.
 
@@ -3435,20 +3449,14 @@ read as evidence either way: a `Tuple` slot or a callback result typed
 `unknown` does not prove that it can hold `Nothing`, and it does not prove
 that it cannot.
 
-What this buys is that **absence is outside a declared contract**, as `NaN`
-is outside `real`. A declaration cannot name `missing`, so a declared symbol
-never holds an absent value. A result type can still show an absent case:
+A declaration describes successful values. You can store `Missing` in a
+declared variable even though a declaration cannot name `missing`.
+Inference can still show where absence is possible.
 
 - `RangeOf` returns `range | missing` — the not-found case is *in the
   type*, so code that feeds the result to `Slice` is checked against it.
 - `[1, Missing]` types as `list<integer | missing>` — the hole is
   visible in the inferred type, which cannot be written in a declaration.
-- A parameter or declared symbol genuinely never receives an absent value
-  silently.
-
-If `missing` were a subtype of `expression`, every parameter declared with
-a content contract would admit `Missing`. The inference marker is where "not
-said yet" lives; the contracts are where "said" lives.
 
 ## Defining New Types
 
@@ -3456,7 +3464,7 @@ said yet" lives; the contracts are where "said" lives.
 This enables defining domain-specific types that can improve type checking and clarity.
 Custom types help document intent and improve code maintainability.
 
-For example, to defines a new type `point` that is a tuple of two 
+For example, to define a new type `point` that is a tuple of two 
 integers, `x` and `y`:
 
 ```js

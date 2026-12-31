@@ -1,0 +1,163 @@
+.figure {
+  --accent: var(--ifm-color-primary);
+  --tint: color-mix(in srgb, var(--accent) 9%, transparent);
+  --line: var(--ifm-color-emphasis-300);
+  container-type: inline-size;
+  margin: 1.5rem 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 0.85rem;
+  font-size: 0.9em;
+}
+
+.figure button {
+  appearance: none;
+  cursor: pointer;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+}
+
+.figure button:hover:not(:disabled) { border-color: var(--accent); }
+.figure button:disabled { cursor: default; opacity: 0.5; }
+
+.modes, .slider, .footer, .passes {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.modes {
+  padding: 0.2rem;
+  background: var(--ifm-color-emphasis-100);
+  border-radius: 10px;
+}
+
+.modes button { flex: 1; font-weight: 600; padding-inline: 0.35rem; }
+.passes { justify-content: center; margin-top: 0.75rem; }
+.passes button { border-color: var(--line); }
+.passes button[aria-pressed="true"] { color: var(--accent); border-color: currentColor; background: var(--tint); }
+.modes button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--neutral-1000);
+}
+
+.slider { margin: 0.8rem auto; justify-content: center; }
+.slider input { accent-color: var(--accent); min-width: 0; flex: 0 1 40%; }
+.slider output { font-weight: 700; }
+
+.flow {
+  display: grid;
+  gap: 0.7rem;
+  margin: 1rem 0;
+}
+
+.flow .row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 10rem 1fr;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 1.1rem 0.55rem 0.65rem;
+  text-align: left;
+  border-color: var(--line);
+}
+
+.row[aria-pressed="true"] {
+  background: var(--tint);
+  border-color: var(--accent);
+}
+
+.row + .row::before {
+  content: "↓";
+  position: absolute;
+  top: -1rem;
+  left: calc(50% + 5rem);
+  color: var(--accent);
+  background: var(--neutral-1000);
+  line-height: 1.2rem;
+  border-radius: 50%;
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.stage code {
+  font-size: 0.88em;
+  font-feature-settings: "calt" 0, "liga" 0;
+  background: none;
+  color: inherit;
+  padding: 0;
+  border: 0;
+}
+
+.cells {
+  display: flex;
+  position: relative;
+  text-align: center;
+  gap: 0.25rem;
+  font: 600 1em/2.1 var(--ifm-font-family-monospace);
+  justify-content: center;
+}
+
+.cell, .gap {
+  flex: 1 1 0;
+  border-radius: 6px;
+  max-width: 3rem;
+}
+
+.gap { color: var(--ifm-color-emphasis-600); }
+.cell { background: var(--ifm-color-emphasis-100); }
+.row[aria-pressed="true"] .cell { color: var(--accent); background: var(--neutral-1000); }
+.row:last-child .cell:only-child {
+  max-width: 6rem;
+  color: var(--neutral-1000);
+  background: var(--accent);
+}
+
+.more { position: absolute; right: -0.9rem; }
+.row.branch::before { content: none; }
+.branch .cells { padding-top: 2rem; }
+.branch .cell { max-width: none; }
+.functionName { display: block; font-size: 0.85em; font-weight: 400; }
+.fork {
+  position: absolute;
+  top: 0;
+  width: 100%;
+  height: 1.8rem;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.fork path { vector-effect: non-scaling-stroke; }
+.figure .caption {
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  margin: 0;
+  min-height: 3.3em;
+}
+.footer { margin-top: 0.6rem; }
+.footer button { border-color: var(--line); }
+.footer a { margin-left: auto; }
+
+@container (max-width: 33rem) {
+  .modes { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .modes button { padding-inline: 0.1rem; }
+  .flow .row { grid-template-columns: 1fr; gap: 0.3rem; }
+  .stage { flex-direction: row; align-items: center; justify-content: space-between; }
+  .row + .row::before { left: 48%; }
+  .footer a { flex-basis: 100%; text-align: right; margin-top: 0.4rem; }
+  .cells { gap: 0.15rem; font-size: 0.92em; }
+}
+@container (max-width: 18rem) {
+  .modes { grid-template-columns: 1fr 1fr; }
+  .stage { flex-wrap: wrap; }
+}

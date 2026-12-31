@@ -5,7 +5,7 @@ slug: /compute-engine/reference/fungrim-elementary/
 
 # Elementary functions
 
-Part of the [Fungrim Identities](/compute-engine/reference/fungrim/) reference — **231 identities** for elementary functions.
+Part of the [Fungrim Identities](/compute-engine/reference/fungrim/) reference — **230 identities** for elementary functions.
 
 :::info[Generated reference]
 This page is generated from the compiled Fungrim artifact by `scripts/fungrim/gen-reference-doc.ts` (upstream snapshot `6d46503fddb5`, translator `grim2mathjson 0.1.0`). Do not edit it by hand. The corpus is MIT-licensed; see `data/fungrim/LICENSE`.
@@ -19,7 +19,7 @@ This page is generated from the compiled Fungrim artifact by `scripts/fungrim/ge
 - [Lambert W-function](#lambert-w-function) (20)
 - [Natural logarithm](#natural-logarithm) (11)
 - [Pi](#pi) (4)
-- [Powers](#powers) (7)
+- [Powers](#powers) (6)
 - [Sinc function](#sinc-function) (25)
 - [Sine](#sine) (61)
 - [Square roots](#square-roots) (28)
@@ -914,14 +914,6 @@ $$(xy)^{a}=x^{a}y^{a}\exponentialE^{2\pi\imaginaryI a\lfloor\frac{\pi-\arg(x)-\a
 **Holds when** $x\in\mathbb{C}\setminus\lbrace0\rbrace\land y\in\mathbb{C}\setminus\lbrace0\rbrace\land a\in\mathbb{C}$.
 Used by the Compute Engine for simplification.
 [`2090c3` · Fungrim entry ↗](https://fungrim.org/entry/2090c3)
-
----
-
-$$a^{b}=\exponentialE^{b\ln(a)}$$
-
-**Holds when** $a\in\mathbb{C}\setminus\lbrace0\rbrace\land b\in\mathbb{C}$.
-Used by the Compute Engine for simplification.
-[`4d6416` · Fungrim entry ↗](https://fungrim.org/entry/4d6416)
 
 ---
 

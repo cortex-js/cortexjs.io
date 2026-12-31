@@ -2,11 +2,10 @@
 //
 //   /llms.txt              an index of every page, grouped by sidebar section
 //   /llms-<section>.txt    all pages of one section, concatenated
-//   /<permalink>.md        the raw markdown source of a single page
+//   /<permalink>.md        a Markdown version of a single page
 //
-// The site is served from GitHub Pages, which offers no content negotiation:
-// an agent cannot ask for `text/markdown` at the HTML URL. Every artifact has
-// to exist as a real file, so they are all written here in `postBuild`.
+// GitHub Pages serves the files directly. On epsil.dev, the Pages Function
+// also serves them to clients that request Markdown at the HTML URL.
 //
 // Page metadata comes from the docs plugin rather than from globbing `docs/`,
 // so pages added later are picked up with no change to this plugin.
@@ -16,6 +15,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 
 import { markdownPath } from "./markdown-path.js";
+import { epsilMarkdown } from "./epsil-markdown.js";
 
 const DOCS_PLUGIN = "docusaurus-plugin-content-docs";
 
@@ -23,7 +23,7 @@ const DOCS_PLUGIN = "docusaurus-plugin-content-docs";
 // individual `.md` files; they are just too large and too low-signal to be
 // worth carrying in a bundle an agent loads wholesale. `changelog` alone is
 // larger than the rest of the Compute Engine documentation combined.
-const BUNDLE_EXCLUDE = [/(^|\/)changelog$/];
+const BUNDLE_EXCLUDE = [/(^|\/)changelog(-\d+)?$/];
 
 const MAX_DESCRIPTION = 200;
 
@@ -77,8 +77,11 @@ function flattenSidebars(sidebars) {
   const walk = (items, section) => {
     for (const item of items ?? []) {
       if (item.type === "doc") order.push({ id: item.id, section });
-      else if (item.type === "category")
+      else if (item.type === "category") {
+        if (item.link?.type === "doc")
+          order.push({ id: item.link.id, section: section ?? item.label });
         walk(item.items, section ?? item.label);
+      }
     }
   };
   for (const items of Object.values(sidebars ?? {})) walk(items, undefined);
@@ -240,7 +243,16 @@ export default function llmsTxtPlugin(context, options = {}) {
           continue;
         }
 
-        const body = stripFrontMatter(source).trim();
+        let body = stripFrontMatter(source).trim();
+        // Old reference URLs still advertise a Markdown alternate. Give
+        // clients a useful link there without indexing a second copy.
+        const moved = options.epsilMarkdown && page.permalink.startsWith("/compute-engine/reference/")
+          ? body.match(/^<ReferenceMoved\s+to="([^"]+)"/m)?.[1]
+          : undefined;
+        if (moved)
+          body = `See [${page.title} in the Epsil library reference](${absolute(moved)}).`;
+        else if (options.epsilMarkdown)
+          body = epsilMarkdown(body, absolute(page.permalink));
         // `hide_title` pages carry their own h1; only add one when missing, so
         // the output never opens with a duplicated heading.
         const heading = /^#\s/m.test(body.split("\n")[0]) ? "" : `# ${page.title}\n\n`;
@@ -250,6 +262,7 @@ export default function llmsTxtPlugin(context, options = {}) {
         const target = path.join(outDir, relPath);
         await fs.mkdir(path.dirname(target), { recursive: true });
         await fs.writeFile(target, content, "utf8");
+        if (moved) continue;
         emitted.push({ ...page, relPath, body });
       }
 
@@ -264,6 +277,14 @@ export default function llmsTxtPlugin(context, options = {}) {
         sections.get(page.section).push(page);
       }
 
+      const bundlePage = (page) => {
+        // Per-page exports have an H1. Give each bundled page just one,
+        // followed by its source URL, even when it declared its own title.
+        const body = options.epsilMarkdown
+          ? page.body.replace(/^# [^\n]+\n+/, "")
+          : page.body;
+        return `# ${page.title}\n\nSource: ${absolute(page.permalink)}\n\n${body}`;
+      };
       const bundles = new Map();
       for (const [section, sectionPages] of sections) {
         const included = sectionPages.filter(
@@ -273,10 +294,7 @@ export default function llmsTxtPlugin(context, options = {}) {
 
         const slug = section.toLowerCase().replace(/[^a-z0-9]+/g, "-");
         const name = `llms-${slug}.txt`;
-        const parts = included.map(
-          (page) =>
-            `# ${page.title}\n\nSource: ${absolute(page.permalink)}\n\n${page.body}`
-        );
+        const parts = included.map(bundlePage);
         await fs.writeFile(
           path.join(outDir, name),
           `# ${title} — ${section}\n\n${parts.join("\n\n---\n\n")}\n`,
@@ -290,10 +308,7 @@ export default function llmsTxtPlugin(context, options = {}) {
         const included = emitted.filter(
           (page) => !bundleExclude.some((re) => re.test(page.id))
         );
-        const parts = included.map(
-          (page) =>
-            `# ${page.title}\n\nSource: ${absolute(page.permalink)}\n\n${page.body}`
-        );
+        const parts = included.map(bundlePage);
         await fs.writeFile(
           path.join(outDir, fullBundle),
           `# ${title} — complete documentation\n\n${parts.join("\n\n---\n\n")}\n`,

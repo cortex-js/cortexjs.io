@@ -1,0 +1,17 @@
+/* The CSS minifier drops the @font-face rules of font.css unless a style names
+   the family. */
+.epsil-math svg {
+  font-family: "Latin Modern Math", math;
+  overflow: visible;
+}
+
+.epsil-math-block {
+  display: block;
+  margin: 1em 0;
+  text-align: center;
+}
+
+/* The field has a dark background in light mode (custom.css). */
+math-field {
+  color: var(--neutral-900);
+}

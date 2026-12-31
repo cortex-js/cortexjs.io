@@ -202,7 +202,7 @@ axis above `i` and below `-i`.
 
 ```epsil
 N(arccot(-3 + 10^(-12) * i))
-// ➔ (2.819842099193151 - 9.999999999999999e-14 * i)
+// ➔ (2.819842099193151 - 9.999999999999999e-14i)
 N(arccot(-3))
 // ➔ 2.81984209919315104506
 N([arccot(2i), arccot(-2i)])
@@ -309,7 +309,7 @@ variable holds, and the result of another rewrite:
 let f = sin(3x)
 let g = trigExpand(f)
 [g, trigReduce(g), trigToExp(f)]
-// ➔ [-sin(x)^3 + 3sin(x) * cos(x)^2,sin(3x),-1/2 * i * e^(3i * x) + 1/2 * i * e^(-3i * x)]
+// ➔ [-sin(x)^3 + 3sin(x) * cos(x)^2,sin(3x),-i/2 * e^(3i * x) + i/2 * e^(-3i * x)]
 ```
 
 ### MathJSON

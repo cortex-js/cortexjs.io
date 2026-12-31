@@ -82,7 +82,7 @@ sum(n + m, n in set(1, 2), (m, 1, 2))
 To keep only some values of the index, sum a filtered comprehension:
 
 ```epsil
-sum([n for n in set(1, 2, 3, -1, -2) if n > 0])
+[n for n in set(1, 2, 3, -1, -2) if n > 0] |> sum
 // ➔ 6
 ```
 
@@ -255,7 +255,7 @@ index, such as `m \in T` or `m = 1`, starts a new indexing set.
 To keep only some values of the index, multiply a filtered comprehension:
 
 ```epsil
-product([k for k in [1, -2, 3, -4] if k < 0])
+[k for k in [1, -2, 3, -4] if k < 0] |> product
 // ➔ 8
 ```
 

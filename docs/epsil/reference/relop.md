@@ -73,9 +73,23 @@ Approximate-equality relation (approximately equal).
 
 ### ApproxEqual
 
-`(any, any*) -> boolean`
+`(broadcastable<any>, broadcastable<any>*) -> boolean`
 
-Approximately-equal relation.
+Approximate equality.
+
+Two numbers are approximately equal when `chop(a - b)` is 0: the real and the imaginary part of the difference are at most the tolerance of the engine (1e-10 by default).
+
+Two lists or two tuples are approximately equal when they have the same length and corresponding elements are approximately equal.
+
+```epsil
+ApproxEqual(0.1 + 0.2, 0.3)
+// ➔ true
+```
+
+```epsil
+ApproxEqual([1, 2], [1, 2 + 1e-12])
+// ➔ true
+```
 
 <MathJson name="ApproxEqual" latex={["\\approxeq"]} />
 
@@ -125,7 +139,7 @@ congruent(26, 11, 5)
 
 ### Equal
 
-`(broadcastable<any>, broadcastable<any>) -> boolean`
+`(broadcastable<any>, broadcastable<any>, broadcastable<any>*) -> boolean`
 
 Equality comparison (equal to).
 
@@ -259,9 +273,16 @@ Negated approximate-equality relation (not approximately equal).
 
 ### NotApproxEqual
 
-`(any, any*) -> boolean`
+`(broadcastable<any>, broadcastable<any>*) -> boolean`
 
-Negated approximately-equal relation.
+Negated approximate equality.
+
+In a chain, each adjacent pair is tested.
+
+```epsil
+NotApproxEqual(1, 1.001)
+// ➔ true
+```
 
 <MathJson name="NotApproxEqual" latex={["\\not\\approxeq"]} />
 

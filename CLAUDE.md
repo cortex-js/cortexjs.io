@@ -35,11 +35,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ### Utility Commands
 - `npm run clear` - Clear Docusaurus cache
 - `npm run swizzle` - Eject Docusaurus components for customization
-- `npm run verify:snippets` - Execute the epsil.dev landing page code samples
-  against the engine in `../compute-engine` and check them against the results
-  the page prints. The playground loads the engine unversioned, so a release
-  can change what those samples do; run this after an engine bump and before a
-  release. `EPSIL_SNIPPETS=warn` reports without failing.
+- `npm run verify:snippets` - Execute the landing page and Epsil MDX examples
+  against the site's pinned Compute Engine and check their printed results.
+  Run after an engine bump and before a release. `EPSIL_SNIPPETS=warn`
+  reports without failing. See README.md for the upgrade and browser checks.
 
 ## High-Level Architecture
 
@@ -105,6 +104,10 @@ So is `docs/compute-engine/for-agents.md`, the Compute Engine card for AI
 agents (upstream `src/compute-engine/docs/for-agents.md`); it is published on
 epsil.dev only, and mathlive.io excludes it.
 
+Epsil articles, quick guides and the cookbook (`docs/epsil/*.mdx`) are maintained here. The sync
+only manages `.md` files. See README.md for the preview syntax, snippet
+checks and notebook snapshots.
+
 The library reference pages (`docs/epsil/reference/<library>.md`) are
 generated upstream from the library definitions, which stay short because they
 ship in the engine bundle. Their long text is written here, in
@@ -158,6 +161,37 @@ on epsil.dev only, at the paths they had on mathlive.io (`/compute-engine/…`,
 - Epsil links to `/compute-engine/…` and `/math-json/…` stay relative
   (`EPSIL_SECTIONS` in the sync), so the epsil.dev build checks them.
 
+### Math on epsil.dev
+
+`plugins/epsil-math/` typesets the math of epsil.dev with Tycho, from the
+source in `../tycho`; mathlive.io uses MathLive, for which the shared files
+(`modules/route-update.js`, `plugins/load-scripts`) keep the code.
+
+- The rehype plugin in `typeset.js` replaces `$…$` and `<Latex value="…">`
+  with SVG when the site is built, so a page loads no typesetter. Tycho
+  collects shared glyph outlines once per page. Its parse diagnostics and
+  rendering errors appear in the build log with the document location
+  (`[epsil-math]`). A formula that fails to render falls back to LaTeX.
+- The browser loads Tycho only for a `<math-field>`, or for `$…$` text that a
+  component makes at run time (the Compute Engine demo page). A build with
+  `EPSIL_MATH=browser` typesets all the math there instead, to compare the two.
+- A formula wraps between its pieces, and a piece that is wider than the column
+  scrolls by itself. Both renderers use Tycho's `overflow: "scroll"` option.
+  The size of the math and the width below which a formula stays on one line
+  are in `options.js`.
+- The SVG text needs the web font of `font.css`. A machine with Latin Modern
+  Math installed shows correct math also when that font does not load: check
+  `document.fonts`, not only the picture. `node
+  plugins/epsil-math/build-font.mjs` regenerates the two font files; it needs
+  `pyftsubset`.
+- The dev server reads the working tree of `../tycho`. `npm run stage` and
+  `npm run stage:epsil` read a copy of its last commit instead
+  (`scripts/check-tycho.mjs`, `TYCHO_DIR`). A site change that uses a new Tycho
+  API requires a Tycho commit with that API before preparing a release.
+  `deploy` puts the Tycho commit in the Cloudflare deployment message.
+- Tycho is proprietary and this repository is public: do not commit its
+  source, bundles or glyph data.
+
 ### Search on epsil.dev
 
 `plugins/epsil-search/` replaces the search box of epsil.dev only (mathlive.io
@@ -197,9 +231,9 @@ reads before it decides to load the card.
 registers WebMCP tools for an agent in the visitor's browser: `search_docs`
 and `lookup_symbol` (the search files above), `get_page_markdown` and
 `open_page`, and `check_epsil`, `format_epsil`, `fix_epsil` and
-`evaluate_epsil`, which load the engine from the playground's URL at their
-first call. The Epsil tools return what the MCP tools of the `epsil` command
-line return (`src/cli/mcp.ts` in compute-engine), diagnostics with their
+`evaluate_epsil`, which load the same self-hosted Compute Engine module as
+the playground on their first call. The Epsil tools return what the MCP
+tools of the `epsil` command line return (`src/cli/mcp.ts` in compute-engine), diagnostics with their
 fixits and notes included. A browser without
 `document.modelContext` or `navigator.modelContext` skips it. The dev server
 does not serve the `.md` copies, so test the tools against a build served by
@@ -300,11 +334,14 @@ CSS follows CSS Modules pattern (`index.module.css` files).
 
 ## Testing
 
-There is no test suite. Two checks run Epsil code against the engine:
-`npm run verify:snippets` runs the code samples of the epsil.dev landing page,
+`npm run verify:snippets` runs the landing page and Epsil MDX examples,
 and `npm run verify:details` the examples of `reference-details/`. Each fails
-when a sample stops producing the result the page prints. Everything else is
-manual:
+when a sample stops producing the result the page prints.
+`npm run verify:compat` compares examples on the pinned release and the
+local Compute Engine source before publishing synced docs.
+`node scripts/verify-epsil-playground.mjs` checks the worker, inline examples,
+JavaScript guides and WebMCP in Chromium against a running Epsil dev server.
+Also check the following manually.
 - Manual verification of build output
 - Link checking in generated site
 - Visual validation in browser before deployment

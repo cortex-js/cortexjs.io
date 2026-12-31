@@ -1,11 +1,15 @@
 import Icon from "../Icon";
 import styles from "./styles.module.css";
-import  BrowserOnly  from "@docusaurus/BrowserOnly";
+import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
+import BrowserOnly from "@docusaurus/BrowserOnly";
 
 export default function DocMetadata({ lastUpdated }) {
+  const { siteConfig } = useDocusaurusContext();
   return (
     <BrowserOnly>
       {() => {
+        const engineVersion =
+          siteConfig.customFields?.computeEngineVersion ?? window.ComputeEngine?.version;
         const version = window.MathfieldElement?.version;
         return (
           <>
@@ -21,12 +25,12 @@ export default function DocMetadata({ lastUpdated }) {
                 MathField <span className={styles.versionNumber}>{version}</span>
               </p>
             )}
-            {window.ComputeEngine && (
+            {engineVersion && (
               <p className={styles.version}>
                 <Icon name="code-branch" />
                 Compute Engine{" "}
                 <span className={styles.versionNumber}>
-                  {window.ComputeEngine?.version}
+                  {engineVersion}
                 </span>
               </p>
             )}

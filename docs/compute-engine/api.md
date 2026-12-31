@@ -491,6 +491,12 @@ iterationLimit: number;
 recursionLimit: number;
 ```
 
+The largest depth of nested calls of user functions (256 by default).
+Past it, a `CancellationError` with the cause `recursion-depth-exceeded`
+is thrown. The same error is thrown when the JavaScript stack is nearly
+full before the depth reaches the limit: a nested call uses several
+kilobytes of stack, and the size of the stack depends on the host.
+
 </MemberCard>
 
 <MemberCard>
@@ -1855,7 +1861,7 @@ list(values): Expression
 
 A `List` of numbers, built without boxing each element.
 
-The elements are copied into a frozen array of machine numbers that the
+The elements are copied into an array of machine numbers that the
 list keeps as its store: `count`, `at`, `type`, `isSame` and `array`
 answer from it, and the boxed operands are built only if `ops` is read.
 The result is an ordinary canonical `List` in every other respect.
@@ -3177,13 +3183,15 @@ operator name — a "did you mean" suggestion — or `undefined` when nothing
 is close enough. Powers the Epsil `unknown-function` diagnostic.
 
 Matching is conservative and applied in priority order (first match wins):
-case-insensitive exact match, singular/plural, Damerau–Levenshtein
-distance (≤ 2 for names of length ≥ 6, ≤ 1 for length 5, never for
-shorter names), then a prefix match against exactly one operator. Ties
-prefer the candidate sharing the longest prefix with the query.
+case-insensitive exact match, the usual name of the function in another
+language, singular/plural, Damerau–Levenshtein distance (≤ 2 for names of
+length ≥ 6, ≤ 1 for length 5, never for shorter names), then a prefix
+match against exactly one operator. Ties prefer the candidate sharing the
+longest prefix with the query.
 
 ```ts
 ce.suggestOperatorName('Quartile'); // → 'Quartiles'
+ce.suggestOperatorName('atan');     // → 'Arctan'
 ce.suggestOperatorName('foo');      // → undefined
 ```
 
@@ -3529,11 +3537,11 @@ readonly _numericStore: readonly number[] | undefined;
 ```
 
 Internal. The numeric store of a `List` built by `ce.list()`: its
-elements as frozen machine numbers, from which the operands are boxed on
-the first read of `ops`. `undefined` for every other function
+elements as machine numbers, never written, from which the operands are
+boxed on the first read of `ops`. `undefined` for every other function
 expression. A walker that only looks for symbols or effects skips a node
 with a store instead of reading `ops`, which would box every element.
-The public view is `array`.
+The public view is `array`, which gives the same array.
 
 </MemberCard>
 
@@ -3608,9 +3616,10 @@ _isLiteralData(): boolean
 
 Internal. Is this node written-out DATA: a canonical `List` or `Tuple`
 bound to the standard library whose every element is a number literal,
-a failed cell, or such a `List` or `Tuple` in turn? A failed cell is an
-`Error` node with no symbol in it, and is data too. Such a node holds no
-symbol and evaluates to itself. The answer is computed once per node.
+a string literal, a failed cell, or such a `List` or `Tuple` in turn? A
+failed cell is an `Error` node with no symbol in it, and is data too.
+Such a node holds no symbol and evaluates to itself. The answer is
+computed once per node.
 
 </MemberCard>
 
@@ -3619,15 +3628,60 @@ symbol and evaluates to itself. The answer is computed once per node.
 ##### FunctionInterface.\_isValueData() {#_isvaluedata}
 
 ```ts
-_isValueData(): boolean
+_isValueData(options?): boolean
 ```
 
 Internal. Does this node evaluate to itself, with no effect: written-out
 data (`_isLiteralData()`), such data with the constants `True` and
-`False` among its elements, or a tagged value of a nominal type whose
-operands are such values (`node(1, leaf(), leaf())`)? Such a node holds
-no symbol other than `True` and `False`, but it can hold user names as
-heads.
+`False` or dictionaries of such data among its elements, or a tagged
+value of a nominal type whose operands are such values
+(`node(1, leaf(), leaf())`)? Such a node holds no symbol other than
+`True` and `False`, but it can hold user names as heads. With `options`,
+the answer is for an evaluation with these options: under a numeric
+approximation, a list that holds an exact number that is not a machine
+number is not its own value.
+
+####### options?
+
+`Partial`\<`EvaluateOptions`\>
+
+</MemberCard>
+
+<MemberCard>
+
+##### FunctionInterface.\_valueDataReads() {#_valuedatareads}
+
+```ts
+_valueDataReads(): readonly Expression[] | undefined
+```
+
+Internal. For a node that is its own value (`_isValueData()`) and not
+written-out data: the nodes below it that hold a name, one for each
+distinct name. These are the constants `True` and `False`, and one tagged
+value for each tag constructor (same head, same definition), at any
+depth. A walk that collects the names an expression reads visits these
+nodes in place of the operands. `undefined` when the node is not such
+data, or when it holds a dictionary: walk the operands then. Computed
+once per node, with `_isValueData()`.
+
+</MemberCard>
+
+<MemberCard>
+
+##### FunctionInterface.\_continueAnswersOf() {#_continueanswersof}
+
+```ts
+_continueAnswersOf(prefix): void
+```
+
+Internal. For a new `List` whose first operands are the operands of the
+`List` `prefix`, in the same order: take the answers of `isValid` and of
+`_isValueData()` that `prefix` has already computed, and read only the
+other operands. Does nothing in any other case.
+
+####### prefix
+
+[`Expression`](#expression-5)
 
 </MemberCard>
 
@@ -5879,6 +5933,9 @@ of two forms:
    ]
    ```
 
+   A name of the body that is not a parameter is read in the scope where
+   the operator is declared, as in a function-literal `evaluate` handler.
+
    The array is used only for an application with as many arguments as
    the array has entries, and an entry is used only if its literal has
    one parameter for each argument. In any other case the partial
@@ -6400,6 +6457,10 @@ Leave it off an operator that calls its function operand when it is
 evaluated (`Reduce`, `Sort`), and off an operator with no function
 operand.
 
+It is not the same fact as `ViewFacts.callback`. A comprehension applies
+its body when it is read, but its value is a table, which a module can
+export (`epsil/modules.ts`): it states `callback` and not this flag.
+
 Default: `false`
 
 </MemberCard>
@@ -6821,6 +6882,9 @@ Rules for a hook:
 - A hook that throws propagates the error, as an `evaluate` handler does.
 - A fold that names an operand index out of range or twice is an error in
   the definition of the kind and throws.
+- An operand `Negate(v)`, where `v` is a value of this kind, counts as a
+  value of this kind: a `negate` hook can keep the negation as its result,
+  and the other hooks then receive it as an operand.
 
 <MemberCard>
 
@@ -9352,7 +9416,7 @@ type SymbolResolution = {
 ```
 
 What the ambient environment knows about a declared symbol, as reported by
-the ParseLatexOptions.resolveSymbol handler.
+the `ParseLatexOptions.resolveSymbol` handler.
 
 Declaration is signaled by the *presence* of this record (the handler
 returns `undefined` for an undeclared symbol), so a declared symbol whose
@@ -9904,7 +9968,7 @@ The single symbol oracle: everything the parser knows about `id`.
 
 Merges (in priority order) parser-local bindings — sum indices, `Block`/
 `Function` parameters, tracked in the parser's symbol table — over the
-ParseLatexOptions.resolveSymbol handler (which `ce.parse()` wires
+`ParseLatexOptions.resolveSymbol` handler (which `ce.parse()` wires
 to consult explicit engine declarations before external handlers).
 
 Returns `undefined` if `id` is undeclared. A declared symbol always gets
@@ -10351,8 +10415,9 @@ parseTabular():
 Parse an expression in a tabular format, where rows are separated by `\\`
 and columns by `&`.
 
-Return rows of sparse columns: empty rows are indicated with `Nothing`,
-and empty cells are also indicated with `Nothing`.
+An empty cell is indicated with `Nothing`, also when it ends its row. The
+columns after the last one that holds an expression in some row are left
+out. A row with no `&` and no expression is an empty array.
 
 </MemberCard>
 
@@ -11168,14 +11233,19 @@ type ResolvedSerializeLatexOptions = Omit<SerializeLatexOptions,
   | "readsBackAsPointList"
   | "readsAsCardinality"
   | "readsAsMatrixPowerBase"
+  | "readsAsMatrixProduct"
   | "readsAsFunctionSymbol"
-  | "readsAsLibraryCall"> & {
+  | "readsAsLibraryCall"
+  | "declarationOf"> & {
   readsAsPointList: ((operands) => boolean | undefined) | undefined;
   readsBackAsPointList: ((operands) => boolean | undefined) | undefined;
   readsAsCardinality: ((operand) => boolean | undefined) | undefined;
   readsAsMatrixPowerBase: ((base) => boolean | undefined) | undefined;
+  readsAsMatrixProduct: ((a, b) => boolean | undefined) | undefined;
   readsAsFunctionSymbol: ((name) => boolean | undefined) | undefined;
   readsAsLibraryCall: ((expr) => boolean | undefined) | undefined;
+  declarationOf:   | ((name) => SymbolResolution | undefined)
+     | undefined;
   applyFunctionStyle: (expr, level) => DelimiterScale;
   groupStyle: (expr, level) => DelimiterScale;
   rootStyle: (expr, level) => RootStyle;
@@ -13670,6 +13740,9 @@ eq?: (a, b, prover?) => boolean | undefined;
 
 Custom equality handler.
 
+`a` is a call of this operator. The handler is not called for the
+symbol that names the operator (`Hold` in `Hold = Hold`).
+
 `prover` indicates the tier of the caller: `false` for the cheap
 arithmetic tier (`eq()` / `.isEqual()`), `true` for the prover tier
 (`eqIdentical()` / `.isIdenticallyEqual()`), and `undefined` when the
@@ -13747,7 +13820,7 @@ For an operator that RETURNS a collection but has no `collection`
 handlers (an EAGER producer — `Sort`, `Chunk`, `Ordering`, …): how many
 elements would `evaluate()` produce?
 
-The `count` twin of canEnumerate, and the honest replacement for
+The `count` twin of `canEnumerate`, and the honest replacement for
 the broadcast count fallback: `count` reads the operands' agreed length
 only for a `broadcastable` operator, where agreement IS the semantics
 (`docs/BROADCAST-MODEL.md`). A reshaping operator's length is its own
@@ -13780,7 +13853,7 @@ handlers: the element at the 1-based position `index` of the
 collection that `evaluate()` would produce, built from the operands
 with no evaluation. `PointX(L)` at `k` is `PointX(L.at(k))`.
 
-The `at()` twin of elementCount. Contract:
+The `at()` twin of `elementCount`. Contract:
 
 - Called only for a valid, pure expression whose `count` is known, with
   `1 ≤ index ≤ count`.
@@ -14684,6 +14757,12 @@ iterationLimit: number;
 ```ts
 recursionLimit: number;
 ```
+
+The largest depth of nested calls of user functions (256 by default).
+Past it, a `CancellationError` with the cause `recursion-depth-exceeded`
+is thrown. The same error is thrown when the JavaScript stack is nearly
+full before the depth reaches the limit: a nested call uses several
+kilobytes of stack, and the size of the stack depends on the host.
 
 </MemberCard>
 
@@ -16049,7 +16128,7 @@ list(values): Expression
 
 A `List` of numbers, built without boxing each element.
 
-The elements are copied into a frozen array of machine numbers that the
+The elements are copied into an array of machine numbers that the
 list keeps as its store: `count`, `at`, `type`, `isSame` and `array`
 answer from it, and the boxed operands are built only if `ops` is read.
 The result is an ordinary canonical `List` in every other respect.
@@ -17371,13 +17450,15 @@ operator name — a "did you mean" suggestion — or `undefined` when nothing
 is close enough. Powers the Epsil `unknown-function` diagnostic.
 
 Matching is conservative and applied in priority order (first match wins):
-case-insensitive exact match, singular/plural, Damerau–Levenshtein
-distance (≤ 2 for names of length ≥ 6, ≤ 1 for length 5, never for
-shorter names), then a prefix match against exactly one operator. Ties
-prefer the candidate sharing the longest prefix with the query.
+case-insensitive exact match, the usual name of the function in another
+language, singular/plural, Damerau–Levenshtein distance (≤ 2 for names of
+length ≥ 6, ≤ 1 for length 5, never for shorter names), then a prefix
+match against exactly one operator. Ties prefer the candidate sharing the
+longest prefix with the query.
 
 ```ts
 ce.suggestOperatorName('Quartile'); // → 'Quartiles'
+ce.suggestOperatorName('atan');     // → 'Arctan'
 ce.suggestOperatorName('foo');      // → undefined
 ```
 
@@ -17644,6 +17725,19 @@ Evaluation context specialized to this engine/runtime model.
 </MemberCard>
 
 ### Expression {#expression-5}
+
+A boxed mathematical expression. Use `ce.expr()` for MathJSON and
+`ce.parse()` for LaTeX. Both return canonical expressions by default.
+For example, `ce.expr(["Divide", 10, 20])` gives `1/2`. Pass
+`{ form: 'raw' }` to keep the original operands and operator.
+
+Canonicalization binds names to definitions, puts operands in canonical
+order where appropriate and simplifies literals. Use `evaluate()` to
+compute a value with the current bindings or `N()` for an approximation.
+
+On a canonical expression, `add()` and `mul()` each take one argument.
+Chain calls to combine several terms, as in `ce.Zero.add(1).add(2).add(3)`.
+These methods can simplify arithmetic without evaluating symbolic operands.
 
 #### Function Expression
 
@@ -18468,6 +18562,8 @@ readonly unknowns: readonly string[];
 All the symbols used in the expression that do not have a value
 associated with them, i.e. they are declared but not defined.
 
+`Missing` and `Nothing` are values, not unknowns: they are not listed.
+
 </MemberCard>
 
 <MemberCard>
@@ -18852,6 +18948,10 @@ Return the coefficients of this expression as a polynomial in `variable`,
 in descending order of degree. Returns `undefined` if the expression is
 not a polynomial in the given variable.
 
+The first coefficient is not 0, also when the leading terms cancel: the
+coefficients of `(x+1)^2 - x^2` are `[2, 1]`. The zero polynomial has the
+coefficients `[0]`.
+
 If `variable` is omitted, auto-detects when the expression has exactly
 one unknown. Returns `undefined` if there are zero or multiple unknowns.
 
@@ -19062,16 +19162,9 @@ that scope, so a binder's bound variables go on denoting the binder's own
 bindings — including for a binder nested inside another one, whose scope
 chain would otherwise no longer reach the outer binder's index.
 
-If `options.canonical` is not set, the result is canonical if `this`
-is canonical.
-
-:::info[Note]
-Applicable to canonical and non-canonical expressions.
-
-If this is a function, an empty substitution is given, and the computed value of `canonical`
-does not differ from that of this expr.: then a call this method is analagous to requesting a
-*clone*.
-:::
+Both canonical and non-canonical expressions support substitution.
+By default, a canonical expression gives a canonical result.
+If nothing changes, `subs({})` can return the original expression.
 
 ####### sub
 
@@ -19148,10 +19241,22 @@ When neither `form` nor `canonical` is specified, the form of each
 replacement is determined as follows:
 1. the form of the replacement produced by the rule, if it has a
    non-`'raw'` form;
-2. otherwise, the form of the expression being replaced;
+2. otherwise, the form of the expression being replaced. A symbol or a
+   number that stands alone gives a canonical replacement: `x` replaced
+   by `["Add", 1, 1]` is `2`. An operand of a raw or structural
+   expression gives a structural one;
 3. otherwise, the replacement is left in its raw form.
 
-While the form applies directly to replaced sub-expressions only, a
+With `recursive: true`, a canonical expression gives a canonical result:
+the canonical form of the expression with the replacement written in.
+An operand that the operator keeps as written stays as written:
+`["Hold", "x"]` with `x` replaced by `["Add", 1, 1]` is
+`["Hold", ["Add", 1, 1]]`. One exception: when a `replace` function
+returns a function expression in the structural form, the expression
+that holds it is structural.
+
+In the other cases (a raw or structural expression, or a `form` option),
+the form applies directly to replaced sub-expressions only, and a
 non-`'raw'` form also propagates 'opportunistically' up the expression
 tree: an expression whose operands all share a form after replacement
 assumes that form as well. (Specifying `form: 'raw'` disables this
@@ -19410,7 +19515,8 @@ For `'solve'`, the receiver is a univariate equation (or an expression
 `options.variable`. Step values are *equations* — the state after each
 phase (`2x+1=5` → `2x-4=0` → `x=2`), including candidate roots and
 rejected extraneous candidates — and `result` is a `List` of the same
-roots `solve()` returns. Systems of equations are not supported yet.
+roots `solve()` returns. For a system of equations, `result` is a `List`
+of equations, one for each unknown.
 
 For `'D'`, steps are whole-expression states in traversal order: each
 textbook rule (sum, product, quotient, power, chain, …) first appears
@@ -19465,13 +19571,10 @@ returned expression. Callers handling 3D implicit rendering use
 the interior/exterior classification.
 
 Notes:
-- CE canonical form normalizes `GreaterEqual(a, b)` to `LessEqual(b, a)`
-  (and similarly `Greater` to `Less`). Callers using `toSignedFunction()`
-  on canonicalized parsed expressions will see `LessEqual`/`Less` rather
-  than `GreaterEqual`/`Greater`. The signed-function semantics are
-  preserved through the normalization. The `GreaterEqual`/`Greater`
-  branches handle non-canonical expressions constructed via
-  `ce.expr(['GreaterEqual', ...])`.
+- Canonicalization reverses a pure `GreaterEqual(a, b)` to
+  `LessEqual(b, a)` and similarly for `Greater`. A comparison with
+  possible effects keeps its direction. Both spellings give the
+  same signed function.
 - For chained relations with more than two operands (e.g.
   `Less(a, b, c)` from `a < b < c`), only the first pair is used.
   The result is the signed function for the first sub-relation only;
@@ -19530,8 +19633,13 @@ and has no side effects.
 Evaluating an impure expression may return a varying value, and may have
 some side effects such as adjusting symbol assumptions.
 
+The calculation is exact: a result with no exact value stays symbolic
+(`ln(2)`). A float in the expression makes the values that depend on it
+floats.
+
 To perform approximate calculations, use `expr.N()` instead,
-or call with `options.numericApproximation` to `true`.
+or call with `options.numericApproximation` to `true`. To calculate exactly
+and round only the result, use `expr.evaluate().N()`.
 
 It is possible that the result of `expr.evaluate()` may be the same as
 `expr.simplify()`.
@@ -19600,6 +19708,11 @@ are performed.
 
 The calculations are performed according to the
 `precision` property of the `ComputeEngine`.
+
+Intermediate values may be rounded. When the result depends on a rounding
+function or a comparison (`Floor`, `Less`), use `this.evaluate().N()`: it
+calculates exactly first, and rounds only the result. This can be much
+slower. In an expression, write `["N", ["Evaluate", expr]]`.
 
 To only perform exact calculations, use `this.evaluate()` instead.
 
@@ -19877,16 +19990,17 @@ The elements of a `List` as plain machine numbers, or `undefined`.
 
 Defined for a `List` whose every element is a machine number: an
 integer, a finite double, an infinity or `NaN`. A list built by
-`ce.list()` answers its own frozen array without boxing an element; an
-ordinary list answers a frozen array computed once from its elements.
+`ce.list()` answers the array that holds its numbers, with no copy; an
+ordinary list answers an array computed once from its elements.
 An element that is not a machine number — an exact rational such as
 `1/3`, a radical, a bignum with more digits than a double holds, a
 complex number, a symbol, a nested list — makes the answer `undefined`:
 the value is never approximated. Evaluate with `.N()` first to get the
 floats of an exact list.
 
-The array is frozen. It may be passed as is into a compiled function's
-argument bag.
+The array must not be modified: the expression reads it, and may share
+it with other expressions. It may be frozen, but is not always. It may be
+passed as is into a compiled function's argument bag.
 
 :category: Collections
 
@@ -20516,11 +20630,13 @@ isEqual(other): boolean | undefined
 Mathematical equality (strong equality), that is the value
 of this expression and the value of `other` are numerically equal.
 
-An expression without free variables is evaluated numerically, and the
-two values are compared. Numbers whose difference is less than
-`engine.tolerance` are considered equal. This tolerance is set when the
-`engine.precision` is changed to be such that the last two digits are
-ignored.
+An expression without free variables is evaluated, and the two values
+are compared with no tolerance: two exact numbers by their exact values,
+and a floating point number and another number by their values at the
+working precision (`engine.precision`). Two expressions with the same
+`.N()` value are equal, although the `Equal` operator, which compares the
+results of `.evaluate()`, can find a difference in the last digit. Use
+`expr.is(other)` to compare within `engine.tolerance`.
 
 Evaluating the expressions may be expensive. Other options to consider
 to compare two expressions include:
@@ -20580,7 +20696,7 @@ expensive — of the three equality tiers:
 | Method | Semantics |
 | --- | --- |
 | `expr.isSame(other)` | **Structural**: syntactic equality of the canonical forms. Always decidable, no evaluation. |
-| `expr.isEqual(other)` | **Arithmetic**: the values are equal (within `engine.tolerance`). |
+| `expr.isEqual(other)` | **Arithmetic**: the values are equal, with no tolerance. |
 | `expr.isIdenticallyEqual(other)` | **Identity**: the two expressions are equal for every value of their free variables. |
 
 Three-valued: `true` when identity could be established, `false` when the
@@ -20609,7 +20725,7 @@ each variable and at which each assumption about the variables is
 `3 ln(x−1)`, which differ at `x = 1/2`, are `undefined`. Another domain
 (`x ≠ 0`, `x > −1`, `x > y`) is not used. A `true` needs agreement at
 20 or more points of the domain, and the random points are in
-[0, 1000]: a domain that holds few of them (`real<0..2>`, `0 < x < 1`,
+`[0, 1000]`. A domain that holds few of them (`real<0..2>`, `0 < x < 1`,
 `x > 2000`) gives `undefined`.
 
 This is the API counterpart of the `IdenticallyEqual` operator (`\equiv`
@@ -24000,7 +24116,11 @@ subtyping. The spelling now fails to parse, with a migration hint.)
 
 <collection> ::= ( "collection" | "indexed_collection" ) ( "<" <type> ">" )?
 
-<name> ::= <identifier> ":"
+<name> ::= ( <identifier> | <unicode_name> | <verbatim_string> ) ":"
+
+<unicode_name> ::= a valid symbol name with a character that is not ASCII
+
+<verbatim_string> ::= any characters between backticks
 
 <identifier> ::= [a-zA-Z_][a-zA-Z0-9_]*
 
@@ -24053,6 +24173,7 @@ type TypeResolver = {
   forward: (name) => TypeReference | undefined;
   resolve: (name) => TypeReference | undefined;
   conformsTo: (type, protocol) => boolean;
+  mayConform: (type, protocol) => boolean;
   protocolKey: (name) => string | undefined;
 };
 ```

@@ -777,7 +777,7 @@ polynomialDegree(x^2 * y^3, y)
 - `b` — The second polynomial. Sample: `x^2 + 2x + 1`.
 - `variable` — The variable of the polynomials; without it, the variable is the only unknown, or `x` among several. Sample: `x`.
 
-Return the greatest common divisor of two polynomials, with leading coefficient 1.
+Return the greatest common divisor of two polynomials, with leading coefficient 1. The call stays unevaluated when an operand is not a polynomial in the variable.
 
 ```epsil
 polynomialGCD(x^2 - 1, x^2 + 2x + 1, x)

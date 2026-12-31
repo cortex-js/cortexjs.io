@@ -278,10 +278,11 @@ E(m) = \int_0^{\pi/2} \sqrt{1 - m \sin^2\theta} \, d\theta
 $$
 
 The perimeter of an ellipse with semi-major axis $a$ and eccentricity $e$
-is $4aE(e^2)$. For $a = 1$ and $e = 0.6$:
+is $4aE(e^2)$. For $a = 1$ and $e = 3/5$, keep the eccentricity exact
+until the final numerical approximation.
 
 ```epsil
-N(4 * ellipticE(0.6^2))
+4 * ellipticE((3/5)^2) |> N
 // ➔ 5.67233357779489692628
 ```
 
@@ -352,9 +353,9 @@ $\ln(1+z) = z \cdot {}_2F_1(1, 1; 2; -z)$ and
 $K(m) = \frac{\pi}{2} \, {}_2F_1\big(\frac12, \frac12; 1; m\big)$:
 
 ```epsil
-[N(hypergeometric2F1(1, 1, 2, 0.5)), N(2 * ln(2))]
+[N(hypergeometric2F1(1, 1, 2, 1/2)), N(2 * ln(2))]
 // ➔ [1.38629436111989061883,1.38629436111989061883]
-N(pi/2 * hypergeometric2F1(1/2, 1/2, 1, 0.5))
+N(pi/2 * hypergeometric2F1(1/2, 1/2, 1, 1/2))
 // ➔ 1.85407467730137191844
 ```
 

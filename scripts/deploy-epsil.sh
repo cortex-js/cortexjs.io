@@ -52,11 +52,15 @@ fi
 
 echo "Deploying build-epsil/ to Cloudflare Pages project \"$PROJECT_NAME\"..."
 
+# The deployment list in Cloudflare shows which Tycho commit the site contains.
+TYCHO_COMMIT="$(node ./scripts/check-tycho.mjs commit || echo unknown)"
+
 # _headers and _redirects must sit at the root of the uploaded directory for
 # Cloudflare to apply them; they are placed there by static-epsil/.
 npx --yes wrangler pages deploy build-epsil \
     --project-name "$PROJECT_NAME" \
     --branch "$BRANCH" \
+    --commit-message "Tycho $TYCHO_COMMIT" \
     --commit-dirty=true
 
 echo "Deployed to https://epsil.dev"

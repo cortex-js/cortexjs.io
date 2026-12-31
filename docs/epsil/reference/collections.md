@@ -470,11 +470,13 @@ The end is searched up to a limit (see
 [the materialization cap](#the-materialization-cap)). When the predicate holds
 for every element up to it, the call stays unevaluated.
 
-When a lazy collection is printed, only its first elements are computed. An
-ellipsis shows that more elements follow:
+The console operation `print` shows up to 100 elements per list, including
+ranges and nested lists. An ellipsis means more elements follow. When a
+program returns an infinite collection, the command line shows a shorter
+preview of its first elements.
 
 ```epsil
-map(x => x^2, 1..oo)
+[x^2 for x in 1..oo]
 // ➔ [1, 4, 9, 16, 25, …]
 ```
 
@@ -490,7 +492,7 @@ For an infinite source that you can index and take from, use `1..oo`. To test
 membership in a number set, use `in`:
 
 ```epsil
-filter(1..30, x => x in primes)
+(1..30)[_ in primes]
 // ➔ [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]
 ```
 
@@ -499,10 +501,15 @@ filter(1..30, x => x in primes)
 The engine setting `maxCollectionSize` (default `10000`) limits how many
 elements a lazy collection can have when the engine changes it into a list
 by itself, for example to print or evaluate a result. Such an automatic
-conversion keeps the lazy form when the list would be larger. You can still
+conversion of a pure collection keeps the lazy form when the list would be larger. You can still
 read the elements one at a time, and operations such as `length` still work.
 An explicit conversion with `listFrom` or `setFrom` does not check the
-setting: `listFrom(1..20000)` makes the whole list.
+setting. For example, `listFrom(1..20000)` makes the whole list.
+
+A bounded result with observable effects must fit, including nested rows.
+An oversized result gives `collection-size-limit`. When the size is known
+in advance, the engine checks it before running element callbacks. Otherwise
+effects up to the point of overflow have already happened.
 
 ```epsil
 repeat(7, 3)
@@ -592,9 +599,9 @@ The pipe `|>` passes a collection to the next operation, so a sequence of
 operations reads from left to right. The collection fills the argument slot
 the operation is missing, so the pipe is the same for both orders:
 `xs |> filter(isPrime)` is `filter(xs, isPrime)`, and `xs |> map(f)` is
-`map(f, xs)`. A
-[comprehension](/syntax/#comprehensions) is another way to make a
-filtered and transformed list:
+`map(f, xs)`. The following pipeline and
+[comprehension](/syntax/#comprehensions) both square the primes
+from 1 through 10.
 
 ```epsil
 1..10 |> filter(isPrime) |> map(x => x^2)
@@ -602,8 +609,8 @@ filtered and transformed list:
 ```
 
 ```epsil
-[x^2 for x in 1..10 if x % 2 == 1]
-// ➔ [1, 9, 25, 49, 81]
+[x^2 for x in 1..10 if isPrime(x)]
+// ➔ [4, 9, 25, 49]
 ```
 
 See [Pipe](/operators/#pipe) for the complete rules of the pipe.
@@ -1237,13 +1244,13 @@ Over a list, the comparison is structural identity, as for
 [`isSame`](/reference/relop/#issame). To test a predicate instead of one
 value, use [`any`](#any).
 
-A symbol with no value is a different expression from a number, even when
-the symbol could hold that number, so `contains` answers `False`. To leave
-the answer open until the symbols have values, use `in`
-([`Element`](#element)), which stays unevaluated:
+With unassigned symbols, use `any` and `===` to ask whether the literal
+number `3` occurs in the list. Neither symbol is that number. Membership
+with [`in`](#element) stays open because either symbol could have the
+value `3`.
 
 ```epsil
-contains([a, b], 3)
+[a, b] |> any(_, x => x === 3)
 // ➔ false
 3 in [a, b]
 // ➔ Element(3, [a,b])
@@ -1469,7 +1476,7 @@ MathJSON `Counts` · `(xs: collection) -> dictionary<integer>`
 
 - `xs` — The finite collection whose elements are counted; elements with the same key are counted together. Sample: `["a", "b", "a"]`.
 
-Return a dictionary from each distinct element of the collection to the number of times it occurs, in the order of first occurrence (as in every dictionary, keys that read as non-negative integers come first, in increasing order). The keys of a dictionary are strings: as for `groupBy`, the key of an element is its text, a string or a character as it is, a symbol by its name and another value by its text (`counts([1, 2, 1])` is `{"1": 2, "2": 1}`), so two elements with the same text are counted together. An empty collection gives an empty dictionary. Unlike `tally`, the result is read by key: `counts(xs)["a"]`.
+Return a dictionary from each distinct element of the collection to the number of times it occurs, in the order of first occurrence (as in every dictionary, keys that read as non-negative integers come first, in increasing order). The keys of a dictionary are strings: as for `groupBy`, the key of an element is its text, a string or a character as it is, a constant by its name and another value by its text (`counts([1, 2, 1])` is `{"1": 2, "2": 1}`), so two elements with the same text are counted together. A collection that holds an unknown stays unevaluated. An empty collection gives an empty dictionary. Unlike `tally`, the result is read by key: `counts(xs)["a"]`.
 
 ```epsil
 counts(["a", "b", "a", "c", "a"])
@@ -2157,7 +2164,7 @@ not a collection is kept as one element; it is not an error.
 ```epsil
 flatMap([1, 2, 3], x => 1..x)
 // ➔ [1,1,2,1,2,3]
-flatMap([1, 2, 3], x => 2 * x)
+flatMap([1, 2, 3], x => 2x)
 // ➔ [2,4,6]
 ```
 

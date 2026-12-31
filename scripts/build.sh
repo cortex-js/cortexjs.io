@@ -32,24 +32,36 @@ echo -e "$BASENAME$DOT Making the changelog and API files"
 # Copy the ChangeLogs
 #
 
-cp ./docs/compute-engine/_changelog.md ./docs/compute-engine/changelog.md
-cat ../compute-engine/CHANGELOG.md >> ./docs/compute-engine/changelog.md
-# Add "</ChangeLog>" to the end of the file
-echo "</ChangeLog>" >> ./docs/compute-engine/changelog.md
-# Replace [Unreleased] with Coming Soon
-sed -i '' 's/\[Unreleased\]/Coming Soon/g' ./docs/compute-engine/changelog.md
-# Replace arrow shorthand that starts with "<" to avoid MDX JSX parsing
-sed -i '' 's/<->/↔/g' ./docs/compute-engine/changelog.md
-sed -i '' 's/<-\\>/↔/g' ./docs/compute-engine/changelog.md
-# Collapse block-form <sub>...</sub> to inline form. When the <sub> opening tag
-# is alone on a line, MDX treats the content as a block and wraps it in a <p>,
-# producing invalid <sub><p>...</p></sub> nesting that crashes hydration
-# (React #418 + removeChild). Inline form renders <sub>...</sub> with no <p>.
-perl -0pi -e 's{<sub>[ \t]*\n}{<sub>}g; s{\n[ \t]*</sub>}{</sub>}g' ./docs/compute-engine/changelog.md
-# Collapse newlines inside inline `code`/$math$ spans (hard-wrapped upstream).
-# A multi-line inline span makes Docusaurus's MDXCode render a block <pre>,
-# which nested in a list-item <p> crashes hydration the same way. See script.
-python3 ./scripts/fix-changelog-inline-spans.py ./docs/compute-engine/changelog.md
+# The Compute Engine changelog, and the archive that holds its older releases
+for page in changelog changelog-2026; do
+    out="./docs/compute-engine/$page.md"
+    case "$page" in
+        changelog) source="CHANGELOG.md" ;;
+        *) source="CHANGELOG-${page#changelog-}.md" ;;
+    esac
+    cp "./docs/compute-engine/_$page.md" "$out"
+    cat "../compute-engine/$source" >> "$out"
+    # Add "</ChangeLog>" to the end of the file
+    echo "</ChangeLog>" >> "$out"
+    # Replace [Unreleased] with Coming Soon
+    sed -i '' 's/\[Unreleased\]/Coming Soon/g' "$out"
+    # Upstream ends CHANGELOG.md with a heading that names the archive file: link
+    # to the page made from that file instead. An archive with no page here fails
+    # the build with a broken link.
+    sed -i '' 's|^## See CHANGELOG-\([0-9]*\)\.md for previous entries|For earlier releases, see the [\1 changelog archive](/compute-engine/changelog-\1/).|' "$out"
+    # Replace arrow shorthand that starts with "<" to avoid MDX JSX parsing
+    sed -i '' 's/<->/↔/g' "$out"
+    sed -i '' 's/<-\\>/↔/g' "$out"
+    # Collapse block-form <sub>...</sub> to inline form. When the <sub> opening tag
+    # is alone on a line, MDX treats the content as a block and wraps it in a <p>,
+    # producing invalid <sub><p>...</p></sub> nesting that crashes hydration
+    # (React #418 + removeChild). Inline form renders <sub>...</sub> with no <p>.
+    perl -0pi -e 's{<sub>[ \t]*\n}{<sub>}g; s{\n[ \t]*</sub>}{</sub>}g' "$out"
+    # Collapse newlines inside inline `code`/$math$ spans (hard-wrapped upstream).
+    # A multi-line inline span makes Docusaurus's MDXCode render a block <pre>,
+    # which nested in a list-item <p> crashes hydration the same way. See script.
+    python3 ./scripts/fix-changelog-inline-spans.py "$out"
+done
 
 cp ./docs/mathfield/_changelog.md ./docs/mathfield/changelog.md
 cat ../mathlive/CHANGELOG.md >> ./docs/mathfield/changelog.md

@@ -10,7 +10,12 @@ cd "$(dirname "$0")/.."
 # Make a build
 
 ./scripts/setup.sh
+# epsil.dev bundles Tycho's source: release only what is committed there. After
+# setup.sh, which installs the dependencies only if node_modules/ is missing.
+node ./scripts/check-tycho.mjs before
+export TYCHO_DIR=node_modules/.cache/tycho
 ./scripts/build.sh production
+node ./scripts/check-tycho.mjs after
 # npm run build
 ./scripts/test.sh
 

@@ -98,7 +98,10 @@ pi * radius^2
 
 `--json`, `--epsil` and `--latex` are mutually exclusive, and
 `--fancy-symbols` requires `--epsil`. With neither output option, results use the ordinary textual
-representation of a value.
+representation of a value. An imaginary number is written with `i` (`2i`), or as
+a call, `complex(0, 2)`, when the program gives `i` another meaning. In the same
+way, a call of a library function is written `max(x, y)`, or `Max(x, y)` when the
+program gives `max` another meaning.
 
 ```bash
 $ npx epsil --epsil -e 'Sqrt(2) * x^2'
@@ -167,7 +170,12 @@ The compiled route differs from the interpreter in three ways:
 - **A construct the JavaScript target does not compile is an error.** The
   error names the construct (`Simplify`, a pattern the target has no lowering
   for) instead of falling back to the interpreter. A program with an `import`
-  is such a program: run it without `--compile`.
+  is such a program: run it without `--compile`. So is a program with a
+  function that reads a top-level variable that the program assigns again
+  after its declaration: give the value to the function as an argument. A
+  function can read a top-level `const`, or a `let` that is not assigned
+  again, that holds a number, a boolean, a color, or a list or tuple of
+  numbers.
 
 ```bash
 $ npx epsil --compile -e 'f(x) = x^2 + 1
@@ -337,7 +345,11 @@ the position in the formatted text. The style has no options:
   (`list<real>`). A type written on several lines is put on one line. A type
   declaration that does not fit has each field of its record type on a line,
   with no comma after the last field, or each variant of its sum type on a
-  line that starts with `|`. A field whose type is a record stays on one line.
+  line that starts with `|`. With a `|` before the first variant, each variant
+  is always on a line; a union followed by `is` stays on one line. A field
+  whose type is a record stays on one line.
+- A type, or the parameters in `f(x, y) = …`, with a comment at the end of one
+  of its lines has each argument or field on a line, before its comment.
 - A list, a tuple or an argument list that does not fit has one element per
   line and a trailing comma. A list of literals (numbers, strings, names, and
   lists or tuples of them) fills each line instead. When the last argument of
