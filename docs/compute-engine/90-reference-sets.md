@@ -415,10 +415,23 @@ The Compute Engine supports both American and ISO/European interval notation:
 | $[a, b)$ | `[a, b)` | `["Interval", a, ["Open", b]]` | Half-open (closed-open) |
 | $(a, b]$ | `(a, b]` | `["Interval", ["Open", a], b]` | Half-open (open-closed) |
 | $]a, b[$ | `]a, b[` | `["Interval", ["Open", a], ["Open", b]]` | Open interval (ISO notation) |
+| $[a, b[$ | `[a, b[` | `["Interval", a, ["Open", b]]` | Half-open (closed-open, ISO notation) |
+| $]a, b]$ | `]a, b]` | `["Interval", ["Open", a], b]` | Half-open (open-closed, ISO notation) |
 
 </div>
 
 The `Open` wrapper indicates that an endpoint is excluded from the interval.
+
+A semicolon can separate the endpoints, as is usual where the decimal separator
+is a comma. It is accepted with any value of the `decimalSeparator` option:
+
+```js
+ce.parse(']0;1]').json;
+// ➔ ["Interval", ["Open", 0], 1]
+```
+
+After the second endpoint, a `[` that has a matching `]` starts an index or a
+list: `[a, b[1]]` is a list whose last element is `b[1]`.
 
 ### Delimiter Variants
 
@@ -487,9 +500,16 @@ ce.parse('x \\in [0, 1]').json;
 ce.parse('[0, 1] \\cup [2, 3]').json;
 // ➔ ["Union", ["Interval", 0, 1], ["Interval", 2, 3]]
 
+ce.parse('x \\in [0; 1]').json;
+// ➔ ["Element", "x", ["Interval", 0, 1]]
+
 // Standalone: [0, 1] remains a List for backward compatibility
 ce.parse('[0, 1]').json;
 // ➔ ["List", 0, 1]
+
+// Standalone: a semicolon separates the rows of a matrix
+ce.parse('[0; 1]').json;
+// ➔ ["List", ["List", 0], ["List", 1]]
 ```
 
 ### Interval Serialization

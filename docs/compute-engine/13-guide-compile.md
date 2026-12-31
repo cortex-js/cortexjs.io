@@ -315,6 +315,39 @@ A `vars` entry that is not a read of the inputs object (for
 example `vars: { c: 'Math.PI' }`) is copied into the code as text, so the
 name it reads must exist where the code runs.
 
+### Inputs That Change at Each Call: `sampled` and `prepare()`
+
+A plot calls the compiled function at many points, and a slider keeps its value
+for all of them. Name the inputs that change at each call in `sampled`. The
+result then has `prepare()`, which takes the other inputs and gives a function
+of the sampled ones:
+
+```javascript
+const f = compile(ce.parse('y - \\sum_{k=1}^{s} k^2'), { sampled: ['y'] });
+
+const at = f.prepare({ s: 10 }); // when `s` changes
+at({ y: 400 });
+// ➔ 15
+at({ y: 385 });
+// ➔ 0
+```
+
+The function that `prepare()` gives computes the sum once, at its first use.
+`f.run({ s: 10, y: 400 })` gives the same value and computes the sum at each
+call. A part that a condition guards is computed only when the condition needs
+it. A part that draws a random number is computed at each call.
+
+- Call `prepare()` again when an input that is not sampled changes. Do not
+  change a list that you gave to `prepare()` in place.
+- `prepare()` is on the result of an expression, for the targets `javascript`
+  and `interval-js`, also when nothing can be kept or the compilation declined.
+  A compiled function (`calling: 'lambda'`) does not have it.
+- `broadcast()` and `broadcastAsync()` compute such a part once in each batch
+  (or slice of it) when the columns and the index axes are sampled inputs.
+- To run stored code, use `loadPrepared(result)` of `createJavaScriptRuntime()`
+  or `createIntervalRuntime()` in place of `load(result)`, and store the field
+  `sampled` of the result.
+
 ### Evaluating Many Points at Once: `broadcast()`
 
 A plotter samples a function once per pixel column, or once per cell of an
@@ -5868,6 +5901,19 @@ A function's declared result is read the same way. A function declared
 its body on the real kernel under `strict`, and gives `NaN` outside the real
 domain. Under `mode: 'complex'` such a function declines, and `run()` uses the
 interpreter.
+
+In JavaScript's `complex` mode, a function whose result is inferred can
+return a point with a complex coordinate. For example, with a parameter
+`p: broadcastable<tuple<number, number, number>>`, the function
+`A(p) = (1, arccos(p.z))` has the inferred result `tuple<integer, number>`.
+At `p.z = 3`, `PointX(A(p))` gives `1`, and `PointY(A(p))` gives the
+complex value of `arccos(3)`. The call can also broadcast over a list of
+points.
+
+For a single point, a fixed coordinate can keep the type proved by the
+function body. If `double(t: real) = 2 * t`, then
+`double(PointX(A(p)))` compiles and gives `2` even when the other
+coordinate is complex.
 
 A function declared to return a `tensor` can compile when its body proves
 that the result is a flat list of real or integer values. A `tensor` input

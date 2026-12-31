@@ -1377,6 +1377,7 @@ console.log(parse("3\\frac{1}{4}").toLatex({
 In addition, the keys `applyFunctionStyle`, `groupStyle`, `powerStyle`, 
 `rootStyle`, `fractionStyle`, `logicStyle`, `numericSetStyle`,
 `absoluteValueStyle`, `differentialSpaceStyle`, `openIntervalStyle`,
+`intervalSeparatorStyle`,
 `inequalityStyle`, `emptySetStyle` and `impliesStyle`
 can be used to customize the serialization of specific types of expressions.
 
@@ -1602,10 +1603,10 @@ console.log(parse("\\int \\sin x\\,dx").toLatex({
 | `"thin-space"` (default) | `\int\!\sin(x)\, \differentialD x` |
 | `"none"`                 | `\int\!\sin(x) \differentialD x`    |
 
-#### Open Interval
+#### Interval
 
-**To write an open interval with reversed brackets** (the ISO 80000-2
-notation), use the `openIntervalStyle` style option handler.
+**To write an open or half-open interval with reversed brackets** (the ISO
+80000-2 notation), use the `openIntervalStyle` style option handler.
 
 ```live
 console.log(parse("x \\in (a, b)").toLatex({
@@ -1613,15 +1614,29 @@ console.log(parse("x \\in (a, b)").toLatex({
 }));
 ```
 
-| Value                     |                           |
-| :------------------------ | :------------------------ |
-| `"parentheses"` (default) | `x\in\lparen a, b\rparen` |
-| `"reversed-brackets"`     | `x\in\rbrack a, b\lbrack` |
+| Value                     |                           |                           |
+| :------------------------ | :------------------------ | :------------------------ |
+| `"parentheses"` (default) | `x\in\lparen a, b\rparen` | `x\in\lbrack a, b\rparen` |
+| `"reversed-brackets"`     | `x\in\rbrack a, b\lbrack` | `x\in\lbrack a, b\lbrack` |
 
-A half-open interval keeps a parenthesis with either value: `(a, b]` is
-written `\lparen a, b\rbrack`. The forms `\rbrack a, b\lbrack` and `]a, b[`
-are read as an open interval. The half-open forms `]a, b]` and `[a, b[` are not
-read as intervals: they would be confused with a list.
+**To separate the bounds with a semicolon**, as is usual where the decimal
+separator is a comma, use the `intervalSeparatorStyle` style option.
+
+```live
+console.log(parse("x \\in [0.5, 1)").toLatex({
+  decimalSeparator: "{,}",
+  openIntervalStyle: "reversed-brackets",
+  intervalSeparatorStyle: "semicolon"
+}));
+```
+
+| Value               |                           |
+| :------------------ | :------------------------ |
+| `"comma"` (default) | `x\in\lbrack a, b\rbrack` |
+| `"semicolon"`       | `x\in\lbrack a; b\rbrack` |
+
+The parser reads all these forms, whatever the value of the options. The
+separator does not follow `decimalSeparator`: set both options.
 
 #### Inequality, Empty Set and Implication
 
