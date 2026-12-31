@@ -168,6 +168,11 @@ unit, rounded once: in degree mode, `\arg(i)` and `\operatorname{Arctan2}(1, 0)`
 give `90` under `N()`. Hyperbolic functions and their inverses are **not** affected: their argument
 is a dimensionless number, not an angle.
 
+The special functions `FresnelS`, `FresnelC`, `SinIntegral` and `CosIntegral`
+use radians in every angular unit. Their symbolic derivatives convert the
+angle passed to sine or cosine so that changing the unit leaves the value
+of the derivative unchanged.
+
 Compiled functions honor the angular unit as well: with
 `ce.angularUnit = "deg"`, `ce.compile("\\sin(x)")` returns a function that
 interprets `x` in degrees, matching `evaluate()`.

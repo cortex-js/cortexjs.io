@@ -450,6 +450,10 @@ expr.simplify().subs({ z: ce.expr(['Complex', 0, 4]) }).N().im;
 // ➔ -2.2831853071795867
 ```
 
+The base matters too. For positive $b$ other than 1, $\log_b(b^3)$
+simplifies to $3$. If you declare $b$ complex or assume $b < 0$, the
+engine preserves the principal value by keeping the power inside the logarithm.
+
 Logarithms are combined or split only when their arguments are known to be
 non-negative, because $\ln(x) + \ln(y)$ and $\ln(xy)$ differ for negative
 values. An argument counts as non-negative when it is a non-negative number, when
