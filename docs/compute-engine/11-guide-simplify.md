@@ -573,6 +573,10 @@ box(['Sqrt', ['Root', 'x', 3]]).simplify().latex;
 
 ## Trigonometric Simplification
 
+Both the default strategy and the Fu algorithm use `ce.angularUnit`.
+For example, $\sin(\pi+x)=-\sin(x)$ holds in radians. In degrees a half
+turn is 180, so the same simplification would change the value.
+
 Trigonometric expressions can be simplified using the Fu algorithm, a systematic
 approach based on the paper "Automated and readable simplification of
 trigonometric expressions" by Fu, Zhong, and Zeng (2006).
