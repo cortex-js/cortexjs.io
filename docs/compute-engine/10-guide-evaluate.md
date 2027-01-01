@@ -458,6 +458,12 @@ ce.box(['D', ['Power', 'x', 2]]).evaluate().print();
 // ➔ (x) => 2x
 ```
 
+A limit at a list of points pairs the points with the entries of a list
+parameter. In Epsil, with `let p = [1, 2]`, the expression
+`limit(p*t, t, [3, 5])` gives `[3, 10]`. A list of formulas written
+explicitly asks for each formula at all the points. For example,
+`limit([t, 2*t], t, [3, 5])` gives `[[3, 5], [6, 10]]`.
+
 The bounds of an integral are not in the scope of its variable. With `x` set to
 `5`, `\int_0^x x \,dx` is `25/2`. In a double integral, the inner bound can contain
 the outer variable, also in the value of a name or in a function:
@@ -469,6 +475,12 @@ ce.box(['Integrate', ['Function', 1, 'x', 'y'],
 ]).evaluate().print();
 // ➔ 1/2
 ```
+
+A nested improper integral preserves the direction of divergence. For example,
+integrating `y/x` first over `0 ≤ x ≤ 1` and then over `0 ≤ y ≤ 1` gives
+positive infinity with both `.evaluate()` and `.N()`. Reversing the outer
+bounds gives negative infinity. With outer bounds `−1 ≤ y ≤ 2`, the inner
+integral takes both signs of infinity and the result is `NaN`.
 
 The other names of the formula have their values. With `a := 3`, the derivative of
 `a·x²` with respect to `x` is `6x`.
