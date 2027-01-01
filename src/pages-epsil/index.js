@@ -153,6 +153,8 @@ export default function Home() {
           </div>
         </header>
 
+        <GraphPaperBanner />
+
         <section className={styles.playground} aria-label="Try Epsil">
           <h2 className={styles.sectionTitle}>How fast does a circle grow?</h2>
           <p className={styles.sectionLead}>
@@ -168,8 +170,6 @@ export default function Home() {
             or check <a href="/common-mistakes/">common mistakes</a>.
           </p>
         </section>
-
-        <GraphPaperBanner />
 
         <section className={styles.features} aria-label="Highlights">
           {FEATURES.map((feature) => (
