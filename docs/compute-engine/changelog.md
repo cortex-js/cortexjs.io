@@ -13,6 +13,103 @@ import ChangeLog from '@site/src/components/ChangeLog';
 <ChangeLog>
 ## Coming Soon
 
+### Behavior Changes
+
+- Substitution preserves pattern captures in match guards and bodies.
+  In a block, it replaces an outer name read by a local initializer and
+  preserves subsequent reads of the local (CE-5490).
+
+- **Assignments preserve failed values.** A typed variable can hold an error.
+  A typed list accepts failed elements and still checks its successful
+  elements. Writing a failed value to a list selection, an object field or
+  an expression-backed array cell preserves other fields and positions.
+  Epsil reports the original failure. Standalone Epsil also checks the
+  successful parts of replacements and preserves the previous value when
+  it rejects an update. A packed numeric array reports a failed cell write
+  and keeps the previous number (CE-5495, CE-5497).
+
+- A collection callback with one parameter list accepts `NaN` at a numeric
+  parameter as it does in a direct call, including through `Reverse` and
+  `Sort` (CE-5473).
+
+- Compilation checks the declared type of each coordinate in a numeric tuple
+  result. A function promising an integer coordinate declines when its body
+  can return an exact non-integer there (CE-5550).
+
+- **A function can read the successful parts of a tuple with a failed
+  coordinate.** `(t => t[1])((2, numberFrom("bad")))` gives `2`. Adding the
+  tuple to `(1, 1)` gives the coordinate's error. Parameter types still check
+  the successful parts of a tuple, list or set (CE-4849, CE-4945).
+- JavaScript `complex` mode compiles inferred point results such as
+  `A(p) = (1, arccos(p.z))`, including calls that broadcast over a list of
+  points (CE-5540).
+- Reading a fixed coordinate of a JavaScript point preserves its proven
+  numeric type. In `complex` mode, a real coordinate can be passed to a
+  real-only parameter even when another coordinate can be complex.
+- In JavaScript `complex` mode, an explicit point result such as
+  `tuple<integer, number>` compiles when the body proves the integer coordinate
+  and the `number` coordinate can be complex.
+
+### Improvements
+
+- **JavaScript reuses consecutive prefix sums across calls to a small pure
+  function.** Each sum keeps its iteration budget and addition order. The
+  Tycho playback example now takes about 1.5 ms per coordinate on the test
+  machine, down from 31–32 ms (CE-5510).
+- **Student t quantiles compile to JavaScript.** Both the degrees of freedom
+  and the probability can vary at run time. A list of probabilities gives
+  one quantile for each.
+
+### Resolved Issues
+
+- **A limit in a delayed branch keeps its named variable.** With a local
+  function `m(z) = 8*x*z`, `[1, 2] |> map(x => x + limit(m(1), x, 2))`
+  now gives `[17, 18]` even when the branch is selected after the call returns
+  (CE-5407).
+- **A function returning a restricted list preserves its condition under a
+  broadcast.** Taking its sine, or summing the result, gives `Missing` when
+  the condition becomes false (CE-5419).
+
+- **Matrix reductions propagate a failed coordinate.** A norm, determinant,
+  inverse or dot product returns the original error. The norm of a list of
+  points and a product by cells preserve the other results (CE-5491).
+- **Nested improper integrals preserve the direction of divergence.** The
+  numerical value of the integral of `y/x` over the unit square is positive
+  infinity. When an inner integral changes between positive and negative
+  infinity, exact evaluation no longer assigns the outer integral a sign
+  (CE-5411, CE-5453).
+
+- **A function can read a successful field of a record that holds an error.**
+  With `f(x) = x.b`, `map(f, [{a: numberFrom("bad"), b: 2}])` gives `[2]`.
+  Filtering a dictionary by its entries and numerically evaluating a map over
+  a saved list also preserve successful fields (CE-4807, CE-4943).
+- **A constructed value compares unequal to a plain number or `nothing`.**
+  For `type Shape = Hollow | Circle(r: number)`, `Circle(2) != nothing`
+  now returns `true`.
+- **The Epsil REPL prints symbolic sums, products, integrals and limits as
+  calls that can be read back.** A held integral keeps its variable and both
+  bounds. Qualified names such as `std::max` also survive inside `Hold`.
+- **LaTeX preserves the sign of a negative base when a root is written as a
+  power.** A nested square root of −4 now writes `(-4)^{1/2}` and reads back
+  as $2i$.
+
+### Resolved Issues
+
+- **Logarithms keep their principal value.** With a negative or declared
+  complex base `b`, simplifying `log_b(b^3)` no longer gives `3`. The same
+  guard applies to powers in products and quotients. Splitting
+  `ln(e^x/y)` or `log_b(b^x/y)` now requires a known non-negative denominator.
+- **Negating a machine float keeps the argument of a negative real at π.**
+  A LaTeX round trip of `(-0.5)^i` now preserves its magnitude of `exp(-π)`.
+- **Derivatives of `FresnelS`, `FresnelC`, `SinIntegral` and `CosIntegral`**
+  use radians inside their formulas even when the angular unit is degrees,
+  gradians or turns.
+- **Calculus on the negative real axis.** The derivatives of `arcosh(x)`
+  and `arsech(x)` and the antiderivatives of `arsech(x)` and
+  `1/(x sqrt(x² − 1))` now follow the principal values for `x < −1`.
+
+## 0.240.0 _2026-12-30_
+
 ### New Features
 
 - **`Ackermann(m, n)`** computes the two-argument Ackermann–Péter function on
@@ -21,6 +118,33 @@ import ChangeLog from '@site/src/components/ChangeLog';
   symbolic expression: `Ackermann(4, 3)` is `2 ↑↑ 6 − 3`. It compiles to
   JavaScript, exactly in the `bigint` mode. Compiled code gives `NaN` where the
   result is symbolic.
+- **Half-open intervals with reversed brackets, and a semicolon between the
+  bounds of an interval, are read from LaTeX.** `[0,1[` is
+  `["Interval", 0, ["Open", 1]]` and `]0,1]` is `["Interval", ["Open", 0], 1]`,
+  also with `\left` and `\right`. `]0;1[`, `[0;1)` and `x\in[0;1]` are read as
+  with a comma, whatever the `decimalSeparator`. They were errors. Without a set
+  operator, `[0;1]` is still the list `[[0], [1]]` (#740).
+- **The serialization option `intervalSeparatorStyle`** (`"comma"`, the default, or
+  `"semicolon"`) sets the separator between the bounds of an interval. With
+  `"semicolon"`, `openIntervalStyle: "reversed-brackets"` and
+  `decimalSeparator: "{,}"`, the interval from 0.5 to 1 without 1 is written
+  `\lbrack0{,}5; 1\lbrack` (#740).
+- **The compile option `sampled` names the inputs that change at each call**, and
+  the result has `prepare(inputs)` for the others. A part that depends on no
+  sampled input, such as a long sum over a slider or the mean of a list, is
+  computed once instead of at each call:
+
+  ```ts
+  const f = compile(ce.parse('y - \\sum_{k=1}^{s} \\sin(k)'), {
+    sampled: ['y'],
+  });
+  const at = f.prepare({ s: 300 }); // again when `s` changes
+  for (const y of ys) at({ y });
+  ```
+
+  It works on `javascript` and `interval-js`, in `broadcast()` and
+  `broadcastAsync()`, and for stored code with `loadPrepared()`. `run()` is
+  unchanged.
 - **`KnuthUpArrow(a, k, b)`** is Knuth's notation with `k` arrows between `a`
   and `b`. One arrow is a power, two are a tower of powers. In LaTeX, write
   `2\uparrow\uparrow 4` or `2\uparrow^{2}4`. `\uparrow` was an unexpected
@@ -38,6 +162,10 @@ import ChangeLog from '@site/src/components/ChangeLog';
   `nIntegrate` and `nd`. For example, `limit(D(i^3, i), i, 2)` now gives
   12. To approach a constant from one side, pass a function, as in
   `limit(cos, pi, 1)`.
+- In LaTeX, `x\in(0;1)` is membership in the open interval, as `x\in(0,1)` is.
+  It was membership in the tuple `(0, 1)`.
+- With `openIntervalStyle: "reversed-brackets"`, a half-open interval is written
+  with a reversed bracket too: `\lbrack a, b\lbrack`, not `\lbrack a, b\rparen`.
 - `evaluateAt` takes a function. Replace `evaluateAt(n^2 + 1, 3)` with
   `evaluateAt(n => n^2 + 1, 3)`. On a LaTeX evaluation bar, name the
   variable of a formula, as in `\left.x^2\right|_{x=3}`.
@@ -62,6 +190,27 @@ import ChangeLog from '@site/src/components/ChangeLog';
 
 ### Resolved Issues
 
+- **A branch `1/0` compiles to JavaScript.** `Which(x = 0, 1/0, True, x)` gives
+  `Infinity` at 0, as a compiled `1/x` does. It declined before, and `run()` used
+  the interpreter. `x + 1/0` still declines (CE-5506).
+- **In the mode `complex`, a user function can return a point with a complex
+  coordinate**, such as `A(p) = (1, arccos(2 p.z - 1))`. It declined when the
+  function had no stated result type (CE-5506).
+- **A surplus operand is an error for `Expand`, `ExpandAll`,
+  `PiecewiseExpand`, `Together`, `Distribute`, `Factor`, `Simplify`, `Pipe`,
+  `Hold` and `Declare`** (CE-5538). The operand was marked as an error in the
+  call, but `evaluate()` did not give that error: `PiecewiseExpand(Abs(x), x > 0)` gave the
+  same value as `PiecewiseExpand(Abs(x))`, and `Declare` with too many operands
+  declared the variable. These calls now evaluate to the `unexpected-argument`
+  error, as `Sin(x, 1)` does. To use an assumption with `PiecewiseExpand`, call
+  `ce.assume()`.
+
+- **An index before a comma and an interval is read as an index.**
+  `v[1]x, y\in[0,1]` took the `]` of `v[1]` as the start of an open interval.
+- **`N()` of a tower of powers returns at once.** `9^{9^{9^9}}` ran for 7 s, past any
+  time limit, and gave an `internal-error`. It now gives `+oo`, and `9^{-9^{9^9}}` gives
+  `0`. `(-9)^{9^{9^9}}` threw a `SyntaxError` and now stays a power, because its sign is
+  not known (#739).
 - **Nested delimiters that do not close no longer take exponential time to
   parse.** `\sin(\sin(…(x+)…))` 10 levels deep ran for more than 25 s, and a run
   of `|`, unclosed `\left|`, and nested `[`, `\ln(` or `\sum…(` had the same
