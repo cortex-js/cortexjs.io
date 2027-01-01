@@ -1004,7 +1004,10 @@ ce.box(['Assign', ['At', 'a', 7], 1]).evaluate().json;
 
 ### The Cell Type and the Storage
 
-The cell type selects how the cells are stored.
+The cell type selects how the cells are stored. An expression-backed cell can
+hold an error or a value with a failed component when its successful parts
+fit the declared cell type. Assigning a failed value to a packed numeric
+cell reports the failure and leaves its previous bytes in the buffer.
 
 <div className="symbols-table first-column-header" style={{"--first-col-width":"30ch"}}>
 

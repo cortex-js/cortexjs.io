@@ -314,6 +314,13 @@ ce.assign("n", 4); // throws TypeCompatibilityError
 The failed assignment leaves `n` holding `"abc"`. Evaluating a MathJSON
 `Assign` expression reports an `incompatible-type` error in the result.
 
+Assigning an `Error` value stores the error, including in a typed variable.
+A later assignment of a value of the declared type replaces it. For a list
+or tuple with a failed element, the declared type still checks the shape and
+the successful elements. A packed numeric array reports a failed cell write and
+retains the previous number in its live buffer. An expression-backed array
+can store the error in that cell.
+
 **If both kinds of value are intentional**, declare a union before the first
 assignment. In a fresh scope, write
 

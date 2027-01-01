@@ -6,6 +6,7 @@ import ConsoleMarkup from "@site/src/components/ConsoleMarkup";
 import EpsilCode from "@site/src/components/EpsilCode";
 import { clearDraft, initialDraft, saveDraft } from "./draft";
 import { createSession } from "./session";
+import WorkbenchPanes from "./WorkbenchPanes";
 import styles from "./styles.module.css";
 
 const sample = `// Sum of squares  →  1..5 |> _^2 |> sum
@@ -309,13 +310,7 @@ export default function EpsilWorkbench() {
         )}
         <Share session={session.current} />
       </div>
-      <div className={styles.panes}>
-        <section className={styles.source} aria-labelledby="source-heading">
-          <div className={styles.paneHeader}>
-            <h2 id="source-heading">Epsil source</h2>
-          </div>
-          <div className={styles.editor} ref={parent} />
-        </section>
+      <WorkbenchPanes editorRef={parent}>
         <aside className={styles.inspector} aria-labelledby="output-heading">
           <div className={styles.paneHeader}>
             <h2 id="output-heading">Output</h2>
@@ -335,7 +330,7 @@ export default function EpsilWorkbench() {
             <Output state={state} />
           </div>
         </aside>
-      </div>
+      </WorkbenchPanes>
       <div className={styles.footer}>
         <span id="editor-keys" className={styles.keys}>
           <span><kbd>⌘ / Ctrl + Enter</kbd> Run</span>

@@ -3446,6 +3446,10 @@ total((3,4))
 
 The call gives `7`. The compiler checks the required fields or
 tuple length and element types. The body must satisfy its declared result.
+For a result declared `tuple<integer, number>`, the compiler must establish
+that the first coordinate is an integer. A body that returns its numeric
+argument in that position can receive the exact fraction `3/2`, so the
+compiler declines the call.
 When calling a compiled function from JavaScript, pass each positional
 tuple as one array, such as `[3, 4]`. The caller must supply the declared
 length and element types. A free variable of type `pair` supplied through

@@ -443,7 +443,7 @@ that require evaluation, such as `\sin(\pi)`.
 
 The argument of the `subs()` function is an object literal. Each key/value 
 pair is a symbol and the value to be substituted with. The value can be either
-a number or a expression.
+a number or an expression.
 
 ```live show-line-numbers mark-javascript-line="4"
 
@@ -469,6 +469,19 @@ of a number: `["D", ["Power", "x", 2], "x"]` with `x` replaced by `3` is
 `\left.\left(\frac{d}{dx}x^2\right)\right|_{x=3}` (an `EvaluateAt`
 expression), which evaluates to `6`. The replacement of any other symbol is
 put inside the derivative before it is computed.
+
+Inside a match case, a capture belongs to the case's guard and body. For
+example, replacing `x` with `5` and `y` with `2` in the following expression
+gives `5`, because the pattern captured `3` as `x`.
+
+```js
+const m = ce.expr(["Match", 3, ["MatchCase", "_x", ["Add", "x", "y"]]]);
+m.subs({ x: 5, y: 2 }).evaluate().json; // 5
+```
+
+In a block, an eager initializer reads the enclosing binding before the
+declaration introduces its local. In `{ let x = x + 1; x^2 }`, substituting
+`5` for the free `x` gives `36`.
 
 ## Other Symbolic Manipulation
 

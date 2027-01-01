@@ -113,9 +113,10 @@ body:has(.main) :global(.shared-header .navbar--fixed-top)::before {
   font: inherit;
 }
 .panes {
-  display: grid;
-  grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
+  --source-share: var(--source-width);
+  display: flex;
+  min-height: 0;
+  min-width: 0;
 }
 .source,
 .inspector {
@@ -125,7 +126,38 @@ body:has(.main) :global(.shared-header .navbar--fixed-top)::before {
   min-height: 0;
 }
 .source {
+  flex: var(--source-share) 1 0;
   background: #202b38;
+}
+.inspector {
+  flex: calc(100 - var(--source-share)) 1 0;
+}
+.divider {
+  display: grid;
+  place-items: center;
+  flex: 0 0 0.5rem;
+  background: var(--chrome);
+  border-inline: 1px solid var(--edge);
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+.divider::after {
+  content: "";
+  width: 3px;
+  height: 1.6rem;
+  border-radius: 2px;
+  background: var(--muted);
+}
+.divider:is(:hover, :focus-visible, :active)::after {
+  background: var(--ifm-link-color);
+}
+.divider:focus-visible {
+  outline: 2px solid var(--ifm-link-color);
+  outline-offset: -2px;
+}
+@media (pointer: coarse) {
+  .divider { flex-basis: 24px; }
 }
 .paneHeader {
   display: flex;
@@ -356,8 +388,17 @@ body:has(.main) :global(.shared-header .navbar--fixed-top)::before {
 @media (max-width: 760px) {
   .main { grid-template-rows: auto minmax(16rem, 1fr) auto; }
   .panes {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+    --source-share: var(--source-height);
+    flex-direction: column;
+  }
+  .divider {
+    border: 0;
+    border-block: 1px solid var(--edge);
+    cursor: row-resize;
+  }
+  .divider::after {
+    width: 1.6rem;
+    height: 3px;
   }
   .editor {
     --gp-epsil-font-size: 0.85rem;
