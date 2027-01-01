@@ -81,7 +81,7 @@ export default function Home() {
           <EquationDemo />
         </section>
 
-        <GraphPaperBanner />
+        <GraphPaperBanner experiment />
 
         <section className={styles.tools} aria-labelledby="tools-title">
           <h2 id="tools-title">Developer tools</h2>

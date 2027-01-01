@@ -153,7 +153,7 @@ export default function Home() {
           </div>
         </header>
 
-        <GraphPaperBanner />
+        <GraphPaperBanner experiment />
 
         <section className={styles.playground} aria-label="Try Epsil">
           <h2 className={styles.sectionTitle}>How fast does a circle grow?</h2>

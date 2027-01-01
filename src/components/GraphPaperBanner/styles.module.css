@@ -89,16 +89,36 @@ a.banner:hover {
   background: #ffe5a7;
 }
 
-.film {
+.film,
+.landscape {
   grid-area: film;
   align-self: center;
   justify-self: center;
   display: block;
   width: 100%;
-  max-width: 205px;
   height: auto;
+}
+
+.landscape {
+  aspect-ratio: 3 / 2;
+  border-radius: 12px;
+  mask-image: radial-gradient(ellipse closest-side, black 78%, transparent 115%);
+}
+
+.film {
+  max-width: 205px;
   aspect-ratio: 1;
   mask-image: radial-gradient(circle closest-side, black 86%, transparent 108%);
+}
+
+@container (max-width: 380px) {
+  .banner .panel {
+    grid-template-areas: "brand film" "title title" "detail detail" "action action";
+  }
+
+  .panel .title {
+    margin-top: 8px;
+  }
 }
 
 @container (max-width: 540px) {

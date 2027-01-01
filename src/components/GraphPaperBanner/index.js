@@ -1,13 +1,10 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation } from "@docusaurus/router";
 import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
-import poster from "./media/sunflower.webp";
-import film from "./media/sunflower.mp4";
+import { chooseVariant, variants } from "./variants";
 import styles from "./styles.module.css";
 
-// The opening four seconds of Graph Paper’s landscape launch film, cropped to
-// the sunflower and its changing seed angle, with the audio track removed.
-function SunflowerFilm() {
+function Preview({ poster, film, slug }) {
   const videoRef = useRef(null);
 
   useEffect(() => {
@@ -22,8 +19,11 @@ function SunflowerFilm() {
           video.removeAttribute("src");
           video.load(); // Restore the poster if the preference changes mid-film.
         }
-      } else if (visible && !document.hidden && !video.ended) {
-        if (!video.hasAttribute("src")) video.src = film;
+      } else if (
+        visible && !document.hidden && !video.ended && video.currentTime < 5
+      ) {
+        // Longer showcase clips also stop within five seconds.
+        if (!video.hasAttribute("src")) video.src = film + "#t=0,5";
         video.play().catch(() => {}); // The poster also works with autoplay disabled.
       } else {
         video.pause();
@@ -43,43 +43,110 @@ function SunflowerFilm() {
       document.removeEventListener("visibilitychange", updatePlayback);
       video.pause();
     };
-  }, []);
+  }, [film]);
 
+  const square = slug === "sunflower";
   return (
-    <video ref={videoRef} className={styles.film} poster={poster}
-      width="400" height="400" preload="none" muted playsInline
-      aria-hidden="true" />
+    <video
+      ref={videoRef}
+      className={square ? styles.film : styles.landscape}
+      poster={poster}
+      width={square ? 400 : 600}
+      height="400"
+      preload="none"
+      muted
+      playsInline
+      aria-hidden="true"
+    />
   );
 }
 
-export default function GraphPaperBanner({ className }) {
+const endpoint = "https://graph-paper-api.still-meadow-cd52.workers.dev/api/showcase/banner";
+
+function useBannerStats(id, track) {
+  const banner = useRef(null);
+  const sent = useRef(new Set());
+
+  function count(event) {
+    if (!track || sent.current.has(event)) return;
+    sent.current.add(event);
+    // A plain text POST avoids a preflight during outbound navigation.
+    void fetch(endpoint, {
+      method: "POST",
+      mode: "no-cors",
+      credentials: "omit",
+      referrerPolicy: "origin",
+      keepalive: true,
+      body: JSON.stringify({ variant: id, event }),
+    }).catch(() => {});
+  }
+
+  useEffect(() => {
+    if (!track || !window.IntersectionObserver) return;
+    let visible = false;
+    function check() {
+      if (visible && !document.hidden) {
+        count("view");
+        observer.disconnect();
+      }
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.intersectionRatio >= 0.5;
+      check();
+    }, { threshold: 0.5 });
+    observer.observe(banner.current);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [id, track]);
+
+  function activate() {
+    count("view");
+    count("click");
+  }
+  return {
+    ref: banner,
+    onClick: activate,
+    onAuxClick: (event) => { if (event.button === 1) activate(); },
+  };
+}
+
+export default function GraphPaperBanner({ className, experiment = false }) {
   const { siteConfig } = useDocusaurusContext();
   const { pathname } = useLocation();
+  // Keep the server markup and first client render identical.
+  const [choice, setChoice] = useState(null);
+  useEffect(() => {
+    if (experiment) setChoice(chooseVariant());
+  }, [experiment]);
+  const variant = choice?.variant ?? variants[0];
+  const stats = useBannerStats(variant.id, choice?.track);
   const campaign = new URLSearchParams({
     utm_source: new URL(siteConfig.url).hostname,
     utm_medium: "referral",
-    utm_campaign: "sunflower",
-    utm_content: pathname.replace(/^\/|\/$/g, "") || "home",
+    utm_campaign: experiment ? "landing-banner" : "sunflower",
+    utm_content: experiment ? variant.id : pathname.replace(/^\/|\/$/g, "") || "home",
   });
 
   return (
     <a
+      {...stats}
       className={className ? `${styles.banner} ${className}` : styles.banner}
-      href={`https://graph-paper.io/showcase/en/sunflower?${campaign}`}
+      href={`https://graph-paper.io/showcase/en/${variant.slug}?${campaign}`}
     >
       <span className={styles.panel}>
         <span className={styles.brand}>
           <img src="/img/logo.svg" alt="" width="26" height="26" />
           Graph Paper
         </span>
-        <strong className={styles.title}>Why do sunflowers spiral?</strong>
-        <span className={styles.detail}>
-          Change the angle between seeds and watch the pattern shift.
-        </span>
+        <strong className={styles.title}>{variant.title}</strong>
+        <span className={styles.detail}>{variant.detail}</span>
         <span className={styles.action}>
-          Explore the graph <span aria-hidden="true">→</span>
+          {variant.action} <span aria-hidden="true">→</span>
         </span>
-        <SunflowerFilm />
+        <Preview key={variant.slug} {...variant} />
       </span>
     </a>
   );
