@@ -10,6 +10,9 @@ import Heading from "@theme/Heading";
 import CodeBlock from "@theme/CodeBlock";
 import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
 import EpsilPlayground from "@site/src/components/EpsilPlayground";
+import CircleIntro from "@site/src/components/CircleIntro";
+import PipelineTrace from "@site/src/components/LandingExamples/PipelineTrace";
+import Uncertainty from "@site/src/components/LandingExamples/Uncertainty";
 import GraphPaperBanner from "@site/src/components/GraphPaperBanner";
 import styles from "./index.module.css";
 
@@ -26,11 +29,9 @@ const FEATURES = [
   {
     // docs/epsil/tour.md — pipelines
     title: "Expressive",
-    body: "Read a pipeline from top to bottom. Start with the numbers from 1 to 10, keep the even ones, square each one and add the results.",
-    code: `(1..10)[_ % 2 == 0]
-  |> _^2
-  |> sum
-// ➔ 220`,
+    Demo: PipelineTrace,
+    id: "pipeline-trace",
+    body: "Follow the even numbers from a range to a single sum. Select a line to inspect its result, or play the whole pipeline.",
     href: "/tour/",
     cta: "Take the tour",
   },
@@ -57,13 +58,11 @@ $\\sqrt{\\frac1n}$    // √(1/n)`,
     // quantities given units. Engine-checked: metres and centimetres reconcile
     // and the quadrature error comes out at 0.32 m².
     title: "Units and uncertainty",
-    body: "Quantities carry their units through a computation and reconcile as they go, while measurements propagate their error — 10 ± 0.1 m by 250 ± 2 cm is 25.00 ± 0.32 m².",
-    code: `let L = measurement(10 m, 0.1)
-let W = measurement(250 cm, 2)
-L * W |> m^2 |> N
-// ➔ (25.00 ± 0.32) m^2`,
+    Demo: Uncertainty,
+    id: "area-uncertainty",
+    body: "The width is 250 ± 2 cm. Change the uncertainty on the 10 m length to see how precisely you can measure the area.",
     href: "/examples/#units-and-measurements",
-    cta: "See it work",
+    cta: "More measurement examples",
   },
   {
     title: "Types that describe your data",
@@ -138,30 +137,19 @@ export default function Home() {
             <p className={styles.tagline}>
               A programming language for scientific computing
             </p>
-            <div className={styles.actions}>
-              <a className={styles.primaryButton} href="/getting-started/">
-                Get Started
-              </a>
-              <a className={styles.secondaryButton} href="/why-epsil/">
-                Why Epsil?
-              </a>
-              <a className={styles.referenceLink} href="/syntax/">
-                Language Reference
-              </a>
-            </div>
           </div>
 
-          {/* Decorative: the heading beside it already names the product, so
-              an alt text here would only repeat it to a screen reader. */}
-          <div className={styles.heroArt}>
-            <img
-              className={styles.heroImage}
-              src="/img/hand-cube.jpg"
-              alt=""
-              width="948"
-              height="948"
-              loading="eager"
-            />
+          <CircleIntro source={HERO_SOURCE} result={HERO_PREVIEW} editorId="circle-editor" />
+          <div className={styles.actions}>
+            <a className={styles.primaryButton} href="/getting-started/">
+              Get Started
+            </a>
+            <a className={styles.secondaryButton} href="/why-epsil/">
+              Why Epsil?
+            </a>
+            <a className={styles.referenceLink} href="/syntax/">
+              Language Reference
+            </a>
           </div>
         </header>
 
@@ -172,7 +160,7 @@ export default function Home() {
             get its circumference. Change the last line to <code>area(3)</code>{" "}
             and press <strong>Run</strong> to find the exact area for a radius of 3.
           </p>
-          <EpsilPlayground source={HERO_SOURCE} preview={HERO_PREVIEW} />
+          <EpsilPlayground editorId="circle-editor" source={HERO_SOURCE} preview={HERO_PREVIEW} />
           <p className={styles.sectionLead}>
             <a href="/pipelines/">Trace a pipeline</a> step by step or{" "}
             <a href="/examples/">browse examples, recipes and exercises</a> by topic.
@@ -191,9 +179,10 @@ export default function Home() {
                   ? styles.feature
                   : `${styles.feature} ${styles.featureWide}`
               }
+              id={feature.id}
               key={feature.title}
             >
-              <div className={styles.featureText}>
+              <div className={feature.Demo ? styles.demoHeader : styles.featureText}>
                 <Heading as="h2" className={styles.featureTitle}>
                   {feature.title}
                 </Heading>
@@ -202,6 +191,7 @@ export default function Home() {
                   {feature.cta}
                 </a>
               </div>
+              {feature.Demo && <feature.Demo />}
               {feature.code && (
                 <div className={styles.featureCode}>
                   <CodeBlock language="epsil">{feature.code}</CodeBlock>

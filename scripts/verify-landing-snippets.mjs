@@ -12,6 +12,9 @@
 // held up by a cosmetic drift in a printed result).
 
 import { previewFormat } from "../src/shared/epsilPreview.mjs";
+import {
+  areaMeasurement, maxLengthUncertainty, pipelineStages, uncertaintyStep,
+} from "../src/components/LandingExamples/examples.mjs";
 import { parseExercise } from "../plugins/epsil-playground/exercise.mjs";
 import { suggestions } from "./lint-epsil-examples.mjs";
 import fs from "node:fs/promises";
@@ -130,6 +133,20 @@ function runSample(
 
 export async function siteSamples() {
   const samples = extractSamples(await fs.readFile(PAGE, "utf8"));
+  let pipeline = "";
+  for (const { code, label, values } of pipelineStages) {
+    pipeline = (pipeline + "\n" + code).trim();
+    const expected = values.length === 1 ? values[0] : `[${values.join(", ")}]`;
+    samples.push({ title: `Pipeline trace · ${label}`, code: `${pipeline}\n// ➔ ${expected}` });
+  }
+  for (let i = 0; i <= Math.round(maxLengthUncertainty / uncertaintyStep); i++) {
+    const lengthError = Number((i * uncertaintyStep).toFixed(2));
+    const { code, formatted } = areaMeasurement(lengthError);
+    samples.push({
+      title: `Area with length uncertainty ±${lengthError} m`,
+      code: `${code}\n// ➔ (25.00 ± ${formatted}) m^2`,
+    });
+  }
   const docs = path.join(ROOT, "docs/epsil");
   const articles = (await fs.readdir(docs)).filter(
     (file) => file.endsWith(".mdx") || file === "pipelines.md"

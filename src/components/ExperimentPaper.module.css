@@ -1,0 +1,30 @@
+.sheet {
+  --paper: #f6f1df;
+  --ink: #342f25;
+  --accent: #ad412a;
+  --grid: rgb(99 111 83 / 13%);
+  --rule: rgb(91 89 64 / 28%);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  margin: 0;
+  overflow: hidden;
+  text-align: left;
+}
+
+:global([data-theme="dark"]) .sheet {
+  --paper: #282b24;
+  --ink: #eee9d8;
+  --accent: #ff9877;
+  --grid: rgb(205 216 180 / 10%);
+  --rule: rgb(205 216 180 / 25%);
+}
+
+.grid {
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 18px 18px;
+  background-position: center;
+}

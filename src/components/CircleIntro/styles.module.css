@@ -1,0 +1,141 @@
+.film {
+  composes: sheet from "../ExperimentPaper.module.css";
+}
+
+.scene {
+  composes: grid from "../ExperimentPaper.module.css";
+}
+
+.drawing {
+  width: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.wheel {
+  transform: translateX(var(--travel));
+}
+
+.paperDisc {
+  fill: var(--paper);
+}
+
+.inkCircle, .rim, .edge, .trail {
+  fill: none;
+}
+
+.inkCircle {
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  stroke-dasharray: 1 1;
+}
+
+.rim, .edge, .trail {
+  stroke: var(--accent);
+}
+
+.rim {
+  opacity: 0.26;
+}
+
+.edge, .trail {
+  stroke-width: 2.7;
+  stroke-dasharray: 1 1;
+}
+
+.edge {
+  stroke-dashoffset: 1;
+}
+
+.radius, .measure text {
+  font-family: Georgia, serif;
+  font-style: italic;
+  fill: currentColor;
+}
+
+.radius {
+  font-size: 20px;
+}
+
+.measure {
+  color: var(--accent);
+  font-size: 44px;
+}
+
+.program {
+  padding: 0 clamp(1rem, 4vw, 1.75rem) 1.25rem;
+}
+
+.film .program code {
+  display: block;
+  width: fit-content;
+  color: var(--ink);
+  background: var(--paper);
+  border: 0;
+  font: clamp(0.7rem, 3.7vw, 0.875rem)/1.65 var(--ifm-font-family-monospace);
+  padding: 0 0.25em;
+}
+
+.answer span {
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.controls {
+  border-top: 1px solid var(--rule);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0.65rem 0 1.75rem;
+  min-height: 46px;
+}
+
+.controls a, .controls button {
+  color: var(--ink);
+}
+
+.controls a {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.controls a span {
+  color: var(--accent);
+  margin-left: 0.25em;
+}
+
+.controls button {
+  display: none;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  cursor: pointer;
+}
+
+.controls button:hover {
+  color: var(--accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .controls button { display: grid; }
+  .inkCircle { animation: draw 1.4s ease-in-out both; }
+  .spoke { animation: sweep 1.4s ease-in-out both; }
+  .rim { animation: grow 0.6s 1.4s ease-out both; }
+  .edge { animation: fade 0.6s 1.4s both, peel 2s 2s ease-in-out both; }
+  .wheel { animation: roll 2s 2s ease-in-out both; }
+  .trail { animation: draw 2s 2s ease-in-out both; }
+  .camera { animation: frame 2s 2s ease-in-out both; }
+  .measure { animation: fade 0.45s 3.9s both; }
+  .answer { animation: fade 0.6s 4.4s both; }
+}
+
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes grow { from { stroke-width: 0; opacity: 0; } to { stroke-width: 4; opacity: 0.26; } }
+@keyframes peel { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 1; } }
+@keyframes roll { from { transform: translateX(0) rotate(0deg); } to { transform: translateX(var(--travel)) rotate(360deg); } }
+@keyframes frame { from { transform: translateX(171px); } to { transform: translateX(0); } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }

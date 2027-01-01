@@ -18,66 +18,34 @@
    text column stops the long tagline from forcing the grid wider than .main. */
 .hero {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  grid-template-areas: "intro film" "actions film";
   align-items: center;
-  gap: 2.5rem;
+  column-gap: 2.5rem;
   padding: 5rem 0 3.5rem;
 }
 
 .heroText {
+  grid-area: intro;
+  align-self: end;
   text-align: left;
 }
 
-.heroArt {
-  /* hand-cube.jpg is a JPEG with a baked-in warm background rather than a
-     transparent cutout, so it cannot sit directly on the page: it would show
-     as a pale square, and epsil.dev honours prefers-color-scheme, so in dark
-     mode that square would glare. Presenting it as a rounded card with a
-     background sampled from the image itself (#f7ece6 at its top corners)
-     makes the edge deliberate and reads correctly in both themes. */
-  background: #f7ece6;
-  border-radius: 1rem;
-  overflow: hidden;
-  line-height: 0;
-}
-
-.heroImage {
-  display: block;
-  width: 100%;
-  height: auto;
+.hero > figure {
+  grid-area: film;
 }
 
 @media (max-width: 768px) {
   .hero {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "intro" "film" "actions";
+    row-gap: 1.5rem;
     padding-top: 3rem;
     text-align: center;
   }
 
   .heroText {
     text-align: center;
-  }
-
-  /* Keeps DOM order — heading first, art after — so the h1 stays at the top
-     of a phone screen. Capped and centred rather than filling the column. */
-  .heroArt {
-    max-width: 16rem;
-    margin: 0 auto;
-  }
-
-  .tagline {
-    margin-left: auto;
-    margin-right: auto;
-  }
-
-  .actions {
-    justify-content: center;
-  }
-
-  /* Claim above its sample, rather than a column too narrow for either. */
-  .feature {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1.25rem;
   }
 }
 
@@ -112,6 +80,8 @@
 }
 
 .actions {
+  grid-area: actions;
+  align-self: start;
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
@@ -191,6 +161,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
   gap: 2rem;
+  scroll-margin-top: calc(var(--ifm-navbar-height, 4rem) + 1.5rem);
   align-items: center;
   padding: 1.5rem;
   border: 1px solid var(--ifm-color-emphasis-200);
@@ -228,10 +199,45 @@
   font-size: 0.9375rem;
 }
 
+@media (min-width: 769px) {
+  .demoHeader {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    gap: 0.35rem 1rem;
+  }
+
+  .demoHeader .featureTitle, .demoHeader .featureBody { margin: 0; }
+  .demoHeader .featureBody { grid-column: 1 / -1; }
+  .demoHeader .featureLink { grid-area: 1 / 2; }
+}
+
 /* --- install ------------------------------------------------------------- */
 
 .installCode {
   /* Long import lines must scroll inside the block, never widen the page. */
   overflow-x: auto;
   margin-bottom: 1.5rem;
+}
+
+
+@media (max-width: 768px) {
+  .tagline {
+    margin-inline: auto;
+  }
+
+  .actions {
+    margin-top: 0;
+    justify-content: center;
+  }
+
+  .feature {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    padding: 1rem;
+  }
+}
+
+.playground textarea[id] {
+  scroll-margin-top: calc(var(--ifm-navbar-height, 4rem) + 1.5rem);
 }

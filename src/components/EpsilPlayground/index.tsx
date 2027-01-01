@@ -37,12 +37,14 @@ interface Result {
 }
 
 export default function EpsilPlayground({
+  editorId,
   source = "",
   preview,
   hint,
   solution,
   autorun = true,
 }: {
+  editorId?: string;
   source?: string;
   preview?: string;
   hint?: string;
@@ -143,6 +145,7 @@ export default function EpsilPlayground({
     <div className={styles.playground}>
       <div className={styles.editor}>
         <textarea
+          id={editorId}
           className={styles.textarea}
           spellCheck={false}
           autoCapitalize="off"

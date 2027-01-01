@@ -1,0 +1,293 @@
+.lab {
+  composes: sheet from "../ExperimentPaper.module.css";
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+}
+
+.sourcePanel, .paper {
+  padding: clamp(0.8rem, 2.4vw, 1.5rem);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.sourcePanel {
+  gap: 0.85rem;
+  background: var(--ifm-background-color);
+  color: var(--ifm-font-color-base);
+}
+
+.paper {
+  composes: grid from "../ExperimentPaper.module.css";
+  container-type: inline-size;
+  border-inline-start: 1px solid var(--rule);
+}
+
+.plotTitle, .lineLabel, .plotFoot, .sliderLabel {
+  font-size: 0.8rem;
+}
+
+.plotTitle {
+  font-weight: 650;
+  color: var(--ink);
+}
+
+.lines {
+  display: grid;
+  gap: 2px;
+}
+
+.line, .transport {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  background: transparent;
+  border: 0;
+  border-inline-start: 3px solid transparent;
+  border-radius: 0 4px 4px 0;
+  padding: 0.3rem 0.5rem;
+  min-height: 34px;
+  text-align: start;
+}
+
+.line:hover, .transport:hover {
+  background-color: var(--ifm-color-emphasis-100);
+}
+
+.line[aria-pressed="true"] {
+  border-inline-start-color: var(--accent);
+  background-color: color-mix(in srgb, var(--accent) 9%, var(--paper));
+  color: var(--ink);
+}
+
+.expression, .measureCode {
+  font: 0.85rem/1.55 var(--ifm-font-family-monospace);
+}
+
+.line:not(:first-child) .expression {
+  padding-inline-start: 1ch;
+}
+
+.lineLabel {
+  opacity: 0.8;
+}
+
+.transport {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  align-self: flex-start;
+  padding: 0.3rem 0.7rem;
+  min-height: 40px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: transparent;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.transport span {
+  color: var(--accent);
+}
+
+.tiles {
+  position: relative;
+  height: 6.4rem;
+  margin: 0.55rem 0;
+}
+
+.tile {
+  position: absolute;
+  width: min(17%, 3rem);
+  height: 2.5rem;
+  transform: translate(-50%, -50%);
+}
+
+.tile[data-hidden="true"] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.faces, .front, .back {
+  position: absolute;
+  inset: 0;
+}
+
+.faces {
+  transform-style: preserve-3d;
+}
+
+.faces[data-squared="true"], .back {
+  transform: rotateX(180deg);
+}
+
+.front, .back {
+  display: grid;
+  place-items: center;
+  backface-visibility: hidden;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 5px;
+  font: clamp(0.7rem, 6.4cqi, 1.15rem)/1 var(--ifm-font-family-monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.back {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.total {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+}
+
+.total[data-visible="true"] {
+  opacity: 1;
+}
+
+.total strong, .readout {
+  font: 3rem/1.2 Georgia, serif;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.total strong, .readout span {
+  color: var(--accent);
+}
+
+.total span {
+  font: 0.78rem/1.5 var(--ifm-font-family-monospace);
+}
+
+.plotFoot {
+  min-height: 1.6em;
+}
+
+.plotFoot a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.lab .measureCode {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  padding: 0;
+  margin: 0;
+}
+
+.sliderLabel {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  border-top: 1px solid var(--rule);
+  padding-top: 0.75rem;
+}
+
+.sliderLabel strong {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+.sliderLabel input {
+  grid-column: 1 / -1;
+  margin: 0;
+  width: 100%;
+  height: 30px;
+  accent-color: var(--accent);
+}
+
+.readout {
+  text-align: center;
+  font-size: clamp(1.3rem, 3.2vw, 2.35rem);
+  padding: 0.85rem 0;
+  white-space: nowrap;
+}
+
+.readout small {
+  font-size: 0.55em;
+}
+
+.ruler {
+  position: relative;
+  margin: 0.7rem 1rem 0;
+  height: 0.45rem;
+  border-top: 1px solid var(--ink);
+  background: repeating-linear-gradient(to right, var(--ink) 0 1px, transparent 1px 5%);
+  border-right: 1px solid var(--ink);
+}
+
+.interval {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 0.75rem;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-inline: 2px solid var(--accent);
+  border-block-end: 2px solid var(--accent);
+}
+
+.marker {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  height: 1.05rem;
+  border-left: 2px solid var(--ink);
+}
+
+.scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tile {
+    transition: left 620ms ease-in-out, top 620ms ease-in-out, opacity 420ms ease;
+  }
+  .faces { transition: transform 520ms ease-in-out; }
+  .total[data-visible="true"] { transition: opacity 350ms 350ms ease; }
+}
+
+@media (max-width: 768px) {
+  .lab { grid-template-columns: minmax(0, 1fr); }
+  .paper { border-inline-start: 0; border-top: 1px solid var(--rule); }
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+.actions a {
+  font-size: 0.8rem;
+}
