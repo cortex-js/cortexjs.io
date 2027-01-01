@@ -208,6 +208,13 @@ try {
   await visible(`Compute Engine ${version}`);
   const program = page.locator(".cm-content");
   await visible("Ready");
+  // A short program still fills the viewport below the site navigation.
+  const workspace = await page.locator("main").boundingBox();
+  const viewport = page.viewportSize();
+  assert.equal(workspace.x, 0);
+  assert.equal(workspace.width, viewport.width);
+  assert.ok(Math.abs(workspace.y + workspace.height - viewport.height) <= 1);
+  assert.equal(await page.getByRole("contentinfo").count(), 0);
   const original = await program.innerText();
   await click("Run");
   await visible("55");

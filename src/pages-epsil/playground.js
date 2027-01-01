@@ -6,6 +6,7 @@ export default function Playground() {
   const { hash } = useLocation();
   return (
     <Layout
+      noFooter
       title="Playground"
       description="Write, run and debug Epsil programs in your browser."
     >
