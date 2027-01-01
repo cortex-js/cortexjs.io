@@ -382,6 +382,8 @@ abs(1 + i) * e^(i * argument(1 + i))
 // ➔ (1 + i)
 ```
 
+<GraphPaperLink topic="complex">Explore how color shows the argument of a complex number.</GraphPaperLink>
+
 ## Definitions
 
 Each definition is listed under its Epsil spelling (the MathJSON name when

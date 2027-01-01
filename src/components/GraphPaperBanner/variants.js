@@ -1,3 +1,4 @@
+import { demos } from "./interactive";
 import sunflowerPoster from "./media/sunflower.webp";
 import sunflowerFilm from "./media/sunflower.mp4";
 import mandelbrotSetPoster from "./media/mandelbrot-set.webp";
@@ -130,6 +131,17 @@ export const variants = [
   },
 ];
 
+// Keep each live version alongside the original for a direct comparison.
+for (const original of variants.filter((v) => demos[v.id])) {
+  variants.push({ ...original, id: original.id + "-live", demo: demos[original.id] });
+}
+variants.push({
+  id: "derivative-tangent-live",
+  title: "Where is the slope zero?",
+  detail: "Drag the point along the curve until the tangent is horizontal.",
+  demo: demos.tangent,
+});
+
 export function chooseVariant() {
   const key = "graph-paper-banner-v1";
   const preview = new URLSearchParams(window.location.search).get("gp-banner");
@@ -146,7 +158,7 @@ export function chooseVariant() {
   }
   return {
     variant,
-    track: !navigator.webdriver &&
+    track: !navigator.webdriver && navigator.doNotTrack !== "1" && !navigator.globalPrivacyControl &&
       ["https://epsil.dev", "https://mathlive.io"].includes(window.location.origin),
   };
 }

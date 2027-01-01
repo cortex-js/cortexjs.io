@@ -2,11 +2,11 @@
 // Run after the Epsil production build, without a server or network access.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import { load } from "cheerio";
 
 const root = process.argv[2] ?? "build-epsil";
-const read = (file) => readFileSync(join(root, file), "utf8");
+const read = (file) => readFileSync(join(root, file), "utf8").replace(/\r\n/g, "\n");
 const site = "https://epsil.dev";
 const image = "/img/epsil-card.png";
 const png = readFileSync(join(root, image));
@@ -21,7 +21,8 @@ const sitemap = new Set(
 );
 let moved = 0;
 let docs = 0;
-for (const path of readdirSync(root, { recursive: true })) {
+for (const entry of readdirSync(root, { recursive: true })) {
+  const path = entry.split(sep).join("/");
   if (path !== "index.html" && !path.endsWith("/index.html")) continue;
   const $ = load(read(path));
   const url = site + "/" + path.slice(0, -"index.html".length);
@@ -61,7 +62,7 @@ for (const path of readdirSync(root, { recursive: true })) {
   assert.doesNotMatch(prose, /@site\/|^:::|className=|style=\{\{/m, alt);
   assert.doesNotMatch(
     prose,
-    /<\/?(?:ReferenceMoved|MemberCard|ReadMore|HeroImage|MathJson|Intro|Icon|ErrorBoundary|GraphPaperBanner|PendulumWave|CollatzPath|CurveFit|PipelineDiagram|ComputeEngineDemo)\b/,
+    /<\/?(?:ReferenceMoved|MemberCard|ReadMore|HeroImage|MathJson|Intro|Icon|ErrorBoundary|GraphPaperBanner|GraphPaperLink|PendulumWave|CollatzPath|CurveFit|PipelineDiagram|ComputeEngineDemo)\b/,
     alt,
   );
   assert.doesNotMatch(body, /^(?:```|~~~)(?:epsil-live|epsil-exercise|live)\b/m, alt);

@@ -83,7 +83,7 @@ async function toJsxNode(node) {
   const autorun = meta.autorun;
 
   // Extract the :::style, :::html and :::js blocks
-  const value = node.value;
+  const value = node.value.replace(/\r\n?/g, "\n");
 
   // "style" is for inline styles
   let style = value.match(/:::style\s*\n([\s\S]*?)(\n:::|$)/)?.[1];

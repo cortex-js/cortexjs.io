@@ -4312,6 +4312,8 @@ the order of the unknowns. Linear systems are solved exactly.
 // ➔ [[(2, 1)],[2,-2]]
 ```
 
+<GraphPaperLink topic="systems">See where the two lines meet at (2, 1).</GraphPaperLink>
+
 **A domain.** An unknown can be restricted to a domain, `x in 1..1000` or
 `x in interval(a, b)`. The equation is solved symbolically, and its solutions
 are filtered to the domain. A periodic family gives every member in the
@@ -4326,6 +4328,8 @@ solve(x^2 - 5x == -6, x in 1..1000)
 solve(x^3 + y^3 == 1729, x in 1..12, y in 1..12)
 // ➔ [(1, 12),(9, 10),(10, 9),(12, 1)]
 ```
+
+<GraphPaperLink topic="solve">Find the two zeros of the quadratic on the x-axis.</GraphPaperLink>
 
 **Integer equations** are solved symbolically when every unknown ranges over
 integers: linear equations in any number of unknowns, Pell equations

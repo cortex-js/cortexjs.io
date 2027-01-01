@@ -2,6 +2,7 @@ import { useState } from "react";
 import Link from "@docusaurus/Link";
 import Layout from "@theme/Layout";
 import GraphPaperBanner from "@site/src/components/GraphPaperBanner";
+import GraphPaperLink from "@site/src/components/GraphPaperLink";
 import styles from "./index.module.css";
 
 const initialLatex = "x^2+1";
@@ -27,6 +28,7 @@ function EquationDemo() {
       <div className={styles.source}>
         <span className={styles.label}>LaTeX output</span>
         <code dir="ltr">{latex}</code>
+        <GraphPaperLink topic="mathlive-home" latex={latex} />
       </div>
     </div>
   );

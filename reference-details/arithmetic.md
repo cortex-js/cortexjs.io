@@ -19,6 +19,8 @@ abs(1 + i) * e^(i * argument(1 + i))
 // ➔ (1 + i)
 ```
 
+<GraphPaperLink topic="complex">Explore how color shows the argument of a complex number.</GraphPaperLink>
+
 ## Sum
 
 `sum` has three forms, shown in [Sums and products](#sums-and-products)

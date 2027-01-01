@@ -1,4 +1,5 @@
 import { parseExercise } from "../epsil-playground/exercise.mjs";
+import { plotLink } from "../../src/components/GraphPaperLink/plots.mjs";
 
 // Keep the authors' Markdown (including LaTeX, tables and code) rather than
 // reconstructing it from highlighted HTML. Render the small vocabulary of
@@ -84,6 +85,10 @@ export function epsilMarkdown(markdown, url) {
     .replace(/<\/MathJson>/g, "")
     .replace(/<\/?(?:Intro|MemberCard|ChangeLog|HeroImage|ErrorBoundary)\b[^>]*>/g, "")
     .replace(/<GraphPaperBanner\s*\/>/g, "[Graph Paper](https://graph-paper.io/)")
+    .replace(
+      /<GraphPaperLink topic="([^"]+)">([^<]+)<\/GraphPaperLink>/g,
+      (_, topic, label) => `[${label.trim()}](${plotLink(url, topic)})`,
+    )
     .replace(
       /<PendulumWave\s*\/>/g,
       "[See the pendulums in motion](" + url + "#build-a-pendulum-wave)",

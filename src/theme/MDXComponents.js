@@ -16,6 +16,7 @@ import Signature from "@site/src/components/Signature";
 import Intro from "@site/src/components/Intro";
 import EpsilPlayground from "@site/src/components/EpsilPlayground";
 import GraphPaperBanner from "@site/src/components/GraphPaperBanner";
+import GraphPaperLink from "@site/src/components/GraphPaperLink";
 import MathJson from "@site/src/components/MathJson";
 import ReferenceMoved from "@site/src/components/ReferenceMoved";
 import TypesetMath, {
@@ -38,6 +39,7 @@ export default {
   Signature,
   EpsilPlayground,
   GraphPaperBanner,
+  GraphPaperLink,
   MathJson,
   ReferenceMoved,
   TypesetMath,

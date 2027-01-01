@@ -1,0 +1,19 @@
+.action,
+.hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.6rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.action a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+
+.hint {
+  color: var(--ifm-color-emphasis-700);
+}

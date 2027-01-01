@@ -2,6 +2,8 @@
 
 ## Section: Trigonometric functions
 
+<GraphPaperLink topic="trigonometry">Change the amplitude, frequency and phase of a sine wave.</GraphPaperLink>
+
 ### Complex values
 
 With `N`, an inverse circular or inverse hyperbolic function returns its

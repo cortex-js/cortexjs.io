@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation } from "@docusaurus/router";
 import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
 import { chooseVariant, variants } from "./variants";
+import { InteractivePreview, plotDocument } from "./interactive";
+import { graphPaperUrl } from "@site/src/shared/graphPaper.mjs";
 import styles from "./styles.module.css";
 
 function Preview({ poster, film, slug }) {
@@ -108,6 +110,10 @@ function useBannerStats(id, track) {
   }
   return {
     ref: banner,
+    onInteract: () => {
+      count("view");
+      count("interact");
+    },
     onClick: activate,
     onAuxClick: (event) => { if (event.button === 1) activate(); },
   };
@@ -122,7 +128,10 @@ export default function GraphPaperBanner({ className, experiment = false }) {
     if (experiment) setChoice(chooseVariant());
   }, [experiment]);
   const variant = choice?.variant ?? variants[0];
-  const stats = useBannerStats(variant.id, choice?.track);
+  const { ref, onInteract, ...clicks } = useBannerStats(variant.id, choice?.track);
+  const [input, setInput] = useState(null);
+  const { demo } = variant;
+  const value = input ?? demo?.initial;
   const campaign = new URLSearchParams({
     utm_source: new URL(siteConfig.url).hostname,
     utm_medium: "referral",
@@ -130,11 +139,13 @@ export default function GraphPaperBanner({ className, experiment = false }) {
     utm_content: experiment ? variant.id : pathname.replace(/^\/|\/$/g, "") || "home",
   });
 
+  const href = demo
+    ? graphPaperUrl({ ...plotDocument(demo, value), title: variant.title }, campaign)
+    : `https://graph-paper.io/showcase/en/${variant.slug}?${campaign}`;
   return (
-    <a
-      {...stats}
+    <div
+      ref={ref}
       className={className ? `${styles.banner} ${className}` : styles.banner}
-      href={`https://graph-paper.io/showcase/en/${variant.slug}?${campaign}`}
     >
       <span className={styles.panel}>
         <span className={styles.brand}>
@@ -143,11 +154,23 @@ export default function GraphPaperBanner({ className, experiment = false }) {
         </span>
         <strong className={styles.title}>{variant.title}</strong>
         <span className={styles.detail}>{variant.detail}</span>
-        <span className={styles.action}>
-          {variant.action} <span aria-hidden="true">→</span>
-        </span>
-        <Preview key={variant.slug} {...variant} />
+        <a className={styles.action} href={href} {...clicks}
+          aria-label={`${variant.title} — ${demo ? "Continue in Graph Paper" : variant.action}`}>
+          {demo ? "Continue in Graph Paper" : variant.action} <span aria-hidden="true">→</span>
+        </a>
+        {demo ? (
+          <InteractivePreview demo={demo} value={value} onChange={(next) => {
+            setInput(next);
+            onInteract();
+          }} />
+        ) : <Preview key={variant.slug} {...variant} />}
       </span>
-    </a>
+      {experiment && (
+        <nav className={styles.discover} aria-label="More from Graph Paper">
+          <a href={`https://graph-paper.io/weekly/?from=${campaign.get("utm_source")}`}>Graph of the week</a>
+          <a href={`https://graph-paper.io/calculators/en/?from=${campaign.get("utm_source")}`}>Graphing calculators</a>
+        </nav>
+      )}
+    </div>
   );
 }

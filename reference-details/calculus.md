@@ -67,6 +67,8 @@ D(x^5, [x, -1])
 // ➔ error: Expected positive integer at `-1`
 ```
 
+<GraphPaperLink topic="derivative">Slide a point along the cubic and watch the tangent turn.</GraphPaperLink>
+
 The derivative of a call of an **unknown** function stays symbolic: the
 partial derivative with respect to each argument is a multi-index
 `derivative`.
@@ -380,6 +382,8 @@ integrate(x^2 + y^2, (y, 1, 3), (x, 0, 2))
 [integrate(x * y, (y, 0, 1), (x, 0, 2y)), integrate(y^2, y, 0, pi)]
 // ➔ [1/2,1/3 * pi^3]
 ```
+
+<GraphPaperLink topic="integral">See the shaded area under the parabola from 0 to 2.</GraphPaperLink>
 
 A function with no antiderivative in closed form gives an unevaluated
 integral. Use `nIntegrate`, or `N`, for its value.
